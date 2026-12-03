@@ -684,13 +684,15 @@
         "start": "Next: behavioral round.",
         "reconnect": "Your round was cut short.",
         "contact": "No reconnections left.",
-        "done": "Behavioral round done."
+        "done": "Behavioral round done.",
+        "challenge": "Next: technical challenge."
       },
       "lede": {
         "start": "{persona} will ask you about your experience by voice, for about 15 minutes. First we'll test your microphone.",
         "reconnect": "The connection dropped. You can pick up where you left off: {n, plural, one {# reconnection left} other {# reconnections left}}.",
         "contact": "The connection dropped several times and the round can't be resumed from here.",
-        "done": "Your conversation with {persona} was recorded. What comes next will open at this same link."
+        "done": "Your conversation with {persona} was recorded. What comes next will open at this same link.",
+        "challenge": "Your conversation with {persona} was recorded. Now you solve 3 user stories in a private repository."
       },
       "roundsTitle": "Your rounds",
       "upcoming": "Coming soon",
@@ -718,11 +720,15 @@
         "start": "Ready to start",
         "reconnect": "Interrupted",
         "contact": "No reconnections",
-        "done": "Done"
+        "done": "Done",
+        "challengeOpen": "Available",
+        "challengeDone": "Submitted"
       },
       "startCta": "Start",
       "reconnectCta": "Reconnect",
-      "contactBody": "Write to the company that invited you so they can look into it."
+      "contactBody": "Write to the company that invited you so they can look into it.",
+      "challengeCta": "Go to the challenge",
+      "challengeView": "View submission"
     }
   },
   "privacy": {
@@ -1092,6 +1098,231 @@
         "EVALUATED": "The evaluation isn't available.",
         "FAILED": "The evaluation failed after several attempts."
       }
+    }
+  },
+  "challenge": {
+    "untitled": "Untitled challenge",
+    "context": "Business context",
+    "stories": "User stories",
+    "criteriaCount": "{n, plural, one {# criterion} other {# criteria}}",
+    "difficulty": {
+      "EASY": "Easy",
+      "MEDIUM": "Medium",
+      "OPEN": "Open"
+    },
+    "gherkin": {
+      "given": "Given",
+      "when": "When",
+      "then": "Then"
+    },
+    "contract": "Public contract",
+    "contractHint": "Only this is tested. Internal design is up to you.",
+    "contractCols": {
+      "method": "Method",
+      "path": "Path",
+      "summary": "What it does",
+      "stories": "Stories",
+      "responses": "Responses"
+    }
+  },
+  "jobChallenge": {
+    "title": "Technical challenge",
+    "loading": "Loading challenge",
+    "updated": "Updated {date}",
+    "status": {
+      "GENERATING": "Generating",
+      "VALIDATING": "Validating",
+      "READY_FOR_REVIEW": "Ready for review",
+      "PUBLISHED": "Published",
+      "FAILED": "Failed"
+    },
+    "none": {
+      "title": "This job has no challenge yet.",
+      "body": "From the job spec and the {template} template, the AI generates:",
+      "items": {
+        "context": "A realistic business context for the role.",
+        "stories": "3 user stories with stepped difficulty (easy, medium, open) and Gherkin criteria.",
+        "contract": "The public API contract: routes, status codes and examples.",
+        "tests": "Hidden black-box tests, validated against a reference solution and against the empty template."
+      },
+      "note": "You review the result before publishing it. Each generation uses one of your organization’s {n} daily generations."
+    },
+    "generate": "Generate challenge",
+    "generating": "Queuing",
+    "live": {
+      "title": "Generating the challenge",
+      "lede": "This takes a few minutes. You can leave this page: the process keeps running on the server.",
+      "terminalTitle": "runner // generation and validation",
+      "terminalLabel": "Challenge generation and validation log",
+      "liveLabel": "Live",
+      "attempt": "Attempt {n}/{max}",
+      "command": "hiremind challenge generate --template {template} --attempt {n}",
+      "steps": {
+        "generate": "Generate stories, contract and hidden tests",
+        "reference": "Validate against the reference solution: everything must pass",
+        "template": "Validate against the empty template: everything must fail"
+      },
+      "stepStatus": {
+        "pending": "queued",
+        "running": "running",
+        "ok": "done",
+        "fail": "failed"
+      },
+      "counts": "{passed} passed · {failed} failed",
+      "runError": "The run did not finish (install, start or timeout)."
+    },
+    "review": {
+      "lede": "Review the challenge before publishing it. Candidates see the context, stories and contract; never the tests.",
+      "hiddenTests": "Hidden tests",
+      "hiddenTestsHint": "Names only. Test code is never shown and never reaches the candidate’s repository.",
+      "hiddenTotal": "{n, plural, one {# test} other {# tests}}",
+      "validation": "Sandbox validation",
+      "reference": "Reference solution",
+      "referenceOk": "All pass",
+      "template": "Empty template",
+      "templateOk": "All fail",
+      "notOk": "Not met",
+      "pending": "Pending",
+      "promptVersion": "Prompt {version}",
+      "attempt": "Attempt {n}",
+      "showLog": "Runner output"
+    },
+    "publish": "Publish challenge",
+    "publishing": "Publishing",
+    "regenerate": "Regenerate",
+    "regenerating": "Regenerating",
+    "confirmPublish": {
+      "title": "Publish this challenge?",
+      "body": "From now on, candidates for this job will get this challenge. Once published it can no longer be regenerated.",
+      "confirm": "Publish",
+      "cancel": "Go back"
+    },
+    "confirmRegenerate": {
+      "title": "Regenerate the challenge?",
+      "body": "This challenge is discarded and a new one is generated from scratch. It uses one of your organization’s daily generations.",
+      "confirm": "Regenerate",
+      "cancel": "Go back"
+    },
+    "published": {
+      "at": "Published {date}",
+      "body": "Candidates for this job get this challenge. It can no longer be regenerated."
+    },
+    "failed": {
+      "title": "Generation failed.",
+      "reason": "Reason",
+      "noReason": "The server left no details about the reason.",
+      "body": "{n, plural, one {# attempt} other {# attempts}} without passing validation. You can regenerate."
+    },
+    "errors": {
+      "conflict": "The challenge changed in the meantime: a generation is running or it is already published. We refreshed the view.",
+      "quota": "Your organization used up today’s challenge generations. Try again tomorrow.",
+      "rate_limited": "Too many attempts in a row. Wait a moment.",
+      "forbidden": "Your role does not allow this action.",
+      "not_found": "This job no longer exists.",
+      "session": "Your session expired. Sign in again.",
+      "network": "Can't reach the server. Check your connection.",
+      "github_not_found": "Check the data.",
+      "generic": "Something failed on our side. Please try again."
+    }
+  },
+  "candidateChallenge": {
+    "metaTitle": "Technical challenge",
+    "loading": "Loading your challenge",
+    "back": "Back to home",
+    "retry": "Retry",
+    "invalid": {
+      "label": "Invalid session",
+      "title": "We couldn't find your session.",
+      "body": "Open the link from your email again."
+    },
+    "locked": {
+      "label": "Locked",
+      "title": "The challenge opens after the voice round.",
+      "body": "When you finish the behavioral round, come back to this link: you'll see the rules here and can start."
+    },
+    "ready": {
+      "label": "Technical challenge",
+      "title": "Before you start.",
+      "lede": "You'll have {minutes} minutes to solve 3 user stories in a private GitHub repository.",
+      "rulesTitle": "Rules",
+      "rules": {
+        "timer": "The {minutes}-minute timer starts when you press “Start”, not before, and it can't be paused.",
+        "aiYes": "You may use AI assistants.",
+        "aiNo": "AI assistants are not allowed.",
+        "pushes": "Each push counts by the time we receive it, not by the commit date.",
+        "deadline": "When time runs out you lose write access. The last push received on time is what counts.",
+        "tests": "Your code is tested with hidden tests against the public contract. Internal design is up to you."
+      },
+      "githubTitle": "Your GitHub username",
+      "githubBody": "We'll invite you to the repository with this username.",
+      "githubLabel": "GitHub username",
+      "githubInvalid": "Use letters, numbers and hyphens (up to 39, no leading or trailing hyphen).",
+      "githubNotFound": "We couldn't find that user on GitHub. Check the spelling.",
+      "githubSave": "Save username",
+      "githubSaving": "Checking",
+      "githubLinked": "Linked as @{username}",
+      "githubChange": "Change",
+      "start": "Start the challenge",
+      "startHint": "Save your GitHub username first.",
+      "starting": "Creating your repository",
+      "confirm": {
+        "title": "Start now?",
+        "body": "The {minutes}-minute timer starts as soon as you confirm and can't be paused. We create your repository and invite you as @{username}.",
+        "confirm": "Start now",
+        "cancel": "Not yet"
+      }
+    },
+    "progress": {
+      "label": "In progress",
+      "timeLeft": "Time left",
+      "lastMinutes": "Last 5 minutes",
+      "deadline": "Due at {time}",
+      "repoTitle": "Your repository",
+      "repoOpen": "Open on GitHub",
+      "invitation": "Accept the GitHub invitation before cloning. It arrives by email and is also on",
+      "invitationLink": "the invitations page",
+      "repoPending": "We're creating your repository. It will show up here in a few seconds.",
+      "pushesTitle": "Pushes received",
+      "pushesHint": "Refreshes every 10 s. Reception time is what counts.",
+      "pushesEmpty": "No pushes received yet. Push whenever you like: you can do it several times.",
+      "commits": "{n, plural, one {# commit} other {# commits}}",
+      "late": "Late",
+      "latest": "Latest on time",
+      "submit": "Submit now",
+      "submitHint": "If you're done, submit early. The last push received on time counts.",
+      "submitting": "Submitting",
+      "briefTitle": "The challenge",
+      "confirm": {
+        "title": "Submit now?",
+        "body": "You lose write access and the last push received ({sha}) counts. This can't be undone.",
+        "bodyNoPush": "We haven't received any push yet: you'd submit the untouched template. This can't be undone.",
+        "confirm": "Submit",
+        "cancel": "Keep working"
+      },
+      "expired": {
+        "title": "Time's up.",
+        "body": "We're closing your repository and recording your last push on time. This page refreshes by itself."
+      }
+    },
+    "submitted": {
+      "label": "Submitted",
+      "title": "Challenge submitted.",
+      "body": "What's next: the AI reviews your code and then you defend your decisions by voice. We'll let you know on this same link.",
+      "sha": "Submitted commit",
+      "noSha": "No pushes arrived on time: the untouched template was submitted.",
+      "at": "Submitted {date}",
+      "repo": "View repository"
+    },
+    "errors": {
+      "conflict": "The challenge changed state. We refreshed the view.",
+      "quota": "The service is busy. Try again in a few minutes.",
+      "rate_limited": "Too many attempts in a row. Wait a moment.",
+      "forbidden": "This action isn't available.",
+      "not_found": "We couldn't find your challenge.",
+      "session": "Your session expired. Open the link from your email again.",
+      "network": "Can't reach the server. Check your connection.",
+      "github_not_found": "We couldn't find that user on GitHub. Check the spelling.",
+      "generic": "Something failed on our side. Please try again."
     }
   }
 }
