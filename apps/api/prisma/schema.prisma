@@ -22,6 +22,11 @@ enum Locale {
   en
 }
 
+// Proveedores de identidad externos (F2.5). Hoy solo Google.
+enum OAuthProvider {
+  GOOGLE
+}
+
 model Organization {
   id        String   @id @default(uuid(7)) @db.Uuid
   name      String
@@ -41,18 +46,38 @@ model Organization {
 }
 
 // Usuario global: puede pertenecer a varias empresas a través de Membership.
+// passwordHash es NULL en cuentas creadas solo con Google: el login con contraseña las rechaza.
+// isPlatformAdmin (F8) solo se asigna por script; ningún endpoint lo lee ni lo escribe.
 model User {
-  id           String   @id @default(uuid(7)) @db.Uuid
-  email        String   @unique
-  passwordHash String
-  name         String
-  locale       Locale   @default(es)
-  createdAt    DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+  id              String   @id @default(uuid(7)) @db.Uuid
+  email           String   @unique
+  passwordHash    String?
+  name            String
+  locale          Locale   @default(es)
+  isPlatformAdmin Boolean  @default(false)
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
 
-  memberships   Membership[]
-  refreshTokens RefreshToken[]
-  auditLogs     AuditLog[]
+  memberships     Membership[]
+  refreshTokens   RefreshToken[]
+  auditLogs       AuditLog[]
+  oauthIdentities OAuthIdentity[]
+}
+
+// Cuenta externa vinculada (OpenID Connect). `subject` es el `sub` del proveedor: estable, a
+// diferencia del correo. Una sola identidad por proveedor y usuario.
+model OAuthIdentity {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  provider  OAuthProvider
+  subject   String
+  userId    String        @db.Uuid
+  email     String
+  createdAt DateTime      @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, subject])
+  @@unique([userId, provider])
 }
 
 model Membership {

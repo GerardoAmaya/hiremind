@@ -20,6 +20,15 @@ import { z } from 'zod';
  * - GET  /v1/invitations/:token       -> 200 invitationPreview | 404
  * - POST /v1/invitations/accept       body acceptInvitationRequest -> 200 sessionResponse
  *
+ * Entrada con Google (F2.5, OpenID Connect con código + PKCE). Navegación completa, no fetch:
+ * - GET  /v1/auth/providers           -> 200 authProvidersResponse (google: false si no hay credenciales)
+ * - GET  /v1/auth/google/start?intent=login|register|invite&invite=<token>&returnTo=</app...>
+ *                                     -> 302 a Google; cookie `hm_oa` (state, nonce, PKCE; 10 min)
+ * - GET  /v1/auth/google/callback     -> 302 a returnTo|/app (sesión), /register/google (cuenta nueva,
+ *                                        cookie `hm_gp` 15 min) o /login?error=<googleErrorCode>
+ * - GET  /v1/auth/google/pending      (cookie hm_gp) -> 200 googlePendingResponse | 401
+ * - POST /v1/auth/google/complete     body googleCompleteRequest (cookie hm_gp) -> 201 sessionResponse
+ *
  * Errores: { error: ErrorCode, message } sin stack trace. Toda petición que cambia estado
  * exige un Origin permitido (CORS_ORIGINS) como defensa CSRF adicional.
  */
@@ -113,5 +122,61 @@ export const errorResponseSchema = z.object({ error: errorCodeSchema, message: z
 export type ErrorResponse = z.infer<typeof errorResponseSchema>;
 
 export const AUTH_COOKIES = { access: 'hm_at', refresh: 'hm_rt' } as const;
+
+// ---------- Entrada con Google (F2.5) ----------
+
+/** `hm_oa`: transacción OIDC en curso. `hm_gp`: perfil de Google verificado pendiente de empresa. */
+export const GOOGLE_COOKIES = { oauth: 'hm_oa', pending: 'hm_gp' } as const;
+export const GOOGLE_OAUTH_TTL_SECONDS = 10 * 60;
+export const GOOGLE_PENDING_TTL_SECONDS = 15 * 60;
+
+export const googleIntentSchema = z.enum(['login', 'register', 'invite']);
+export type GoogleIntent = z.infer<typeof googleIntentSchema>;
+
+/** Códigos que la API pone en /login?error=... cuando la entrada con Google no termina. */
+export const googleErrorCodeSchema = z.enum([
+  'google_state',
+  'google_failed',
+  'google_unverified',
+  'google_cancelled',
+  'google_disabled',
+  // Invitación vencida, ya usada o para otro correo.
+  'google_invite',
+]);
+export type GoogleErrorCode = z.infer<typeof googleErrorCodeSchema>;
+
+/** Devuelve el código si es uno conocido; cualquier otro valor de la URL se ignora. */
+export function parseGoogleErrorCode(value: unknown): GoogleErrorCode | null {
+  const parsed = googleErrorCodeSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+export const RETURN_TO_DEFAULT = '/app';
+// Lista blanca de caracteres de una ruta relativa: sin esquema (':'), sin barras invertidas ni controles.
+const RETURN_TO_CHARS = /^[A-Za-z0-9\-._~/?#&=%+]*$/;
+
+/**
+ * `returnTo` tras entrar con Google: solo rutas relativas dentro de /app. Rechaza `//host`,
+ * barras invertidas, esquemas y caracteres de control (anti open redirect). null = no válida.
+ */
+export function sanitizeReturnTo(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length === 0 || value.length > 512) return null;
+  if (!RETURN_TO_CHARS.test(value)) return null;
+  if (!/^\/app(?:[/?#]|$)/.test(value)) return null;
+  if (value.includes('//')) return null;
+  return value;
+}
+
+export const authProvidersResponseSchema = z.object({ google: z.boolean() });
+export type AuthProvidersResponse = z.infer<typeof authProvidersResponseSchema>;
+
+export const googlePendingResponseSchema = z.object({ email: z.string(), name: z.string() });
+export type GooglePendingResponse = z.infer<typeof googlePendingResponseSchema>;
+
+export const googleCompleteRequestSchema = z.strictObject({
+  organizationName: registerRequestSchema.shape.organizationName,
+  locale: localeSchema.default('es'),
+});
+export type GoogleCompleteRequest = z.infer<typeof googleCompleteRequestSchema>;
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 export const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;

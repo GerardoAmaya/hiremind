@@ -10,6 +10,13 @@ const AUDIENCE = 'hiremind';
 // Audiencia propia: un token de candidato nunca sirve como access token de empresa, ni al revés.
 const CANDIDATE_AUDIENCE = 'hiremind-candidate';
 
+/**
+ * Tokens de un solo propósito (cookies de la entrada con Google). Cada propósito tiene su propia
+ * audiencia y un claim `pur`: nunca se confunden con un access token ni entre sí.
+ */
+export type PurposeToken = 'google_oauth' | 'google_pending';
+const purposeAudience = (purpose: PurposeToken) => `hiremind-${purpose}`;
+
 const accessClaimsSchema = z.object({ sub: z.uuid(), org: z.uuid() });
 const candidateClaimsSchema = z.object({
   sub: z.uuid(),
@@ -92,6 +99,41 @@ export class TokenService {
       return claims.success
         ? { interviewId: claims.data.sub, orgId: claims.data.org, linkHashPrefix: claims.data.lh }
         : null;
+    } catch {
+      return null;
+    }
+  }
+
+  signPurpose(
+    purpose: PurposeToken,
+    claims: Record<string, string>,
+    ttlSeconds: number,
+  ): Promise<string> {
+    return new SignJWT({ ...claims, pur: purpose })
+      .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+      .setIssuer(ISSUER)
+      .setAudience(purposeAudience(purpose))
+      .setIssuedAt()
+      .setExpirationTime(`${String(ttlSeconds)}s`)
+      .sign(this.key);
+  }
+
+  /** Verifica firma, audiencia, propósito y expiración; luego valida los claims con Zod. */
+  async verifyPurpose<S extends z.ZodType>(
+    purpose: PurposeToken,
+    token: string | undefined,
+    schema: S,
+  ): Promise<z.infer<S> | null> {
+    if (token === undefined || token.length > 4096) return null;
+    try {
+      const { payload } = await jwtVerify(token, this.key, {
+        algorithms: ['HS256'],
+        issuer: ISSUER,
+        audience: purposeAudience(purpose),
+      });
+      if (payload.pur !== purpose) return null;
+      const claims = schema.safeParse(payload);
+      return claims.success ? claims.data : null;
     } catch {
       return null;
     }

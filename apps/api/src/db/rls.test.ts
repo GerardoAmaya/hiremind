@@ -65,6 +65,7 @@ describe('row level security', () => {
         'RefreshToken',
         'Invitation',
         'AuditLog',
+        'OAuthIdentity',
       ]) {
         const { rows } = await pg.query<{ n: string }>(`SELECT count(*) AS n FROM "${table}"`);
         expect({ table, n: rows[0]?.n }).toEqual({ table, n: '0' });
@@ -141,6 +142,46 @@ describe('row level security', () => {
       await pg.query('COMMIT');
       const { rows } = await pg.query<{ n: string }>('SELECT count(*) AS n FROM "Organization"');
       expect(rows[0]?.n).toBe('0');
+    });
+  });
+
+  it('oauth identities: only the own user or the exact subject lookup; no reassignment', async () => {
+    const userB = await withPg(TEST_DB.migrationUrl, async (pg) => {
+      const { rows } = await pg.query<{ userId: string }>(
+        'SELECT "userId" FROM "Membership" WHERE "organizationId" = $1',
+        [orgB],
+      );
+      const id = rows[0]?.userId ?? '';
+      await pg.query(
+        `INSERT INTO "OAuthIdentity" (id, provider, subject, "userId", email)
+         VALUES (gen_random_uuid(), 'GOOGLE', 'rls-sub-b', $1, 'b@example.test')`,
+        [id],
+      );
+      return id;
+    });
+    await withPg(TEST_DB.appUrl, async (pg) => {
+      await pg.query('BEGIN');
+      await pg.query("SELECT set_config('app.current_user', $1, true)", [userA]);
+      const visible = await pg.query('SELECT 1 FROM "OAuthIdentity" WHERE "userId" = $1', [userB]);
+      expect(visible.rowCount).toBe(0);
+      // Nadie puede vincular su Google a la cuenta de otra persona.
+      await expect(
+        pg.query(
+          `INSERT INTO "OAuthIdentity" (id, provider, subject, "userId", email)
+           VALUES (gen_random_uuid(), 'GOOGLE', 'rls-evil', $1, 'x@example.test')`,
+          [userB],
+        ),
+      ).rejects.toThrow(/row-level security/);
+      await pg.query('ROLLBACK');
+
+      await pg.query('BEGIN');
+      await pg.query("SELECT set_config('app.lookup_subject', 'rls-sub-b', true)");
+      const lookup = await pg.query<{ userId: string }>('SELECT "userId" FROM "OAuthIdentity"');
+      expect(lookup.rows).toEqual([{ userId: userB }]);
+      await expect(pg.query('UPDATE "OAuthIdentity" SET "userId" = $1', [userA])).rejects.toThrow(
+        /permission denied/,
+      );
+      await pg.query('ROLLBACK');
     });
   });
 });

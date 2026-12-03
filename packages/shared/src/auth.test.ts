@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   createInvitationRequestSchema,
+  googleCompleteRequestSchema,
   loginRequestSchema,
+  parseGoogleErrorCode,
   registerRequestSchema,
+  sanitizeReturnTo,
 } from './auth.js';
 
 describe('auth contract', () => {
@@ -27,5 +30,47 @@ describe('auth contract', () => {
       false,
     );
     expect(registerRequestSchema.parse({ ...base, password: 'x'.repeat(12) }).locale).toBe('es');
+  });
+
+  describe('google', () => {
+    it('acepta solo rutas relativas dentro de /app como returnTo', () => {
+      expect(sanitizeReturnTo('/app')).toBe('/app');
+      expect(sanitizeReturnTo('/app/jobs/123?tab=cv#top')).toBe('/app/jobs/123?tab=cv#top');
+      for (const attack of [
+        '//evil.com',
+        '/app//evil.com',
+        '/\\evil.com',
+        '/app\\..\\evil',
+        'https://evil.com/app',
+        'javascript:alert(1)',
+        '/application',
+        '/login',
+        '/app/\u0000',
+        ' /app',
+        '/app/%0d%0a:x',
+        '',
+        'x'.repeat(600),
+      ]) {
+        expect(sanitizeReturnTo(attack)).toBeNull();
+      }
+      expect(sanitizeReturnTo(42)).toBeNull();
+    });
+
+    it('reconoce solo los códigos de error conocidos', () => {
+      expect(parseGoogleErrorCode('google_state')).toBe('google_state');
+      expect(parseGoogleErrorCode('<script>')).toBeNull();
+      expect(parseGoogleErrorCode(undefined)).toBeNull();
+    });
+
+    it('complete es una lista blanca estricta (no se puede pedir isPlatformAdmin)', () => {
+      expect(googleCompleteRequestSchema.parse({ organizationName: ' Acme ' })).toEqual({
+        organizationName: 'Acme',
+        locale: 'es',
+      });
+      expect(
+        googleCompleteRequestSchema.safeParse({ organizationName: 'Acme', isPlatformAdmin: true })
+          .success,
+      ).toBe(false);
+    });
   });
 });

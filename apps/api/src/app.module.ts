@@ -4,6 +4,9 @@ import type { ApiEnv } from '@hiremind/shared';
 import { type AiProviderOverrides, aiProviders } from './ai/ai.providers.js';
 import { AuthController } from './auth/auth.controller.js';
 import { AuthService } from './auth/auth.service.js';
+import { GoogleAuthController } from './auth/google/google-auth.controller.js';
+import { GoogleAuthService } from './auth/google/google-auth.service.js';
+import { GoogleOidcClient, HttpGoogleOidcClient } from './auth/google/google-oidc.client.js';
 import { AuthGuard, OrgAccessGuard, RolesGuard } from './auth/guards.js';
 import { PasswordService } from './auth/password.service.js';
 import { SessionService } from './auth/session.service.js';
@@ -43,6 +46,8 @@ export interface AppModuleOverrides extends AiProviderOverrides {
   storage?: StorageService;
   email?: EmailService;
   jobQueue?: JobQueue;
+  /** Cliente OIDC de Google: un doble sin red en los tests. */
+  googleOidc?: GoogleOidcClient;
 }
 
 @Module({})
@@ -53,6 +58,7 @@ export class AppModule {
       controllers: [
         HealthController,
         AuthController,
+        GoogleAuthController,
         OrgInvitationsController,
         InvitationsController,
         PersonasController,
@@ -71,6 +77,10 @@ export class AppModule {
         SessionService,
         AuthService,
         InvitationsService,
+        GoogleAuthService,
+        overrides.googleOidc
+          ? { provide: GoogleOidcClient, useValue: overrides.googleOidc }
+          : { provide: GoogleOidcClient, useClass: HttpGoogleOidcClient },
         AuthGuard,
         OrgAccessGuard,
         RolesGuard,

@@ -43,6 +43,24 @@ describe('parseEnv', () => {
     expect(env.ANTHROPIC_API_KEY).toBeUndefined();
   });
 
+  it('keeps Google sign-in optional and validates the client id shape', () => {
+    const off = parseEnv(apiEnvSchema, {
+      ...validApi,
+      GOOGLE_CLIENT_ID: '',
+      GOOGLE_CLIENT_SECRET: '',
+    });
+    expect(off.GOOGLE_CLIENT_ID).toBeUndefined();
+    const on = parseEnv(apiEnvSchema, {
+      ...validApi,
+      GOOGLE_CLIENT_ID: '123-abc.apps.googleusercontent.com',
+      GOOGLE_CLIENT_SECRET: 'GOCSPX-test-secret',
+    });
+    expect(on.GOOGLE_CLIENT_ID).toBe('123-abc.apps.googleusercontent.com');
+    expect(() =>
+      parseEnv(apiEnvSchema, { ...validApi, GOOGLE_CLIENT_ID: 'https://evil.example' }),
+    ).toThrow(EnvValidationError);
+  });
+
   it('parses boolean flags literally ("false" stays false)', () => {
     const env = parseEnv(apiEnvSchema, {
       ...validApi,
