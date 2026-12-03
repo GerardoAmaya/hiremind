@@ -12,18 +12,28 @@ import { interviewTone, isLiveStatus } from '@/lib/hiring/status';
 import { BehavioralSection } from './behavioral-section';
 
 /**
- * Detalle de una entrevista para la empresa. El contrato de F2 no tiene GET por id, así que la
- * cabecera sale de la lista (mismo aislamiento por organización); la ronda conductual tiene su
- * propio endpoint.
+ * Detalle de una entrevista para la empresa: la cabecera sale de GET /interviews/:id (mismo
+ * aislamiento por organización; otra empresa recibe 404) y la ronda conductual de su endpoint.
  */
 export function InterviewDetail({ interviewId }: { interviewId: string }) {
   const t = useTranslations('interviewDetail');
   const ts = useTranslations('interviews.statuses');
   const dates = useDateFormat();
   const { organization } = useSession();
-  const { state, reload } = useResource(`interviews:${organization.id}`, (signal) =>
-    hiringApi.listInterviews(organization.id, signal),
+  const { state, reload } = useResource(`interview:${organization.id}:${interviewId}`, (signal) =>
+    hiringApi.getInterview(organization.id, interviewId, signal),
   );
+
+  if (state.status === 'error' && state.code === 'not_found') {
+    return (
+      <div className="space-y-4">
+        <Notice tone="fail">{t('notFound')}</Notice>
+        <Link href="/app/interviews" className="font-mono text-xs text-amber-text underline">
+          {t('back')}
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <LoadState
@@ -37,18 +47,7 @@ export function InterviewDetail({ interviewId }: { interviewId: string }) {
         </div>
       }
     >
-      {(items) => {
-        const interview = items.find((i) => i.id === interviewId);
-        if (!interview) {
-          return (
-            <div className="space-y-4">
-              <Notice tone="fail">{t('notFound')}</Notice>
-              <Link href="/app/interviews" className="font-mono text-xs text-amber-text underline">
-                {t('back')}
-              </Link>
-            </div>
-          );
-        }
+      {(interview) => {
         return (
           <div className="space-y-10">
             <PageHeader

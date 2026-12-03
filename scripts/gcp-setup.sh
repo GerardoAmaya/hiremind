@@ -105,6 +105,26 @@ g projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$RUNTIM
 g iam service-accounts add-iam-policy-binding "$TASKS_EMAIL" \
   --member="serviceAccount:$RUNTIME_EMAIL" --role=roles/iam.serviceAccountUser >/dev/null
 
+echo "==> Cloud Scheduler (barrido de sesiones de voz colgadas, cada 10 min)"
+# Mismo modelo que Cloud Tasks: POST a la ruta interna con token OIDC de hiremind-tasks y la URL
+# pública de la API como audiencia (debe coincidir con API_PUBLIC_URL, sin barra final).
+# Capa gratuita: 3 jobs por cuenta de facturación.
+API_PUBLIC_URL="${API_PUBLIC_URL:-https://hiremind-api-$PROJECT_NUMBER.$REGION.run.app}"
+API_PUBLIC_URL="${API_PUBLIC_URL%/}"
+g services enable cloudscheduler.googleapis.com
+SWEEP_JOB="hiremind-sweep-voice-sessions"
+SWEEP_FLAGS=(--location="$REGION" --schedule="*/10 * * * *" --time-zone="Etc/UTC"
+  --uri="$API_PUBLIC_URL/internal/v1/jobs/sweep-voice-sessions" --http-method=POST
+  --message-body='{}' --oidc-service-account-email="$TASKS_EMAIL"
+  --oidc-token-audience="$API_PUBLIC_URL" --attempt-deadline=300s)
+if g scheduler jobs describe "$SWEEP_JOB" --location="$REGION" >/dev/null 2>&1; then
+  g scheduler jobs update http "$SWEEP_JOB" "${SWEEP_FLAGS[@]}" \
+    --update-headers="Content-Type=application/json" >/dev/null
+else
+  g scheduler jobs create http "$SWEEP_JOB" "${SWEEP_FLAGS[@]}" \
+    --headers="Content-Type=application/json" >/dev/null
+fi
+
 echo "==> Secreto INTERNAL_API_SECRET (gateway de voz -> API)"
 if ! g secrets describe INTERNAL_API_SECRET >/dev/null 2>&1; then
   openssl rand -base64 48 | tr -d '\n' |

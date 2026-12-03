@@ -1,6 +1,7 @@
 import {
   candidateListSchema,
   candidateSchema,
+  interviewDetailSchema,
   interviewListSchema,
   interviewSchema,
   jobDraftSchema,
@@ -11,6 +12,7 @@ import {
   type Candidate,
   type CandidateInput,
   type Interview,
+  type InterviewDetail,
   type InterviewInput,
   type Job,
   type JobDraft,
@@ -90,6 +92,16 @@ export function createHiringApi(client: ApiClient = apiClient) {
         signal,
       });
       return list.items;
+    },
+    getInterview(
+      orgId: string,
+      interviewId: string,
+      signal?: AbortSignal,
+    ): Promise<InterviewDetail> {
+      return client.json(`${org(orgId)}/interviews/${seg(interviewId)}`, {
+        schema: interviewDetailSchema,
+        signal,
+      });
     },
     createInterview(orgId: string, body: InterviewInput): Promise<Interview> {
       return client.json(`${org(orgId)}/interviews`, { body, schema: interviewSchema });

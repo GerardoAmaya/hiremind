@@ -43,6 +43,7 @@ import {
 } from './behavioral/behavioral.controller.js';
 import { BehavioralEvalProcessor } from './behavioral/behavioral-eval.processor.js';
 import { BehavioralService } from './behavioral/behavioral.service.js';
+import { VoiceSessionSweeper } from './behavioral/voice-session-sweeper.js';
 import { VoiceTicketService } from './behavioral/voice-ticket.service.js';
 import { InternalSignatureGuard } from './internal/internal-signature.js';
 import { createJobQueue } from './queue/cloud-tasks.js';
@@ -166,6 +167,7 @@ export class AppModule {
         GitHubWebhookService,
         RunnerSignatureGuard,
         GitHubSignatureGuard,
+        VoiceSessionSweeper,
       ],
     };
   }
