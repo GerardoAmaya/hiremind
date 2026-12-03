@@ -1,12 +1,34 @@
 import { randomUUID } from 'node:crypto';
-import type { VoiceEvent, VoiceProvider, VoiceSession } from '@hiremind/ai';
-import { interviewerPocPrompt } from '@hiremind/ai';
 import {
+  END_INTERVIEW_TOOL,
+  endInterviewToolDescription,
+  voiceKickoffNote,
+  voiceWrapUpNote,
+  type VoiceEvent,
+  type VoiceProvider,
+  type VoiceSession,
+} from '@hiremind/ai';
+import {
+  BEHAVIORAL_MAX_SECONDS,
   clientControlMessageSchema,
   VOICE_MAX_AUDIO_FRAME_BYTES,
   VOICE_MAX_CONTROL_MESSAGE_BYTES,
+  type InterviewerState,
   type ServerMessage,
+  type VoiceCompleteRequest,
+  type VoiceEndReason,
+  type VoiceRedeemResponse,
 } from '@hiremind/shared';
+import {
+  InternalApiUnauthorizedError,
+  type InternalApiClient,
+} from '../internal-api/internal-api.client.js';
+import type { AudioEncoder } from '../recording/audio-encoder.js';
+import type { RecordingStore } from '../recording/recording-store.js';
+import { RECORDING_SAMPLE_RATE, RecordingTimeline } from '../recording/timeline.js';
+import { LatencyMeter } from '../session/latency.js';
+import { SpeechDetector } from '../session/speech-detector.js';
+import { TranscriptAggregator, type TranscriptMessage } from '../session/transcript-aggregator.js';
 
 /** Lo mínimo que necesitamos de un WebSocket (permite probar sin red). */
 export interface ClientSocket {
@@ -14,43 +36,129 @@ export interface ClientSocket {
   close(code?: number, reason?: string): void;
 }
 
-export interface ConnectionLimits {
-  readonly maxSessionMs: number;
-}
-
 export interface ConnectionLogger {
   log(message: string): void;
   warn(message: string): void;
 }
 
-type State = 'idle' | 'connecting' | 'active' | 'closed';
+export interface ConnectionDeps {
+  readonly provider: VoiceProvider;
+  readonly internalApi: InternalApiClient;
+  readonly encoder: AudioEncoder;
+  readonly store: RecordingStore;
+  readonly logger: ConnectionLogger;
+  readonly now?: () => number;
+}
+
+export interface ConnectionConfig {
+  /** VOICE_MAX_SESSION_SECONDS: acota el `maxSeconds` que devuelve la API. */
+  readonly maxSessionSeconds: number;
+  /** Espera máxima del primer mensaje `start`. */
+  readonly startTimeoutMs?: number;
+  /** Sin mensajes del navegador durante este tiempo, la sesión se da por caída. */
+  readonly idleTimeoutMs?: number;
+  /** Segundos restantes en los que se le pide al modelo empezar a cerrar. */
+  readonly wrapUpSeconds?: number;
+  /** Tras `end_interview`: silencio del entrevistador que damos por despedida terminada. */
+  readonly farewellGraceMs?: number;
+  /** Tras `end_interview`: espera máxima antes de colgar pase lo que pase. */
+  readonly farewellMaxMs?: number;
+  /** Margen para fragmentos tardíos de la transcripción del candidato. */
+  readonly candidateCloseGraceMs?: number;
+}
+
+type Phase = 'awaiting_start' | 'redeeming' | 'connecting' | 'active' | 'closed';
+type ErrorCode = Extract<ServerMessage, { type: 'error' }>['code'];
 
 // Códigos de cierre de aplicación (4000-4999).
+export const CLOSE_NORMAL = 1000;
 export const CLOSE_BAD_MESSAGE = 4400;
-export const CLOSE_SESSION_LIMIT = 4408;
+export const CLOSE_UNAUTHORIZED = 4401;
+export const CLOSE_TIMEOUT = 4408;
 export const CLOSE_PROVIDER = 4503;
 
+const MAX_REPORTED_DURATION_MS = BEHAVIORAL_MAX_SECONDS * 1000 + 60_000;
+// La grabación guarda hasta 60 s más que el límite (despedida en curso, desfase de reproducción).
+const RECORDING_SLACK_MS = 60_000;
+// Margen tras el último audio del entrevistador antes de colgar.
+const PLAYBACK_MARGIN_MS = 500;
+
 /**
- * Maneja UNA conexión del navegador: valida cada mensaje en lista blanca,
- * abre la sesión con el proveedor y reenvía audio y transcripciones.
- * El prompt del entrevistador se arma aquí, en el servidor; el cliente solo elige idioma.
+ * Maneja UNA conexión del navegador durante la ronda conductual:
+ * 1. espera `start {ticket}` y lo canjea con la API (firma HMAC);
+ * 2. abre la sesión del proveedor con el prompt que armó la API;
+ * 3. reenvía audio, arma subtítulos y estados, mide latencias, controla el tiempo y graba;
+ * 4. al terminar sube la grabación y reporta la sesión a la API exactamente una vez.
+ * Nunca registra el ticket, el prompt ni el texto de la transcripción.
  */
 export class VoiceConnectionHandler {
-  readonly sessionId = randomUUID();
-  private state: State = 'idle';
+  private readonly connectionId = randomUUID();
+  private readonly now: () => number;
+  private readonly cfg: Required<ConnectionConfig>;
+
+  private phase: Phase = 'awaiting_start';
+  private socketClosed = false;
+  private abortReason: VoiceEndReason | undefined;
+  private redeem: VoiceRedeemResponse | undefined;
   private session: VoiceSession | undefined;
-  private timer: NodeJS.Timeout | undefined;
-  private readonly openedAt = Date.now();
+  private limitMs = 0;
+  private startedAt = 0;
+  private lastInboundAt: number;
+
+  private timeline: RecordingTimeline | undefined;
+  private readonly detector = new SpeechDetector();
+  private readonly latency = new LatencyMeter();
+  private readonly transcript = new TranscriptAggregator();
+
+  private state: InterviewerState | undefined;
+  private interviewerSpeaking = false;
+  private interviewerTurnStartMs = 0;
+  private candidateSpeechStartMs: number | undefined;
+  private pendingSpeechEndMs: number | undefined;
+  private wrapUpSent = false;
+  private nextTimeMark = 0;
+  private endRequested = false;
+  private farewellTriggered = false;
+
+  private readonly timers = new Set<NodeJS.Timeout>();
+  private startTimer: NodeJS.Timeout | undefined;
+  private listeningTimer: NodeJS.Timeout | undefined;
+  private candidateCloseTimer: NodeJS.Timeout | undefined;
+  private farewellGraceTimer: NodeJS.Timeout | undefined;
+
+  /** Se resuelve cuando la sesión terminó y se reportó (o no había nada que reportar). */
+  done: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly socket: ClientSocket,
-    private readonly provider: VoiceProvider,
-    private readonly limits: ConnectionLimits,
-    private readonly logger: ConnectionLogger,
-  ) {}
+    private readonly deps: ConnectionDeps,
+    config: ConnectionConfig,
+  ) {
+    this.now = deps.now ?? Date.now;
+    this.cfg = {
+      maxSessionSeconds: config.maxSessionSeconds,
+      startTimeoutMs: config.startTimeoutMs ?? 10_000,
+      idleTimeoutMs: config.idleTimeoutMs ?? 120_000,
+      wrapUpSeconds: config.wrapUpSeconds ?? 90,
+      farewellGraceMs: config.farewellGraceMs ?? 3_000,
+      farewellMaxMs: config.farewellMaxMs ?? 20_000,
+      candidateCloseGraceMs: config.candidateCloseGraceMs ?? 800,
+    };
+    this.lastInboundAt = this.now();
+    this.startTimer = this.after(this.cfg.startTimeoutMs, () => {
+      if (this.phase === 'awaiting_start')
+        this.reject('bad_message', 'Start timeout', CLOSE_TIMEOUT);
+    });
+  }
+
+  /** Id para logs: el de la sesión de voz cuando existe; antes, uno aleatorio de la conexión. */
+  get sessionId(): string {
+    return this.redeem?.voiceSessionId ?? this.connectionId;
+  }
 
   async onMessage(data: Buffer, isBinary: boolean): Promise<void> {
-    if (this.state === 'closed') return;
+    if (this.phase === 'closed') return;
+    this.lastInboundAt = this.now();
     if (isBinary) {
       this.onAudio(data);
       return;
@@ -58,132 +166,557 @@ export class VoiceConnectionHandler {
     await this.onControl(data);
   }
 
+  /** El navegador cerró el socket. */
   onSocketClosed(): void {
-    this.shutdown();
+    if (this.socketClosed) return;
+    this.socketClosed = true;
+    switch (this.phase) {
+      case 'awaiting_start':
+        this.phase = 'closed';
+        this.clearTimers();
+        return;
+      case 'redeeming':
+      case 'connecting':
+        // Se resuelve al terminar el canje o la conexión (puede que ya exista la sesión).
+        this.abortReason ??= 'disconnected';
+        return;
+      case 'active':
+        this.end('disconnected', CLOSE_NORMAL);
+        return;
+      case 'closed':
+        return;
+    }
   }
+
+  // -------------------------------------------------------------------------------------------
+  // Entrada del navegador
+  // -------------------------------------------------------------------------------------------
 
   private onAudio(data: Buffer): void {
     // PCM 16-bit: longitud par y acotada.
     if (data.length === 0 || data.length > VOICE_MAX_AUDIO_FRAME_BYTES || data.length % 2 !== 0) {
-      this.fail('bad_message', 'Invalid audio frame', CLOSE_BAD_MESSAGE);
+      this.badMessage('Invalid audio frame');
       return;
     }
-    // Audio antes de iniciar o mientras conecta: se descarta.
-    if (this.state !== 'active') return;
-    this.session?.sendAudio(data);
+    // Audio antes de `ready`: se descarta.
+    if (this.phase !== 'active' || !this.session) return;
+
+    const t = this.elapsed();
+    this.timeline?.addCandidate(data, t);
+    this.session.sendAudio(data);
+    for (const event of this.detector.push(data, t)) {
+      if (event.type === 'speech_start') {
+        this.candidateSpeechStartMs = event.atMs;
+      } else {
+        this.pendingSpeechEndMs = event.atMs;
+        if (!this.interviewerSpeaking) this.setState('thinking');
+      }
+    }
   }
 
   private async onControl(data: Buffer): Promise<void> {
     if (data.length > VOICE_MAX_CONTROL_MESSAGE_BYTES) {
-      this.fail('bad_message', 'Message too large', CLOSE_BAD_MESSAGE);
+      this.badMessage('Message too large');
       return;
     }
     let json: unknown;
     try {
       json = JSON.parse(data.toString('utf8'));
     } catch {
-      this.fail('bad_message', 'Invalid JSON', CLOSE_BAD_MESSAGE);
+      this.badMessage('Invalid JSON');
       return;
     }
     const parsed = clientControlMessageSchema.safeParse(json);
     if (!parsed.success) {
-      this.fail('bad_message', 'Unknown message', CLOSE_BAD_MESSAGE);
+      this.badMessage('Unknown message');
       return;
     }
-
     const message = parsed.data;
-    if (message.type === 'stop') {
-      this.session?.endAudio();
-      this.send({ type: 'closed', reason: 'client_stop' });
-      this.shutdown(1000, 'client_stop');
+
+    if (this.phase === 'awaiting_start') {
+      if (message.type !== 'start') {
+        this.badMessage('Expected start');
+        return;
+      }
+      await this.start(message.ticket);
       return;
     }
 
-    if (this.state !== 'idle') {
-      this.fail('bad_message', 'Session already started', CLOSE_BAD_MESSAGE);
+    switch (message.type) {
+      case 'start':
+        this.badMessage('Session already started');
+        return;
+      case 'stop':
+        if (this.phase === 'active') this.session?.endAudio();
+        return;
+      case 'finish':
+        if (this.phase === 'active') this.end('candidate_finished', CLOSE_NORMAL);
+        else this.abortReason ??= 'candidate_finished';
+        return;
+    }
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Arranque: canje del ticket y conexión con el proveedor
+  // -------------------------------------------------------------------------------------------
+
+  private async start(ticket: string): Promise<void> {
+    this.cancel(this.startTimer);
+    this.phase = 'redeeming';
+    let redeem: VoiceRedeemResponse;
+    try {
+      redeem = await this.deps.internalApi.redeem(ticket);
+    } catch (error) {
+      if (error instanceof InternalApiUnauthorizedError) {
+        this.deps.logger.warn(`voice connection ${this.connectionId} ticket rejected`);
+        this.reject('unauthorized', 'Invalid or expired ticket', CLOSE_UNAUTHORIZED);
+      } else {
+        this.deps.logger.warn(
+          `voice connection ${this.connectionId} redeem failed: ${error instanceof Error ? error.name : 'UnknownError'}`,
+        );
+        this.reject('provider_unavailable', 'Voice service unavailable', CLOSE_PROVIDER);
+      }
       return;
     }
-    this.state = 'connecting';
+
+    this.redeem = redeem;
+    this.limitMs = Math.min(redeem.maxSeconds, this.cfg.maxSessionSeconds) * 1000;
+    this.timeline = new RecordingTimeline(this.limitMs + RECORDING_SLACK_MS);
+    // A partir de aquí la sesión existe en la API: todo camino termina en `end` (un reporte).
+    this.startedAt = this.now();
+    const abortedEarly = this.pendingAbort();
+    if (abortedEarly) {
+      this.end(abortedEarly, CLOSE_NORMAL);
+      return;
+    }
+
+    this.phase = 'connecting';
+    let session: VoiceSession;
     try {
-      this.session = await this.provider.connect(
+      session = await this.deps.provider.connect(
         {
-          language: message.language,
-          systemInstruction: interviewerPocPrompt.render({ language: message.language }),
+          language: redeem.language,
+          systemInstruction: redeem.systemPrompt,
+          voiceName: redeem.voiceName,
+          tools: [
+            { name: END_INTERVIEW_TOOL, description: endInterviewToolDescription.render({}) },
+          ],
+          transcription: { input: true, output: true },
         },
         (event) => {
           this.onProviderEvent(event);
         },
       );
     } catch {
-      this.fail('provider_unavailable', 'Voice provider unavailable', CLOSE_PROVIDER);
+      this.send({
+        type: 'error',
+        code: 'provider_unavailable',
+        message: 'Voice provider unavailable',
+      });
+      this.end('provider_error', CLOSE_PROVIDER);
       return;
     }
-    // El socket pudo cerrarse mientras conectábamos (el estado cambia de forma asíncrona).
-    if (this.isClosed()) {
-      this.session.close();
+    this.session = session;
+    // El socket pudo cerrarse (o pedirse terminar) mientras conectábamos.
+    const aborted = this.pendingAbort();
+    if (aborted) {
+      this.end(aborted, CLOSE_NORMAL);
       return;
     }
-    this.state = 'active';
-    this.timer = setTimeout(() => {
-      this.fail('session_limit', 'Session time limit reached', CLOSE_SESSION_LIMIT);
-    }, this.limits.maxSessionMs);
-    this.send({ type: 'ready', sessionId: this.sessionId });
-    this.logger.log(`voice session ${this.sessionId} started provider=${this.provider.name}`);
+
+    this.phase = 'active';
+    // La sesión empieza ahora: todos los tiempos (subtítulos, grabación) son relativos a este punto.
+    this.startedAt = this.now();
+    const remainingSeconds = Math.floor(this.limitMs / 1000);
+    this.nextTimeMark = nextTimeMark(remainingSeconds);
+    this.send({
+      type: 'ready',
+      sessionId: redeem.voiceSessionId,
+      language: redeem.language,
+      remainingSeconds,
+    });
+    this.setState('thinking');
+    session.sendText(
+      voiceKickoffNote.render({ language: redeem.language, resumed: redeem.resumed }),
+      {
+        respond: true,
+      },
+    );
+    this.every(1_000, () => {
+      this.tick();
+    });
+    this.after(this.limitMs, () => {
+      this.end('time_limit', CLOSE_NORMAL);
+    });
+    this.every(Math.min(5_000, this.cfg.idleTimeoutMs), () => {
+      if (this.now() - this.lastInboundAt >= this.cfg.idleTimeoutMs) {
+        this.end('disconnected', CLOSE_TIMEOUT);
+      }
+    });
+    this.deps.logger.log(
+      `voice session ${redeem.voiceSessionId} started provider=${this.deps.provider.name} limit=${remainingSeconds}s resumed=${String(redeem.resumed)}`,
+    );
   }
+
+  // -------------------------------------------------------------------------------------------
+  // Eventos del proveedor
+  // -------------------------------------------------------------------------------------------
 
   private onProviderEvent(event: VoiceEvent): void {
-    if (this.state === 'closed') return;
+    // Antes de `ready` el arranque decide; después de cerrar, nada importa.
+    if (this.phase !== 'active') return;
     switch (event.type) {
       case 'audio':
-        this.socket.send(event.pcm24k);
+        this.onInterviewerAudio(event.pcm24k);
         return;
       case 'transcript':
-        this.send({ type: 'transcript', speaker: event.speaker, text: event.text });
+        this.onTranscript(event.speaker, event.text);
+        return;
+      case 'tool_call':
+        this.onToolCall(event.id, event.name);
         return;
       case 'interrupted':
+        this.onInterrupted();
+        return;
       case 'turn_complete':
-        this.send({ type: event.type });
+        this.onTurnComplete();
         return;
       case 'error':
-        this.fail(
-          event.kind,
-          event.kind === 'quota_exceeded' ? 'Voice quota exhausted' : 'Voice provider unavailable',
-          CLOSE_PROVIDER,
-        );
+        this.send({
+          type: 'error',
+          code: event.kind,
+          message:
+            event.kind === 'quota_exceeded'
+              ? 'Voice quota exhausted'
+              : 'Voice provider unavailable',
+        });
+        this.end('provider_error', CLOSE_PROVIDER);
         return;
       case 'closed':
-        this.send({ type: 'closed', reason: event.reason });
-        this.shutdown(1000, event.reason);
+        // El proveedor cerró por su cuenta (nosotros no lo cerramos: seguimos activos).
+        this.send({
+          type: 'error',
+          code: 'provider_unavailable',
+          message: 'Voice provider unavailable',
+        });
+        this.end('provider_error', CLOSE_PROVIDER);
         return;
     }
   }
 
-  private fail(
-    code: Extract<ServerMessage, { type: 'error' }>['code'],
-    message: string,
-    closeCode: number,
-  ): void {
-    if (this.state === 'closed') return;
-    this.logger.warn(`voice session ${this.sessionId} error=${code}`);
+  private onInterviewerAudio(pcm: Buffer): void {
+    this.sendRaw(pcm);
+    const t = this.elapsed();
+    if (!this.interviewerSpeaking) {
+      this.interviewerSpeaking = true;
+      this.interviewerTurnStartMs = t;
+      // Latencia: fin del habla del candidato -> primer audio de la respuesta.
+      const flushed = this.detector.flush();
+      const speechEnd = flushed ?? this.pendingSpeechEndMs;
+      this.pendingSpeechEndMs = undefined;
+      if (speechEnd !== undefined) this.latency.record(t - speechEnd);
+      this.scheduleCandidateClose(speechEnd);
+      this.cancel(this.listeningTimer);
+      this.setState('speaking');
+    }
+    this.timeline?.addInterviewer(pcm, t);
+    if (this.endRequested && !this.farewellTriggered) this.armFarewellGrace();
+  }
+
+  private onTranscript(speaker: 'candidate' | 'interviewer', text: string): void {
+    const t = this.elapsed();
+    let hint: number | undefined;
+    if (speaker === 'candidate') {
+      if (!this.transcript.isOpen('candidate')) {
+        hint = this.candidateSpeechStartMs;
+        this.candidateSpeechStartMs = undefined;
+      }
+    } else {
+      if (this.interviewerSpeaking) hint = this.interviewerTurnStartMs;
+      // Si el entrevistador ya habla, el turno del candidato se cierra (con margen).
+      this.scheduleCandidateClose(undefined);
+    }
+    const message = this.transcript.append(speaker, text, t, hint);
+    if (message) this.send(message);
+  }
+
+  private onToolCall(id: string, name: string): void {
+    if (name !== END_INTERVIEW_TOOL) {
+      this.session?.sendToolResponse(id, name, { error: 'unknown_function' });
+      return;
+    }
+    this.session?.sendToolResponse(id, name, { output: 'ok' });
+    if (this.endRequested) return;
+    this.endRequested = true;
+    this.deps.logger.log(`voice session ${this.sessionId} interviewer requested end`);
+    // Despedida: esperamos a que termine el turno (o un silencio) y a que suene el audio pendiente.
+    this.after(this.cfg.farewellMaxMs, () => {
+      this.end('completed', CLOSE_NORMAL);
+    });
+    this.armFarewellGrace();
+  }
+
+  private onInterrupted(): void {
+    this.send({ type: 'interrupted' });
+    const t = this.elapsed();
+    this.timeline?.interrupt(t);
+    this.closeTurn('interviewer', t);
+    this.interviewerSpeaking = false;
+    this.cancel(this.listeningTimer);
+    this.setState('listening');
+  }
+
+  private onTurnComplete(): void {
+    this.send({ type: 'turn_complete' });
+    const t = this.elapsed();
+    const playbackEnd = this.timeline?.interviewerEndMs(t) ?? t;
+    this.closeTurn('interviewer', playbackEnd);
+    this.interviewerSpeaking = false;
+    // El avatar escucha cuando el navegador termina de reproducir, no cuando el modelo termina.
+    this.cancel(this.listeningTimer);
+    this.listeningTimer = this.after(Math.max(0, playbackEnd - t), () => {
+      if (!this.interviewerSpeaking) this.setState('listening');
+    });
+    if (this.endRequested) this.finishFarewell();
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Tiempo
+  // -------------------------------------------------------------------------------------------
+
+  private tick(): void {
+    const remaining = Math.max(0, Math.ceil((this.limitMs - this.elapsed()) / 1000));
+    if (remaining <= 0) {
+      this.end('time_limit', CLOSE_NORMAL);
+      return;
+    }
+    if (!this.wrapUpSent && remaining <= this.cfg.wrapUpSeconds && this.redeem) {
+      this.wrapUpSent = true;
+      // Nota invisible para el candidato; no fuerza respuesta para no interrumpirlo.
+      this.session?.sendText(
+        voiceWrapUpNote.render({ language: this.redeem.language, secondsLeft: remaining }),
+        { respond: false },
+      );
+    }
+    if (remaining <= this.nextTimeMark) {
+      this.send({ type: 'time', remainingSeconds: remaining });
+      this.nextTimeMark = nextTimeMark(remaining);
+    }
+  }
+
+  private armFarewellGrace(): void {
+    this.cancel(this.farewellGraceTimer);
+    this.farewellGraceTimer = this.after(this.cfg.farewellGraceMs, () => {
+      this.finishFarewell();
+    });
+  }
+
+  private finishFarewell(): void {
+    if (this.farewellTriggered) return;
+    this.farewellTriggered = true;
+    this.cancel(this.farewellGraceTimer);
+    const t = this.elapsed();
+    const playbackEnd = this.timeline?.interviewerEndMs(t) ?? t;
+    this.after(playbackEnd - t + PLAYBACK_MARGIN_MS, () => {
+      this.end('completed', CLOSE_NORMAL);
+    });
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Subtítulos y estado
+  // -------------------------------------------------------------------------------------------
+
+  private scheduleCandidateClose(endMs: number | undefined): void {
+    if (!this.transcript.isOpen('candidate') || this.candidateCloseTimer) return;
+    this.candidateCloseTimer = this.after(this.cfg.candidateCloseGraceMs, () => {
+      this.candidateCloseTimer = undefined;
+      this.closeTurn('candidate', endMs);
+    });
+  }
+
+  private closeTurn(speaker: 'candidate' | 'interviewer', endMs: number | undefined): void {
+    if (speaker === 'candidate') {
+      this.cancel(this.candidateCloseTimer);
+      this.candidateCloseTimer = undefined;
+    }
+    const message = this.transcript.close(speaker, endMs);
+    if (message) this.send(message);
+  }
+
+  private setState(value: InterviewerState): void {
+    if (this.state === value) return;
+    this.state = value;
+    this.send({ type: 'state', value });
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Cierre y reporte
+  // -------------------------------------------------------------------------------------------
+
+  /** Mensaje inválido: sin sesión solo se cierra; con sesión, se termina como desconexión. */
+  private badMessage(message: string): void {
+    if (this.redeem) {
+      this.send({ type: 'error', code: 'bad_message', message });
+      this.end('disconnected', CLOSE_BAD_MESSAGE);
+      return;
+    }
+    this.reject('bad_message', message, CLOSE_BAD_MESSAGE);
+  }
+
+  /** Cierre antes de que exista la sesión en la API: no hay nada que reportar. */
+  private reject(code: ErrorCode, message: string, closeCode: number): void {
+    if (this.phase === 'closed') return;
+    this.phase = 'closed';
+    this.clearTimers();
     this.send({ type: 'error', code, message });
-    this.shutdown(closeCode, code);
+    this.send({ type: 'closed', reason: 'error' });
+    this.closeSocket(closeCode, code);
   }
 
-  private isClosed(): boolean {
-    return this.state === 'closed';
-  }
-
-  private send(message: ServerMessage): void {
-    this.socket.send(JSON.stringify(message));
-  }
-
-  private shutdown(code?: number, reason?: string): void {
-    if (this.state === 'closed') return;
-    this.state = 'closed';
-    if (this.timer) clearTimeout(this.timer);
+  private end(reason: VoiceEndReason, closeCode: number): void {
+    if (this.phase === 'closed') return;
+    const redeem = this.redeem;
+    if (!redeem) {
+      this.reject('bad_message', 'Session not started', closeCode);
+      return;
+    }
+    this.phase = 'closed';
+    this.clearTimers();
+    const durationMs = this.elapsed();
+    for (const message of this.transcript.closeAll()) this.send(message);
+    this.send({ type: 'closed', reason });
     this.session?.close();
-    this.socket.close(code, reason);
-    const seconds = Math.round((Date.now() - this.openedAt) / 1000);
-    this.logger.log(`voice session ${this.sessionId} closed after ${seconds}s`);
+    this.closeSocket(closeCode, reason);
+    this.done = this.report(redeem, reason, durationMs);
   }
+
+  private async report(
+    redeem: VoiceRedeemResponse,
+    reason: VoiceEndReason,
+    durationMs: number,
+  ): Promise<void> {
+    const id = redeem.voiceSessionId;
+    const recording = await this.saveRecording(redeem.recordingKey);
+    const latency = this.latency.summary();
+    const segments = this.transcript.segments();
+    const body: VoiceCompleteRequest = {
+      endReason: reason,
+      durationMs: Math.min(MAX_REPORTED_DURATION_MS, Math.max(0, Math.round(durationMs))),
+      provider: this.deps.provider.name,
+      model: this.deps.provider.model.slice(0, 100),
+      latency,
+      segments,
+      recording,
+    };
+    try {
+      await this.deps.internalApi.complete(id, body);
+    } catch (error) {
+      this.deps.logger.warn(
+        `voice session ${id} completion report failed: ${error instanceof Error ? error.name : 'UnknownError'}`,
+      );
+    }
+    this.deps.logger.log(
+      `voice session ${id} ended reason=${reason} durationMs=${body.durationMs} segments=${segments.length} latencyP50=${latency.p50Ms ?? 'n/a'} latencyP95=${latency.p95Ms ?? 'n/a'} recording=${recording ? 'yes' : 'no'}`,
+    );
+  }
+
+  private async saveRecording(key: string): Promise<VoiceCompleteRequest['recording']> {
+    const timeline = this.timeline;
+    if (!timeline || timeline.empty) return null;
+    try {
+      const encoded = await this.deps.encoder.encode(timeline.interleaved(), {
+        sampleRate: RECORDING_SAMPLE_RATE,
+        channels: 2,
+      });
+      if (encoded.length === 0) return null;
+      await this.deps.store.put(key, encoded, this.deps.encoder.mimeType);
+      return {
+        key,
+        mimeType: this.deps.encoder.mimeType,
+        durationMs: timeline.durationMs,
+        bytes: encoded.length,
+      };
+    } catch (error) {
+      // Sin la grabación la ronda sigue valiendo: se reporta `recording: null`.
+      this.deps.logger.warn(
+        `voice session ${this.sessionId} recording not saved: ${error instanceof Error ? error.name : 'UnknownError'}`,
+      );
+      return null;
+    }
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Utilidades
+  // -------------------------------------------------------------------------------------------
+
+  /** Motivo de cierre pedido mientras esperábamos (lo cambian eventos asíncronos). */
+  private pendingAbort(): VoiceEndReason | undefined {
+    return this.abortReason;
+  }
+
+  private elapsed(): number {
+    return this.phase === 'awaiting_start' || this.startedAt === 0
+      ? 0
+      : this.now() - this.startedAt;
+  }
+
+  private send(message: ServerMessage | TranscriptMessage): void {
+    this.sendRaw(JSON.stringify(message));
+  }
+
+  private sendRaw(data: string | Buffer): void {
+    if (this.socketClosed) return;
+    try {
+      this.socket.send(data);
+    } catch {
+      // El socket se está cerrando: el evento close hará la limpieza.
+    }
+  }
+
+  private closeSocket(code: number, reason: string): void {
+    if (this.socketClosed) return;
+    this.socketClosed = true;
+    try {
+      this.socket.close(code, reason);
+    } catch {
+      // Ya cerrado.
+    }
+  }
+
+  private after(ms: number, fn: () => void): NodeJS.Timeout {
+    const timer = setTimeout(
+      () => {
+        this.timers.delete(timer);
+        fn();
+      },
+      Math.max(0, ms),
+    );
+    this.timers.add(timer);
+    return timer;
+  }
+
+  private every(ms: number, fn: () => void): void {
+    const timer = setInterval(fn, ms);
+    this.timers.add(timer);
+  }
+
+  private cancel(timer: NodeJS.Timeout | undefined): void {
+    if (!timer) return;
+    clearTimeout(timer);
+    this.timers.delete(timer);
+  }
+
+  private clearTimers(): void {
+    for (const timer of this.timers) clearTimeout(timer);
+    this.timers.clear();
+    this.startTimer = undefined;
+    this.listeningTimer = undefined;
+    this.candidateCloseTimer = undefined;
+    this.farewellGraceTimer = undefined;
+  }
+}
+
+/** Próximo segundo restante en el que se avisa: cada 15 s y, en el último minuto, cada 5 s. */
+export function nextTimeMark(remaining: number): number {
+  return remaining > 60 ? Math.max(60, remaining - 15) : remaining - 5;
 }

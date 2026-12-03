@@ -6,7 +6,13 @@ import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { AppModule } from './app.module.js';
-import { FakeVoiceProvider } from './gateway/fakes.test-utils.js';
+import {
+  FakeEncoder,
+  FakeInternalApi,
+  FakeStore,
+  FakeVoiceProvider,
+  VALID_TICKET,
+} from './gateway/fakes.test-utils.js';
 import { VOICE_WS_PATH } from './gateway/voice.server.js';
 
 const ORIGIN = 'http://localhost:3000';
@@ -14,6 +20,7 @@ const ORIGIN = 'http://localhost:3000';
 describe('voice gateway (e2e)', () => {
   let app: INestApplication;
   let baseUrl: string;
+  const api = new FakeInternalApi();
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -26,8 +33,21 @@ describe('voice gateway (e2e)', () => {
             GEMINI_API_KEY: 'x'.repeat(32),
             GEMINI_LIVE_MODEL: 'fake',
             VOICE_MAX_SESSION_SECONDS: 60,
+            API_INTERNAL_URL: 'http://127.0.0.1:1',
+            INTERNAL_API_SECRET: 's'.repeat(32),
+            S3_ENDPOINT: 'http://127.0.0.1:1',
+            S3_REGION: 'auto',
+            S3_BUCKET: 'hiremind-test',
+            S3_ACCESS_KEY_ID: 'x',
+            S3_SECRET_ACCESS_KEY: 'x',
+            S3_FORCE_PATH_STYLE: true,
           },
-          new FakeVoiceProvider(),
+          {
+            provider: new FakeVoiceProvider(),
+            internalApi: api,
+            encoder: new FakeEncoder(),
+            store: new FakeStore(),
+          },
         ),
       ],
     }).compile();
@@ -59,18 +79,40 @@ describe('voice gateway (e2e)', () => {
     expect(status).toBe(403);
   });
 
-  it('completes a start handshake from an allowed origin', async () => {
-    const message = await new Promise<unknown>((resolve, rejectPromise) => {
+  it('redeems the ticket, replies ready and reports the session on finish', async () => {
+    const messages = await new Promise<unknown[]>((resolve, rejectPromise) => {
+      const received: unknown[] = [];
       const ws = new WebSocket(`ws://${baseUrl}${VOICE_WS_PATH}`, { origin: ORIGIN });
       ws.on('open', () => {
-        ws.send(JSON.stringify({ type: 'start', language: 'es' }));
+        ws.send(JSON.stringify({ type: 'start', ticket: VALID_TICKET }));
       });
-      ws.on('message', (data: Buffer) => {
-        resolve(JSON.parse(data.toString('utf8')));
-        ws.close();
+      ws.on('message', (data: Buffer, isBinary: boolean) => {
+        if (isBinary) return;
+        const message = JSON.parse(data.toString('utf8')) as { type: string };
+        received.push(message);
+        if (message.type === 'ready') ws.send(JSON.stringify({ type: 'finish' }));
+      });
+      ws.on('close', () => {
+        resolve(received);
       });
       ws.on('error', rejectPromise);
     });
-    expect(message).toMatchObject({ type: 'ready' });
+    expect(messages[0]).toMatchObject({ type: 'ready', remainingSeconds: 60 });
+    expect(messages).toContainEqual({ type: 'closed', reason: 'candidate_finished' });
+    await expect.poll(() => api.completed.length).toBe(1);
+  });
+
+  it('closes with 4401 when the ticket is rejected', async () => {
+    const code = await new Promise<number>((resolve, rejectPromise) => {
+      const ws = new WebSocket(`ws://${baseUrl}${VOICE_WS_PATH}`, { origin: ORIGIN });
+      ws.on('open', () => {
+        ws.send(JSON.stringify({ type: 'start', ticket: 'z'.repeat(40) }));
+      });
+      ws.on('close', (closeCode: number) => {
+        resolve(closeCode);
+      });
+      ws.on('error', rejectPromise);
+    });
+    expect(code).toBe(4401);
   });
 });

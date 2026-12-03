@@ -1,12 +1,14 @@
 // Mide la latencia de turno contra el gateway real (y Gemini Live), sin navegador.
-// Uso: node scripts/latency-probe.mjs <archivo.pcm>... (PCM 16-bit LE mono 16 kHz, uno por turno)
+// Uso: PROBE_TICKET=<ticket> node scripts/latency-probe.mjs <archivo.pcm>... (PCM 16-bit LE mono 16 kHz, uno por turno)
+// El ticket se pide a la API (POST /v1/candidate/rounds/behavioral/ticket) con la sesión del candidato.
 // Latencia = desde el último frame CON VOZ enviado hasta el primer audio de respuesta.
 import { readFileSync } from 'node:fs';
 import WebSocket from 'ws';
 
 const URL = process.env.PROBE_URL ?? 'ws://localhost:4001/v1/voice';
 const ORIGIN = process.env.PROBE_ORIGIN ?? 'http://localhost:3000';
-const LANGUAGE = process.env.PROBE_LANGUAGE ?? 'es';
+const TICKET = process.env.PROBE_TICKET;
+if (!TICKET) throw new Error('Set PROBE_TICKET (voice ticket from the API)');
 const CHUNK = 1280; // 40 ms a 16 kHz
 const VOICE_RMS = 0.015;
 const files = process.argv.slice(2);
@@ -42,7 +44,7 @@ ws.on('message', (data, isBinary) => {
 });
 
 await new Promise((resolve, reject) => {
-  ws.on('open', () => ws.send(JSON.stringify({ type: 'start', language: LANGUAGE })));
+  ws.on('open', () => ws.send(JSON.stringify({ type: 'start', ticket: TICKET })));
   ws.on('message', (d, bin) => !bin && JSON.parse(String(d)).type === 'ready' && resolve());
   ws.on('close', (code) => reject(new Error(`closed ${code}`)));
 });
