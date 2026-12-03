@@ -5,18 +5,22 @@ import path from 'node:path';
 import { RUNNER_MAX_SECONDS, type RunnerRequest, type RunnerResult } from '@hiremind/shared';
 import { decryptHiddenTests } from '@hiremind/shared/node';
 import { postResult, type PostResultOptions } from './callback.js';
-import { Docker, SANDBOX_FLAGS } from './docker.js';
+import { Docker } from './docker.js';
 import { DownloadError, downloadCapped } from './download.js';
 import { UnsafePathError, writeFilesInside } from './fs-safe.js';
-import { parseVitestReport, TestsUnreadableError, toTestCases } from './report.js';
 import { buildLogTail, createRedactor } from './redact.js';
+import { TestsUnreadableError } from './report.js';
 import { childEnv, type RunnerEnv } from './request.js';
+import { APP_PORT, appArgs, NPM_CI, testsArgs, workspaceStepArgs } from './steps.js';
+import { strategyFor } from './strategy.js';
 import { DOWNLOAD_TIMEOUT_MS, prepareWorkspace, WorkspaceError } from './workspace.js';
 
 /**
  * Orquestación de una corrida:
- *   workspace -> tests ocultos -> imágenes -> npm ci (con red) -> app + tests en red interna
- *   (sin internet) -> resultado. Siempre limpia contenedores, red y temporales.
+ *   workspace -> tests ocultos -> imágenes -> npm ci (con red) -> build (sin red, si la
+ *   plantilla lo pide) -> app + tests en red interna (sin internet) -> resultado.
+ * Lo que cambia por plantilla (imagen y reporte de tests, build) viene de strategy.ts.
+ * Siempre limpia contenedores, red y temporales.
  */
 
 type ErrorCode = NonNullable<RunnerResult['errorCode']>;
@@ -35,13 +39,13 @@ export interface RunOptions {
   runnerHome: string;
   maxSeconds?: number;
   installTimeoutMs?: number;
+  buildTimeoutMs?: number;
   healthTimeoutMs?: number;
   testsTimeoutMs?: number;
   /** Progreso para el log del proceso (stderr). Nunca recibe secretos ni la petición. */
   progress?: (line: string) => void;
 }
 
-const APP_PORT = 3000;
 const HIDDEN_TESTS_MAX_BYTES = 1024 * 1024;
 const LOG_MAX_CHARS = 64 * 1024;
 
@@ -90,6 +94,7 @@ export async function executeRun(
 ): Promise<RunnerResult> {
   const started = Date.now();
   const progress = options.progress ?? (() => undefined);
+  const strategy = strategyFor(req.template);
   const redact = createRedactor([env.HIDDEN_TESTS_KEY, env.RUNNER_SHARED_SECRET, env.GITHUB_TOKEN]);
   const log = new LogSink();
   const controller = new AbortController();
@@ -107,6 +112,7 @@ export async function executeRun(
   const suffix = `${req.runId.slice(0, 8)}-${randomBytes(3).toString('hex')}`;
   const names = {
     install: `hm-${suffix}-install`,
+    build: `hm-${suffix}-build`,
     app: `hm-${suffix}-app`,
     tests: `hm-${suffix}-tests`,
   };
@@ -131,7 +137,7 @@ export async function executeRun(
     const out = path.join(tmp, 'out');
     await mkdir(hidden, { mode: 0o755 });
     await mkdir(out);
-    // El contenedor de tests (uid 1000) escribe aquí su reporte JSON.
+    // El contenedor de tests (usuario sin privilegios) escribe aquí su reporte JSON.
     await chmod(out, 0o777);
 
     step('workspace');
@@ -173,7 +179,7 @@ export async function executeRun(
         env.HIDDEN_TESTS_KEY,
         req.challengeId,
       );
-      // La IA puede nombrarlos `hidden-tests/x.test.ts` o `x.test.ts`: ambos van a la raíz.
+      // La IA puede nombrarlos `hidden-tests/x.test.ts` o `x.test.ts` (o `.spec.ts`): ambos van a la raíz.
       const normalized = files.map((f) => ({
         path: f.path.replace(/^hidden-tests\//, ''),
         content: f.content,
@@ -190,8 +196,8 @@ export async function executeRun(
       path.join(options.runnerHome, 'docker', 'app'),
     );
     const testsImage = await docker.ensureImage(
-      'hiremind-runner-tests',
-      path.join(options.runnerHome, 'docker', 'tests'),
+      strategy.tests.imageRepository,
+      path.join(options.runnerHome, 'docker', strategy.tests.contextDir),
     );
     log.append(appImage.log + testsImage.log);
     checkAborted();
@@ -202,35 +208,10 @@ export async function executeRun(
     } catch {
       throw new RunFailure('install_failed', 'package-lock.json is missing');
     }
-    // Con red (bridge por defecto) y sin scripts de instalación: solo baja lo del lockfile.
+    const steps = { workspace, appImage: appImage.tag, hostUser: hostUser() };
+    // Con red y sin scripts de instalación: solo baja lo del lockfile.
     const install = await docker.exec(
-      [
-        'run',
-        '--rm',
-        '--name',
-        names.install,
-        '--read-only',
-        '--tmpfs',
-        '/tmp:rw,nosuid,nodev,size=1g',
-        '--user',
-        hostUser(),
-        ...SANDBOX_FLAGS,
-        '-v',
-        `${workspace}:/app`,
-        '-w',
-        '/app',
-        '-e',
-        'HOME=/tmp',
-        '-e',
-        'npm_config_cache=/tmp/.npm',
-        appImage.tag,
-        'npm',
-        'ci',
-        '--ignore-scripts',
-        '--no-audit',
-        '--no-fund',
-        '--loglevel=warn',
-      ],
+      workspaceStepArgs(steps, names.install, 'bridge', NPM_CI),
       options.installTimeoutMs ?? 4 * 60_000,
     );
     log.append(install.stdout + install.stderr);
@@ -238,40 +219,26 @@ export async function executeRun(
     if (install.timedOut) throw new RunFailure('install_failed', 'npm ci timed out');
     if (install.code !== 0) throw new RunFailure('install_failed', `npm ci exited ${install.code}`);
 
+    if (strategy.build) {
+      step('build');
+      // Sin red: compilar no necesita internet y así no puede exfiltrar nada.
+      const build = await docker.exec(
+        workspaceStepArgs(steps, names.build, 'none', strategy.build),
+        options.buildTimeoutMs ?? 3 * 60_000,
+      );
+      log.append(build.stdout + build.stderr);
+      checkAborted();
+      if (build.timedOut) throw new RunFailure('start_failed', 'build timed out');
+      if (build.code !== 0) {
+        throw new RunFailure('start_failed', `${strategy.build.join(' ')} exited ${build.code}`);
+      }
+    }
+
     step('start');
     const net = await docker.exec(['network', 'create', '--internal', network], 30_000);
     if (net.code !== 0) throw new Error(`network_create_failed: ${net.stderr}`);
     networkCreated = true;
-    const app = await docker.exec(
-      [
-        'run',
-        '-d',
-        '--name',
-        names.app,
-        '--network',
-        network,
-        '--network-alias',
-        'app',
-        '--read-only',
-        '--tmpfs',
-        '/tmp:rw,nosuid,nodev,size=256m',
-        '--user',
-        '1000:1000',
-        ...SANDBOX_FLAGS,
-        '-v',
-        `${workspace}:/app:ro`,
-        '-w',
-        '/app',
-        '-e',
-        `PORT=${APP_PORT}`,
-        '-e',
-        'NODE_ENV=production',
-        appImage.tag,
-        'npm',
-        'start',
-      ],
-      60_000,
-    );
+    const app = await docker.exec(appArgs(steps, names.app, network), 60_000);
     checkAborted();
     if (app.code !== 0) throw new RunFailure('start_failed', `app container: ${app.stderr.trim()}`);
     const healthMs = options.healthTimeoutMs ?? 60_000;
@@ -287,29 +254,16 @@ export async function executeRun(
     log.append('GET /health -> 200');
 
     step('tests');
+    // Un código de salida distinto de 0 solo dice que algún test falló: manda el reporte.
     const run = await docker.exec(
-      [
-        'run',
-        '--rm',
-        '--name',
-        names.tests,
-        '--network',
+      testsArgs(strategy, {
+        name: names.tests,
         network,
-        '--read-only',
-        '--tmpfs',
-        '/tmp:rw,nosuid,nodev,size=256m',
-        '--user',
-        '1000:1000',
-        ...SANDBOX_FLAGS,
-        '-v',
-        `${hidden}:/runner/tests:ro`,
-        '-v',
-        `${out}:/out`,
-        '-e',
-        `CHALLENGE_BASE_URL=http://app:${APP_PORT}`,
-        testsImage.tag,
-      ],
-      options.testsTimeoutMs ?? 4 * 60_000,
+        image: testsImage.tag,
+        hiddenDir: hidden,
+        outDir: out,
+      }),
+      options.testsTimeoutMs ?? strategy.tests.timeoutMs,
     );
     log.append(run.stdout + run.stderr);
     checkAborted();
@@ -318,11 +272,11 @@ export async function executeRun(
 
     let raw: string;
     try {
-      raw = await readFile(path.join(out, 'results.json'), 'utf8');
+      raw = await readFile(path.join(out, strategy.tests.reportFile), 'utf8');
     } catch {
-      throw new RunFailure('tests_unreadable', 'vitest did not write a report');
+      throw new RunFailure('tests_unreadable', 'the tests did not write a report');
     }
-    tests = toTestCases(parseVitestReport(raw), redact);
+    tests = strategy.parseReport(raw, redact);
     const passed = tests.filter((t) => t.status === 'passed').length;
     log.section('summary');
     log.append(`${passed}/${tests.length} hidden tests passed`);

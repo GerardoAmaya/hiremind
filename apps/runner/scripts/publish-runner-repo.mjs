@@ -57,6 +57,8 @@ try {
   };
   await add('runner-repo', '');
   await add('templates', 'templates/');
+  // docker/app, docker/tests (vitest, API) y docker/playwright (FULLSTACK): el runner construye
+  // cada imagen bajo demanda con el hash de su carpeta como tag.
   await add('docker', 'docker/');
 
   await ensureRepo(gh, org, repo, { description: 'HireMind hidden-tests runner (sandbox)' });

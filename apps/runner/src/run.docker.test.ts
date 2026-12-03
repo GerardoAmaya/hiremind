@@ -13,12 +13,12 @@ import { encodeBundle, encryptHiddenTests, verifyBodySignature } from '@hiremind
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SIGNATURE_HEADER } from './callback.js';
 import { Docker } from './docker.js';
-import { loadSampleChallenge } from './fixture.js';
+import { loadSampleChallenge, loadSampleFullstackChallenge } from './fixture.js';
 import { childEnv, parseEnv } from './request.js';
 import { runAndReport } from './run.js';
 
 /**
- * Integración de punta a punta con Docker real contra el reto de muestra:
+ * Integración de punta a punta con Docker real contra los retos de muestra (API y FULLSTACK):
  * referencia -> todo pasa; plantilla vacía -> todo test de HU falla; app rota -> start_failed.
  * Los paquetes y el callback los sirve un servidor HTTP local (como R2 y la API).
  */
@@ -40,15 +40,17 @@ interface Received {
   signature: string | undefined;
 }
 
-describe.skipIf(!dockerAvailable)('runner with Docker (sample-api fixture)', () => {
+describe.skipIf(!dockerAvailable)('runner with Docker (sample fixtures)', () => {
   let server: Server;
   let base = '';
   let challenge: GeneratedChallenge;
+  let fullstack: GeneratedChallenge;
   const blobs = new Map<string, Buffer>();
   const callbacks = new Map<string, Received>();
 
   beforeAll(async () => {
     challenge = await loadSampleChallenge(RUNNER_HOME);
+    fullstack = await loadSampleFullstackChallenge(RUNNER_HOME);
     server = createServer((req, res) => {
       const url = new URL(req.url ?? '/', 'http://localhost');
       if (req.method === 'GET' && url.pathname.startsWith('/blob/')) {
@@ -81,26 +83,25 @@ describe.skipIf(!dockerAvailable)('runner with Docker (sample-api fixture)', () 
 
   async function run(
     workspaceFiles: readonly GeneratedFile[],
-    opts: { encryptFor?: string } = {},
+    opts: { encryptFor?: string; template?: RunnerRequest['template'] } = {},
   ): Promise<{ result: RunnerResult; exitCode: number; received: RunnerResult }> {
+    const template = opts.template ?? 'API';
+    const hiddenTests = template === 'FULLSTACK' ? fullstack.hiddenTests : challenge.hiddenTests;
+    const t0 = Date.now();
     const runId = randomUUID();
     const challengeId = randomUUID();
     blobs.set(`${runId}-bundle`, encodeBundle(workspaceFiles));
     blobs.set(
       `${runId}-tests`,
       Buffer.from(
-        encryptHiddenTests(
-          challenge.hiddenTests,
-          env.HIDDEN_TESTS_KEY,
-          opts.encryptFor ?? challengeId,
-        ),
+        encryptHiddenTests(hiddenTests, env.HIDDEN_TESTS_KEY, opts.encryptFor ?? challengeId),
       ),
     );
     const request: RunnerRequest = {
       runId,
       challengeId,
       purpose: 'VALIDATE_REFERENCE',
-      template: 'API',
+      template,
       workspace: { kind: 'bundle', url: `${base}/blob/${runId}-bundle?X-Amz-Signature=abc` },
       hiddenTestsUrl: `${base}/blob/${runId}-tests?X-Amz-Signature=def`,
       callbackUrl: `${base}/callback/${runId}`,
@@ -112,6 +113,9 @@ describe.skipIf(!dockerAvailable)('runner with Docker (sample-api fixture)', () 
         console.warn(line);
       },
     });
+    console.warn(
+      `[docker-test] ${template} ${result.outcome}${result.errorCode ? ` (${result.errorCode})` : ''} in ${Math.round((Date.now() - t0) / 1000)}s`,
+    );
     const callback = callbacks.get(runId);
     expect(callback, 'callback received').toBeDefined();
     expect(
@@ -161,6 +165,46 @@ describe.skipIf(!dockerAvailable)('runner with Docker (sample-api fixture)', () 
       encryptFor: randomUUID(),
     });
     expect(result.errorCode).toBe('tests_unreadable');
+    expect(exitCode).toBe(0);
+  });
+
+  it('FULLSTACK reference solution: every hidden test passes', async () => {
+    const { result, exitCode } = await run(fullstack.referenceSolution, { template: 'FULLSTACK' });
+    if (result.outcome !== 'completed') console.warn(result.logTail);
+    expect(result.outcome).toBe('completed');
+    expect(exitCode).toBe(0);
+    expect(result.tests.length).toBe(9);
+    expect(result.tests.filter((t) => t.status !== 'passed')).toEqual([]);
+    expect(new Set(result.tests.map((t) => t.storyKey))).toEqual(new Set(['HU-1', 'HU-2', 'HU-3']));
+    expect(result.logTail).toContain('9/9 hidden tests passed');
+  });
+
+  it('FULLSTACK bare template: every HU test fails', async () => {
+    const { result, exitCode } = await run([], { template: 'FULLSTACK' });
+    if (result.outcome !== 'completed') console.warn(result.logTail);
+    expect(result.outcome).toBe('completed');
+    expect(exitCode).toBe(0);
+    const huTests = result.tests.filter((t) => t.storyKey !== null);
+    expect(huTests.length).toBe(9);
+    expect(huTests.filter((t) => t.status !== 'failed')).toEqual([]);
+    expect(huTests.every((t) => (t.message ?? '').length <= 500)).toBe(true);
+    expect(huTests.some((t) => (t.message ?? '').includes('\u001b'))).toBe(false);
+  });
+
+  it('FULLSTACK build failure: reports start_failed', async () => {
+    const { result, exitCode } = await run(
+      [
+        {
+          path: 'src/server/routes.ts',
+          content: 'export const broken: number = "not a number";\n',
+        },
+      ],
+      { template: 'FULLSTACK' },
+    );
+    expect(result.outcome).toBe('error');
+    expect(result.errorCode).toBe('start_failed');
+    expect(result.tests).toEqual([]);
+    expect(result.logTail).toContain('npm run build exited');
     expect(exitCode).toBe(0);
   });
 });

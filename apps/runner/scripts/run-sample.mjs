@@ -3,7 +3,7 @@
 // un servidor local hace de R2 (paquete y tests cifrados) y de API (callback firmado).
 //
 //   pnpm --filter @hiremind/runner build
-//   node apps/runner/scripts/run-sample.mjs [reference|template]
+//   node apps/runner/scripts/run-sample.mjs [reference|template] [api|fullstack]
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
@@ -14,8 +14,9 @@ import { encodeBundle, encryptHiddenTests, verifyBodySignature } from '@hiremind
 
 const HOME = fileURLToPath(new URL('..', import.meta.url));
 const mode = process.argv[2] ?? 'reference';
-if (!['reference', 'template'].includes(mode)) {
-  console.error('usage: run-sample.mjs [reference|template]');
+const kind = process.argv[3] ?? 'api';
+if (!['reference', 'template'].includes(mode) || !['api', 'fullstack'].includes(kind)) {
+  console.error('usage: run-sample.mjs [reference|template] [api|fullstack]');
   process.exit(2);
 }
 
@@ -29,7 +30,7 @@ async function readTree(root, dir = root) {
   return out;
 }
 
-const fixture = path.join(HOME, 'fixtures', 'sample-api');
+const fixture = path.join(HOME, 'fixtures', `sample-${kind}`);
 const key = randomBytes(32).toString('base64');
 const secret = randomBytes(32).toString('hex');
 const challengeId = randomUUID();
@@ -66,7 +67,7 @@ const request = {
   runId,
   challengeId,
   purpose: mode === 'reference' ? 'VALIDATE_REFERENCE' : 'VALIDATE_TEMPLATE',
-  template: 'API',
+  template: kind.toUpperCase(),
   workspace: { kind: 'bundle', url: `${base}/bundle` },
   hiddenTestsUrl: `${base}/tests`,
   callbackUrl: `${base}/callback`,
