@@ -70,3 +70,18 @@ export {
 export { LevelOrb, type LevelOrbProps } from './components/level-orb';
 export { ScoreReadout, type ScoreReadoutProps } from './components/score-readout';
 export { SpeakerLine, type Speaker, type SpeakerLineProps } from './components/speaker-line';
+export { DifficultyTag, type DifficultyTagProps } from './components/difficulty-tag';
+export {
+  EventTimeline,
+  type EventTimelineProps,
+  type TimelineEvent,
+  type TimelineTone,
+} from './components/event-timeline';
+export { GherkinSteps, type GherkinStepsProps } from './components/gherkin-steps';
+export { MethodChip, type HttpMethod } from './components/method-chip';
+export {
+  TerminalBlock,
+  type TerminalBlockProps,
+  type TerminalEntry,
+  type TerminalEntryKind,
+} from './components/terminal-block';
