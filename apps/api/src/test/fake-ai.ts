@@ -10,10 +10,14 @@ import {
   behavioralEvaluationSchema,
   candidateProfileSchema,
   generatedChallengeSchema,
+  generatedProductCaseSchema,
+  generatedQaChallengeSchema,
   jobDraftSchema,
   type BehavioralEvaluation,
   type CandidateProfile,
   type GeneratedChallenge,
+  type GeneratedProductCase,
+  type GeneratedQaChallenge,
   type JobDraft,
 } from '@hiremind/shared';
 import type { AiRequestBuilders } from '../ai/ai.providers.js';
@@ -119,6 +123,20 @@ export const fakeAiRequests: AiRequestBuilders = {
     // El diagnóstico del intento anterior viaja en el mensaje (los tests lo inspeccionan).
     user: `${input.job.title}\n${input.previousFailure ?? ''}`,
     schema: generatedChallengeSchema,
+  }),
+  qaChallengeGen: (input): StructuredRequest<GeneratedQaChallenge> => ({
+    task: 'challenge_gen_qa',
+    promptRef: 'test-challenge-gen-qa@1',
+    system: 'test',
+    user: `${input.job.title}\n${input.previousFailure ?? ''}`,
+    schema: generatedQaChallengeSchema,
+  }),
+  productCaseGen: (input): StructuredRequest<GeneratedProductCase> => ({
+    task: 'challenge_gen_product',
+    promptRef: 'test-challenge-gen-product@1',
+    system: 'test',
+    user: `${input.job.title}\n${input.previousFailure ?? ''}`,
+    schema: generatedProductCaseSchema,
   }),
 };
 

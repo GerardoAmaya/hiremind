@@ -54,6 +54,7 @@ model Organization {
   challengeRuns  ChallengeRun[]
   candidateRepos CandidateRepo[]
   pushEvents     PushEvent[]
+  deliverables   Deliverable[]
 }
 
 // Usuario global: puede pertenecer a varias empresas a través de Membership.
@@ -170,9 +171,22 @@ enum JobLevel {
 }
 
 // Tipo de reto de la vacante (la tabla ChallengeTemplate llega en F4).
+// Plantilla de reto (Job.template). QA y PRODUCT: F4.5.
 enum ChallengeKind {
   API
   FULLSTACK
+  QA
+  PRODUCT
+}
+
+// Categoría del puesto (F4.5). AUDIT, ACCOUNTING y HR aún no se pueden publicar (la API responde 422).
+enum JobCategory {
+  ENGINEERING
+  QA
+  PRODUCT
+  AUDIT
+  ACCOUNTING
+  HR
 }
 
 enum JobStatus {
@@ -233,6 +247,7 @@ model Job {
   level               JobLevel
   stack               String[]
   language            Locale
+  category            JobCategory   @default(ENGINEERING)
   template            ChallengeKind
   challengeMinutes    Int
   aiAllowed           Boolean
@@ -302,6 +317,7 @@ model Interview {
 
   rounds         Round[]
   candidateRepos CandidateRepo[]
+  deliverables   Deliverable[]
 
   // Llave compuesta: una ronda solo puede apuntar a una entrevista de su misma empresa (F3).
   @@unique([organizationId, id])
@@ -366,6 +382,7 @@ model Round {
   recordings    Recording[]
   evaluation    Evaluation?
   candidateRepo CandidateRepo?
+  deliverable   Deliverable?
 
   @@unique([interviewId, type])
   @@unique([organizationId, id])
@@ -509,6 +526,8 @@ enum ChallengeStatus {
 enum RunnerPurpose {
   VALIDATE_REFERENCE
   VALIDATE_TEMPLATE
+  // F4.5: tests de referencia contra la app correcta y cada variante con fallas, en una corrida.
+  VALIDATE_QA
   GRADE
 }
 
@@ -540,7 +559,14 @@ model Challenge {
   hiddenTestNames Json            @default("[]")
   testsKey        String?
   referenceKey    String?
+  // QA: paquete de la app con TODAS las fallas (lo que recibe el candidato). API/FULLSTACK: plantilla vacía.
   templateKey     String?
+  // QA (F4.5): fallas sembradas con sus reemplazos, cifradas en R2 (son la respuesta).
+  bugsKey         String?
+  // QA: vista de las fallas para el reclutador (sin reemplazos) y si la validación las detectó.
+  qaBugs          Json            @default("[]")
+  // PRODUCT (F4.5): caso completo (generatedProductCaseSchema), con rúbrica y puntos clave ocultos al candidato.
+  productCase     Json?
   promptVersion   String?
   model           String?
   failureReason   String?
@@ -554,6 +580,7 @@ model Challenge {
   job            Job             @relation(fields: [organizationId, jobId], references: [organizationId, id], onDelete: Cascade)
   runs           ChallengeRun[]
   candidateRepos CandidateRepo[]
+  deliverables   Deliverable[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, jobId])
@@ -613,6 +640,36 @@ model CandidateRepo {
   round        Round        @relation(fields: [organizationId, roundId], references: [organizationId, id], onDelete: Cascade)
   challenge    Challenge    @relation(fields: [organizationId, challengeId], references: [organizationId, id], onDelete: Restrict)
   pushEvents   PushEvent[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, roundId])
+  @@index([organizationId, createdAt])
+}
+
+// Entregable en la plataforma (F4.5, retos DELIVERABLE). Se crea al iniciar: el reloj corre en el
+// servidor desde startedAt y después de deadlineAt la API rechaza guardar; el cierre programado
+// entrega el último borrador guardado (autoSubmitted).
+model Deliverable {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @db.Uuid
+  interviewId    String    @unique @db.Uuid
+  roundId        String    @unique @db.Uuid
+  challengeId    String    @db.Uuid
+  // Borrador (productDeliverableDraftSchema) o entrega final (productDeliverableSchema).
+  content        Json?
+  savedAt        DateTime? @db.Timestamptz(3)
+  startedAt      DateTime  @db.Timestamptz(3)
+  deadlineAt     DateTime  @db.Timestamptz(3)
+  submittedAt    DateTime? @db.Timestamptz(3)
+  // true si la entregó el cierre al vencer el plazo (borrador tal cual, sin validación estricta).
+  autoSubmitted  Boolean   @default(false)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  interview    Interview    @relation(fields: [organizationId, interviewId], references: [organizationId, id], onDelete: Cascade)
+  round        Round        @relation(fields: [organizationId, roundId], references: [organizationId, id], onDelete: Cascade)
+  challenge    Challenge    @relation(fields: [organizationId, challengeId], references: [organizationId, id], onDelete: Restrict)
 
   @@unique([organizationId, id])
   @@unique([organizationId, roundId])

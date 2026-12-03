@@ -48,6 +48,8 @@ export const DEFAULT_AI_ROUTES: Readonly<Record<AiTask, AiRoute>> = {
   job_draft: { provider: 'gemini' },
   behavioral_eval: { provider: 'gemini' },
   challenge_gen: { provider: 'gemini' },
+  challenge_gen_qa: { provider: 'gemini' },
+  challenge_gen_product: { provider: 'gemini' },
 };
 
 export const DEFAULT_AI_TIMEOUT_MS = 30_000;

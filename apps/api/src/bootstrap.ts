@@ -1,4 +1,4 @@
-import type { ApiEnv } from '@hiremind/shared';
+import { DELIVERABLE_MAX_BYTES, type ApiEnv } from '@hiremind/shared';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import express, { type Request } from 'express';
@@ -23,6 +23,8 @@ export const INTERNAL_RUNNER_PATH = '/internal/v1/runner';
 export const INTERNAL_RUNNER_BODY_LIMIT = '256kb';
 export const GITHUB_WEBHOOK_PATH = '/v1/webhooks/github';
 export const GITHUB_WEBHOOK_BODY_LIMIT = '1mb';
+/** F4.5: entregable del candidato (borrador y entrega), con su tope propio. */
+export const CANDIDATE_DELIVERABLE_PATH = '/v1/candidate/deliverable';
 
 /** Parser JSON que guarda el cuerpo crudo para verificar la firma HMAC byte a byte. */
 function rawJson(limit: string) {
@@ -70,6 +72,8 @@ export function configureApp(app: NestExpressApplication, env: ApiEnv): void {
   );
   app.use(INTERNAL_RUNNER_PATH, rawJson(INTERNAL_RUNNER_BODY_LIMIT));
   app.use(GITHUB_WEBHOOK_PATH, rawJson(GITHUB_WEBHOOK_BODY_LIMIT));
+  // Más grande que el tope general (32 KB) pero acotado: un cuerpo mayor responde 413.
+  app.use(CANDIDATE_DELIVERABLE_PATH, express.json({ limit: DELIVERABLE_MAX_BYTES }));
   app.useBodyParser('json', { limit: '32kb' });
   app.enableShutdownHooks();
 }

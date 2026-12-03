@@ -317,10 +317,14 @@ export const generateChallengeJobSchema = z.object({
 });
 export type GenerateChallengeJob = z.infer<typeof generateChallengeJobSchema>;
 
-export const closeChallengeJobSchema = z.object({
-  organizationId: z.uuid(),
-  candidateRepoId: z.uuid(),
-});
+/**
+ * Cierre al vencer el plazo. CODE: repo del candidato. DELIVERABLE (F4.5): entregable en la
+ * plataforma (se entrega el último borrador guardado). Mismo job y ruta para ambos.
+ */
+export const closeChallengeJobSchema = z.union([
+  z.object({ organizationId: z.uuid(), candidateRepoId: z.uuid() }).strict(),
+  z.object({ organizationId: z.uuid(), deliverableId: z.uuid() }).strict(),
+]);
 export type CloseChallengeJob = z.infer<typeof closeChallengeJobSchema>;
 
 // ---------------------------------------------------------------------------------------------
@@ -403,5 +407,8 @@ export type CandidateChallenge = z.infer<typeof candidateChallengeSchema>;
 export const candidateChallengeSummarySchema = z.object({
   status: candidateChallengeStatusSchema,
   deadlineAt: z.iso.datetime().nullable(),
+  /** F4.5: para enrutar al candidato (CODE -> /challenge, DELIVERABLE -> /deliverable). */
+  challengeType: challengeTypeSchema,
+  template: challengeTemplateKeySchema,
 });
 export type CandidateChallengeSummary = z.infer<typeof candidateChallengeSummarySchema>;

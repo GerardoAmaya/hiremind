@@ -1,10 +1,15 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
   contractEndpointSchema,
+  generatedProductCaseSchema,
+  isTemplateAllowed,
+  SUPPORTED_JOB_CATEGORIES,
   userStorySchema,
   type ApiEnv,
-  type ChallengeDetail,
+  type ChallengeDetailWithRoles,
+  type ChallengeTemplateKey,
   type ChallengeTemplateSource,
+  type ChallengeType,
   type RunnerResult,
 } from '@hiremind/shared';
 import { z } from 'zod';
@@ -14,14 +19,16 @@ import type { AuthContext } from '../auth/guards.js';
 import { ApiError, badRequest, conflict, notFound } from '../common/api-error.js';
 import { API_ENV } from '../config.js';
 import { DbService, type Tx } from '../db/db.service.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { startOfUtcDay } from '../behavioral/round-state.js';
 import {
   ChallengeGenerationProcessor,
   lockChallenge,
   nextAttemptOrFail,
 } from './challenge-gen.processor.js';
-import { evaluateRun, runFeedback } from './challenge-runs.js';
+import { evaluateRun, runFeedback, type RunEvaluation } from './challenge-runs.js';
 import type { HiddenTestName } from './challenge-validation.js';
+import { evaluateQaRun, qaBugViewsSchema } from './qa-challenge.js';
 import { TestRunner } from './runner/test-runner.js';
 
 const hiddenTestNamesSchema = z.array(
@@ -34,6 +41,18 @@ export const challengeGenerationQuotaExceeded = () =>
   new ApiError(429, 'quota_exceeded', 'Daily challenge generations reached for this organization');
 export const challengeEngineUnavailable = () =>
   new ApiError(503, 'internal', 'The challenge engine is not available, try again later');
+
+/** Tipo de reto según la plantilla: PRODUCT es un entregable en la plataforma; el resto, código. */
+export function challengeTypeFor(template: ChallengeTemplateKey): ChallengeType {
+  return template === 'PRODUCT' ? 'DELIVERABLE' : 'CODE';
+}
+
+/** Corridas de validación que decide cada plantilla (QA: una sola con variantes). */
+function validationPurposes(template: ChallengeTemplateKey) {
+  return template === 'QA'
+    ? (['VALIDATE_QA'] as const)
+    : (['VALIDATE_REFERENCE', 'VALIDATE_TEMPLATE'] as const);
+}
 
 /** Acción de auditoría que cuenta para la cuota diaria de generaciones. */
 const GENERATION_REQUESTED = 'challenge.generation_requested';
@@ -51,21 +70,26 @@ const challengeSelect = {
   stories: true,
   contract: true,
   hiddenTestNames: true,
+  qaBugs: true,
+  productCase: true,
   failureReason: true,
   promptVersion: true,
   publishedAt: true,
   updatedAt: true,
 } as const;
 
-/** Vista del reclutador. Las llaves de R2, el código de los tests y la solución nunca salen. */
-async function loadDetail(tx: Tx, jobId: string): Promise<ChallengeDetail | null> {
+/**
+ * Vista del reclutador. Las llaves de R2, el código de los tests, la solución y los reemplazos de
+ * las fallas QA nunca salen. El caso PRODUCT sale completo (rúbrica y puntos clave incluidos).
+ */
+async function loadDetail(tx: Tx, jobId: string): Promise<ChallengeDetailWithRoles | null> {
   const challenge = await tx.challenge.findUnique({ where: { jobId }, select: challengeSelect });
   if (challenge === null) return null;
   const runs = await tx.challengeRun.findMany({
     where: {
       challengeId: challenge.id,
       generation: challenge.generation,
-      purpose: { in: ['VALIDATE_REFERENCE', 'VALIDATE_TEMPLATE'] },
+      purpose: { in: [...validationPurposes(challenge.template)] },
     },
     orderBy: { purpose: 'asc' },
     select: {
@@ -81,6 +105,8 @@ async function loadDetail(tx: Tx, jobId: string): Promise<ChallengeDetail | null
   const stories = storiesSchema.safeParse(challenge.stories);
   const contract = contractSchema.safeParse(challenge.contract);
   const names = hiddenTestNamesSchema.safeParse(challenge.hiddenTestNames);
+  const bugs = qaBugViewsSchema.safeParse(challenge.qaBugs);
+  const productCase = generatedProductCaseSchema.safeParse(challenge.productCase);
   return {
     id: challenge.id,
     jobId: challenge.jobId,
@@ -107,6 +133,8 @@ async function loadDetail(tx: Tx, jobId: string): Promise<ChallengeDetail | null
     promptVersion: challenge.promptVersion,
     publishedAt: challenge.publishedAt?.toISOString() ?? null,
     updatedAt: challenge.updatedAt.toISOString(),
+    qa: challenge.template === 'QA' ? { bugs: bugs.success ? bugs.data : [] } : null,
+    product: challenge.template === 'PRODUCT' && productCase.success ? productCase.data : null,
   };
 }
 
@@ -143,7 +171,7 @@ export class ChallengeService implements OnModuleInit {
     });
   }
 
-  async detail(jobId: string): Promise<ChallengeDetail> {
+  async detail(jobId: string): Promise<ChallengeDetailWithRoles> {
     const detail = await this.db.tenant((tx) => loadDetail(tx, jobId));
     if (detail === null) throw notFound('Challenge not found');
     return detail;
@@ -153,13 +181,28 @@ export class ChallengeService implements OnModuleInit {
    * Pide una generación (nueva o regeneración antes de publicar). 409 si hay una en curso o ya
    * está publicado; 429 si la empresa agotó sus generaciones del día o su cuota de IA.
    */
-  async generate(auth: AuthContext, jobId: string): Promise<ChallengeDetail> {
-    if (!this.generator.ready) throw challengeEngineUnavailable();
+  async generate(auth: AuthContext, jobId: string): Promise<ChallengeDetailWithRoles> {
     await this.quota.assertAvailable(auth.orgId);
     const now = new Date();
     const result = await this.db.tenant(async (tx) => {
-      const job = await tx.job.findUnique({ where: { id: jobId }, select: { template: true } });
+      const job = await tx.job.findUnique({
+        where: { id: jobId },
+        select: { template: true, category: true },
+      });
       if (job === null) throw notFound('Job not found');
+      // Vacantes viejas o editadas a mano: la combinación se vuelve a comprobar antes de gastar IA.
+      if (
+        !SUPPORTED_JOB_CATEGORIES.includes(job.category) ||
+        !isTemplateAllowed(job.category, job.template)
+      ) {
+        throw new ApiError(
+          422,
+          'validation_failed',
+          'This job category cannot have a challenge yet',
+        );
+      }
+      // PRODUCT no usa el runner ni los tests cifrados: solo IA y validación semántica.
+      if (job.template !== 'PRODUCT' && !this.generator.ready) throw challengeEngineUnavailable();
       const used = await tx.auditLog.count({
         where: { action: GENERATION_REQUESTED, createdAt: { gte: startOfUtcDay(now) } },
       });
@@ -186,6 +229,7 @@ export class ChallengeService implements OnModuleInit {
       const reset = {
         status: 'GENERATING' as const,
         attempt: 1,
+        type: challengeTypeFor(job.template),
         template: job.template,
         templateSource,
         title: null,
@@ -196,6 +240,9 @@ export class ChallengeService implements OnModuleInit {
         testsKey: null,
         referenceKey: null,
         templateKey: null,
+        bugsKey: null,
+        qaBugs: [],
+        productCase: Prisma.DbNull,
         failureReason: null,
         lastFeedback: null,
       };
@@ -237,7 +284,7 @@ export class ChallengeService implements OnModuleInit {
   }
 
   /** READY_FOR_REVIEW -> PUBLISHED (decisión del reclutador). */
-  async publish(auth: AuthContext, jobId: string): Promise<ChallengeDetail> {
+  async publish(auth: AuthContext, jobId: string): Promise<ChallengeDetailWithRoles> {
     return this.db.tenant(async (tx) => {
       const challenge = await tx.challenge.findUnique({
         where: { jobId },
@@ -302,12 +349,46 @@ export class ChallengeService implements OnModuleInit {
           status: true,
           attempt: true,
           generation: true,
+          template: true,
           hiddenTestNames: true,
+          qaBugs: true,
         },
       });
       const names = hiddenTestNamesSchema.safeParse(challenge.hiddenTestNames);
       const expected: HiddenTestName[] = names.success ? names.data : [];
-      const evaluation = evaluateRun(locked.purpose, result, expected);
+      const parsedBugs = qaBugViewsSchema.safeParse(challenge.qaBugs);
+      const bugs = parsedBugs.success ? parsedBugs.data : [];
+      let evaluation: RunEvaluation;
+      let variants: unknown[] | undefined;
+      if (locked.purpose === 'VALIDATE_QA') {
+        const qa = evaluateQaRun(
+          result,
+          expected,
+          bugs.map((b) => b.key),
+        );
+        evaluation = qa;
+        variants = (result.variants ?? []).map((v) => ({
+          key: v.key,
+          outcome: v.outcome,
+          errorCode: v.errorCode ?? null,
+          failed: v.tests.filter((t) => t.status === 'failed').length,
+          tests: v.tests.length,
+        }));
+        // Detección por falla (solo para la generación vigente: si no, son fallas de otra).
+        if (locked.generation === challenge.generation) {
+          await tx.challenge.update({
+            where: { id: challenge.id },
+            data: {
+              qaBugs: bugs.map((b) => ({
+                ...b,
+                detectedByReference: qa.detection[b.key] ?? false,
+              })),
+            },
+          });
+        }
+      } else {
+        evaluation = evaluateRun(locked.purpose, result, expected);
+      }
       await tx.challengeRun.update({
         where: { id: runId },
         data: {
@@ -316,7 +397,11 @@ export class ChallengeService implements OnModuleInit {
           passed: evaluation.passed,
           failed: evaluation.failed,
           ok: evaluation.ok,
-          results: { tests: result.tests, problems: evaluation.problems },
+          results: {
+            tests: result.tests,
+            problems: evaluation.problems,
+            ...(variants === undefined ? {} : { variants: variants as Prisma.InputJsonValue[] }),
+          },
           logTail: result.logTail,
           durationMs: result.durationMs,
           finishedAt: new Date(),
@@ -331,11 +416,12 @@ export class ChallengeService implements OnModuleInit {
         where: {
           challengeId: challenge.id,
           generation: challenge.generation,
-          purpose: { in: ['VALIDATE_REFERENCE', 'VALIDATE_TEMPLATE'] },
+          purpose: { in: [...validationPurposes(challenge.template)] },
         },
         select: { purpose: true, outcome: true, ok: true, results: true, logTail: true },
       });
-      if (runs.length < 2 || runs.some((r) => r.outcome === 'PENDING')) return null;
+      const needed = validationPurposes(challenge.template).length;
+      if (runs.length < needed || runs.some((r) => r.outcome === 'PENDING')) return null;
       if (runs.every((r) => r.ok === true)) {
         await tx.challenge.update({
           where: { id: challenge.id },

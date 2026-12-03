@@ -180,6 +180,70 @@ describe('HttpGitHubGateway', () => {
     expect(actions.at(-1)?.body).toEqual({ permission: 'pull' });
   });
 
+  it('commits several files in one commit with the Git Data API (F4.5)', async () => {
+    const head = 'a'.repeat(40);
+    const baseTree = 'b'.repeat(40);
+    const newTree = 'c'.repeat(40);
+    const commit = 'd'.repeat(40);
+    let refPolls = 0;
+    const { gw, calls } = gateway((req) => {
+      const path = req.url.replace(GITHUB_API, '');
+      if (path === '/repos/hiremind-challenges/ch-x-1/git/ref/heads/main') {
+        refPolls += 1;
+        return refPolls === 1 ? json(409, {}) : json(200, { object: { sha: head } });
+      }
+      if (path === `/repos/hiremind-challenges/ch-x-1/git/commits/${head}`) {
+        return json(200, { sha: head, tree: { sha: baseTree } });
+      }
+      if (path === '/repos/hiremind-challenges/ch-x-1/git/trees')
+        return json(201, { sha: newTree });
+      if (path === '/repos/hiremind-challenges/ch-x-1/git/commits')
+        return json(201, { sha: commit });
+      if (path === '/repos/hiremind-challenges/ch-x-1/git/refs/heads/main') {
+        return json(200, { object: { sha: commit } });
+      }
+      return json(500, {});
+    });
+    const sha = await gw.commitFiles(
+      'hiremind-challenges/ch-x-1',
+      'main',
+      [
+        { path: 'src/app.ts', content: 'export {};' },
+        { path: 'CHALLENGE.md', content: '# QA' },
+      ],
+      'docs: add the challenge',
+    );
+    expect(sha).toBe(commit);
+    const actions = calls.filter((c) => !c.url.endsWith('/access_tokens'));
+    expect(actions.map((c) => `${c.method} ${c.url.replace(GITHUB_API, '')}`)).toEqual([
+      'GET /repos/hiremind-challenges/ch-x-1/git/ref/heads/main',
+      'GET /repos/hiremind-challenges/ch-x-1/git/ref/heads/main',
+      `GET /repos/hiremind-challenges/ch-x-1/git/commits/${head}`,
+      'POST /repos/hiremind-challenges/ch-x-1/git/trees',
+      'POST /repos/hiremind-challenges/ch-x-1/git/commits',
+      'PATCH /repos/hiremind-challenges/ch-x-1/git/refs/heads/main',
+    ]);
+    expect(actions[3]?.body).toEqual({
+      base_tree: baseTree,
+      tree: [
+        { path: 'src/app.ts', mode: '100644', type: 'blob', content: 'export {};' },
+        { path: 'CHALLENGE.md', mode: '100644', type: 'blob', content: '# QA' },
+      ],
+    });
+    expect(actions[4]?.body).toEqual({
+      message: 'docs: add the challenge',
+      tree: newTree,
+      parents: [head],
+    });
+    expect(actions[5]?.body).toEqual({ sha: commit, force: false });
+    await expect(
+      gw.commitFiles('hiremind-challenges/ch-x-1', 'main', [{ path: '../x', content: '' }], 'm'),
+    ).rejects.toBeInstanceOf(GitHubError);
+    await expect(
+      gw.commitFiles('hiremind-challenges/ch-x-1', '../main', [], 'm'),
+    ).rejects.toBeInstanceOf(GitHubError);
+  });
+
   it('maps errors to GitHubError without the response body', async () => {
     const { gw } = gateway(() => json(500, { message: 'internal secret detail' }));
     const error = await gw.getUser('ana').catch((e: unknown) => e);
@@ -197,6 +261,13 @@ describe('template source and repo names', () => {
     expect(
       resolveTemplateRepo({ templateSource: { kind: 'builtin', key: 'FULLSTACK' } }, 'org'),
     ).toBe('org/template-fullstack');
+    expect(resolveTemplateRepo({ templateSource: { kind: 'builtin', key: 'QA' } }, 'org')).toBe(
+      'org/template-qa',
+    );
+    // PRODUCT es un entregable en la plataforma: no tiene repo plantilla.
+    expect(() =>
+      resolveTemplateRepo({ templateSource: { kind: 'builtin', key: 'PRODUCT' } }, 'org'),
+    ).toThrow(GitHubError);
     expect(() =>
       resolveTemplateRepo({ templateSource: { kind: 'org_repo', fullName: 'a/b' } }, 'org'),
     ).toThrow();

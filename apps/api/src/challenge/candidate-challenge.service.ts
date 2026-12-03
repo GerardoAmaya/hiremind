@@ -6,7 +6,9 @@ import {
   userStorySchema,
   type CandidateChallenge,
   type CloseChallengeJob,
+  type GeneratedFile,
 } from '@hiremind/shared';
+import { decodeBundle } from '@hiremind/shared/node';
 import { z } from 'zod';
 import { audit } from '../audit/audit.js';
 import type { CandidateClaims } from '../auth/token.service.js';
@@ -14,6 +16,8 @@ import { loadInterviewForSession } from '../candidate-portal/candidate-portal.se
 import { ApiError, conflict, notFound, unauthorized } from '../common/api-error.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { JobQueue } from '../queue/job-queue.js';
+import { StorageService } from '../storage/storage.service.js';
+import { CandidateDeliverableService } from './candidate-deliverable.service.js';
 import { candidateChallengeStatus, pushCutoff } from './candidate-challenge-state.js';
 import { renderChallengeMarkdown } from './challenge-markdown.js';
 import {
@@ -29,6 +33,9 @@ export const CLOSE_CHALLENGE_ROUTE = 'close-challenge';
 export const CLOSE_CHALLENGE_ATTEMPTS = 5;
 /** Pushes que se muestran al candidato (los más recientes). */
 const PUSHES_SHOWN = 100;
+
+/** Cierre de un reto CODE (repo del candidato). */
+export type RepoCloseJob = Extract<CloseChallengeJob, { candidateRepoId: string }>;
 
 const storiesSchema = z.array(userStorySchema);
 const contractSchema = z.array(contractEndpointSchema);
@@ -93,6 +100,7 @@ async function loadView(tx: Tx, interviewId: string): Promise<CandidateChallenge
           aiAllowed: true,
           challenge: {
             select: {
+              type: true,
               status: true,
               title: true,
               businessContext: true,
@@ -105,7 +113,8 @@ async function loadView(tx: Tx, interviewId: string): Promise<CandidateChallenge
     },
   });
   const challenge = interview.job.challenge;
-  if (challenge === null) return null;
+  // Los retos DELIVERABLE (F4.5) usan /v1/candidate/deliverable.
+  if (challenge?.type !== 'CODE') return null;
   const [behavioral, repo] = await Promise.all([
     tx.round.findUnique({
       where: { interviewId_type: { interviewId, type: 'BEHAVIORAL' } },
@@ -160,6 +169,8 @@ interface StartPlan {
   repoName: string;
   username: string;
   templateRepo: string;
+  /** QA (F4.5): paquete en R2 con la app y TODAS sus fallas, que se sube al repo del candidato. */
+  appBundleKey: string | null;
   minutes: number;
   markdown: Omit<Parameters<typeof renderChallengeMarkdown>[0], 'deadlineAt'>;
 }
@@ -177,6 +188,8 @@ export class CandidateChallengeService implements OnModuleInit {
     private readonly db: DbService,
     private readonly github: GitHubGateway,
     private readonly queue: JobQueue,
+    private readonly storage: StorageService,
+    private readonly deliverables: CandidateDeliverableService,
   ) {}
 
   onModuleInit(): void {
@@ -185,11 +198,13 @@ export class CandidateChallengeService implements OnModuleInit {
       route: CLOSE_CHALLENGE_ROUTE,
       schema: closeChallengeJobSchema,
       attempts: CLOSE_CHALLENGE_ATTEMPTS,
-      handle: (job) => this.close(job),
+      // Mismo job para los dos tipos: CODE (repo) y DELIVERABLE (F4.5, entregable en la plataforma).
+      handle: (job) => ('deliverableId' in job ? this.deliverables.close(job) : this.close(job)),
       isRetryable: (error) => !(error instanceof GitHubError) || error.retryable,
       // Sin poder quitar la escritura, la entrega se cierra igual: los pushes posteriores al
       // plazo ya quedan como tardíos y no cuentan.
-      onFailure: (job) => this.finalize(job, false),
+      onFailure: (job) =>
+        'deliverableId' in job ? this.deliverables.close(job) : this.finalize(job, false),
     });
   }
 
@@ -297,6 +312,9 @@ export class CandidateChallengeService implements OnModuleInit {
               aiAllowed: true,
               challenge: {
                 select: {
+                  type: true,
+                  template: true,
+                  templateKey: true,
                   status: true,
                   templateSource: true,
                   title: true,
@@ -310,7 +328,7 @@ export class CandidateChallengeService implements OnModuleInit {
         },
       });
       const challenge = row.job.challenge;
-      if (challenge === null) throw notFound('No challenge for this interview yet');
+      if (challenge?.type !== 'CODE') throw notFound('No challenge for this interview yet');
       const repo = await tx.candidateRepo.findUnique({
         where: { interviewId: interview.id },
         select: repoSelect,
@@ -341,7 +359,13 @@ export class CandidateChallengeService implements OnModuleInit {
       }
       const stories = storiesSchema.safeParse(challenge.stories);
       const contract = contractSchema.safeParse(challenge.contract);
-      if (!stories.success || !contract.success || challenge.title === null) {
+      const qa = challenge.template === 'QA';
+      if (
+        !stories.success ||
+        !contract.success ||
+        challenge.title === null ||
+        (qa && challenge.templateKey === null)
+      ) {
         throw conflict('The challenge content is not available');
       }
       return {
@@ -349,6 +373,7 @@ export class CandidateChallengeService implements OnModuleInit {
         repoName,
         username: repo.githubUsername,
         templateRepo: resolveTemplateRepo(challenge, this.github.org),
+        appBundleKey: qa ? challenge.templateKey : null,
         minutes: row.job.challengeMinutes,
         markdown: {
           language: row.job.language,
@@ -358,6 +383,7 @@ export class CandidateChallengeService implements OnModuleInit {
           contract: contract.data,
           durationMinutes: row.job.challengeMinutes,
           aiAllowed: row.job.aiAllowed,
+          kind: qa ? 'qa' : 'code',
         },
       };
     });
@@ -372,15 +398,28 @@ export class CandidateChallengeService implements OnModuleInit {
     let startedAt: Date;
     let deadlineAt: Date;
     try {
+      // QA: la app con fallas sale de R2 (nunca la referencia, la lista de fallas ni los tests).
+      const appFiles =
+        plan.appBundleKey === null ? null : await this.loadAppBundle(plan.appBundleKey);
       created = await this.github.createRepoFromTemplate(plan.templateRepo, plan.repoName, true);
       startedAt = new Date();
       deadlineAt = new Date(startedAt.getTime() + plan.minutes * 60_000);
-      baseSha = await this.github.putFile(
-        created.fullName,
-        'CHALLENGE.md',
-        renderChallengeMarkdown({ ...plan.markdown, deadlineAt }),
-        'docs: add CHALLENGE.md',
-      );
+      const markdown = renderChallengeMarkdown({ ...plan.markdown, deadlineAt });
+      // QA: app + CHALLENGE.md en un solo commit de la App (baseSha), que nunca cuenta como entrega.
+      baseSha =
+        appFiles === null
+          ? await this.github.putFile(
+              created.fullName,
+              'CHALLENGE.md',
+              markdown,
+              'docs: add CHALLENGE.md',
+            )
+          : await this.github.commitFiles(
+              created.fullName,
+              created.defaultBranch,
+              [...appFiles, { path: 'CHALLENGE.md', content: markdown }],
+              'chore: add the app under test and CHALLENGE.md',
+            );
       await this.github.addCollaborator(created.fullName, plan.username, 'push');
     } catch (error) {
       this.logger.warn(
@@ -432,6 +471,11 @@ export class CandidateChallengeService implements OnModuleInit {
     if (started) await this.enqueueClose(claims.orgId, plan.repoId, deadlineAt);
   }
 
+  /** Paquete de la app QA (con todas las fallas) guardado por la generación. */
+  private async loadAppBundle(key: string): Promise<GeneratedFile[]> {
+    return decodeBundle(Buffer.from(await this.storage.get(key)));
+  }
+
   /** Entrega anticipada: fija el corte ya y cierra (quita escritura y elige el SHA). */
   async submit(claims: CandidateClaims): Promise<CandidateChallenge> {
     const repoId = await this.db.asOrg(claims.orgId, async (tx) => {
@@ -475,7 +519,7 @@ export class CandidateChallengeService implements OnModuleInit {
   ): Promise<void> {
     return this.queue.enqueue(
       CLOSE_CHALLENGE_JOB,
-      { organizationId, candidateRepoId } satisfies CloseChallengeJob,
+      { organizationId, candidateRepoId } satisfies RepoCloseJob,
       runAt === undefined
         ? {}
         : { runAt, dedupeKey: `close-${candidateRepoId}-${String(runAt.getTime())}` },
@@ -486,7 +530,7 @@ export class CandidateChallengeService implements OnModuleInit {
    * Cierre (tarea `close_challenge` al vencer, o entrega anticipada). Idempotente: baja el
    * permiso a lectura y luego registra la entrega con el último SHA a tiempo.
    */
-  async close(job: CloseChallengeJob): Promise<void> {
+  async close(job: RepoCloseJob): Promise<void> {
     const repo = await this.db.asOrg(job.organizationId, (tx) =>
       tx.candidateRepo.findUnique({ where: { id: job.candidateRepoId }, select: repoSelect }),
     );
@@ -508,7 +552,7 @@ export class CandidateChallengeService implements OnModuleInit {
   }
 
   /** Registra la entrega (una sola vez) y mueve la ronda y la entrevista. */
-  private async finalize(job: CloseChallengeJob, revoked: boolean): Promise<void> {
+  private async finalize(job: RepoCloseJob, revoked: boolean): Promise<void> {
     await this.db.asOrg(job.organizationId, async (tx) => {
       const exists = await tx.candidateRepo.findUnique({
         where: { id: job.candidateRepoId },
@@ -576,9 +620,9 @@ export class CandidateChallengeService implements OnModuleInit {
   private async assertNotStarted(tx: Tx, interviewId: string): Promise<string> {
     const row = await tx.interview.findUniqueOrThrow({
       where: { id: interviewId },
-      select: { job: { select: { challenge: { select: { id: true } } } } },
+      select: { job: { select: { challenge: { select: { id: true, type: true } } } } },
     });
-    if (row.job.challenge === null) throw notFound('No challenge for this interview yet');
+    if (row.job.challenge?.type !== 'CODE') throw notFound('No challenge for this interview yet');
     const repo = await tx.candidateRepo.findUnique({
       where: { interviewId },
       select: { startedAt: true, repoFullName: true },

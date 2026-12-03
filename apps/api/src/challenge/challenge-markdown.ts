@@ -9,6 +9,8 @@ export interface ChallengeMarkdownInput {
   deadlineAt: Date;
   durationMinutes: number;
   aiAllowed: boolean;
+  /** F4.5: `qa` = la app trae fallas sembradas y el candidato las caza con tests. */
+  kind?: 'code' | 'qa';
 }
 
 const TEXT = {
@@ -35,6 +37,22 @@ const TEXT = {
     ],
     difficulty: { EASY: 'sencilla', MEDIUM: 'media', OPEN: 'abierta' },
     gherkin: { given: 'Dado', when: 'Cuando', then: 'Entonces' },
+    qaStories: 'Especificación (cómo DEBE comportarse la API)',
+    qaTask: 'Tu tarea',
+    qaTaskText: [
+      'La API de este repo implementa la especificación de arriba, pero tiene fallas sembradas: hay comportamientos que no cumplen las historias o el contrato.',
+      '1. Escribe tests automatizados con vitest en la carpeta `tests/` que detecten cada falla que encuentres (un test que falla contra esta app y que pasaría contra una app correcta). Mira el README para correrlos.',
+      '2. Lista las fallas en `BUGS.md`: para cada una, la HU y el criterio que incumple, los pasos para reproducirla, el resultado esperado y el obtenido, y el test que la detecta.',
+      'No necesitas corregir el código de `src/`: se evalúan tus tests y tu `BUGS.md`.',
+    ],
+    qaRuleList: (ai: boolean) => [
+      'Tus tests deben pasar contra una versión correcta de la app: un test que falla sin que haya una falla real cuenta como falso positivo.',
+      'La app arranca con `GET /health` y escucha en `process.env.PORT`.',
+      'Al vencer el tiempo tu permiso pasa a solo lectura.',
+      ai
+        ? 'Puedes usar asistentes de IA; en la defensa te preguntaremos cómo los usaste.'
+        : 'No está permitido usar asistentes de IA para este reto.',
+    ],
   },
   en: {
     context: 'Context',
@@ -59,6 +77,22 @@ const TEXT = {
     ],
     difficulty: { EASY: 'easy', MEDIUM: 'medium', OPEN: 'open' },
     gherkin: { given: 'Given', when: 'When', then: 'Then' },
+    qaStories: 'Specification (how the API MUST behave)',
+    qaTask: 'Your task',
+    qaTaskText: [
+      'The API in this repo implements the specification above, but it has seeded bugs: some behaviors do not follow the stories or the contract.',
+      '1. Write automated tests with vitest in the `tests/` folder that detect every bug you find (a test that fails against this app and would pass against a correct one). See the README to run them.',
+      '2. List the bugs in `BUGS.md`: for each one, the story and criterion it breaks, the steps to reproduce it, the expected and actual result, and the test that detects it.',
+      'You do not need to fix the code in `src/`: your tests and your `BUGS.md` are what we evaluate.',
+    ],
+    qaRuleList: (ai: boolean) => [
+      'Your tests must pass against a correct version of the app: a test that fails without a real bug counts as a false positive.',
+      'The app answers `GET /health` and listens on `process.env.PORT`.',
+      'When time is up your access becomes read-only.',
+      ai
+        ? 'AI assistants are allowed; in the defense round we will ask how you used them.'
+        : 'AI assistants are not allowed for this challenge.',
+    ],
   },
 } as const;
 
@@ -85,7 +119,8 @@ export function renderChallengeMarkdown(input: ChallengeMarkdownInput): string {
     '',
   ];
 
-  out.push(`## ${t.stories}`, '');
+  const qa = input.kind === 'qa';
+  out.push(`## ${qa ? t.qaStories : t.stories}`, '');
   for (const story of input.stories) {
     out.push(`### ${story.key} · ${line(story.title)} (${t.difficulty[story.difficulty]})`, '');
     out.push(line(story.narrative), '');
@@ -112,8 +147,12 @@ export function renderChallengeMarkdown(input: ChallengeMarkdownInput): string {
   }
   out.push('');
 
+  if (qa) {
+    out.push(`## ${t.qaTask}`, '');
+    for (const paragraph of t.qaTaskText) out.push(paragraph, '');
+  }
   out.push(`## ${t.rules}`, '', t.deadline(deadline, input.durationMinutes), '');
-  for (const rule of t.ruleList(input.aiAllowed)) out.push(`- ${rule}`);
+  for (const rule of (qa ? t.qaRuleList : t.ruleList)(input.aiAllowed)) out.push(`- ${rule}`);
   out.push('');
   return out.join('\n');
 }

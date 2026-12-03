@@ -5,6 +5,8 @@ import {
   buildChallengeGenRequest,
   buildCvProfileRequest,
   buildJobDraftRequest,
+  buildProductCaseGenRequest,
+  buildQaChallengeGenRequest,
   createAiService,
   createLlmProviders,
   routesForProviders,
@@ -13,6 +15,8 @@ import {
   type AiService,
   type BehavioralEvalInput,
   type ChallengeGenInput,
+  type ProductCaseGenInput,
+  type QaChallengeGenInput,
   type StructuredRequest,
 } from '@hiremind/ai';
 import type {
@@ -20,6 +24,8 @@ import type {
   BehavioralEvaluation,
   CandidateProfile,
   GeneratedChallenge,
+  GeneratedProductCase,
+  GeneratedQaChallenge,
   JobDraft,
   JobDraftRequest,
 } from '@hiremind/shared';
@@ -42,6 +48,9 @@ export interface AiRequestBuilders {
   jobDraft(input: JobDraftRequest): StructuredRequest<JobDraft>;
   behavioralEval(input: BehavioralEvalInput): StructuredRequest<BehavioralEvaluation>;
   challengeGen(input: ChallengeGenInput): StructuredRequest<GeneratedChallenge>;
+  /** F4.5: reto QA (app con fallas sembradas) y caso de Product Owner. */
+  qaChallengeGen(input: QaChallengeGenInput): StructuredRequest<GeneratedQaChallenge>;
+  productCaseGen(input: ProductCaseGenInput): StructuredRequest<GeneratedProductCase>;
 }
 
 const notConfigured = (): AiError => new AiError('provider_unavailable', 'AI not configured');
@@ -69,6 +78,12 @@ export function createUnconfiguredAiRequests(): AiRequestBuilders {
       throw notConfigured();
     },
     challengeGen: () => {
+      throw notConfigured();
+    },
+    qaChallengeGen: () => {
+      throw notConfigured();
+    },
+    productCaseGen: () => {
       throw notConfigured();
     },
   };
@@ -164,6 +179,8 @@ export const aiRequestBuilders: AiRequestBuilders = {
   jobDraft: (input) => buildJobDraftRequest(input),
   behavioralEval: (input) => buildBehavioralEvalRequest(input),
   challengeGen: (input) => buildChallengeGenRequest(input),
+  qaChallengeGen: (input) => buildQaChallengeGenRequest(input),
+  productCaseGen: (input) => buildProductCaseGenRequest(input),
 };
 
 export interface AiProviderOverrides {

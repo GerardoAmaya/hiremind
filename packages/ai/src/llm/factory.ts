@@ -43,5 +43,11 @@ export function routesForProviders(
       ? { provider: 'anthropic' }
       : { provider: 'anthropic', fallback: 'gemini' };
   // F4: la generación de retos (HUs, tests ocultos y solución) también es texto de alto valor.
-  return { behavioral_eval: claude, challenge_gen: claude };
+  // F4.5: los retos QA y PRODUCT son el mismo tipo de tarea (texto de alto valor).
+  return {
+    behavioral_eval: claude,
+    challenge_gen: claude,
+    challenge_gen_qa: claude,
+    challenge_gen_product: claude,
+  };
 }
