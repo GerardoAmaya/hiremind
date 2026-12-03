@@ -41,7 +41,8 @@ export const apiEnvSchema = z.object({
   NODE_ENV: nodeEnv,
   API_PORT: port.default(4000),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-  REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+  // Opcional hasta F3 (BullMQ): en F1 los rate limits viven en memoria.
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
   CORS_ORIGINS: originList,
   // Secreto HS256 de los access tokens. Mínimo 32 caracteres (256 bits si es aleatorio).
   JWT_SECRET: z.string().min(32),
