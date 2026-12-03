@@ -99,7 +99,10 @@ export class TalkingHeadOutput implements SpeechOutput {
       cameraView: 'upper',
       cameraRotateEnable: false,
       avatarMood: 'neutral',
-      lightDirectColor: 0xffd9a0,
+      // Luz neutra y suave: un tono cálido a intensidad 30 quemaba piel y camisa.
+      lightAmbientIntensity: 1.5,
+      lightDirectColor: 0x9a96a8,
+      lightDirectIntensity: 20,
     });
     await head.showAvatar({ url: avatarUrl, body: 'F', avatarMood: 'neutral', lipsyncLang: 'en' });
 
