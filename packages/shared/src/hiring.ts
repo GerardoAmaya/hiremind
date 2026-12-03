@@ -1,0 +1,296 @@
+import { z } from 'zod';
+import { localeSchema } from './auth.js';
+
+/**
+ * Contrato de F2 (vacantes, personas, candidatos, entrevistas, magic link) entre apps/api y apps/web.
+ * Mismas reglas que auth.ts: la web llama a /api/v1/... (rewrite same-origin), errores { error, message },
+ * Origin obligatorio en peticiones que cambian estado, todo acceso por :orgId pasa el guard anti-BOLA.
+ *
+ * Empresa (cookie hm_at, rol OWNER o RECRUITER salvo que se indique):
+ * - GET   /v1/orgs/:orgId/personas                          -> 200 personaList (globales + propias)
+ * - POST  /v1/orgs/:orgId/jobs/draft     body jobDraftRequest   -> 200 jobDraft (IA; 429 quota_exceeded)
+ * - GET   /v1/orgs/:orgId/jobs                              -> 200 jobList
+ * - POST  /v1/orgs/:orgId/jobs           body jobInput          -> 201 job
+ * - GET   /v1/orgs/:orgId/jobs/:jobId                       -> 200 job | 404
+ * - PATCH /v1/orgs/:orgId/jobs/:jobId    body jobPatch          -> 200 job
+ * - GET   /v1/orgs/:orgId/candidates                        -> 200 candidateList
+ * - POST  /v1/orgs/:orgId/candidates     multipart: fields de candidateInput + archivo `cv`
+ *                                          (PDF, <= CV_MAX_BYTES, se valida por magic bytes) -> 201 candidate
+ *                                          La extracción del perfil con IA es asíncrona (profileStatus).
+ * - GET   /v1/orgs/:orgId/candidates/:candidateId           -> 200 candidate
+ * - GET   /v1/orgs/:orgId/candidates/:candidateId/cv        -> 200 signedUrl (expira en 5 min)
+ * - GET   /v1/orgs/:orgId/interviews                        -> 200 interviewList
+ * - POST  /v1/orgs/:orgId/interviews     body interviewInput    -> 201 interview (envía el magic link por correo)
+ * - POST  /v1/orgs/:orgId/interviews/:interviewId/cancel    -> 200 interview
+ * - POST  /v1/orgs/:orgId/interviews/:interviewId/resend    -> 200 interview (nuevo link, invalida el anterior)
+ *
+ * Candidato (sin cuenta; entra por magic link):
+ * - POST  /v1/candidate/sessions         body candidateSessionRequest -> 200 candidateInterview
+ *                                          + cookie hm_cs (httpOnly, SameSite=Lax, Path=/api/v1/candidate,
+ *                                          vence con el link). Token inválido/expirado -> 401.
+ * - GET   /v1/candidate/interview        (cookie hm_cs)       -> 200 candidateInterview
+ * - POST  /v1/candidate/consent          body consentRequest  -> 200 candidateInterview (INVITED -> CONSENTED)
+ *
+ * Fuera de producción, interview y resend incluyen `devOnlyMagicLink` para probar sin correo.
+ */
+
+export const CV_MAX_BYTES = 5 * 1024 * 1024;
+export const MAGIC_LINK_TTL_SECONDS = 7 * 24 * 60 * 60;
+export const SIGNED_URL_TTL_SECONDS = 5 * 60;
+export const CANDIDATE_SESSION_COOKIE = 'hm_cs';
+
+const id = z.uuid();
+const isoDate = z.iso.datetime();
+const title = z.string().trim().min(2).max(120);
+
+// ---------- Vacantes ----------
+
+export const jobLevelSchema = z.enum(['JUNIOR', 'MID', 'SENIOR']);
+export const challengeTemplateSchema = z.enum(['API', 'FULLSTACK']);
+export const jobStatusSchema = z.enum(['DRAFT', 'OPEN', 'CLOSED']);
+
+/** Pesos de las 4 rondas en %; deben sumar 100. Por defecto 20/30/25/25 (plan). */
+export const roundWeightsSchema = z
+  .strictObject({
+    behavioral: z.number().int().min(0).max(100),
+    tests: z.number().int().min(0).max(100),
+    review: z.number().int().min(0).max(100),
+    defense: z.number().int().min(0).max(100),
+  })
+  .refine((w) => w.behavioral + w.tests + w.review + w.defense === 100, {
+    error: 'weights must add up to 100',
+  });
+export type RoundWeights = z.infer<typeof roundWeightsSchema>;
+export const DEFAULT_ROUND_WEIGHTS: RoundWeights = {
+  behavioral: 20,
+  tests: 30,
+  review: 25,
+  defense: 25,
+};
+
+const stack = z.array(z.string().trim().min(1).max(40)).min(1).max(15);
+
+export const jobInputSchema = z.strictObject({
+  title,
+  description: z.string().trim().min(20).max(8000),
+  level: jobLevelSchema,
+  stack,
+  language: localeSchema,
+  template: challengeTemplateSchema,
+  challengeMinutes: z.number().int().min(30).max(180).default(60),
+  aiAllowed: z.boolean().default(false),
+  weights: roundWeightsSchema.default(DEFAULT_ROUND_WEIGHTS),
+  behavioralPersonaId: id,
+  defensePersonaId: id,
+  status: jobStatusSchema.default('DRAFT'),
+});
+export type JobInput = z.infer<typeof jobInputSchema>;
+
+export const jobPatchSchema = jobInputSchema.partial();
+export type JobPatch = z.infer<typeof jobPatchSchema>;
+
+export const jobSchema = z.object({
+  id,
+  title: z.string(),
+  description: z.string(),
+  level: jobLevelSchema,
+  stack: z.array(z.string()),
+  language: localeSchema,
+  template: challengeTemplateSchema,
+  challengeMinutes: z.number(),
+  aiAllowed: z.boolean(),
+  weights: z.object({
+    behavioral: z.number(),
+    tests: z.number(),
+    review: z.number(),
+    defense: z.number(),
+  }),
+  behavioralPersonaId: id,
+  defensePersonaId: id,
+  status: jobStatusSchema,
+  createdAt: isoDate,
+  updatedAt: isoDate,
+});
+export type Job = z.infer<typeof jobSchema>;
+export const jobListSchema = z.object({ items: z.array(jobSchema) });
+
+/** Asistente de vacante: el reclutador describe el puesto en lenguaje natural. */
+export const jobDraftRequestSchema = z.strictObject({
+  brief: z.string().trim().min(10).max(2000),
+  language: localeSchema,
+});
+export type JobDraftRequest = z.infer<typeof jobDraftRequestSchema>;
+
+export const jobDraftSchema = z.object({
+  title: z.string(),
+  description: z.string(),
+  level: jobLevelSchema,
+  stack: z.array(z.string()),
+  template: challengeTemplateSchema,
+});
+export type JobDraft = z.infer<typeof jobDraftSchema>;
+
+// ---------- Personas (entrevistadores) ----------
+
+export const personaRoleSchema = z.enum(['BEHAVIORAL', 'DEFENSE']);
+
+export const personaSchema = z.object({
+  id,
+  name: z.string(),
+  role: personaRoleSchema,
+  language: localeSchema,
+  voice: z.string(),
+  personality: z.string(),
+  /** Ruta same-origin del GLB o null (modo 2D). */
+  avatarUrl: z.string().nullable(),
+  global: z.boolean(),
+});
+export type Persona = z.infer<typeof personaSchema>;
+export const personaListSchema = z.object({ items: z.array(personaSchema) });
+
+// ---------- Candidatos ----------
+
+export const candidateInputSchema = z.strictObject({
+  name: z.string().trim().min(1).max(100),
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+});
+export type CandidateInput = z.infer<typeof candidateInputSchema>;
+
+export const profileStatusSchema = z.enum(['PENDING', 'READY', 'FAILED']);
+
+/** Perfil extraído del CV por IA (validado con Zod en packages/ai antes de guardarse). */
+export const candidateProfileSchema = z.object({
+  headline: z.string().max(200),
+  yearsOfExperience: z.number().min(0).max(60),
+  seniority: jobLevelSchema,
+  skills: z.array(z.string().max(60)).max(40),
+  languages: z.array(z.string().max(40)).max(10),
+  experience: z
+    .array(
+      z.object({
+        company: z.string().max(120),
+        role: z.string().max(120),
+        years: z.number().min(0).max(60),
+        highlights: z.array(z.string().max(300)).max(5),
+      }),
+    )
+    .max(10),
+  summary: z.string().max(1200),
+});
+export type CandidateProfile = z.infer<typeof candidateProfileSchema>;
+
+export const candidateSchema = z.object({
+  id,
+  name: z.string(),
+  email: z.string(),
+  hasCv: z.boolean(),
+  profileStatus: profileStatusSchema,
+  profile: candidateProfileSchema.nullable(),
+  createdAt: isoDate,
+});
+export type Candidate = z.infer<typeof candidateSchema>;
+export const candidateListSchema = z.object({ items: z.array(candidateSchema) });
+
+export const signedUrlSchema = z.object({ url: z.url(), expiresAt: isoDate });
+export type SignedUrl = z.infer<typeof signedUrlSchema>;
+
+// ---------- Entrevistas ----------
+
+export const interviewStatusSchema = z.enum([
+  'INVITED',
+  'CONSENTED',
+  'BEHAVIORAL',
+  'CHALLENGE',
+  'GRADING',
+  'DEFENSE',
+  'EVALUATING',
+  'COMPLETED',
+  'EXPIRED',
+  'CANCELLED',
+]);
+export type InterviewStatus = z.infer<typeof interviewStatusSchema>;
+
+export const interviewInputSchema = z.strictObject({ jobId: id, candidateId: id });
+export type InterviewInput = z.infer<typeof interviewInputSchema>;
+
+export const interviewSchema = z.object({
+  id,
+  jobId: id,
+  candidateId: id,
+  jobTitle: z.string(),
+  candidateName: z.string(),
+  status: interviewStatusSchema,
+  linkExpiresAt: isoDate,
+  consentedAt: isoDate.nullable(),
+  createdAt: isoDate,
+  devOnlyMagicLink: z.string().optional(),
+});
+export type Interview = z.infer<typeof interviewSchema>;
+export const interviewListSchema = z.object({ items: z.array(interviewSchema) });
+
+export const candidateSessionRequestSchema = z.strictObject({
+  token: z.string().min(32).max(128),
+});
+
+export const consentRequestSchema = z.strictObject({
+  /** Debe ser true; el texto de consentimiento mostrado se versiona. */
+  accepted: z.literal(true),
+  consentVersion: z.string().min(1).max(20),
+});
+export type ConsentRequest = z.infer<typeof consentRequestSchema>;
+
+/** Lo que ve el candidato: sin datos internos (pesos, perfil, notas). */
+export const candidateInterviewSchema = z.object({
+  interviewId: id,
+  status: interviewStatusSchema,
+  candidateName: z.string(),
+  organizationName: z.string(),
+  jobTitle: z.string(),
+  language: localeSchema,
+  challengeMinutes: z.number(),
+  behavioralPersona: z.object({ name: z.string(), avatarUrl: z.string().nullable() }),
+  consentRequired: z.boolean(),
+  linkExpiresAt: isoDate,
+});
+export type CandidateInterview = z.infer<typeof candidateInterviewSchema>;
+
+// ---------- Máquina de estados ----------
+
+const TERMINAL: readonly InterviewStatus[] = ['COMPLETED', 'EXPIRED', 'CANCELLED'];
+
+/** Transiciones permitidas. Cualquier estado no terminal puede pasar a CANCELLED. */
+const NEXT: Record<InterviewStatus, readonly InterviewStatus[]> = {
+  INVITED: ['CONSENTED', 'EXPIRED'],
+  CONSENTED: ['BEHAVIORAL', 'EXPIRED'],
+  BEHAVIORAL: ['CHALLENGE'],
+  CHALLENGE: ['GRADING'],
+  GRADING: ['DEFENSE'],
+  DEFENSE: ['EVALUATING'],
+  EVALUATING: ['COMPLETED'],
+  COMPLETED: [],
+  EXPIRED: [],
+  CANCELLED: [],
+};
+
+export function isTerminalStatus(status: InterviewStatus): boolean {
+  return TERMINAL.includes(status);
+}
+
+export function canTransition(from: InterviewStatus, to: InterviewStatus): boolean {
+  if (to === 'CANCELLED') return !isTerminalStatus(from);
+  return NEXT[from].includes(to);
+}
+
+export class InvalidTransitionError extends Error {
+  constructor(
+    readonly from: InterviewStatus,
+    readonly to: InterviewStatus,
+  ) {
+    super(`Invalid interview transition ${from} -> ${to}`);
+    this.name = 'InvalidTransitionError';
+  }
+}
+
+export function assertTransition(from: InterviewStatus, to: InterviewStatus): void {
+  if (!canTransition(from, to)) throw new InvalidTransitionError(from, to);
+}

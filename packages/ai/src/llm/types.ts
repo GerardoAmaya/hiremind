@@ -1,0 +1,86 @@
+import type { z } from 'zod';
+
+/**
+ * Capa de texto intercambiable (F2). La API solo depende de estas interfaces; los proveedores
+ * concretos (Gemini gratis, Claude de pago) viven detrás y se eligen por tarea en el router.
+ */
+
+/** Tareas con IA. Cada una tiene un proveedor por defecto y un prompt versionado. */
+export type AiTask = 'cv_profile' | 'job_draft';
+
+export type LlmProviderId = 'gemini' | 'anthropic' | 'fake';
+
+/** Petición de salida estructurada: el resultado SIEMPRE se valida con el esquema Zod. */
+export interface StructuredRequest<T> {
+  readonly task: AiTask;
+  /** `id@version` del prompt usado; se guarda en AiCall y en lo que se evalúe. */
+  readonly promptRef: string;
+  readonly system: string;
+  readonly user: string;
+  /** Documento adjunto opcional (p. ej. el PDF del CV). */
+  readonly document?: { readonly mimeType: 'application/pdf'; readonly data: Uint8Array };
+  readonly schema: z.ZodType<T>;
+  readonly maxOutputTokens?: number;
+}
+
+export interface LlmUsage {
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+}
+
+export interface StructuredResult<T> {
+  readonly data: T;
+  readonly provider: LlmProviderId;
+  readonly model: string;
+  readonly usage: LlmUsage;
+  readonly latencyMs: number;
+  /** Intentos usados (1 = a la primera); un JSON inválido cuenta como intento fallido. */
+  readonly attempts: number;
+}
+
+export interface LlmProvider {
+  readonly id: LlmProviderId;
+  readonly model: string;
+  generateStructured<T>(request: StructuredRequest<T>): Promise<StructuredResult<T>>;
+}
+
+/** Registro de cada llamada (tabla AiCall). Lo implementa la API con Prisma. */
+export interface AiCallRecord {
+  readonly organizationId: string | null;
+  readonly task: AiTask;
+  readonly provider: LlmProviderId;
+  readonly model: string;
+  readonly promptRef: string;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly costUsd: number;
+  readonly latencyMs: number;
+  readonly success: boolean;
+  /** Código de error controlado (nunca el mensaje crudo: puede traer PII). */
+  readonly errorCode: AiErrorCode | null;
+}
+
+export interface AiCallRecorder {
+  record(call: AiCallRecord): Promise<void>;
+  /** Gasto acumulado del mes en curso (USD) para el tope global de la app. */
+  monthToDateCostUsd(): Promise<number>;
+}
+
+export type AiErrorCode =
+  'invalid_output' | 'quota_exceeded' | 'budget_exceeded' | 'provider_unavailable' | 'timeout';
+
+/** Error controlado: la API lo traduce a 429/503 sin filtrar detalles del proveedor. */
+export class AiError extends Error {
+  constructor(
+    readonly code: AiErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'AiError';
+  }
+}
+
+/** Fachada que usa la API: elige proveedor por tarea, aplica tope, cortacircuitos y registra. */
+export interface AiService {
+  run<T>(request: StructuredRequest<T>, context: { organizationId: string | null }): Promise<T>;
+}
