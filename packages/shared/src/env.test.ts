@@ -30,7 +30,9 @@ describe('parseEnv', () => {
     } catch (error) {
       const message = (error as Error).message;
       expect(message).toContain('DATABASE_URL');
-      expect(message).toContain('REDIS_URL');
+      expect(message).toContain('JWT_SECRET');
+      // REDIS_URL es opcional hasta F3.
+      expect(message).not.toContain('REDIS_URL');
     }
   });
 

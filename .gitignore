@@ -40,3 +40,6 @@ apps/web/public/avatars/*.glb
 
 # Cliente de Prisma generado
 apps/api/src/generated/
+
+# Credenciales locales del CLI de Neon (pnpm dlx neonctl --config-dir .neon)
+.neon/

@@ -1,7 +1,7 @@
 name: Deploy
 
-# Cada push a main despliega el gateway de voz en Cloud Run.
-# La web la despliega Vercel con su integración de Git. La api entra en F1 (Neon + Upstash).
+# Cada push a main despliega el gateway de voz y la API en Cloud Run.
+# La web la despliega Vercel con su integración de Git.
 on:
   push:
     branches: [main]
@@ -56,4 +56,59 @@ jobs:
       - name: Smoke test
         run: |
           URL=$(gcloud run services describe hiremind-voice --region="${{ vars.GCP_REGION }}" --format='value(status.url)')
+          curl --fail --silent --retry 5 --retry-delay 3 "$URL/health"
+
+  api:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      API_IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/hiremind/api:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Build and push image
+        run: |
+          gcloud auth configure-docker "${{ vars.GCP_REGION }}-docker.pkg.dev" --quiet
+          docker build -f apps/api/Dockerfile -t "$API_IMAGE" .
+          docker push "$API_IMAGE"
+
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # Migraciones compatibles hacia atrás ANTES de mover el tráfico (ver CLAUDE.md).
+      - name: Migrate database
+        run: |
+          pnpm install --frozen-lockfile --filter @hiremind/api...
+          MIGRATION_DATABASE_URL=$(gcloud secrets versions access latest --secret=MIGRATION_DATABASE_URL)
+          echo "::add-mask::$MIGRATION_DATABASE_URL"
+          export MIGRATION_DATABASE_URL
+          pnpm --filter @hiremind/api db:migrate
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy hiremind-api \
+            --image="$API_IMAGE" \
+            --region="${{ vars.GCP_REGION }}" \
+            --service-account="${{ vars.GCP_RUNTIME_SA }}" \
+            --allow-unauthenticated \
+            --port=8080 \
+            --min-instances=0 --max-instances=2 \
+            --concurrency=40 --cpu=1 --memory=512Mi \
+            --set-env-vars="NODE_ENV=production,API_PORT=8080,TRUST_PROXY_HOPS=2,CORS_ORIGINS=${{ vars.WEB_ORIGIN }}" \
+            --set-secrets="DATABASE_URL=DATABASE_URL:latest,JWT_SECRET=JWT_SECRET:latest" \
+            --quiet
+
+      - name: Smoke test
+        run: |
+          URL=$(gcloud run services describe hiremind-api --region="${{ vars.GCP_REGION }}" --format='value(status.url)')
           curl --fail --silent --retry 5 --retry-delay 3 "$URL/health"
