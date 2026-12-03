@@ -5,6 +5,7 @@ import {
   MAGIC_LINK_TTL_SECONDS,
   type ApiEnv,
   type Interview,
+  type InterviewDetail,
   type InterviewInput,
   type Locale,
 } from '@hiremind/shared';
@@ -116,6 +117,68 @@ export class InterviewsService {
       }),
     );
     return { items: rows.map(toInterview) };
+  }
+
+  /**
+   * Detalle de una entrevista. La extensión y RLS filtran por la empresa del contexto: el id de
+   * otra empresa no existe (404, anti-BOLA). Consultas en serie dentro de la transacción.
+   */
+  async get(interviewId: string): Promise<InterviewDetail> {
+    return this.db.tenant(async (tx) => {
+      const row = await tx.interview.findUnique({
+        where: { id: interviewId },
+        select: {
+          id: true,
+          jobId: true,
+          candidateId: true,
+          status: true,
+          linkExpiresAt: true,
+          consentedAt: true,
+          createdAt: true,
+          updatedAt: true,
+          job: { select: { title: true, level: true, language: true, status: true } },
+          candidate: { select: { name: true, email: true, profileStatus: true } },
+        },
+      });
+      if (row === null) throw interviewNotFound();
+      const rounds = await tx.round.findMany({
+        where: { interviewId },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          type: true,
+          status: true,
+          startedAt: true,
+          endedAt: true,
+          durationMs: true,
+          score: true,
+        },
+      });
+      return {
+        ...toInterview(row),
+        updatedAt: row.updatedAt.toISOString(),
+        candidate: {
+          id: row.candidateId,
+          name: row.candidate.name,
+          email: row.candidate.email,
+          profileStatus: row.candidate.profileStatus,
+        },
+        job: {
+          id: row.jobId,
+          title: row.job.title,
+          level: row.job.level,
+          language: row.job.language,
+          status: row.job.status,
+        },
+        rounds: rounds.map((r) => ({
+          type: r.type,
+          status: r.status,
+          startedAt: r.startedAt?.toISOString() ?? null,
+          endedAt: r.endedAt?.toISOString() ?? null,
+          durationMs: r.durationMs,
+          score: r.score,
+        })),
+      };
+    });
   }
 
   /** Crea la entrevista (vacante OPEN y candidato de la misma empresa) y envía el magic link. */
