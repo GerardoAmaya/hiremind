@@ -29,3 +29,6 @@ next-env.d.ts
 
 # Prisma
 prisma/*.db
+apps/web/public/vendor/
+apps/web/public/avatars/*.glb
+.playwright-mcp/

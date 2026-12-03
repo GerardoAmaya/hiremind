@@ -1,0 +1,10 @@
+pnpm-lock.yaml
+**/dist
+**/.next
+**/.turbo
+**/coverage
+**/next-env.d.ts
+docs/
+CLAUDE.md
+.playwright-mcp
+**/public/vendor
