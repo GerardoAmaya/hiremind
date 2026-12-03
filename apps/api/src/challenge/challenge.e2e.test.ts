@@ -425,6 +425,23 @@ describe('challenge engine: generation and validation (e2e)', () => {
       await t.queue.drain();
       expect((await getChallenge(owner, orgId, job.id)).status).toBe('READY_FOR_REVIEW');
     });
+
+    it('marks a run as error when the runner can never report it (CLI exit 2/3)', async () => {
+      const other = await createChallengeJob(owner, orgId);
+      const id = ((await (await generate(other.id)).json()) as ChallengeDetail).id;
+      await t.queue.drain();
+      const runs = lastRunnerRequests(t, id);
+      await t.runner.simulateUndeliverable(runs.reference.runId, 'runner_rejected');
+      await t.runner.simulateUndeliverable(runs.template.runId, 'runner_undeliverable');
+      await t.queue.drain();
+      const [run] = await sql<{ outcome: string; ok: boolean }>(
+        `SELECT outcome, ok FROM "ChallengeRun" WHERE id = $1`,
+        [runs.reference.runId],
+      );
+      expect(run).toEqual({ outcome: 'ERROR', ok: false });
+      // Cuenta como intento fallido: se regenera con diagnóstico.
+      expect((await getChallenge(owner, orgId, other.id)).attempt).toBe(2);
+    });
   });
 });
 

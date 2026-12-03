@@ -48,7 +48,15 @@ export function createTestRunner(env: ApiEnv, github: GitHubGateway): TestRunner
       logger.warn('RUNNER_MODE=local without RUNNER_LOCAL_COMMAND: challenge validation disabled');
       return new UnconfiguredRunner('local_command_missing');
     }
-    return new LocalProcessRunner(env.RUNNER_LOCAL_COMMAND, REPO_ROOT);
+    if (env.HIDDEN_TESTS_KEY === undefined || env.RUNNER_SHARED_SECRET === undefined) {
+      logger.warn('RUNNER_MODE=local without HIDDEN_TESTS_KEY/RUNNER_SHARED_SECRET: disabled');
+      return new UnconfiguredRunner('runner_secrets_missing');
+    }
+    return new LocalProcessRunner(
+      env.RUNNER_LOCAL_COMMAND,
+      { hiddenTestsKey: env.HIDDEN_TESTS_KEY, sharedSecret: env.RUNNER_SHARED_SECRET },
+      REPO_ROOT,
+    );
   }
   if (!github.isReal || env.GITHUB_RUNNER_REPO === undefined) {
     logger.warn('RUNNER_MODE=github without the GitHub App or GITHUB_RUNNER_REPO: disabled');

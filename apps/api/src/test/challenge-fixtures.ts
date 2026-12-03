@@ -171,7 +171,7 @@ export function lastRunnerRequests(
   template: RunnerRequest;
 } {
   const relevant = t.runner.requests.filter(
-    (r) => challengeId === undefined || r.hiddenTestsUrl.includes(challengeId),
+    (r) => challengeId === undefined || r.challengeId === challengeId,
   );
   const reference = relevant.filter((r) => r.purpose === 'VALIDATE_REFERENCE').at(-1);
   const template = relevant.filter((r) => r.purpose === 'VALIDATE_TEMPLATE').at(-1);

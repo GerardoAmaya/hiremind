@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
   contractEndpointSchema,
   userStorySchema,
@@ -22,6 +22,7 @@ import {
 } from './challenge-gen.processor.js';
 import { evaluateRun, runFeedback } from './challenge-runs.js';
 import type { HiddenTestName } from './challenge-validation.js';
+import { TestRunner } from './runner/test-runner.js';
 
 const hiddenTestNamesSchema = z.array(
   z.object({ storyKey: z.string(), criterionKey: z.string(), name: z.string() }),
@@ -114,13 +115,33 @@ async function loadDetail(tx: Tx, jobId: string): Promise<ChallengeDetail | null
  * consulta del reclutador corre con el contexto de su empresa (extensión + RLS).
  */
 @Injectable()
-export class ChallengeService {
+export class ChallengeService implements OnModuleInit {
   constructor(
     private readonly db: DbService,
     private readonly generator: ChallengeGenerationProcessor,
     private readonly quota: AiQuotaService,
+    private readonly runner: TestRunner,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
+
+  onModuleInit(): void {
+    this.runner.onUndeliverable((runId, reason) => this.markRunUndeliverable(runId, reason));
+  }
+
+  /**
+   * El runner rechazó la solicitud o no pudo entregar el resultado (salida 2/3 del CLI): nadie
+   * va a llamar al callback, así que la API registra la corrida como error ella misma.
+   */
+  async markRunUndeliverable(runId: string, reason: string): Promise<void> {
+    await this.applyRunnerResult(runId, {
+      runId,
+      outcome: 'error',
+      errorCode: 'internal',
+      tests: [],
+      durationMs: 0,
+      logTail: `The test runner could not report this run (${reason}).`,
+    });
+  }
 
   async detail(jobId: string): Promise<ChallengeDetail> {
     const detail = await this.db.tenant((tx) => loadDetail(tx, jobId));

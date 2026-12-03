@@ -351,6 +351,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
       for (const run of plan.runs) {
         const request: RunnerRequest = {
           runId: run.id,
+          challengeId: job.challengeId,
           purpose: run.purpose,
           template,
           workspace: {
