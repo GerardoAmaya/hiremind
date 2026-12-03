@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@hiremind/config": "workspace:*",
-    "@types/node": "^22.20.7",
+    "@types/node": "^26.6.11",
     "eslint": "^10.16.0",
     "typescript": "~6.0.2",
     "vitest": "^5.1.2"
