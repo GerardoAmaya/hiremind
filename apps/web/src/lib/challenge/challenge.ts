@@ -1,6 +1,8 @@
 import type {
   CandidateChallenge,
   ChallengeDetail,
+  ChallengeTemplateKey,
+  ChallengeType,
   ChallengeStatus,
   InterviewStatus,
   RunnerPurpose,
@@ -167,4 +169,74 @@ export function challengeStepOf(status: InterviewStatus): ChallengeStep {
     default:
       return 'locked';
   }
+}
+
+// ---------- F4.5 · plantillas QA y PRODUCT ----------
+
+/** Ruta del entregable (retos DELIVERABLE: product owner). */
+export const DELIVERABLE_PATH = '/i/deliverable';
+
+/**
+ * A dónde lleva el paso "reto" del inicio del candidato. DELIVERABLE (o plantilla PRODUCT) va al
+ * editor de entregables; todo lo demás, incluido QA y la falta de datos, al reto de código de F4.
+ */
+export function challengePathFor(
+  hint:
+    | { challengeType?: ChallengeType | undefined; template?: ChallengeTemplateKey | undefined }
+    | null
+    | undefined,
+): string {
+  if (hint?.challengeType === 'DELIVERABLE' || hint?.template === 'PRODUCT') {
+    return DELIVERABLE_PATH;
+  }
+  return CHALLENGE_PATH;
+}
+
+/** Pasos de generación de un reto QA: HUs, app y fallas -> corrida VALIDATE_QA (todas las variantes). */
+export function qaGenerationSteps(
+  detail: Pick<ChallengeDetail, 'status' | 'validation'>,
+): readonly [StepStatus, StepStatus] {
+  const run = validationRun(detail, 'VALIDATE_QA');
+  switch (detail.status) {
+    case 'GENERATING':
+      return ['running', 'pending'];
+    case 'VALIDATING':
+      return ['ok', runStatus(run, true)];
+    case 'FAILED':
+      return run ? ['ok', runStatus(run, false)] : ['fail', 'pending'];
+    default:
+      return ['ok', runStatus(run, false)];
+  }
+}
+
+/** Caso PRODUCT: solo generación y revisión semántica, sin runner. */
+export function productGenerationSteps(
+  detail: Pick<ChallengeDetail, 'status'>,
+): readonly [StepStatus, StepStatus] {
+  switch (detail.status) {
+    case 'GENERATING':
+      return ['running', 'pending'];
+    case 'VALIDATING':
+      return ['ok', 'running'];
+    case 'FAILED':
+      return ['fail', 'pending'];
+    default:
+      return ['ok', 'ok'];
+  }
+}
+
+export type BugDetection = 'detected' | 'missed' | 'pending';
+
+/** ¿Los tests de referencia detectan la falla? null = la validación aún no lo comprobó. */
+export function bugDetection(detected: boolean | null): BugDetection {
+  return detected === null ? 'pending' : detected ? 'detected' : 'missed';
+}
+
+export function severityLevel(severity: 'LOW' | 'MEDIUM' | 'HIGH'): 1 | 2 | 3 {
+  return severity === 'LOW' ? 1 : severity === 'MEDIUM' ? 2 : 3;
+}
+
+/** Fallas ordenadas por número (BUG-2 antes de BUG-10). */
+export function sortBugs<T extends { key: string }>(bugs: readonly T[]): T[] {
+  return [...bugs].sort((a, b) => keyNumber(a.key) - keyNumber(b.key));
 }

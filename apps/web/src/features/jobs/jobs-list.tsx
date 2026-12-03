@@ -62,6 +62,15 @@ export function JobsList() {
                 ),
               },
               {
+                id: 'category',
+                header: t('columns.category'),
+                cell: (job) => (
+                  <Tag tone={job.category === 'ENGINEERING' ? 'neutral' : 'amber'}>
+                    {t(`categories.${job.category}`)}
+                  </Tag>
+                ),
+              },
+              {
                 id: 'level',
                 header: t('columns.level'),
                 cell: (job) => <span className="font-mono text-xs">{tl(job.level)}</span>,
@@ -87,7 +96,7 @@ export function JobsList() {
                 className: 'hidden sm:table-cell',
                 cell: (job) => (
                   <span className="font-mono text-xs text-text-2">
-                    {job.template} · {job.challengeMinutes}′
+                    {t(`templates.${job.template}`)} · {job.challengeMinutes}′
                   </span>
                 ),
               },

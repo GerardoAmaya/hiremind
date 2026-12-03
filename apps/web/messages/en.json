@@ -248,7 +248,8 @@
       "stack": "Stack",
       "template": "Challenge",
       "status": "Status",
-      "updated": "Updated"
+      "updated": "Updated",
+      "category": "Category"
     },
     "levels": {
       "JUNIOR": "Junior",
@@ -259,6 +260,20 @@
       "DRAFT": "Draft",
       "OPEN": "Open",
       "CLOSED": "Closed"
+    },
+    "categories": {
+      "ENGINEERING": "Engineering",
+      "QA": "QA",
+      "PRODUCT": "Product",
+      "AUDIT": "Audit",
+      "ACCOUNTING": "Accounting",
+      "HR": "HR"
+    },
+    "templates": {
+      "API": "API",
+      "FULLSTACK": "Fullstack",
+      "QA": "QA",
+      "PRODUCT": "Product case"
     }
   },
   "jobWizard": {
@@ -360,16 +375,38 @@
     },
     "challenge": {
       "template": "Template",
-      "api": "Backend: endpoints, data and tests",
-      "fullstack": "API plus web interface",
       "minutes": "Challenge time",
       "minutesValue": "{n} min",
       "aiAllowed": "Allow AI assistants during the challenge",
       "aiAllowedDetail": "If allowed, the defense asks how they were used.",
       "testsLabel": "Hidden test validation",
-      "testsTitle": "Tests checked against the reference solution",
-      "testsBody": "Before publishing, the hidden tests will run against a reference solution to guarantee the challenge is solvable. Ships with the challenge engine.",
-      "soon": "Coming soon"
+      "templates": {
+        "API": "Backend: endpoints, data and tests",
+        "FULLSTACK": "API plus web interface",
+        "QA": "App with seeded bugs and an empty test harness",
+        "PRODUCT": "Business case edited on the platform, no GitHub"
+      },
+      "autoSelected": "Only option for this category",
+      "templateNotAllowed": "This template doesn't belong to the chosen category.",
+      "rejected": "The server rejected this category and template combination. Check the template.",
+      "validation": {
+        "API": {
+          "title": "Tests checked against the reference solution",
+          "body": "Before publishing, the hidden tests run against a reference solution and against the empty template, so the challenge is solvable and the tests actually test."
+        },
+        "FULLSTACK": {
+          "title": "Tests checked against the reference solution",
+          "body": "Before publishing, the hidden tests run against a reference solution and against the empty template, so the challenge is solvable and the tests actually test."
+        },
+        "QA": {
+          "title": "Every seeded bug is proven detectable",
+          "body": "Before publishing, the reference tests must pass on the correct app and fail on each bug applied alone. The candidate never sees the bug list."
+        },
+        "PRODUCT": {
+          "title": "Case, stakeholder and rubric checked for coherence",
+          "body": "No runner: the AI checks the case is consistent and the rubric adds up to 100. You review it before publishing."
+        }
+      }
     },
     "personas": {
       "none": "No interviewers for this role in this language.",
@@ -382,6 +419,45 @@
       "behavioral": "Behavioral round",
       "defense": "Technical defense",
       "required": "Pick an interviewer."
+    },
+    "category": {
+      "legend": "Role category",
+      "hint": "Decides what kind of challenge the candidate gets. You can't change it once candidates are invited.",
+      "soon": "Coming soon",
+      "unavailable": "This category isn't available yet.",
+      "rejected": "The server rejected this category. Pick one of the available ones.",
+      "families": {
+        "technology": "Technology",
+        "product": "Product",
+        "finance": "Finance & control",
+        "people": "People"
+      },
+      "items": {
+        "ENGINEERING": {
+          "label": "Engineering",
+          "description": "Code challenge: 3 user stories with hidden tests."
+        },
+        "QA": {
+          "label": "QA",
+          "description": "An app with seeded bugs: find them with automated tests."
+        },
+        "PRODUCT": {
+          "label": "Product owner",
+          "description": "A business case: prioritized stories with Gherkin criteria."
+        },
+        "ACCOUNTING": {
+          "label": "Accounting",
+          "description": "Reconciliations, adjusting entries and notes over data with seeded errors."
+        },
+        "AUDIT": {
+          "label": "Audit",
+          "description": "Test controls on a sample and write findings (condition, criteria, cause, effect)."
+        },
+        "HR": {
+          "label": "HR",
+          "description": "A written people case plus a voice role-play."
+        }
+      }
     }
   },
   "jobDetail": {
@@ -415,7 +491,8 @@
     "saved": "Status updated.",
     "interviewers": "Interviewers",
     "behavioral": "Behavioral",
-    "defense": "Defense"
+    "defense": "Defense",
+    "category": "Category"
   },
   "candidates": {
     "metaTitle": "Candidates",
@@ -692,7 +769,9 @@
         "reconnect": "The connection dropped. You can pick up where you left off: {n, plural, one {# reconnection left} other {# reconnections left}}.",
         "contact": "The connection dropped several times and the round can't be resumed from here.",
         "done": "Your conversation with {persona} was recorded. What comes next will open at this same link.",
-        "challenge": "Your conversation with {persona} was recorded. Now you solve 3 user stories in a private repository."
+        "challenge": "Your conversation with {persona} was recorded. Now you solve 3 user stories in a private repository.",
+        "challenge_qa": "Your conversation with {persona} was recorded. Now you hunt for bugs in an app, with automated tests.",
+        "challenge_product": "Your conversation with {persona} was recorded. Now you work on a product case, right here on the platform."
       },
       "roundsTitle": "Your rounds",
       "upcoming": "Coming soon",
@@ -705,7 +784,9 @@
         },
         "challenge": {
           "title": "Technical challenge",
-          "body": "Three user stories in a private repository, with tests you can't see."
+          "body_code": "Three user stories in a private repository, with tests you can't see.",
+          "body_qa": "An app with hidden bugs in a private repository: find them with automated tests.",
+          "body_product": "A business case: prioritize the backlog and write user stories, in the platform editor."
         },
         "review": {
           "title": "Code review",
@@ -1143,9 +1224,16 @@
         "context": "A realistic business context for the role.",
         "stories": "3 user stories with stepped difficulty (easy, medium, open) and Gherkin criteria.",
         "contract": "The public API contract: routes, status codes and examples.",
-        "tests": "Hidden black-box tests, validated against a reference solution and against the empty template."
+        "tests": "Hidden black-box tests, validated against a reference solution and against the empty template.",
+        "qaApp": "A working reference app and the version the candidate gets, with every bug applied.",
+        "qaBugs": "4 to 8 seeded bugs, each tied to a story and a criterion. Only you see them.",
+        "productCase": "A business case: customer notes, metrics, a messy backlog and constraints.",
+        "productStakeholder": "A stakeholder with goals and personality, who plays the voice defense.",
+        "productRubric": "A weighted rubric and the expected insights, hidden from the candidate."
       },
-      "note": "You review the result before publishing it. Each generation uses one of your organization’s {n} daily generations."
+      "note": "You review the result before publishing it. Each generation uses one of your organization’s {n} daily generations.",
+      "bodyQa": "From the job spec and the QA template, the AI generates:",
+      "bodyProduct": "From the job spec and the product template, the AI generates:"
     },
     "generate": "Generate challenge",
     "generating": "Queuing",
@@ -1160,7 +1248,11 @@
       "steps": {
         "generate": "Generate stories, contract and hidden tests",
         "reference": "Validate against the reference solution: everything must pass",
-        "template": "Validate against the empty template: everything must fail"
+        "template": "Validate against the empty template: everything must fail",
+        "generateQa": "Generate stories, reference app, seeded bugs and reference tests",
+        "qa": "Run the reference tests on the correct app and on each bug",
+        "generateProduct": "Generate the case, stakeholder and rubric",
+        "semantic": "Check coherence (no runner)"
       },
       "stepStatus": {
         "pending": "queued",
@@ -1185,7 +1277,11 @@
       "pending": "Pending",
       "promptVersion": "Prompt {version}",
       "attempt": "Attempt {n}",
-      "showLog": "Runner output"
+      "showLog": "Runner output",
+      "qa": "Reference tests vs. correct app and each bug",
+      "qaOk": "All bugs detected",
+      "perBug": "Result per seeded bug",
+      "noCase": "The case hasn't arrived yet. Refresh in a moment."
     },
     "publish": "Publish challenge",
     "publishing": "Publishing",
@@ -1251,7 +1347,9 @@
         "aiNo": "AI assistants are not allowed.",
         "pushes": "Each push counts by the time we receive it, not by the commit date.",
         "deadline": "When time runs out you lose write access. The last push received on time is what counts.",
-        "tests": "Your code is tested with hidden tests against the public contract. Internal design is up to you."
+        "tests": "Your code is tested with hidden tests against the public contract. Internal design is up to you.",
+        "qaTests": "Write automated tests in the tests/ folder. Each one that fails because of a real bug counts; tests that fail on correct behavior count against you.",
+        "qaBugs": "Document each bug you find in BUGS.md: what fails, how to reproduce it and which test catches it."
       },
       "githubTitle": "Your GitHub username",
       "githubBody": "We'll invite you to the repository with this username.",
@@ -1270,7 +1368,8 @@
         "body": "The {minutes}-minute timer starts as soon as you confirm and can't be paused. We create your repository and invite you as @{username}.",
         "confirm": "Start now",
         "cancel": "Not yet"
-      }
+      },
+      "qaLede": "You'll have {minutes} minutes to find the bugs in an app, in a private GitHub repository."
     },
     "progress": {
       "label": "In progress",
@@ -1322,6 +1421,202 @@
       "session": "Your session expired. Open the link from your email again.",
       "network": "Can't reach the server. Check your connection.",
       "github_not_found": "We couldn't find that user on GitHub. Check the spelling.",
+      "generic": "Something failed on our side. Please try again."
+    },
+    "qa": {
+      "title": "Your mission",
+      "lede": "The app has bugs. Find as many as you can and prove them with tests.",
+      "steps": {
+        "tests": "Write automated tests in <code>tests/</code> against the public contract below.",
+        "bugs": "Document each bug in <code>BUGS.md</code>: what fails, how to reproduce it and the test that catches it.",
+        "scope": "Don't fix the app: we grade your tests and your report."
+      }
+    }
+  },
+  "qaBugs": {
+    "title": "Seeded bugs",
+    "badge": "Recruiter only",
+    "note": "Confidential. The candidate gets the app with all these bugs but never this list.",
+    "summary": "Reference tests detect {detected} of {total}.",
+    "summaryPending": "Validation hasn't checked the bugs yet.",
+    "breaks": "Breaks {story} · {criterion}",
+    "reference": "Reference tests",
+    "severity": {
+      "LOW": "Low",
+      "MEDIUM": "Medium",
+      "HIGH": "High"
+    },
+    "detection": {
+      "detected": "Detected",
+      "missed": "Not detected",
+      "pending": "Pending"
+    }
+  },
+  "productCase": {
+    "context": "Business context",
+    "stakeholder": "Stakeholder",
+    "goals": "Goals",
+    "personality": "How they behave",
+    "notes": "What customers say",
+    "metrics": "Metrics",
+    "metricCols": {
+      "name": "Metric",
+      "value": "Value",
+      "note": "Note"
+    },
+    "backlog": "Current backlog",
+    "backlogHint": "Unsorted, with duplicates and noise. Reference items by their B-n id.",
+    "constraints": "Constraints",
+    "task": "The task",
+    "rubricWeights": "What is evaluated",
+    "weightLabel": "{title}: {n}% of the score",
+    "rubric": "Rubric",
+    "rubricNote": "The evaluator scores each criterion from 1 to 4 citing the candidate's text. The candidate only sees titles and weights.",
+    "insights": "Expected insights",
+    "insightsNote": "Points a strong answer covers. Used by the evaluator, never shown to the candidate.",
+    "hidden": "Hidden from candidate",
+    "level": "Level {n}"
+  },
+  "deliverable": {
+    "metaTitle": "Product case",
+    "loading": "Loading your case",
+    "back": "Back to home",
+    "retry": "Retry",
+    "invalid": {
+      "label": "Invalid session",
+      "title": "We couldn't find your session.",
+      "body": "Open the link from your email again."
+    },
+    "locked": {
+      "label": "Locked",
+      "title": "The case opens after the voice round.",
+      "body": "When you finish the behavioral round, come back to this link: you'll see the rules here and can start."
+    },
+    "ready": {
+      "label": "Product case",
+      "title": "Before you start.",
+      "lede": "You'll have {minutes} minutes to turn a business case into a prioritized plan, right here on the platform.",
+      "rulesTitle": "Rules",
+      "rules": {
+        "timer": "The {minutes}-minute timer starts when you press “Start”, not before, and it can't be paused.",
+        "case": "You'll see the case: customer notes, metrics, a messy backlog and the constraints.",
+        "autosave": "Your work saves automatically every few seconds and a copy stays on this device.",
+        "deadline": "When time runs out, editing locks and your last saved draft is submitted.",
+        "defense": "Afterwards you defend your priorities by voice in front of the stakeholder."
+      },
+      "start": "Start the case",
+      "starting": "Starting",
+      "confirm": {
+        "title": "Start now?",
+        "body": "The {minutes}-minute timer starts as soon as you confirm and can't be paused.",
+        "confirm": "Start now",
+        "cancel": "Not yet"
+      }
+    },
+    "progress": {
+      "label": "In progress",
+      "caseLabel": "The case",
+      "timeLeft": "Time left",
+      "lastMinutes": "Last 5 minutes",
+      "deadline": "Due at {time}",
+      "submit": "Submit",
+      "submitting": "Submitting",
+      "restored": "We restored changes from this device that hadn't reached the server. They'll be saved now.",
+      "errorsTitle": "{n, plural, one {# thing to fix before submitting} other {# things to fix before submitting}}",
+      "save": {
+        "idle": "Not saved yet",
+        "dirty": "Unsaved changes",
+        "saving": "Saving…",
+        "saved": "Saved {time}",
+        "error": "Couldn't save. Retrying (a copy is kept on this device)",
+        "locked": "Read only"
+      },
+      "timeUp": {
+        "title": "Time's up.",
+        "body": "Editing is locked. Your last saved draft is being submitted; this page refreshes by itself."
+      },
+      "confirm": {
+        "title": "Submit now?",
+        "body": "You'll submit {n, plural, one {# story} other {# stories}} and your plan. You can't edit afterwards.",
+        "confirm": "Submit",
+        "cancel": "Keep working"
+      }
+    },
+    "submitted": {
+      "label": "Submitted",
+      "title": "Case submitted.",
+      "body": "What's next: the AI evaluates your plan and then you defend it by voice with the stakeholder. We'll let you know on this same link.",
+      "at": "Submitted {date}"
+    },
+    "fields": {
+      "story": "Story P{n}",
+      "stories": "User stories",
+      "title": "Title",
+      "narrative": "Narrative",
+      "criteria": "Acceptance criteria",
+      "backlogRefs": "Backlog items",
+      "estimate": "Estimate",
+      "mvp": "MVP",
+      "prioritizationRationale": "Prioritization rationale",
+      "outOfScope": "Out of scope",
+      "risks": "Risks",
+      "questionsForStakeholder": "Questions for the stakeholder",
+      "other": "Field"
+    },
+    "issues": {
+      "required": "This field is required.",
+      "tooShort": "At least {min} characters.",
+      "tooLong": "At most {max} characters.",
+      "tooFewStories": "Write at least {min} stories.",
+      "tooMany": "At most {max} items.",
+      "invalid": "Check this value."
+    },
+    "editor": {
+      "legend": "Your deliverable",
+      "stories": "User stories · priority order",
+      "storiesHint": "Top = most important. Minimum {min}. Drag the handle or use ↑ ↓.",
+      "addStory": "Add story",
+      "storyN": "Story {n}",
+      "untitled": "Untitled story",
+      "topPriority": "Top priority",
+      "priority": "Priority {n}",
+      "moveUp": "Move up: {name}",
+      "moveDown": "Move down: {name}",
+      "handle": "Drag to reorder {name} (or Alt + arrows)",
+      "removeStory": "Remove {name}",
+      "moved": "{title} moved to position {n} of {total}.",
+      "removed": "{title} removed.",
+      "title": "Title",
+      "narrative": "Narrative",
+      "narrativeHint": "As a … I want … so that …",
+      "narrativeTemplate": "As a … I want … so that …",
+      "useTemplate": "Insert “As a… I want… so that…”",
+      "criteria": "Acceptance criteria",
+      "addCriterion": "Add criterion",
+      "removeCriterion": "Remove AC-{n} from {name}",
+      "backlogRefs": "Covers backlog items",
+      "backlogRefsFor": "Backlog items covered by {name}",
+      "estimate": "Estimate (optional)",
+      "noEstimate": "None",
+      "plan": "Plan",
+      "mvp": "MVP",
+      "mvpHint": "What ships first and why it's enough to learn something.",
+      "rationale": "Prioritization rationale",
+      "rationaleHint": "Why this order: impact, effort, risk, what the data says.",
+      "outOfScope": "Out of scope",
+      "risks": "Risks",
+      "questionsForStakeholder": "Questions for the stakeholder",
+      "onePerLine": "One per line.",
+      "items": "{n, plural, one {# item} other {# items}}"
+    },
+    "errors": {
+      "conflict": "The case changed state (time ran out or it was already submitted). We refreshed the view.",
+      "not_found": "We couldn't find your case.",
+      "session": "Your session expired. Open the link from your email again.",
+      "invalid": "The server rejected the deliverable. Check the fields and try again.",
+      "too_large": "The deliverable is too large. Shorten some texts.",
+      "rate_limited": "Too many attempts in a row. Wait a moment.",
+      "network": "Can't reach the server. Check your connection.",
       "generic": "Something failed on our side. Please try again."
     }
   }
