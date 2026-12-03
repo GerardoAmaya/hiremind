@@ -1,0 +1,49 @@
+import { cn } from '../cn';
+
+export interface SegmentedMeterProps {
+  /** Valor entre 0 y 1. */
+  readonly value: number;
+  readonly segments?: number;
+  readonly tone?: 'amber' | 'candidate' | 'pass' | 'fail';
+  readonly label: string;
+  readonly className?: string;
+}
+
+const tones = {
+  amber: 'bg-amber',
+  candidate: 'bg-candidate',
+  pass: 'bg-pass',
+  fail: 'bg-fail',
+} as const;
+
+/** Barra segmentada accesible (role=meter). El color nunca va solo: siempre hay etiqueta. */
+export function SegmentedMeter({
+  value,
+  segments = 20,
+  tone = 'amber',
+  label,
+  className,
+}: SegmentedMeterProps) {
+  const clamped = Math.min(1, Math.max(0, value));
+  const filled = Math.round(clamped * segments);
+  return (
+    <div
+      role="meter"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(clamped * 100)}
+      className={cn('flex h-2 gap-[3px]', className)}
+    >
+      {Array.from({ length: segments }, (_, i) => (
+        <span
+          key={i}
+          className={cn(
+            'h-full flex-1 transition-colors duration-150',
+            i < filled ? tones[tone] : 'bg-grid',
+          )}
+        />
+      ))}
+    </div>
+  );
+}

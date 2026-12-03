@@ -1,0 +1,44 @@
+/* Expone los tokens como utilidades de Tailwind v4 (bg-panel, text-candidate, font-mono...). */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-grid: var(--hm-grid);
+  --color-panel: var(--hm-panel);
+  --color-panel-raised: var(--hm-panel-raised);
+  --color-text-2: var(--hm-text-2);
+  --color-text-3: var(--hm-text-3);
+  --color-amber: var(--hm-amber);
+  --color-amber-text: var(--hm-amber-text);
+  --color-candidate: var(--hm-cyan);
+  --color-pass: var(--hm-pass);
+  --color-fail: var(--hm-fail);
+  --color-code: var(--hm-code-bg);
+  --color-code-foreground: var(--hm-code-text);
+
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-condensed: var(--font-plex-condensed), var(--font-plex-sans), ui-sans-serif, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) * 2);
+
+  --ease-hm-out: var(--hm-ease-out);
+}

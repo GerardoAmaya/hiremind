@@ -1,0 +1,5 @@
+/* Entrada única del sistema de diseño. La app importa este archivo después de tailwindcss. */
+@import './tokens.css';
+@import './theme.css';
+@import './base.css';
+@source '../src';

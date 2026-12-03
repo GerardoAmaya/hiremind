@@ -1,0 +1,76 @@
+/*
+ * Tokens de Mission Control: ÚNICA fuente de colores del producto.
+ * Oscuro por defecto; claro con [data-theme='light'] en <html>.
+ * Los nombres shadcn (--background, --primary, ...) se mapean a estos tokens.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Paleta base */
+  --hm-bg: #0b0c0e;
+  --hm-grid: #15181d;
+  --hm-panel: #121418;
+  --hm-panel-raised: #181b20;
+  --hm-border: #2a2f38;
+  --hm-text: #ecedee;
+  --hm-text-2: #b7bcc6;
+  --hm-text-3: #8a919e;
+  --hm-amber: #ffb224;
+  --hm-amber-text: #ffb224;
+  --hm-on-amber: #0b0c0e;
+  --hm-cyan: #5ce1e6;
+  --hm-pass: #3ddc97;
+  --hm-fail: #ff6b6b;
+
+  /* Editor y terminal: oscuros en ambos modos */
+  --hm-code-bg: #0b0c0e;
+  --hm-code-text: #ecedee;
+
+  /* Geometría */
+  --hm-grid-size: 32px;
+  --radius: 2px;
+
+  /* Movimiento */
+  --hm-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --hm-duration-fast: 120ms;
+  --hm-duration-base: 220ms;
+
+  /* Mapeo shadcn */
+  --background: var(--hm-bg);
+  --foreground: var(--hm-text);
+  --card: var(--hm-panel);
+  --card-foreground: var(--hm-text);
+  --popover: var(--hm-panel-raised);
+  --popover-foreground: var(--hm-text);
+  --primary: var(--hm-amber);
+  --primary-foreground: var(--hm-on-amber);
+  --secondary: var(--hm-panel-raised);
+  --secondary-foreground: var(--hm-text);
+  --muted: var(--hm-panel);
+  --muted-foreground: var(--hm-text-3);
+  --accent: var(--hm-panel-raised);
+  --accent-foreground: var(--hm-text);
+  --destructive: var(--hm-fail);
+  --border: var(--hm-border);
+  --input: var(--hm-border);
+  --ring: var(--hm-amber);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --hm-bg: #f3f4f6;
+  --hm-grid: #e4e6eb;
+  --hm-panel: #ffffff;
+  --hm-panel-raised: #ffffff;
+  --hm-border: #d5d8de;
+  --hm-text: #14161a;
+  --hm-text-2: #3e4450;
+  --hm-text-3: #5b6270;
+  --hm-amber: #ffb224;
+  --hm-amber-text: #9a6200;
+  --hm-on-amber: #14161a;
+  --hm-cyan: #0a7c82;
+  --hm-pass: #13804f;
+  --hm-fail: #c43030;
+  --ring: #9a6200;
+}
