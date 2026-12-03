@@ -1,13 +1,31 @@
 import {
-  candidateChallengeSchema,
-  challengeDetailSchema,
-  type CandidateChallenge,
-  type ChallengeDetail,
+  candidateChallengeSchema as f4CandidateChallengeSchema,
+  challengeDetailWithRolesSchema,
+  challengeTemplateKeySchema,
+  type CandidateChallenge as F4CandidateChallenge,
+  type ChallengeDetailWithRoles,
+  type ChallengeTemplateKey,
 } from '@hiremind/shared';
 import { apiClient, type ApiClient } from './client';
 import { isApiError } from './errors';
 
 const seg = encodeURIComponent;
+
+/**
+ * F4.5: el detalle del reclutador trae `qa` o `product` según la plantilla
+ * (challengeDetailWithRolesSchema). Se reexporta con el nombre de F4 para no tocar a los usuarios.
+ */
+export type ChallengeDetail = ChallengeDetailWithRoles;
+const challengeDetailSchema = challengeDetailWithRolesSchema;
+
+/**
+ * Supuesto F4.5: GET /candidate/challenge puede traer la plantilla (QA cambia los textos). Es
+ * opcional: sin ella se muestra el reto de código de F4. Un valor desconocido se ignora.
+ */
+export const candidateChallengeSchema = f4CandidateChallengeSchema.extend({
+  template: challengeTemplateKeySchema.optional().catch(undefined),
+});
+export type CandidateChallenge = F4CandidateChallenge & { template?: ChallengeTemplateKey };
 
 /** Endpoints de F4 · motor de retos (packages/shared/src/challenge.ts). */
 export function createChallengeApi(client: ApiClient = apiClient) {

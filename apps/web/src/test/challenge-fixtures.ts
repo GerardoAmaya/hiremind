@@ -1,4 +1,5 @@
-import type { CandidateChallenge, ChallengeDetail, UserStory } from '@hiremind/shared';
+import type { UserStory } from '@hiremind/shared';
+import type { CandidateChallenge, ChallengeDetail } from '@/lib/api/challenge';
 
 export const UUID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 export const ORG = UUID(100);
@@ -83,6 +84,8 @@ export function challengeDetail(overrides: Partial<ChallengeDetail> = {}): Chall
     promptVersion: 'challenge-gen@1',
     publishedAt: null,
     updatedAt: '2026-12-03T10:06:00.000Z',
+    qa: null,
+    product: null,
     ...overrides,
   };
 }

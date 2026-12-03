@@ -4,9 +4,12 @@ import {
   applyDraft,
   buildJobInput,
   emptyJobForm,
+  jobRejection,
   keepMatchingPersonas,
   parseStack,
   personasFor,
+  selectCategory,
+  templatesFor,
   validateJobStep,
 } from './job-form';
 
@@ -75,6 +78,36 @@ describe('job form', () => {
     }
     // El paso 3 (reto) es válido con los valores por defecto.
     expect(validateJobStep(form, 2).ok).toBe(true);
+  });
+
+  it('keeps category and template coherent (F4.5)', () => {
+    expect(templatesFor('ENGINEERING')).toEqual(['API', 'FULLSTACK']);
+    expect(templatesFor('AUDIT')).toEqual([]);
+    const qa = selectCategory(emptyJobForm('en'), 'QA');
+    expect(qa).toMatchObject({ category: 'QA', template: 'QA' });
+    // Una categoría no publicable no cambia el formulario.
+    expect(selectCategory(qa, 'HR')).toBe(qa);
+    // Volver a ingeniería elige la primera plantilla válida.
+    expect(selectCategory(qa, 'ENGINEERING').template).toBe('API');
+    // La plantilla del borrador de IA arrastra su categoría.
+    const drafted = applyDraft(emptyJobForm('en'), {
+      title: 'PO',
+      description: 'Own the roadmap of the booking product.',
+      level: 'MID',
+      stack: ['Jira'],
+      template: 'PRODUCT',
+    });
+    expect(drafted.category).toBe('PRODUCT');
+    // Combinación inválida: el paso del reto la marca.
+    const bad = validateJobStep({ ...emptyJobForm('en'), category: 'QA', template: 'API' }, 2);
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.errors.template).toEqual({ kind: 'invalid' });
+  });
+
+  it('maps a 422 from the API to the rejected field', () => {
+    expect(jobRejection({ status: 422, message: 'category not available yet' })).toBe('category');
+    expect(jobRejection({ status: 422, message: 'template not allowed' })).toBe('template');
+    expect(jobRejection({ status: 400, message: 'category' })).toBeNull();
   });
 
   it('builds the final POST body with the chosen status', () => {

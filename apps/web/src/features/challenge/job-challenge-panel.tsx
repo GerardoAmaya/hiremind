@@ -6,7 +6,6 @@ import { useEffect, useState } from 'react';
 import {
   CHALLENGE_MAX_GENERATION_ATTEMPTS,
   DEFAULT_ORG_CHALLENGE_GENERATIONS_PER_DAY,
-  type ChallengeDetail,
   type ChallengeTemplateKey,
 } from '@hiremind/shared';
 import {
@@ -26,12 +25,20 @@ import {
 } from '@hiremind/ui';
 import { useDateFormat } from '@/features/shell/format';
 import { EXPIRED_LOGIN } from '@/features/shell/use-resource';
-import { challengeApi, challengeErrorKind, type ChallengeErrorKind } from '@/lib/api/challenge';
+import {
+  challengeApi,
+  challengeErrorKind,
+  type ChallengeDetail,
+  type ChallengeErrorKind,
+} from '@/lib/api/challenge';
 import {
   displayTestName,
   generationSteps,
   groupHiddenTests,
   isGenerating,
+  productGenerationSteps,
+  qaGenerationSteps,
+  sortBugs,
   RECRUITER_POLL_MS,
   tailLines,
   validationRun,
@@ -39,6 +46,8 @@ import {
   type ValidationRun,
 } from '@/lib/challenge/challenge';
 import { ChallengeBrief } from './challenge-brief';
+import { ProductCase, ProductRubric } from './product-case';
+import { DetectionMark, QaBugs } from './qa-bugs';
 
 type PanelState =
   | { status: 'loading' }
@@ -256,12 +265,23 @@ function NoneView({
 }) {
   const t = useTranslations('jobChallenge.none');
   const tc = useTranslations('jobChallenge');
-  const items = ['context', 'stories', 'contract', 'tests'] as const;
+  const items =
+    template === 'QA'
+      ? (['context', 'stories', 'qaApp', 'qaBugs', 'tests'] as const)
+      : template === 'PRODUCT'
+        ? (['productCase', 'productStakeholder', 'productRubric'] as const)
+        : (['context', 'stories', 'contract', 'tests'] as const);
   return (
     <HudFrame className="space-y-5 p-6">
       <div className="space-y-2">
         <p className="font-condensed text-2xl font-semibold">{t('title')}</p>
-        <p className="text-text-2">{t('body', { template })}</p>
+        <p className="text-text-2">
+          {template === 'QA'
+            ? t('bodyQa')
+            : template === 'PRODUCT'
+              ? t('bodyProduct')
+              : t('body', { template })}
+        </p>
       </div>
       <ol className="space-y-2">
         {items.map((item, index) => (
@@ -295,8 +315,10 @@ const STEP_KIND: Record<StepStatus, TerminalEntryKind> = {
 /** Arma las líneas de la terminal a partir del estado del reto y de sus corridas. */
 function useGenerationLog(detail: ChallengeDetail): TerminalEntry[] {
   const t = useTranslations('jobChallenge.live');
-  const steps = generationSteps(detail);
   const attempt = Math.max(1, detail.attempt);
+  if (detail.template === 'QA') return qaLog(detail, attempt, t);
+  if (detail.template === 'PRODUCT') return productLog(detail, attempt, t);
+  const steps = generationSteps(detail);
   const runs: [ValidationRun | null, ValidationRun | null] = [
     validationRun(detail, 'VALIDATE_REFERENCE'),
     validationRun(detail, 'VALIDATE_TEMPLATE'),
@@ -333,6 +355,62 @@ function useGenerationLog(detail: ChallengeDetail): TerminalEntry[] {
     if (tail) entries.push({ id: `${attempt}-${key}-log`, kind: 'output', text: tail });
   });
   return entries;
+}
+
+type LiveT = ReturnType<typeof useTranslations<'jobChallenge.live'>>;
+
+/** QA: HUs, app de referencia y fallas -> una sola corrida VALIDATE_QA (referencia + variantes). */
+function qaLog(detail: ChallengeDetail, attempt: number, t: LiveT): TerminalEntry[] {
+  const [gen, qa] = qaGenerationSteps(detail);
+  const run = validationRun(detail, 'VALIDATE_QA');
+  const entries: TerminalEntry[] = [
+    { id: `${attempt}-cmd`, kind: 'command', text: t('command', { template: 'QA', n: attempt }) },
+    {
+      id: `${attempt}-gen-${gen}`,
+      kind: STEP_KIND[gen],
+      text: t('steps.generateQa'),
+      meta: t(`stepStatus.${gen}`),
+    },
+    {
+      id: `${attempt}-qa-${qa}`,
+      kind: STEP_KIND[qa],
+      text: t('steps.qa'),
+      meta:
+        run && run.outcome === 'completed'
+          ? t('counts', { passed: run.passed, failed: run.failed })
+          : t(`stepStatus.${qa}`),
+    },
+  ];
+  if (run?.outcome === 'error') {
+    entries.push({ id: `${attempt}-qa-error`, kind: 'fail', text: t('runError') });
+  }
+  const tail = run ? tailLines(run.logTail) : '';
+  if (tail) entries.push({ id: `${attempt}-qa-log`, kind: 'output', text: tail });
+  return entries;
+}
+
+/** PRODUCT: caso, stakeholder y rúbrica -> revisión semántica. Sin runner. */
+function productLog(detail: ChallengeDetail, attempt: number, t: LiveT): TerminalEntry[] {
+  const [gen, check] = productGenerationSteps(detail);
+  return [
+    {
+      id: `${attempt}-cmd`,
+      kind: 'command',
+      text: t('command', { template: 'PRODUCT', n: attempt }),
+    },
+    {
+      id: `${attempt}-gen-${gen}`,
+      kind: STEP_KIND[gen],
+      text: t('steps.generateProduct'),
+      meta: t(`stepStatus.${gen}`),
+    },
+    {
+      id: `${attempt}-check-${check}`,
+      kind: STEP_KIND[check],
+      text: t('steps.semantic'),
+      meta: t(`stepStatus.${check}`),
+    },
+  ];
 }
 
 function LiveView({ detail }: { detail: ChallengeDetail }) {
@@ -443,17 +521,108 @@ function ReviewView({
         )}
       </div>
 
-      <ValidationSummary detail={detail} />
-
-      <ChallengeBrief
-        businessContext={detail.businessContext}
-        stories={detail.stories}
-        contract={detail.contract}
-        headingLevel={3}
-      />
-
-      <HiddenTests detail={detail} />
+      {detail.template === 'PRODUCT' ? (
+        detail.product ? (
+          <>
+            <ProductCase content={detail.product} idPrefix="review-case" headingLevel={3} />
+            <ProductRubric
+              rubric={detail.product.rubric}
+              expectedInsights={detail.product.expectedInsights}
+            />
+          </>
+        ) : (
+          <Notice tone="info">{t('review.noCase')}</Notice>
+        )
+      ) : (
+        <>
+          {detail.template === 'QA' ? (
+            <QaValidationSummary detail={detail} />
+          ) : (
+            <ValidationSummary detail={detail} />
+          )}
+          <ChallengeBrief
+            businessContext={detail.businessContext}
+            stories={detail.stories}
+            contract={detail.contract}
+            headingLevel={3}
+          />
+          {detail.template === 'QA' && detail.qa ? <QaBugs bugs={detail.qa.bugs} /> : null}
+          <HiddenTests detail={detail} />
+        </>
+      )}
     </div>
+  );
+}
+
+/**
+ * QA: una sola corrida VALIDATE_QA. Los tests de referencia pasan contra la app correcta y cada
+ * falla, aplicada sola, rompe al menos uno. Debajo, el resultado por falla si ya llegó.
+ */
+function QaValidationSummary({ detail }: { detail: ChallengeDetail }) {
+  const t = useTranslations('jobChallenge.review');
+  const tl = useTranslations('jobChallenge.live');
+  const run = validationRun(detail, 'VALIDATE_QA');
+  const status = runCheck(run);
+  const statusLabel = status === 'ok' ? t('qaOk') : status === 'fail' ? t('notOk') : t('pending');
+  const tail = run ? tailLines(run.logTail) : '';
+  const bugs = sortBugs(detail.qa?.bugs ?? []);
+  return (
+    <section aria-labelledby="challenge-validation" className="space-y-3">
+      <h3 id="challenge-validation" className="label-mono text-text-3">
+        {t('validation')}
+      </h3>
+      <div className="border border-border bg-panel">
+        <CheckRow status={status} statusLabel={statusLabel} title={t('qa')}>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span
+              className={
+                status === 'ok'
+                  ? 'label-mono text-pass'
+                  : status === 'fail'
+                    ? 'label-mono text-fail'
+                    : 'label-mono text-text-3'
+              }
+            >
+              {statusLabel}
+            </span>
+            {run && run.outcome === 'completed' ? (
+              <span className="font-mono text-xs tabular-nums text-text-3">
+                {tl('counts', { passed: run.passed, failed: run.failed })}
+              </span>
+            ) : null}
+          </p>
+        </CheckRow>
+        {bugs.length > 0 ? (
+          <ul
+            aria-label={t('perBug')}
+            className="grid gap-px border-t border-border bg-border sm:grid-cols-2 lg:grid-cols-4"
+          >
+            {bugs.map((bug) => (
+              <li
+                key={bug.key}
+                className="flex items-center justify-between gap-3 bg-panel px-4 py-2"
+              >
+                <span className="font-mono text-xs text-amber-text">{bug.key}</span>
+                <DetectionMark detected={bug.detectedByReference} />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {tail ? (
+          <details className="border-t border-border px-4 py-2">
+            <summary className="label-mono cursor-pointer py-1 text-text-3 hover:text-foreground">
+              {t('showLog')}
+            </summary>
+            <TerminalBlock
+              className="mt-2"
+              title={t('qa')}
+              label={t('showLog')}
+              entries={[{ id: 'log', kind: 'output', text: tail }]}
+            />
+          </details>
+        ) : null}
+      </div>
+    </section>
   );
 }
 

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
-import type { Locale, Persona } from '@hiremind/shared';
+import type { JobCategory, Locale, Persona } from '@hiremind/shared';
 import {
   Button,
   Checkbox,
@@ -13,7 +13,6 @@ import {
   Notice,
   PageHeader,
   SegmentedControl,
-  StatusChip,
   Stepper,
   Tag,
   TextArea,
@@ -30,15 +29,19 @@ import {
   applyDraft,
   buildJobInput,
   emptyJobForm,
+  jobRejection,
   keepMatchingPersonas,
   parseStack,
   personasFor,
+  selectCategory,
+  templatesFor,
   validateJobStep,
   type JobField,
   type JobForm,
 } from '@/lib/hiring/job-form';
 import { checkWeights, type RoundKey } from '@/lib/hiring/weights';
 import { isLocale } from '@/i18n/locale';
+import { CategoryPicker } from './category-picker';
 import { JobAssistant } from './job-assistant';
 import { PersonaPicker } from './persona-picker';
 import { WeightsEditor } from './weights-editor';
@@ -79,6 +82,7 @@ export function JobWizard() {
 function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
   const t = useTranslations('jobWizard');
   const tl = useTranslations('jobs.levels');
+  const tj = useTranslations('jobs');
   const tc = useTranslations('common');
   const fieldText = useFieldErrorText();
   const apiErrorText = useApiErrorText();
@@ -94,7 +98,7 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
   const [errors, setErrors] = useState<FieldErrors<JobField>>({});
   const [lastEdited, setLastEdited] = useState<RoundKey>('behavioral');
   const [saving, setSaving] = useState<'DRAFT' | 'OPEN' | null>(null);
-  const [saveError, setSaveError] = useState<ApiErrorCode | null>(null);
+  const [saveError, setSaveError] = useState<ApiErrorCode | 'rejected' | null>(null);
   const [aiFilled, setAiFilled] = useState(false);
 
   const patch = (next: Partial<JobForm>) => {
@@ -158,10 +162,29 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
       const job = await hiringApi.createJob(orgId, parsed.data);
       router.push(`/app/jobs/${job.id}`);
     } catch (error) {
-      setSaveError(isApiError(error) ? error.code : 'internal');
       setSaving(null);
+      // 422: la API rechazó la combinación categoría/plantilla; se marca el campo y se vuelve a su paso.
+      const rejected = isApiError(error) ? jobRejection(error) : null;
+      if (rejected) {
+        setSaveError('rejected');
+        setErrors({ [rejected]: { kind: 'invalid' } });
+        goTo(rejected === 'category' ? 0 : 2);
+        return;
+      }
+      setSaveError(isApiError(error) ? error.code : 'internal');
       requestAnimationFrame(() => document.getElementById('wizard-save-error')?.focus());
     }
+  };
+
+  const changeCategory = (category: JobCategory) => {
+    setForm((current) => selectCategory(current, category));
+    setSaveError(null);
+    setErrors((current) => {
+      const copy = { ...current };
+      delete copy.category;
+      delete copy.template;
+      return copy;
+    });
   };
 
   const changeLanguage = (language: Locale) => {
@@ -173,6 +196,13 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
   const stack = parseStack(form.stackText);
   const weightsOk = checkWeights(form.weights).ok;
   const err = (field: JobField) => fieldText(errors[field]);
+  const templates = templatesFor(form.category);
+  const rejectedNotice =
+    saveError === 'rejected' ? (
+      <Notice id="wizard-save-error" tone="fail">
+        {errors.category ? t('category.rejected') : t('challenge.rejected')}
+      </Notice>
+    ) : null;
 
   let body: ReactNode;
   switch (STEPS[step]) {
@@ -180,6 +210,12 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
       body = (
         <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
           <div className="space-y-5">
+            {rejectedNotice}
+            <CategoryPicker
+              value={form.category}
+              onChange={changeCategory}
+              error={errors.category ? t('category.unavailable') : undefined}
+            />
             {aiFilled ? (
               <Notice tone="info" label="AI">
                 {t('data.aiFilled')}
@@ -286,18 +322,44 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
     case 'challenge':
       body = (
         <div className="space-y-6">
-          <SegmentedControl
-            name="job-template"
-            legend={t('challenge.template')}
-            value={form.template}
-            onChange={(template) => {
-              patch({ template });
-            }}
-            options={[
-              { value: 'API', label: 'API', detail: t('challenge.api') },
-              { value: 'FULLSTACK', label: 'Fullstack', detail: t('challenge.fullstack') },
-            ]}
-          />
+          {rejectedNotice}
+          {templates.length > 1 ? (
+            <SegmentedControl
+              name="job-template"
+              legend={t('challenge.template')}
+              value={form.template}
+              onChange={(template) => {
+                patch({ template });
+              }}
+              options={templates.map((value) => ({
+                value,
+                label: tj(`templates.${value}`),
+                detail: t(`challenge.templates.${value}`),
+              }))}
+            />
+          ) : (
+            // Una sola plantilla para la categoría: queda elegida sola y se muestra como lectura.
+            <div className="space-y-1.5">
+              <p className="label-mono text-text-2">{t('challenge.template')}</p>
+              <div className="flex flex-wrap items-center gap-3 border border-border bg-code px-3 py-2.5">
+                <span className="font-mono text-xs uppercase tracking-[0.12em] text-amber-text">
+                  ■ {tj(`templates.${form.template}`)}
+                </span>
+                <span className="text-xs text-code-foreground/70">
+                  {t(`challenge.templates.${form.template}`)}
+                </span>
+                <span className="label-mono ml-auto text-code-foreground/60">
+                  {t('challenge.autoSelected')}
+                </span>
+              </div>
+            </div>
+          )}
+          {errors.template ? (
+            <p className="font-mono text-xs text-fail">
+              <span className="mr-2 font-medium">ERR</span>
+              {t('challenge.templateNotAllowed')}
+            </p>
+          ) : null}
           <SegmentedControl
             name="job-minutes"
             legend={t('challenge.minutes')}
@@ -319,13 +381,14 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
             label={t('challenge.aiAllowed')}
             detail={t('challenge.aiAllowedDetail')}
           />
-          <div className="flex flex-col gap-3 border border-dashed border-border p-5 sm:flex-row sm:items-start sm:justify-between">
-            <div className="space-y-1">
-              <MonoLabel className="block">{t('challenge.testsLabel')}</MonoLabel>
-              <p className="font-condensed text-xl font-medium">{t('challenge.testsTitle')}</p>
-              <p className="max-w-xl text-sm text-text-2">{t('challenge.testsBody')}</p>
-            </div>
-            <StatusChip tone="neutral" label={t('challenge.soon')} />
+          <div className="space-y-1 border border-dashed border-border p-5">
+            <MonoLabel className="block">{t('challenge.testsLabel')}</MonoLabel>
+            <p className="font-condensed text-xl font-medium">
+              {t(`challenge.validation.${form.template}.title`)}
+            </p>
+            <p className="max-w-xl text-sm text-text-2">
+              {t(`challenge.validation.${form.template}.body`)}
+            </p>
           </div>
         </div>
       );
@@ -358,7 +421,7 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
               }}
             />
           </div>
-          {saveError ? (
+          {saveError && saveError !== 'rejected' ? (
             <Notice id="wizard-save-error" tone="fail">
               {apiErrorText(saveError)}
             </Notice>
