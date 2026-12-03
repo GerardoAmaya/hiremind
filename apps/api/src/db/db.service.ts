@@ -1,0 +1,108 @@
+import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { PrismaPg } from '@prisma/adapter-pg';
+import type { ApiEnv } from '@hiremind/shared';
+import { API_ENV } from '../config.js';
+import type { ITXClientDenyList } from '@prisma/client/runtime/client';
+import { PrismaClient } from '../generated/prisma/client.js';
+import { getTenantStore, tenantStorage } from './tenant-context.js';
+import { TenantContextError, tenantIsolation } from './tenant-extension.js';
+
+/** Variables de sesión que leen las políticas RLS (ver la migración identity_rls). */
+export interface DbContext {
+  orgId?: string | undefined;
+  userId?: string | undefined;
+  lookupHash?: string | undefined;
+  lookupEmail?: string | undefined;
+}
+
+export interface DbContextHandle {
+  /** Actualiza el contexto RLS dentro de la transacción en curso (solo con datos ya verificados). */
+  set(patch: DbContext): Promise<void>;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const HEX_HASH = /^[0-9a-f]{64}$/;
+
+export function createPrismaClient(url: string) {
+  const adapter = new PrismaPg({ connectionString: url });
+  return new PrismaClient({ adapter }).$extends(tenantIsolation(getTenantStore));
+}
+export type AppPrismaClient = ReturnType<typeof createPrismaClient>;
+/** Cliente dentro de una transacción interactiva (con la extensión de aislamiento aplicada). */
+export type Tx = Omit<AppPrismaClient, ITXClientDenyList>;
+
+// set_config(..., true): el valor vive solo en la transacción y se descarta al terminar.
+async function applyContext(tx: Tx, ctx: DbContext): Promise<void> {
+  if (ctx.orgId !== undefined && !UUID.test(ctx.orgId))
+    throw new Error('Invalid org id in context');
+  if (ctx.userId !== undefined && !UUID.test(ctx.userId))
+    throw new Error('Invalid user id in context');
+  if (ctx.lookupHash !== undefined && !HEX_HASH.test(ctx.lookupHash)) {
+    throw new Error('Invalid lookup hash in context');
+  }
+  await tx.$executeRaw`SELECT
+    set_config('app.current_org', ${ctx.orgId ?? ''}, true),
+    set_config('app.current_user', ${ctx.userId ?? ''}, true),
+    set_config('app.lookup_hash', ${ctx.lookupHash ?? ''}, true),
+    set_config('app.lookup_email', ${ctx.lookupEmail ?? ''}, true)`;
+}
+
+@Injectable()
+export class DbService implements OnModuleInit, OnModuleDestroy {
+  readonly client: AppPrismaClient;
+
+  constructor(@Inject(API_ENV) env: ApiEnv) {
+    this.client = createPrismaClient(env.DATABASE_URL);
+  }
+
+  /** Falla al arrancar si la app se conecta con un rol que se salta RLS. */
+  async onModuleInit(): Promise<void> {
+    const [role] = await this.client.$queryRaw<
+      { rolsuper: boolean; rolbypassrls: boolean; owns_tables: boolean }[]
+    >`SELECT r.rolsuper, r.rolbypassrls,
+        EXISTS (SELECT 1 FROM pg_tables t WHERE t.schemaname = 'public' AND t.tableowner = current_user) AS owns_tables
+      FROM pg_roles r WHERE r.rolname = current_user`;
+    if (!role || role.rolsuper || role.rolbypassrls || role.owns_tables) {
+      throw new Error(
+        'DATABASE_URL must use the non-privileged application role (hiremind_app), not an owner or superuser',
+      );
+    }
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await this.client.$disconnect();
+  }
+
+  /** Transacción con el contexto del request autenticado (empresa y usuario verificados). */
+  async tenant<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+    const store = getTenantStore();
+    if (store?.orgId === undefined || store.userId === undefined) {
+      throw new TenantContextError('*', 'transaction');
+    }
+    const ctx: DbContext = { orgId: store.orgId, userId: store.userId };
+    return this.client.$transaction(async (tx) => {
+      await applyContext(tx, ctx);
+      return fn(tx);
+    });
+  }
+
+  /**
+   * Transacción para flujos de autenticación que empiezan sin contexto (registro, login, refresh,
+   * invitaciones). El filtro de la extensión no aplica; RLS sí, y solo ve lo que permita el
+   * contexto que el flujo va fijando con `ctx.set` a medida que verifica cada dato.
+   */
+  async authFlow<T>(fn: (tx: Tx, ctx: DbContextHandle) => Promise<T>): Promise<T> {
+    const ctx: DbContext = {};
+    return tenantStorage.run({ crossTenant: true }, () =>
+      this.client.$transaction(async (tx) => {
+        await applyContext(tx, ctx);
+        return fn(tx, {
+          set: async (patch) => {
+            Object.assign(ctx, patch);
+            await applyContext(tx, ctx);
+          },
+        });
+      }),
+    );
+  }
+}

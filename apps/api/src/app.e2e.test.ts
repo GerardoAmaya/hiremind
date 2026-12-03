@@ -1,47 +1,61 @@
-import 'reflect-metadata';
-import type { Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
+import { errorResponseSchema } from '@hiremind/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AppModule } from './app.module.js';
+import { createTestApp, HttpClient, type TestApp } from './test/test-app.js';
 
 describe('api (e2e)', () => {
-  let app: INestApplication;
-  let baseUrl: string;
+  let t: TestApp;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({
-      imports: [
-        AppModule.register({
-          NODE_ENV: 'test',
-          API_PORT: 0,
-          DATABASE_URL: 'postgresql://localhost/test',
-          REDIS_URL: 'redis://localhost:6379',
-          CORS_ORIGINS: ['http://localhost:3000'],
-        }),
-      ],
-    }).compile();
-    app = moduleRef.createNestApplication();
-    await app.listen(0);
-    const { port } = (app.getHttpServer() as Server).address() as AddressInfo;
-    baseUrl = `http://127.0.0.1:${port}`;
+    t = await createTestApp();
   });
 
   afterAll(async () => {
-    await app.close();
+    await t.close();
   });
 
   it('serves /health', async () => {
-    const res = await fetch(`${baseUrl}/health`);
+    const res = await fetch(`${t.baseUrl}/health`);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ status: 'ok' });
   });
 
-  it('returns 404 without leaking a stack trace', async () => {
-    const res = await fetch(`${baseUrl}/does-not-exist`);
+  it('returns 404 as {error, message} without leaking a stack trace', async () => {
+    const res = await fetch(`${t.baseUrl}/does-not-exist`);
     const body = await res.text();
     expect(res.status).toBe(404);
+    expect(errorResponseSchema.parse(JSON.parse(body)).error).toBe('not_found');
     expect(body).not.toMatch(/at .*\.(ts|js):\d+/);
+  });
+
+  it('rejects malformed JSON with a clean 400', async () => {
+    const res = await new HttpClient(t.baseUrl).request(
+      'POST',
+      '/v1/auth/login',
+      undefined,
+      '{bad',
+    );
+    const body = await res.text();
+    expect(res.status).toBe(400);
+    expect(errorResponseSchema.parse(JSON.parse(body)).error).toBe('bad_request');
+    expect(body).not.toMatch(/at .*\.(ts|js):\d+/);
+  });
+
+  it('sends security headers and no-store', async () => {
+    const res = await fetch(`${t.baseUrl}/health`);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('x-powered-by')).toBeNull();
+  });
+
+  it('rejects state-changing requests without an allowed Origin', async () => {
+    const body = { email: 'a@example.test', password: 'whatever-password' };
+    const noOrigin = await new HttpClient(t.baseUrl, null).post('/v1/auth/login', body);
+    expect(noOrigin.status).toBe(403);
+    const evil = await new HttpClient(t.baseUrl, 'https://evil.example').post(
+      '/v1/auth/login',
+      body,
+    );
+    expect(evil.status).toBe(403);
+    expect(errorResponseSchema.parse(await evil.json()).error).toBe('forbidden');
   });
 });
