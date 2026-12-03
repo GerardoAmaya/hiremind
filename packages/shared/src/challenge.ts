@@ -200,6 +200,8 @@ export type RunnerPurpose = z.infer<typeof runnerPurposeSchema>;
  */
 export const runnerRequestSchema = z.object({
   runId: z.uuid(),
+  /** Id del reto: es el AAD con el que se cifraron los tests ocultos (decryptHiddenTests). */
+  challengeId: z.uuid(),
   purpose: runnerPurposeSchema,
   template: challengeTemplateKeySchema,
   workspace: z.discriminatedUnion('kind', [
