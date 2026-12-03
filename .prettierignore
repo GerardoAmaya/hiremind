@@ -9,3 +9,4 @@ CLAUDE.md
 .playwright-mcp
 **/public/vendor
 **/src/generated
+**/package-lock.json
