@@ -2,17 +2,36 @@ import { randomBytes } from 'node:crypto';
 import { access, chmod, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { RUNNER_MAX_SECONDS, type RunnerRequest, type RunnerResult } from '@hiremind/shared';
+import {
+  RUNNER_MAX_SECONDS,
+  type RunnerRequest,
+  type RunnerResult,
+  type TestCaseResult,
+} from '@hiremind/shared';
 import { decryptHiddenTests } from '@hiremind/shared/node';
 import { postResult, type PostResultOptions } from './callback.js';
 import { Docker } from './docker.js';
 import { DownloadError, downloadCapped } from './download.js';
 import { UnsafePathError, writeFilesInside } from './fs-safe.js';
-import { buildLogTail, createRedactor } from './redact.js';
+import { buildLogTail, createRedactor, type Redactor } from './redact.js';
 import { TestsUnreadableError } from './report.js';
 import { childEnv, type RunnerEnv } from './request.js';
-import { APP_PORT, appArgs, NPM_CI, testsArgs, workspaceStepArgs } from './steps.js';
-import { strategyFor } from './strategy.js';
+import {
+  APP_PORT,
+  appArgs,
+  NPM_CI,
+  testsArgs,
+  workspaceStepArgs,
+  type StepContext,
+} from './steps.js';
+import { strategyFor, type TemplateStrategy } from './strategy.js';
+import {
+  describeVariant,
+  prepareVariant,
+  ReplacementError,
+  variantResult,
+  type VariantResult,
+} from './variants.js';
 import { DOWNLOAD_TIMEOUT_MS, prepareWorkspace, WorkspaceError } from './workspace.js';
 
 /**
@@ -20,6 +39,9 @@ import { DOWNLOAD_TIMEOUT_MS, prepareWorkspace, WorkspaceError } from './workspa
  *   workspace -> tests ocultos -> imágenes -> npm ci (con red) -> build (sin red, si la
  *   plantilla lo pide) -> app + tests en red interna (sin internet) -> resultado.
  * Lo que cambia por plantilla (imagen y reporte de tests, build) viene de strategy.ts.
+ * VALIDATE_QA (plantilla QA) agrega, tras la referencia, una pasada por variante con fallas
+ * sembradas: copia del workspace con los reemplazos, el mismo node_modules en solo lectura, un
+ * contenedor nuevo y los mismos tests ocultos (ver docs/qa.md).
  * Siempre limpia contenedores, red y temporales.
  */
 
@@ -48,6 +70,10 @@ export interface RunOptions {
 
 const HIDDEN_TESTS_MAX_BYTES = 1024 * 1024;
 const LOG_MAX_CHARS = 64 * 1024;
+/** Margen final para limpiar y entregar el callback: ninguna variante empieza dentro de él. */
+export const VARIANT_RESERVE_MS = 30_000;
+/** Con menos presupuesto que esto una variante no se intenta (queda en `timeout`). */
+export const VARIANT_MIN_BUDGET_MS = 15_000;
 
 /** Espera /health desde dentro del contenedor de la app (la red interna no se publica al host). */
 const HEALTH_SCRIPT = `
@@ -86,6 +112,14 @@ function hostUser(): string {
   return uid === undefined || gid === undefined ? '1000:1000' : `${uid}:${gid}`;
 }
 
+interface PreparedVariant {
+  key: string;
+  index: number;
+  dir: string;
+  /** Motivo si los reemplazos no se pudieron aplicar (la variante no se ejecuta). */
+  error: string | null;
+}
+
 export async function executeRun(
   req: RunnerRequest,
   env: RunnerEnv,
@@ -94,7 +128,6 @@ export async function executeRun(
 ): Promise<RunnerResult> {
   const started = Date.now();
   const progress = options.progress ?? (() => undefined);
-  const strategy = strategyFor(req.template);
   const redact = createRedactor([env.HIDDEN_TESTS_KEY, env.RUNNER_SHARED_SECRET, env.GITHUB_TOKEN]);
   const log = new LogSink();
   const controller = new AbortController();
@@ -116,6 +149,8 @@ export async function executeRun(
     app: `hm-${suffix}-app`,
     tests: `hm-${suffix}-tests`,
   };
+  // Todo contenedor que se crea queda aquí para la limpieza final (también los de variantes).
+  const containers = new Set<string>(Object.values(names));
   const network = `hm-${suffix}-net`;
   let networkCreated = false;
   const tmp = await mkdtemp(path.join(tmpdir(), 'hm-run-'));
@@ -129,16 +164,14 @@ export async function executeRun(
   };
 
   let tests: RunnerResult['tests'] = [];
+  let variants: VariantResult[] | undefined;
   let failure: { code: ErrorCode; message: string } | null = null;
 
   try {
+    const strategy = checkPlan(req, strategyFor(req.template));
     const workspace = path.join(tmp, 'workspace');
     const hidden = path.join(tmp, 'hidden');
-    const out = path.join(tmp, 'out');
     await mkdir(hidden, { mode: 0o755 });
-    await mkdir(out);
-    // El contenedor de tests (usuario sin privilegios) escribe aquí su reporte JSON.
-    await chmod(out, 0o777);
 
     step('workspace');
     try {
@@ -161,6 +194,26 @@ export async function executeRun(
       throw new RunFailure('internal', 'workspace: invalid bundle');
     }
 
+    // Variantes antes de instalar: son copias sin node_modules y un reemplazo inválido se sabe ya.
+    const prepared: PreparedVariant[] = [];
+    if (req.purpose === 'VALIDATE_QA') {
+      step('variants');
+      for (const [index, variant] of (req.variants ?? []).entries()) {
+        const dir = path.join(tmp, 'variants', String(index));
+        try {
+          await prepareVariant(workspace, dir, variant);
+          prepared.push({ key: variant.key, index, dir, error: null });
+          log.append(`${variant.key}: ${variant.replacements.length} replacement(s) applied`);
+        } catch (err) {
+          checkAborted();
+          // El motivo (find_not_found, overlapping...) va al log; el contenido nunca.
+          const reason = err instanceof ReplacementError ? err.message : 'copy_failed';
+          prepared.push({ key: variant.key, index, dir, error: reason });
+          log.append(`${variant.key}: invalid variant (${reason})`);
+        }
+      }
+    }
+
     step('hidden tests');
     let blob: Buffer;
     try {
@@ -181,7 +234,7 @@ export async function executeRun(
       );
       // La IA puede nombrarlos `hidden-tests/x.test.ts` o `x.test.ts` (o `.spec.ts`): ambos van a la raíz.
       const normalized = files.map((f) => ({
-        path: f.path.replace(/^hidden-tests\//, ''),
+        path: f.path.replace(/^(hidden-tests|reference-tests)\//, ''),
         content: f.content,
       }));
       await writeFilesInside(hidden, normalized);
@@ -208,8 +261,9 @@ export async function executeRun(
     } catch {
       throw new RunFailure('install_failed', 'package-lock.json is missing');
     }
-    const steps = { workspace, appImage: appImage.tag, hostUser: hostUser() };
-    // Con red y sin scripts de instalación: solo baja lo del lockfile.
+    const steps: StepContext = { workspace, appImage: appImage.tag, hostUser: hostUser() };
+    // Con red y sin scripts de instalación: solo baja lo del lockfile. Una sola vez por corrida:
+    // las variantes reutilizan este node_modules en solo lectura.
     const install = await docker.exec(
       workspaceStepArgs(steps, names.install, 'bridge', NPM_CI),
       options.installTimeoutMs ?? 4 * 60_000,
@@ -238,60 +292,64 @@ export async function executeRun(
     const net = await docker.exec(['network', 'create', '--internal', network], 30_000);
     if (net.code !== 0) throw new Error(`network_create_failed: ${net.stderr}`);
     networkCreated = true;
-    const app = await docker.exec(appArgs(steps, names.app, network), 60_000);
-    checkAborted();
-    if (app.code !== 0) throw new RunFailure('start_failed', `app container: ${app.stderr.trim()}`);
-    const healthMs = options.healthTimeoutMs ?? 60_000;
-    const health = await docker.exec(
-      ['exec', names.app, 'node', '-e', HEALTH_SCRIPT, String(healthMs)],
-      healthMs + 15_000,
-    );
-    checkAborted();
-    if (health.code !== 0) {
-      await appendAppLogs(docker, names.app, log);
-      throw new RunFailure('start_failed', 'GET /health did not answer 200');
-    }
-    log.append('GET /health -> 200');
-
-    step('tests');
-    // Un código de salida distinto de 0 solo dice que algún test falló: manda el reporte.
-    const run = await docker.exec(
-      testsArgs(strategy, {
-        name: names.tests,
-        network,
-        image: testsImage.tag,
-        hiddenDir: hidden,
-        outDir: out,
-      }),
-      options.testsTimeoutMs ?? strategy.tests.timeoutMs,
-    );
-    log.append(run.stdout + run.stderr);
-    checkAborted();
-    if (run.timedOut) throw new RunFailure('timeout', 'hidden tests timed out');
-    await appendAppLogs(docker, names.app, log);
-
-    let raw: string;
-    try {
-      raw = await readFile(path.join(out, strategy.tests.reportFile), 'utf8');
-    } catch {
-      throw new RunFailure('tests_unreadable', 'the tests did not write a report');
-    }
-    tests = strategy.parseReport(raw, redact);
+    const pass: PassContext = {
+      docker,
+      strategy,
+      network,
+      testsImage: testsImage.tag,
+      hidden,
+      log,
+      redact,
+      checkAborted,
+    };
+    tests = await startAndTest(pass, {
+      step: steps,
+      appName: names.app,
+      testsName: names.tests,
+      outDir: path.join(tmp, 'out', 'reference'),
+      healthMs: options.healthTimeoutMs ?? 60_000,
+      testsMs: () => options.testsTimeoutMs ?? strategy.tests.timeoutMs,
+      onStarted: () => {
+        step('tests');
+      },
+    });
     const passed = tests.filter((t) => t.status === 'passed').length;
     log.section('summary');
     log.append(`${passed}/${tests.length} hidden tests passed`);
+
+    if (req.purpose === 'VALIDATE_QA' && strategy.variants) {
+      // El alias challenge-app debe resolver a una sola app: la referencia se va antes.
+      await docker.removeContainers([names.app]);
+      const { results, notes } = await runVariants(pass, prepared, {
+        steps,
+        nodeModules: path.join(workspace, 'node_modules'),
+        limits: strategy.variants,
+        deadline: started + maxMs - VARIANT_RESERVE_MS,
+        out: path.join(tmp, 'out'),
+        names: (i) => {
+          const pair = { app: `hm-${suffix}-v${i}-app`, tests: `hm-${suffix}-v${i}-tests` };
+          containers.add(pair.app).add(pair.tests);
+          return pair;
+        },
+        step,
+        signal,
+      });
+      variants = results;
+      log.section('variants');
+      for (const v of results) {
+        const note = notes.get(v.key);
+        log.append(note ? `${describeVariant(v)}: ${note}` : describeVariant(v));
+      }
+    }
   } catch (err) {
     if (signal.aborted) failure = { code: 'timeout', message: 'run exceeded the time limit' };
-    else if (err instanceof RunFailure) failure = { code: err.code, message: err.message };
-    else if (err instanceof TestsUnreadableError) {
-      failure = { code: 'tests_unreadable', message: err.message };
-    } else failure = { code: 'internal', message: (err as Error).message };
+    else failure = { code: errorCodeOf(err), message: (err as Error).message };
     log.section('error');
     log.append(`${failure.code}: ${failure.message}`);
     progress(`[runner] error: ${failure.code}`);
   } finally {
     clearTimeout(overall);
-    await docker.removeContainers(Object.values(names));
+    await docker.removeContainers([...containers]);
     if (networkCreated) await docker.removeNetwork(network);
     await rm(tmp, { recursive: true, force: true }).catch(() => undefined);
   }
@@ -304,7 +362,181 @@ export async function executeRun(
     logTail: buildLogTail(log.toString(), redact),
   };
   if (failure) result.errorCode = failure.code;
+  // Solo VALIDATE_QA y solo si la referencia corrió: sin referencia las variantes no dicen nada.
+  if (!failure && variants) result.variants = variants;
   return result;
+}
+
+function errorCodeOf(err: unknown): ErrorCode {
+  if (err instanceof RunFailure) return err.code;
+  if (err instanceof TestsUnreadableError) return 'tests_unreadable';
+  return 'internal';
+}
+
+/**
+ * Valida que la plantilla sepa correr el propósito pedido. Las variantes son exclusivas de
+ * VALIDATE_QA, que solo trabaja sobre un paquete (la app de referencia), nunca sobre un repo.
+ */
+export function checkPlan(req: RunnerRequest, strategy: TemplateStrategy | null): TemplateStrategy {
+  if (!strategy) throw new RunFailure('internal', `template_not_supported: ${req.template}`);
+  if (!strategy.purposes.includes(req.purpose)) {
+    throw new RunFailure('internal', `purpose_not_supported: ${req.purpose} for ${req.template}`);
+  }
+  if (req.purpose !== 'VALIDATE_QA') {
+    if (req.variants !== undefined)
+      throw new RunFailure('internal', 'variants_only_for_validate_qa');
+    return strategy;
+  }
+  if (!strategy.variants) throw new RunFailure('internal', 'variants_not_supported');
+  if (req.workspace.kind !== 'bundle') throw new RunFailure('internal', 'validate_qa_needs_bundle');
+  const keys = (req.variants ?? []).map((v) => v.key);
+  if (new Set(keys).size !== keys.length) throw new RunFailure('internal', 'duplicate_variant_key');
+  return strategy;
+}
+
+interface PassContext {
+  docker: Docker;
+  strategy: TemplateStrategy;
+  network: string;
+  testsImage: string;
+  hidden: string;
+  log: LogSink;
+  redact: Redactor;
+  checkAborted: () => void;
+}
+
+/**
+ * Las variantes, en serie (comparten el alias challenge-app y el límite de CPU del runner). Cada
+ * una tiene topes reducidos y además nunca pasa del `deadline` común; si ya no queda presupuesto
+ * se marca `timeout` sin arrancarla. Un fallo de una variante no tumba la corrida.
+ */
+async function runVariants(
+  pass: PassContext,
+  prepared: readonly PreparedVariant[],
+  opts: {
+    steps: StepContext;
+    nodeModules: string;
+    limits: NonNullable<TemplateStrategy['variants']>;
+    deadline: number;
+    out: string;
+    names: (index: number) => { app: string; tests: string };
+    step: (name: string) => void;
+    signal: AbortSignal;
+  },
+): Promise<{ results: VariantResult[]; notes: Map<string, string> }> {
+  const results: VariantResult[] = [];
+  // Motivo de cada variante en error, para el resumen final (lo único que sobrevive en la cola).
+  const notes = new Map<string, string>();
+  for (const v of prepared) {
+    if (v.error !== null) {
+      notes.set(v.key, v.error);
+      results.push(variantResult(v.key, { errorCode: 'internal' }));
+      continue;
+    }
+    const budget = opts.deadline - Date.now();
+    if (budget < VARIANT_MIN_BUDGET_MS) {
+      notes.set(v.key, 'skipped, no time left');
+      results.push(variantResult(v.key, { errorCode: 'timeout' }));
+      continue;
+    }
+    opts.step(`variant ${v.key}`);
+    const names = opts.names(v.index);
+    try {
+      const tests = await startAndTest(pass, {
+        step: { ...opts.steps, workspace: v.dir, nodeModules: opts.nodeModules },
+        appName: names.app,
+        testsName: names.tests,
+        outDir: path.join(opts.out, `v${v.index}`),
+        healthMs: Math.min(opts.limits.healthTimeoutMs, budget),
+        // Lo que quede del presupuesto tras el arranque, con el tope por variante.
+        testsMs: () =>
+          Math.min(opts.limits.testsTimeoutMs, Math.max(5_000, opts.deadline - Date.now())),
+        quiet: true,
+      });
+      results.push(variantResult(v.key, { tests }));
+    } catch (err) {
+      if (opts.signal.aborted) throw err;
+      notes.set(v.key, (err as Error).message);
+      results.push(variantResult(v.key, { errorCode: errorCodeOf(err) }));
+    } finally {
+      await pass.docker.removeContainers([names.app, names.tests]);
+    }
+  }
+  return { results, notes };
+}
+
+/**
+ * Una pasada: arranca la app (contenedor nuevo, red interna, solo lectura), espera /health y
+ * corre los tests ocultos. Lanza RunFailure (start_failed, timeout, tests_unreadable) o
+ * TestsUnreadableError; quien llama decide si eso tumba la corrida (referencia) o solo la
+ * variante.
+ */
+async function startAndTest(
+  ctx: PassContext,
+  opts: {
+    step: StepContext;
+    appName: string;
+    testsName: string;
+    outDir: string;
+    healthMs: number;
+    /** Se evalúa tras el arranque, para descontar lo que tardó. */
+    testsMs: () => number;
+    onStarted?: () => void;
+    quiet?: boolean;
+  },
+): Promise<TestCaseResult[]> {
+  const { docker, strategy, log, checkAborted } = ctx;
+  await mkdir(opts.outDir, { recursive: true });
+  // El contenedor de tests (usuario sin privilegios) escribe aquí su reporte JSON.
+  await chmod(opts.outDir, 0o777);
+
+  const app = await docker.exec(appArgs(opts.step, opts.appName, ctx.network), 60_000);
+  checkAborted();
+  if (app.code !== 0) throw new RunFailure('start_failed', `app container: ${app.stderr.trim()}`);
+  const health = await docker.exec(
+    ['exec', opts.appName, 'node', '-e', HEALTH_SCRIPT, String(opts.healthMs)],
+    opts.healthMs + 15_000,
+  );
+  checkAborted();
+  if (health.code !== 0) {
+    await appendAppLogs(docker, opts.appName, log);
+    throw new RunFailure('start_failed', 'GET /health did not answer 200');
+  }
+  if (!opts.quiet) log.append('GET /health -> 200');
+  opts.onStarted?.();
+
+  // Un código de salida distinto de 0 solo dice que algún test falló: manda el reporte.
+  const run = await docker.exec(
+    testsArgs(strategy, {
+      name: opts.testsName,
+      network: ctx.network,
+      image: ctx.testsImage,
+      hiddenDir: ctx.hidden,
+      outDir: opts.outDir,
+    }),
+    opts.testsMs(),
+  );
+  // En modo `quiet` (variantes) la salida solo va al log si algo salió mal: el log devuelto es
+  // una cola de 8000 caracteres y no debe llenarse con N copias de lo mismo.
+  const verbose = async (): Promise<void> => {
+    log.append(run.stdout + run.stderr);
+    await appendAppLogs(docker, opts.appName, log);
+  };
+  if (!opts.quiet) await verbose();
+  checkAborted();
+  if (run.timedOut) {
+    if (opts.quiet) await verbose();
+    throw new RunFailure('timeout', 'hidden tests timed out');
+  }
+
+  let raw: string;
+  try {
+    raw = await readFile(path.join(opts.outDir, strategy.tests.reportFile), 'utf8');
+  } catch {
+    if (opts.quiet) await verbose();
+    throw new RunFailure('tests_unreadable', 'the tests did not write a report');
+  }
+  return strategy.parseReport(raw, ctx.redact);
 }
 
 async function appendAppLogs(docker: Docker, name: string, log: LogSink): Promise<void> {

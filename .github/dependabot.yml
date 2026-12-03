@@ -28,7 +28,7 @@ updates:
       interval: monthly
   # Runner: plantilla de reto y toolchain de tests ocultos (repos npm fuera del workspace).
   - package-ecosystem: npm
-    directories: [/apps/runner/templates/api, /apps/runner/docker/tests]
+    directories: [/apps/runner/templates/api, /apps/runner/templates/qa, /apps/runner/docker/tests]
     schedule:
       interval: weekly
     open-pull-requests-limit: 3

@@ -7,7 +7,7 @@ import {
   testsArgs,
   workspaceStepArgs,
 } from './steps.js';
-import { API_STRATEGY, FULLSTACK_STRATEGY, strategyFor } from './strategy.js';
+import { API_STRATEGY, FULLSTACK_STRATEGY, QA_STRATEGY, strategyFor } from './strategy.js';
 
 const ctx = {
   workspace: '/tmp/hm-run-x/workspace',
@@ -35,6 +35,15 @@ describe('strategyFor', () => {
   it('returns the strategy of each template', () => {
     expect(strategyFor('API')).toBe(API_STRATEGY);
     expect(strategyFor('FULLSTACK')).toBe(FULLSTACK_STRATEGY);
+    expect(strategyFor('QA')).toBe(QA_STRATEGY);
+    // PRODUCT es un entregable: nunca llega al runner.
+    expect(strategyFor('PRODUCT')).toBeNull();
+    // QA usa la imagen y el reporte de vitest de API, solo VALIDATE_QA y con variantes.
+    expect(QA_STRATEGY.tests.imageRepository).toBe(API_STRATEGY.tests.imageRepository);
+    expect(QA_STRATEGY.purposes).toEqual(['VALIDATE_QA']);
+    expect(QA_STRATEGY.variants).not.toBeNull();
+    expect(API_STRATEGY.variants).toBeNull();
+    expect(API_STRATEGY.purposes).not.toContain('VALIDATE_QA');
     expect(API_STRATEGY.build).toBeNull();
     expect(FULLSTACK_STRATEGY.build).toEqual(['npm', 'run', 'build']);
   });
@@ -54,6 +63,27 @@ describe('docker step arguments', () => {
     const args = workspaceStepArgs(ctx, 'hm-x-build', 'none', ['npm', 'run', 'build']);
     expectSandboxed(args);
     expect(flag(args, '--network')).toBe('none');
+  });
+
+  it('QA variants mount the shared node_modules read-only over the read-only copy', () => {
+    const args = appArgs(
+      {
+        ...ctx,
+        workspace: '/tmp/hm-run-x/variants/0',
+        nodeModules: '/tmp/hm-run-x/workspace/node_modules',
+      },
+      'hm-x-v0-app',
+      'hm-x-net',
+    );
+    expectSandboxed(args);
+    const mounts = args.filter((_a, i) => args[i - 1] === '-v');
+    expect(mounts).toEqual([
+      '/tmp/hm-run-x/variants/0:/app:ro',
+      '/tmp/hm-run-x/workspace/node_modules:/app/node_modules:ro',
+    ]);
+    expect(flag(args, '--network-alias')).toBe('challenge-app');
+    // Sin nodeModules, un solo montaje (API, FULLSTACK y la referencia de QA).
+    expect(appArgs(ctx, 'a', 'n').filter((a) => a === '-v')).toHaveLength(1);
   });
 
   it('starts the app read-only on the internal network as challenge-app', () => {
