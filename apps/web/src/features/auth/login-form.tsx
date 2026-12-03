@@ -4,9 +4,10 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import { loginRequestSchema } from '@hiremind/shared';
+import { loginRequestSchema, type GoogleErrorCode } from '@hiremind/shared';
 import { Button, Notice, TextField } from '@hiremind/ui';
 import { authApi } from '@/lib/api/auth';
+import { GoogleSignIn } from './google-sign-in';
 import { PasswordField } from './password-field';
 import { useApiErrorText, useForm } from './use-form';
 
@@ -16,10 +17,13 @@ interface LoginFormProps {
   /** Si vino del guardián de /app, intentamos reanudar la sesión con el refresh antes de pedir datos. */
   readonly tryResume: boolean;
   readonly expired: boolean;
+  /** Motivo por el que la entrada con Google volvió al login (?error=...). */
+  readonly googleError: GoogleErrorCode | null;
 }
 
-export function LoginForm({ next, tryResume, expired }: LoginFormProps) {
+export function LoginForm({ next, tryResume, expired, googleError }: LoginFormProps) {
   const t = useTranslations('login');
+  const tg = useTranslations('google');
   const apiErrorText = useApiErrorText();
   const router = useRouter();
   const form = useForm({ email: '', password: '' });
@@ -62,6 +66,13 @@ export function LoginForm({ next, tryResume, expired }: LoginFormProps) {
       </h2>
 
       {expired && !form.apiError ? <Notice tone="warn">{t('expired')}</Notice> : null}
+      {googleError && !form.apiError ? (
+        <Notice tone={googleError === 'google_cancelled' ? 'warn' : 'fail'}>
+          {tg(`errors.${googleError}`)}
+        </Notice>
+      ) : null}
+
+      <GoogleSignIn intent="login" returnTo={next} />
       {form.apiError ? (
         <Notice id={form.noticeId} tone="fail">
           {apiErrorText(form.apiError)}

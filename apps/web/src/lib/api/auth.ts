@@ -1,8 +1,13 @@
 import {
+  authProvidersResponseSchema,
+  googlePendingResponseSchema,
   invitationPreviewSchema,
   invitationResponseSchema,
   sessionResponseSchema,
   type AcceptInvitationRequest,
+  type AuthProvidersResponse,
+  type GoogleCompleteRequest,
+  type GooglePendingResponse,
   type CreateInvitationRequest,
   type InvitationPreview,
   type InvitationResponse,
@@ -58,6 +63,29 @@ export function createAuthApi(client: ApiClient = apiClient) {
     },
     acceptInvitation(body: AcceptInvitationRequest): Promise<SessionResponse> {
       return client.json('/invitations/accept', {
+        body,
+        schema: sessionResponseSchema,
+        refreshOnUnauthorized: false,
+      });
+    },
+    /** Proveedores de entrada disponibles (el botón de Google se oculta si no está configurado). */
+    providers(signal?: AbortSignal): Promise<AuthProvidersResponse> {
+      return client.json('/auth/providers', {
+        schema: authProvidersResponseSchema,
+        refreshOnUnauthorized: false,
+        signal,
+      });
+    },
+    /** Perfil de Google verificado que espera nombrar su organización (cookie hm_gp). */
+    googlePending(signal?: AbortSignal): Promise<GooglePendingResponse> {
+      return client.json('/auth/google/pending', {
+        schema: googlePendingResponseSchema,
+        refreshOnUnauthorized: false,
+        signal,
+      });
+    },
+    googleComplete(body: GoogleCompleteRequest): Promise<SessionResponse> {
+      return client.json('/auth/google/complete', {
         body,
         schema: sessionResponseSchema,
         refreshOnUnauthorized: false,

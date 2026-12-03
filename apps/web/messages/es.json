@@ -105,6 +105,33 @@
     "invalid": "El enlace no existe, ya se usó o expiró. Pide una invitación nueva a tu equipo.",
     "toLogin": "Ir a entrar"
   },
+  "google": {
+    "continue": "Continuar con Google",
+    "or": "o",
+    "errors": {
+      "google_state": "La sesión con Google expiró o no coincide. Vuelve a intentarlo desde aquí.",
+      "google_failed": "No pudimos completar la entrada con Google. Inténtalo de nuevo o entra con tu correo.",
+      "google_unverified": "Tu correo de Google no está verificado. Verifícalo en Google o entra con tu correo.",
+      "google_cancelled": "Cancelaste la entrada con Google. Puedes intentarlo de nuevo cuando quieras.",
+      "google_disabled": "La entrada con Google no está disponible ahora. Usa tu correo y contraseña.",
+      "google_invite": "La invitación ya se usó, venció o es para otro correo. Pide una nueva a tu equipo."
+    },
+    "register": {
+      "metaTitle": "Crear organización con Google",
+      "step": "02 // Alta con Google",
+      "headline": "Un último dato.",
+      "lede": "Google ya confirmó quién eres. Nombra tu organización y quedas como OWNER.",
+      "title": "Nombra tu organización",
+      "loading": "Recuperando tu perfil de Google",
+      "name": "Nombre",
+      "email": "Correo",
+      "submit": "Crear y entrar",
+      "submitting": "Creando",
+      "expiredTitle": "El alta expiró",
+      "expired": "Pasaron más de 15 minutos o ya se usó este enlace. Vuelve a continuar con Google.",
+      "toRegister": "Volver a empezar"
+    }
+  },
   "roles": {
     "OWNER": "Owner",
     "RECRUITER": "Recruiter",

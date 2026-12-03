@@ -1,5 +1,11 @@
 export { cn } from './cn';
 export { Button, buttonVariants, type ButtonProps } from './components/button';
+export {
+  AuthDivider,
+  GoogleMark,
+  GoogleSignInLink,
+  type GoogleSignInLinkProps,
+} from './components/google-sign-in';
 export { HudFrame } from './components/hud-frame';
 export { MonoLabel } from './components/mono-label';
 export { Notice, type NoticeProps } from './components/notice';

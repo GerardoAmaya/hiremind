@@ -9,6 +9,7 @@ import { Button, buttonVariants, Notice, Skeleton, Tag, TextField } from '@hirem
 import { authApi } from '@/lib/api/auth';
 import { isApiError, type ApiErrorCode } from '@/lib/api/errors';
 import { DEFAULT_AFTER_LOGIN } from '@/lib/auth/redirect';
+import { GoogleSignIn } from './google-sign-in';
 import { PasswordField } from './password-field';
 import { useApiErrorText, useForm } from './use-form';
 
@@ -119,6 +120,9 @@ function AcceptForm({ token, preview }: { token: string; preview: InvitationPrev
           {form.apiError === 'not_found' ? t('invalid') : apiErrorText(form.apiError)}
         </Notice>
       ) : null}
+
+      {/* Con Google: la invitación se acepta si el correo verificado coincide con el invitado */}
+      <GoogleSignIn intent="invite" invite={token} />
 
       <div className="space-y-4">
         {/* Campo oculto para que el gestor de contraseñas asocie la cuenta al correo invitado */}
