@@ -54,8 +54,20 @@ const apiEnvObject = z.object({
   CORS_ORIGINS: originList,
   // Secreto HS256 de los access tokens. Mínimo 32 caracteres (256 bits si es aleatorio).
   JWT_SECRET: z.string().min(32),
-  // Saltos de proxy de confianza para leer la IP real (X-Forwarded-For). 0 = conexión directa.
-  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+  // Proxy de confianza delante de la API: 0 = conexión directa (local), 1 = Cloud Run (su front
+  // end agrega la IP real al final de X-Forwarded-For). Valores mayores se acotan a 1: la URL de
+  // Cloud Run es pública y un salto más dejaría al cliente elegir su IP con X-Forwarded-For.
+  // El salto de Vercel se verifica con EDGE_PROXY_SECRET, no con X-Forwarded-For.
+  TRUST_PROXY_HOPS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(5)
+    .default(0)
+    .transform((hops) => Math.min(hops, 1)),
+  // Secreto compartido con el proxy de la web (cabecera x-hm-edge). Solo servidor, mínimo 32
+  // caracteres. Opcional en local y tests; obligatorio en producción (ver el refine de abajo).
+  EDGE_PROXY_SECRET: optionalString(32),
 
   // Origen de la web para armar los links de los correos (magic link del candidato).
   WEB_BASE_URL: z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, '')),
@@ -192,6 +204,15 @@ const apiEnvObject = z.object({
 });
 
 export const apiEnvSchema = apiEnvObject.superRefine((env, ctx) => {
+  // Sin el secreto, todo el tráfico del navegador compartiría la IP de salida de Vercel en los
+  // rate limits: en producción la API no arranca sin él.
+  if (env.NODE_ENV === 'production' && env.EDGE_PROXY_SECRET === undefined) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['EDGE_PROXY_SECRET'],
+      message: 'is required in production',
+    });
+  }
   if (env.NODE_ENV === 'production' && env.CHALLENGE_GEN_SOURCE === 'fixture') {
     ctx.addIssue({
       code: 'custom',
@@ -263,5 +284,8 @@ export type WebPublicEnv = z.infer<typeof webPublicEnvSchema>;
 export const webServerEnvSchema = z.object({
   // Origen de la API. Next reescribe /api/* hacia aquí para que las cookies sean de primera parte.
   API_URL: z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, '')),
+  // Mismo secreto que la API: src/proxy.ts lo manda en x-hm-edge junto con la IP real del
+  // cliente. Sin él, la API cae a la IP del salto de Cloud Run (la de Vercel).
+  EDGE_PROXY_SECRET: optionalString(32),
 });
 export type WebServerEnv = z.infer<typeof webServerEnvSchema>;

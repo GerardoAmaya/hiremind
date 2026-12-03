@@ -38,7 +38,9 @@ function rawJson(limit: string) {
 
 /** Pipeline HTTP común a main.ts y a los tests e2e: lo que se prueba es lo que se despliega. */
 export function configureApp(app: NestExpressApplication, env: ApiEnv): void {
-  // Solo se confía en X-Forwarded-For si hay proxies conocidos delante (Vercel, Cloud Run).
+  // Como mucho un salto de confianza (el front end de Cloud Run). El salto de Vercel no se
+  // deduce de X-Forwarded-For: se verifica con EDGE_PROXY_SECRET en common/client-ip.ts, que es
+  // donde se calcula la IP del cliente (req.ip no se usa para limitar).
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
   app.disable('x-powered-by');
   app.use(helmet());
