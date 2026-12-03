@@ -30,14 +30,20 @@ const manifest = {
   // Los nombres de Apps son únicos en todo GitHub (máx. 34); se puede editar en la pantalla de GitHub.
   name: 'HireMind Challenges',
   url: 'https://hiremind-gamaya.vercel.app',
-  description: 'Creates private challenge repositories for HireMind candidates and runs hidden tests.',
+  description:
+    'Creates private challenge repositories for HireMind candidates and runs hidden tests.',
   public: false,
   redirect_url: `${BASE}/created`,
   setup_url: `${BASE}/installed`,
   hook_attributes: { url: `${API_PUBLIC_URL}/v1/webhooks/github`, active: true },
   // Mínimo privilegio: crear repos y colaboradores (administration), escribir CHALLENGE.md
   // (contents), disparar el workflow del runner (actions). Eventos: push y cambios de miembros.
-  default_permissions: { administration: 'write', contents: 'write', actions: 'write', metadata: 'read' },
+  default_permissions: {
+    administration: 'write',
+    contents: 'write',
+    actions: 'write',
+    metadata: 'read',
+  },
   default_events: ['push', 'member'],
 };
 
@@ -104,7 +110,11 @@ const server = createServer(async (req, res) => {
       if (!/^\d{1,15}$/.test(id)) throw new Error('installation_id inválido');
       setEnv({ GITHUB_APP_INSTALLATION_ID: id });
       res.writeHead(200, { 'content-type': 'text/html' });
-      res.end(page(`<h1>Listo ✓</h1><p>La App ${escapeHtml(slug ?? '')} quedó instalada. Puedes cerrar esta pestaña.</p>`));
+      res.end(
+        page(
+          `<h1>Listo ✓</h1><p>La App ${escapeHtml(slug ?? '')} quedó instalada. Puedes cerrar esta pestaña.</p>`,
+        ),
+      );
       console.log('App creada e instalada. Cerrando.');
       setTimeout(() => server.close(), 500);
       return;
@@ -112,7 +122,11 @@ const server = createServer(async (req, res) => {
     res.writeHead(404).end();
   } catch (err) {
     res.writeHead(400, { 'content-type': 'text/html' });
-    res.end(page(`<h1>Error</h1><p>${escapeHtml(err instanceof Error ? err.message : 'desconocido')}</p>`));
+    res.end(
+      page(
+        `<h1>Error</h1><p>${escapeHtml(err instanceof Error ? err.message : 'desconocido')}</p>`,
+      ),
+    );
   }
 });
 
