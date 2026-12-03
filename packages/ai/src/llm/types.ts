@@ -38,10 +38,18 @@ export interface StructuredResult<T> {
   readonly attempts: number;
 }
 
+/** Opciones por llamada: el servicio pasa una señal que se aborta al vencer el timeout. */
+export interface LlmCallOptions {
+  readonly signal?: AbortSignal | undefined;
+}
+
 export interface LlmProvider {
   readonly id: LlmProviderId;
   readonly model: string;
-  generateStructured<T>(request: StructuredRequest<T>): Promise<StructuredResult<T>>;
+  generateStructured<T>(
+    request: StructuredRequest<T>,
+    options?: LlmCallOptions,
+  ): Promise<StructuredResult<T>>;
 }
 
 /** Registro de cada llamada (tabla AiCall). Lo implementa la API con Prisma. */
