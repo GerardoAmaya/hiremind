@@ -31,7 +31,7 @@ PROJECT_NUMBER=$(gcloud --account="$GCP_ACCOUNT" projects describe "$PROJECT_ID"
 # Toda llamada posterior cobra cuota a ESTE proyecto, no al "quota project" de la config global
 # (que en esta máquina apunta a un proyecto de otra cuenta).
 export CLOUDSDK_BILLING_QUOTA_PROJECT="$PROJECT_ID"
-g services enable cloudbilling.googleapis.com serviceusage.googleapis.com
+g services enable cloudbilling.googleapis.com serviceusage.googleapis.com cloudresourcemanager.googleapis.com
 
 echo "==> Facturación"
 # Solo vincula si aún no lo está: re-vincular consume la cuota de proyectos de la cuenta de pago.
