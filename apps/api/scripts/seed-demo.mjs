@@ -4,7 +4,7 @@
  * local y en producción. Es idempotente: si el dueño ya existe, inicia sesión y completa lo que falte.
  *
  * Crea: empresa "Acme Demo", un RECRUITER (invitado y aceptado), 2 vacantes OPEN (API en español y
- * FULLSTACK en inglés), 3 candidatos ficticios con un CV PDF generado aquí y sus entrevistas
+ * FULLSTACK en inglés), 3 candidatos ficticios con CV en formato Harvard (scripts/demo-cvs.mjs) y sus entrevistas
  * (una INVITED, una CONSENTED por las rutas del candidato y una CANCELLED).
  *
  * Variables:
@@ -17,6 +17,7 @@
  */
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { DEMO_CVS, renderHarvardCv } from './demo-cvs.mjs';
 
 const envFile = resolve(import.meta.dirname, '../../../.env');
 if (process.env.NODE_ENV !== 'production' && existsSync(envFile)) process.loadEnvFile(envFile);
@@ -99,71 +100,12 @@ class Client {
   }
 }
 
-/** PDF mínimo válido (una página con texto Helvetica), sin dependencias. Solo ASCII. */
-function buildPdf(lines) {
-  const escape = (s) => s.replace(/[\\()]/g, (c) => `\\${c}`).replace(/[^\x20-\x7e]/g, '?');
-  const text = lines
-    .map((line, i) => `${i === 0 ? '' : '0 -18 Td '}(${escape(line)}) Tj`)
-    .join('\n');
-  const content = `BT /F1 12 Tf 72 740 Td\n${text}\nET`;
-  const objects = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-    `<< /Length ${Buffer.byteLength(content, 'latin1')} >>\nstream\n${content}\nendstream`,
-  ];
-  let pdf = '%PDF-1.4\n';
-  const offsets = [];
-  objects.forEach((body, i) => {
-    offsets.push(Buffer.byteLength(pdf, 'latin1'));
-    pdf += `${i + 1} 0 obj\n${body}\nendobj\n`;
-  });
-  const xref = Buffer.byteLength(pdf, 'latin1');
-  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  pdf += offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('');
-  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return Buffer.from(pdf, 'latin1');
-}
-
 // Personas ficticias: cualquier parecido con la realidad es coincidencia.
 const CANDIDATES = [
-  {
-    tag: 'candidato1',
-    name: 'Ana Ejemplo',
-    outcome: 'INVITED',
-    cv: [
-      'Ana Ejemplo - Backend Developer (ficticio)',
-      '5 anos de experiencia con Node.js, NestJS y PostgreSQL.',
-      'Empresa Ficticia S.A. (2021-2026): APIs REST, colas con BullMQ, observabilidad.',
-      'Startup Inventada (2019-2021): microservicios en TypeScript.',
-      'Idiomas: espanol (nativo), ingles (B2).',
-    ],
-  },
-  {
-    tag: 'candidato2',
-    name: 'Bruno Prueba',
-    outcome: 'CONSENTED',
-    cv: [
-      'Bruno Prueba - Fullstack Engineer (fictional)',
-      '7 years with React, Next.js, Node.js and AWS.',
-      'Imaginary Corp (2020-2026): led a design system and a payments dashboard.',
-      'Sample Labs (2018-2020): GraphQL APIs and CI/CD pipelines.',
-      'Languages: Spanish, English (C1).',
-    ],
-  },
-  {
-    tag: 'candidato3',
-    name: 'Carla Muestra',
-    outcome: 'CANCELLED',
-    cv: [
-      'Carla Muestra - Junior Developer (ficticio)',
-      '1 ano de experiencia con Python, Django y PostgreSQL.',
-      'Bootcamp Imaginario (2025): proyecto final de una API de reservas.',
-      'Idiomas: espanol (nativo), ingles (B1).',
-    ],
-  },
-];
+  { tag: 'candidato1', outcome: 'INVITED' },
+  { tag: 'candidato2', outcome: 'CONSENTED' },
+  { tag: 'candidato3', outcome: 'CANCELLED' },
+].map((c) => ({ ...c, name: DEMO_CVS[c.tag].name, cv: DEMO_CVS[c.tag] }));
 
 const JOBS = [
   {
@@ -288,7 +230,11 @@ async function main() {
       const form = new FormData();
       form.append('name', c.name);
       form.append('email', email);
-      form.append('cv', new Blob([buildPdf(c.cv)], { type: 'application/pdf' }), 'cv.pdf');
+      form.append(
+        'cv',
+        new Blob([await renderHarvardCv(c.cv)], { type: 'application/pdf' }),
+        `cv-${c.tag}.pdf`,
+      );
       candidate = (await owner.expect('POST', `${org}/candidates`, [201], { form })).body;
     }
 
