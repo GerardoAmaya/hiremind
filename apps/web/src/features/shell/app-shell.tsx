@@ -301,7 +301,10 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
             </Button>
           </div>
         </div>
-        <nav aria-label={t('label')} className="overflow-x-auto border-t border-border">
+        <nav
+          aria-label={t('label')}
+          className="overflow-x-auto border-t border-border [scrollbar-width:none]"
+        >
           <ul className="flex">{navLinks('bar')}</ul>
         </nav>
       </header>

@@ -219,7 +219,7 @@ function QuickActions() {
     },
   ];
   return (
-    <HudFrame className="p-5">
+    <HudFrame className="self-start p-5">
       <div className="mb-4 flex items-center justify-between gap-3">
         <MonoLabel>{t('quick')}</MonoLabel>
         <span className="flex items-center gap-1.5 text-xs text-text-3">

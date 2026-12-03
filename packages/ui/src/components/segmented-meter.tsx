@@ -4,7 +4,7 @@ export interface SegmentedMeterProps {
   /** Valor entre 0 y 1. */
   readonly value: number;
   readonly segments?: number;
-  readonly tone?: 'amber' | 'candidate' | 'pass' | 'fail';
+  readonly tone?: 'amber' | 'candidate' | 'pass' | 'fail' | 'muted';
   readonly label: string;
   readonly className?: string;
 }
@@ -14,6 +14,7 @@ const tones = {
   candidate: 'bg-candidate',
   pass: 'bg-pass',
   fail: 'bg-fail',
+  muted: 'bg-text-3',
 } as const;
 
 /** Barra segmentada accesible (role=meter). El color nunca va solo: siempre hay etiqueta. */

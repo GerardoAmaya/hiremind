@@ -24,7 +24,7 @@ export interface PipelineStripProps {
 }
 
 const toneMeter = {
-  neutral: 'amber',
+  neutral: 'muted',
   amber: 'amber',
   candidate: 'candidate',
   pass: 'pass',

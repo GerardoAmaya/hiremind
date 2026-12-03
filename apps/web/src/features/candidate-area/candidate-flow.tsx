@@ -214,7 +214,7 @@ function Welcome({
     { id: 'behavioral', minutes: 15 },
     { id: 'challenge', minutes: interview.challengeMinutes },
     { id: 'review', minutes: null },
-    { id: 'defense', minutes: 10 },
+    { id: 'defense', minutes: 12 },
   ] as const;
 
   return (
