@@ -107,6 +107,12 @@ export function InviteMemberForm({ orgId }: { orgId: string }) {
                     timeStyle: 'short',
                   })} UTC`,
                 })}
+                {sent.devOnlyToken ? (
+                  <span className="mt-2 block break-all font-mono text-xs">
+                    {t('devLink')}{' '}
+                    <a href={`/invite/${sent.devOnlyToken}`}>/invite/{sent.devOnlyToken}</a>
+                  </span>
+                ) : null}
               </Notice>
             </motion.div>
           ) : null}

@@ -1,0 +1,23 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type { Role } from '@hiremind/shared';
+
+/**
+ * Contexto de empresa del request en curso. Lo crea un middleware por request y lo completa
+ * el AuthGuard tras verificar el JWT y la membresía. Nunca se llena con datos del cliente sin verificar.
+ */
+export interface TenantStore {
+  orgId?: string | undefined;
+  userId?: string | undefined;
+  role?: Role | undefined;
+  /**
+   * Solo para flujos de autenticación previos al contexto (login, refresh, invitaciones):
+   * desactiva el filtro de la extensión. RLS sigue aplicando con las llaves de búsqueda exactas.
+   */
+  crossTenant?: boolean | undefined;
+}
+
+export const tenantStorage = new AsyncLocalStorage<TenantStore>();
+
+export function getTenantStore(): TenantStore | undefined {
+  return tenantStorage.getStore();
+}

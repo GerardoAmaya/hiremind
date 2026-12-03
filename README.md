@@ -25,6 +25,7 @@ pnpm install
 cp .env.example .env          # pon tu GEMINI_API_KEY (https://aistudio.google.com/apikey)
 ln -s ../../.env apps/web/.env.local
 pnpm db:up                    # PostgreSQL en :5434 y Redis en :6380
+pnpm --filter @hiremind/api db:setup   # migraciones + login del rol hiremind_app (sujeto a RLS)
 pnpm dev                      # web :3000 · api :4000 · voice :4001
 ```
 

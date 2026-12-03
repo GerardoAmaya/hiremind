@@ -2,7 +2,10 @@
   "common": {
     "brand": "HireMind // Mission Control",
     "language": "Language",
-    "languages": { "es": "ES", "en": "EN" },
+    "languages": {
+      "es": "ES",
+      "en": "EN"
+    },
     "showPassword": "Show password",
     "skipToForm": "Skip to form"
   },
@@ -129,7 +132,8 @@
       "submit": "Send invitation",
       "submitting": "Sending",
       "sent": "Invitation created for {email} as {role}. Expires {expiresAt}.",
-      "ownerOnly": "Only the OWNER can invite."
+      "ownerOnly": "Only the OWNER can invite.",
+      "devLink": "Test link (local only):"
     }
   }
 }

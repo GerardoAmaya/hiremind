@@ -30,10 +30,8 @@ export type Role = z.infer<typeof roleSchema>;
 export const localeSchema = z.enum(['es', 'en']);
 export type Locale = z.infer<typeof localeSchema>;
 
-const email = z
-  .email()
-  .max(254)
-  .transform((v) => v.trim().toLowerCase());
+// Normaliza antes de validar: " A@B.com " se acepta como "a@b.com".
+const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 // 12+ caracteres; el tope evita DoS con Argon2 sobre entradas enormes.
 export const passwordSchema = z.string().min(12).max(128);
 const name = z.string().trim().min(1).max(100);
@@ -87,6 +85,8 @@ export const invitationResponseSchema = z.object({
   email: z.string(),
   role: roleSchema,
   expiresAt: z.iso.datetime(),
+  // Solo fuera de producción, hasta que existan los correos (F2): permite probar el flujo en local.
+  devOnlyToken: z.string().optional(),
 });
 export type InvitationResponse = z.infer<typeof invitationResponseSchema>;
 

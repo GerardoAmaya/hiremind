@@ -37,3 +37,6 @@ apps/web/public/avatars/*.glb
 
 # Worktrees de agentes
 .claude/worktrees/
+
+# Cliente de Prisma generado
+apps/api/src/generated/
