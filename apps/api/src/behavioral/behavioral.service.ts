@@ -470,46 +470,45 @@ export class BehavioralService {
     return this.db.tenant(async (tx) => {
       const round = await findBehavioralRound(tx, interviewId);
       if (round === null) throw notFound('Behavioral round not found');
-      const [interview, sessions, segments, recordings, evaluation] = await Promise.all([
-        tx.interview.findUniqueOrThrow({
-          where: { id: interviewId },
-          select: {
-            job: {
-              select: {
-                language: true,
-                behavioralPersona: { select: { name: true, role: true, avatarUrl: true } },
-              },
+      // En serie: una transacción es una sola conexión (sin consultas concurrentes).
+      const interview = await tx.interview.findUniqueOrThrow({
+        where: { id: interviewId },
+        select: {
+          job: {
+            select: {
+              language: true,
+              behavioralPersona: { select: { name: true, role: true, avatarUrl: true } },
             },
           },
-        }),
-        tx.voiceSession.findMany({
-          where: { roundId: round.id, status: { in: ['ACTIVE', 'ENDED'] } },
-          orderBy: { issuedAt: 'asc' },
-          select: {
-            id: true,
-            endReason: true,
-            durationMs: true,
-            latencyP50Ms: true,
-            latencyP95Ms: true,
-          },
-        }),
-        tx.transcriptSegment.findMany({
-          where: { roundId: round.id },
-          orderBy: { seq: 'asc' },
-          select: { speaker: true, text: true, startMs: true, endMs: true },
-        }),
-        tx.recording.count({ where: { roundId: round.id } }),
-        tx.evaluation.findUnique({
-          where: { roundId: round.id },
-          select: {
-            result: true,
-            model: true,
-            promptRef: true,
-            discardedEvidence: true,
-            createdAt: true,
-          },
-        }),
-      ]);
+        },
+      });
+      const sessions = await tx.voiceSession.findMany({
+        where: { roundId: round.id, status: { in: ['ACTIVE', 'ENDED'] } },
+        orderBy: { issuedAt: 'asc' },
+        select: {
+          id: true,
+          endReason: true,
+          durationMs: true,
+          latencyP50Ms: true,
+          latencyP95Ms: true,
+        },
+      });
+      const segments = await tx.transcriptSegment.findMany({
+        where: { roundId: round.id },
+        orderBy: { seq: 'asc' },
+        select: { speaker: true, text: true, startMs: true, endMs: true },
+      });
+      const recordings = await tx.recording.count({ where: { roundId: round.id } });
+      const evaluation = await tx.evaluation.findUnique({
+        where: { roundId: round.id },
+        select: {
+          result: true,
+          model: true,
+          promptRef: true,
+          discardedEvidence: true,
+          createdAt: true,
+        },
+      });
       const result =
         evaluation === null ? null : behavioralEvaluationSchema.safeParse(evaluation.result);
       const persona = interview.job.behavioralPersona;

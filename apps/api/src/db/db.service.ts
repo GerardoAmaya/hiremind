@@ -1,9 +1,9 @@
 import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { PrismaPg } from '@prisma/adapter-pg';
 import type { ApiEnv } from '@hiremind/shared';
 import { API_ENV } from '../config.js';
 import type { ITXClientDenyList } from '@prisma/client/runtime/client';
 import { PrismaClient } from '../generated/prisma/client.js';
+import { SerializedTxPrismaPg } from './serialized-adapter.js';
 import { getTenantStore, tenantStorage } from './tenant-context.js';
 import { TenantContextError, tenantIsolation } from './tenant-extension.js';
 
@@ -29,7 +29,8 @@ const HEX_HASH = /^[0-9a-f]{64}$/;
 const SUBJECT = /^[A-Za-z0-9._-]{1,255}$/;
 
 export function createPrismaClient(url: string) {
-  const adapter = new PrismaPg({ connectionString: url });
+  // Transacciones con sus consultas en fila (ver serialized-adapter.ts).
+  const adapter = new SerializedTxPrismaPg({ connectionString: url });
   return new PrismaClient({ adapter }).$extends(tenantIsolation(getTenantStore));
 }
 export type AppPrismaClient = ReturnType<typeof createPrismaClient>;
