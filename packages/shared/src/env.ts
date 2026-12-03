@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { VOICE_MAX_SESSION_SECONDS_CAP } from './behavioral.js';
 
 // Error controlado: lista solo los NOMBRES de las variables inválidas, nunca sus valores.
 export class EnvValidationError extends Error {
@@ -156,7 +157,12 @@ export const voiceEnvSchema = z.object({
   GEMINI_VAD_SILENCE_MS: z.coerce.number().int().min(100).max(2000).optional(),
   // Límite de duración de una sesión de voz (protege la cuota gratuita). La ronda conductual
   // usa el `maxSeconds` que devuelve la API, acotado por este valor.
-  VOICE_MAX_SESSION_SECONDS: z.coerce.number().int().min(30).max(1500).default(1260),
+  VOICE_MAX_SESSION_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(30)
+    .max(VOICE_MAX_SESSION_SECONDS_CAP)
+    .default(1260),
 
   // Quién decide el fin del turno del candidato: 'manual' = el gateway (detector propio con
   // margen VOICE_TURN_HANGOVER_MS, no corta pausas para pensar); 'provider' = VAD del proveedor.

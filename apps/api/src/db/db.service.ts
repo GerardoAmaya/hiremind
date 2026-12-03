@@ -1,9 +1,9 @@
 import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { PrismaPg } from '@prisma/adapter-pg';
 import type { ApiEnv } from '@hiremind/shared';
 import { API_ENV } from '../config.js';
 import type { ITXClientDenyList } from '@prisma/client/runtime/client';
 import { PrismaClient } from '../generated/prisma/client.js';
+import { SerializedTxPrismaPg } from './serialized-adapter.js';
 import { getTenantStore, tenantStorage } from './tenant-context.js';
 import { TenantContextError, tenantIsolation } from './tenant-extension.js';
 
@@ -29,7 +29,8 @@ const HEX_HASH = /^[0-9a-f]{64}$/;
 const SUBJECT = /^[A-Za-z0-9._-]{1,255}$/;
 
 export function createPrismaClient(url: string) {
-  const adapter = new PrismaPg({ connectionString: url });
+  // Transacciones con sus consultas en fila (ver serialized-adapter.ts).
+  const adapter = new SerializedTxPrismaPg({ connectionString: url });
   return new PrismaClient({ adapter }).$extends(tenantIsolation(getTenantStore));
 }
 export type AppPrismaClient = ReturnType<typeof createPrismaClient>;
@@ -138,6 +139,30 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
           where: { createdAt: { gte: since } },
         });
         return Number(result._sum.costUsd ?? 0);
+      }),
+    );
+  }
+
+  /**
+   * Empresas con sesiones de voz colgadas (barrido de F3). Única consulta que cruza empresas en
+   * VoiceSession: activa `app.voice_sweep_scan` solo en esta transacción, ve solo sesiones en vuelo
+   * y devuelve ids de empresa, nunca filas. El cierre va después, empresa por empresa (asOrg).
+   */
+  async staleVoiceSessionOrgs(
+    issuedBefore: Date,
+    activeBefore: Date,
+    limit: number,
+  ): Promise<string[]> {
+    return tenantStorage.run({ crossTenant: true }, () =>
+      this.client.$transaction(async (tx) => {
+        await applyContext(tx, {});
+        await tx.$executeRaw`SELECT set_config('app.voice_sweep_scan', 'on', true)`;
+        const rows = await tx.$queryRaw<{ organizationId: string }[]>`
+          SELECT DISTINCT "organizationId"::text AS "organizationId" FROM "VoiceSession"
+          WHERE ("status" = 'ISSUED' AND "issuedAt" < ${issuedBefore})
+             OR ("status" = 'ACTIVE' AND "redeemedAt" < ${activeBefore})
+          ORDER BY 1 LIMIT ${limit}::int`;
+        return rows.map((r) => r.organizationId).filter((id) => UUID.test(id));
       }),
     );
   }

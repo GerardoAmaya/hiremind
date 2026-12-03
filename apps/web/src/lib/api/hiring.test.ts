@@ -153,6 +153,32 @@ describe('hiring API', () => {
     });
   });
 
+  it('gets one interview by id and validates the detail', async () => {
+    const detail = {
+      ...interview,
+      devOnlyMagicLink: undefined,
+      updatedAt: now,
+      candidate: { id: CAND, name: 'Ada', email: 'ada@example.com', profileStatus: 'READY' },
+      job: { id: JOB, title: job.title, level: 'MID', language: 'es', status: 'OPEN' },
+      rounds: [
+        {
+          type: 'BEHAVIORAL',
+          status: 'IN_PROGRESS',
+          startedAt: now,
+          endedAt: null,
+          durationMs: 1000,
+          score: null,
+        },
+      ],
+    };
+    const { fetch, hiring } = setup(json(200, detail));
+    const got = await hiring.getInterview(ORG, interview.id);
+    expect(call(fetch).url).toBe(`/api/v1/orgs/${ORG}/interviews/${interview.id}`);
+    expect(call(fetch).init.method).toBe('GET');
+    expect(got.job.title).toBe(job.title);
+    expect(got.rounds[0]?.status).toBe('IN_PROGRESS');
+  });
+
   it('posts cancel and resend to their action routes', async () => {
     const { fetch, hiring } = setup(
       json(200, { ...interview, status: 'CANCELLED' }),

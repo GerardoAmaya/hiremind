@@ -33,6 +33,9 @@ import { languageSchema, speakerSchema } from './voice-protocol.js';
  *
  * Rutas internas de jobs (Cloud Tasks -> API; token OIDC de Google verificado en la API):
  * - POST /internal/v1/jobs/evaluate-behavioral-round      body evaluateRoundJob -> 204
+ * - POST /internal/v1/jobs/sweep-voice-sessions           body {} -> 204 (Cloud Scheduler cada
+ *     10 min): borra tickets ISSUED vencidos y cierra como `disconnected` las sesiones ACTIVE que
+ *     pasaron el tope sin `complete`. En local corre con un temporizador (cola en proceso).
  *
  * Rutas del reclutador (cookie hm_at; mismo aislamiento por organización que F2):
  * - GET  /v1/orgs/:orgId/interviews/:interviewId/behavioral            -> 200 behavioralRoundDetail
@@ -49,6 +52,11 @@ import { languageSchema, speakerSchema } from './voice-protocol.js';
 export const BEHAVIORAL_TARGET_MINUTES = 15;
 /** Tope duro: al llegar aquí el gateway corta la sesión con `time_limit`. */
 export const BEHAVIORAL_MAX_SECONDS = 20 * 60;
+/**
+ * Tope máximo que admite VOICE_MAX_SESSION_SECONDS en el gateway. La API lo usa para saber cuándo
+ * una sesión ACTIVE ya no puede seguir viva (el barrido la cierra pasado este tope más un margen).
+ */
+export const VOICE_MAX_SESSION_SECONDS_CAP = 1500;
 /** Vida del ticket de voz (un solo uso). */
 export const VOICE_TICKET_TTL_SECONDS = 60;
 /** Reconexiones permitidas por ronda si se cae la conexión (sesiones de voz por ronda - 1). */
