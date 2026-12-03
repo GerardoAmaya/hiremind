@@ -238,7 +238,7 @@ describe('createAiService: recording', () => {
         task: 'job_draft',
         provider: 'anthropic',
         model: 'claude-opus-5-5',
-        promptRef: 'job-draft@2',
+        promptRef: 'job-draft@3',
         inputTokens: 1_000_000,
         outputTokens: 100_000,
         costUsd: 6,
@@ -308,10 +308,14 @@ describe('routesForProviders', () => {
     expect(routesForProviders({ gemini, anthropic })).toEqual({
       behavioral_eval: { provider: 'anthropic', fallback: 'gemini' },
       challenge_gen: { provider: 'anthropic', fallback: 'gemini' },
+      challenge_gen_qa: { provider: 'anthropic', fallback: 'gemini' },
+      challenge_gen_product: { provider: 'anthropic', fallback: 'gemini' },
     });
     expect(routesForProviders({ anthropic })).toEqual({
       behavioral_eval: { provider: 'anthropic' },
       challenge_gen: { provider: 'anthropic' },
+      challenge_gen_qa: { provider: 'anthropic' },
+      challenge_gen_product: { provider: 'anthropic' },
     });
   });
 

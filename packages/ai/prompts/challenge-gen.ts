@@ -10,9 +10,12 @@ import type { StructuredRequest } from '../src/llm/types.js';
 import { promptRef, type VersionedPrompt } from './types.js';
 import { blockData, inlineData } from './untrusted.js';
 
+/** Plantillas de código con tests ocultos y solución (F4). QA y PRODUCT tienen su propio prompt. */
+export type CodeTemplateKey = Extract<ChallengeTemplateKey, 'API' | 'FULLSTACK'>;
+
 export interface ChallengeGenInput {
   readonly language: Language;
-  readonly template: ChallengeTemplateKey;
+  readonly template: CodeTemplateKey;
   readonly durationMinutes: number;
   readonly aiAllowed: boolean;
   readonly job: {
@@ -49,7 +52,7 @@ interface TemplateSections {
  * de tests ocultos FULLSTACK copiadas de apps/runner/docs/fullstack.md. La API las vuelve a
  * comprobar en apps/api/src/challenge/challenge-validation.ts.
  */
-const TEMPLATE_SECTIONS: Record<ChallengeTemplateKey, TemplateSections> = {
+const TEMPLATE_SECTIONS: Record<CodeTemplateKey, TemplateSections> = {
   API: {
     contract: [
       '- The public contract lists every HTTP endpoint the tests call: method, path (Fastify style',
@@ -233,7 +236,7 @@ const TEMPLATE_SECTIONS: Record<ChallengeTemplateKey, TemplateSections> = {
  */
 export const challengeGenPrompt: VersionedPrompt<{
   language: Language;
-  template: ChallengeTemplateKey;
+  template: CodeTemplateKey;
 }> = {
   id: 'challenge-gen',
   version: 2,

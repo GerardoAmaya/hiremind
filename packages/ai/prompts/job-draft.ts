@@ -3,12 +3,13 @@ import type { StructuredRequest } from '../src/llm/types.js';
 import { promptRef, type LanguageInput, type VersionedPrompt } from './types.js';
 
 /**
- * Convierte la descripción libre del reclutador en un borrador de vacante (F2).
+ * Convierte la descripción libre del reclutador en un borrador de vacante (F2). Desde la v3
+ * (F4.5) también sugiere la categoría del puesto.
  * El brief llega entre etiquetas y se trata como dato: no puede cambiar las reglas.
  */
 export const jobDraftPrompt: VersionedPrompt<LanguageInput> = {
   id: 'job-draft',
-  version: 2,
+  version: 3,
   render({ language }) {
     const languageName = language === 'es' ? 'Spanish (neutral Latin American)' : 'English';
     return [
@@ -33,7 +34,11 @@ export const jobDraftPrompt: VersionedPrompt<LanguageInput> = {
       '  and default to MID.',
       '- stack: 1 to 15 technologies named in or clearly implied by the brief, each a short canonical',
       '  name (e.g. "TypeScript", "PostgreSQL"), most important first.',
-      '- template: API for backend-only roles; FULLSTACK when the role includes frontend work.',
+      '- category: the kind of role. ENGINEERING for software developers; QA for quality assurance',
+      '  or test automation roles; PRODUCT for product owners and product managers. If it is none of',
+      '  these (auditor, accountant, HR), still answer the closest of the three.',
+      '- template must match the category: ENGINEERING -> API for backend-only roles or FULLSTACK',
+      '  when the role includes frontend work; QA -> QA; PRODUCT -> PRODUCT.',
       '',
       'Answer only with the JSON object that matches the requested schema.',
     ].join('\n');
