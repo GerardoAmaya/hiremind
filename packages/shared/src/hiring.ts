@@ -177,6 +177,8 @@ export const jobDraftSchema = z.object({
   level: jobLevelSchema,
   stack: z.array(z.string()),
   template: challengeTemplateSchema,
+  /** F4.5: categoría sugerida (opcional; la API la descarta si no cuadra con la plantilla). */
+  category: jobCategorySchema.optional(),
 });
 export type JobDraft = z.infer<typeof jobDraftSchema>;
 
