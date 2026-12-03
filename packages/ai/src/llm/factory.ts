@@ -1,6 +1,7 @@
 import { AnthropicProvider, type AnthropicEffort } from './anthropic.js';
 import { GeminiTextProvider } from './gemini-text.js';
-import type { LlmProvider, LlmProviderId } from './types.js';
+import type { AiRoute } from './service.js';
+import type { AiTask, LlmProvider, LlmProviderId } from './types.js';
 
 export interface LlmProvidersConfig {
   readonly geminiApiKey: string;
@@ -26,4 +27,21 @@ export function createLlmProviders(
     });
   }
   return providers;
+}
+
+/**
+ * Rutas por tarea según los proveedores disponibles. La evaluación conductual (texto de alto valor)
+ * va a Claude cuando hay key, con Gemini de respaldo ante 429/cuota agotada; sin key, a Gemini.
+ * Las tareas simples (CV, borrador de vacante) siguen en Gemini gratis.
+ */
+export function routesForProviders(
+  providers: Partial<Record<LlmProviderId, LlmProvider>>,
+): Partial<Record<AiTask, AiRoute>> {
+  if (providers.anthropic === undefined) return {};
+  return {
+    behavioral_eval:
+      providers.gemini === undefined
+        ? { provider: 'anthropic' }
+        : { provider: 'anthropic', fallback: 'gemini' },
+  };
 }

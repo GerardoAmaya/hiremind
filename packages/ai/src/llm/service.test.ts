@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildJobDraftRequest } from '../../prompts/job-draft.js';
+import { routesForProviders } from './factory.js';
 import { FakeProvider, type FakeStep } from './fake.js';
 import { createAiService, type AiServiceOptions } from './service.js';
 import { AiError, type AiCallRecord, type AiCallRecorder } from './types.js';
@@ -263,5 +264,47 @@ describe('createAiService: recording', () => {
     const { service } = setup([{ error: 'unavailable' }]);
     const error = (await service.run(request, ctx).catch((e: unknown) => e)) as AiError;
     expect(error.message).toBe('AI provider unavailable');
+  });
+});
+
+describe('createAiService: runDetailed and per-task options (F3)', () => {
+  it('reports which provider and model answered, including the fallback', async () => {
+    const { service } = setup(
+      [{ data: VALID_DRAFT }],
+      { routes: { job_draft: { provider: 'anthropic', fallback: 'gemini' } } },
+      [{ error: 'rate_limited' }],
+    );
+    await expect(service.runDetailed(request, ctx)).resolves.toEqual({
+      data: VALID_DRAFT,
+      provider: 'gemini',
+      model: 'gemini-test',
+    });
+  });
+
+  it('lets a task extend the timeout but never shorten it', async () => {
+    const { service } = setup([{ hang: true }], { timeoutMs: 20 });
+    const started = Date.now();
+    await expectAiError(service.run({ ...request, timeoutMs: 80 }, ctx), 'timeout');
+    expect(Date.now() - started).toBeGreaterThanOrEqual(70);
+    const fast = setup([{ hang: true }], { timeoutMs: 20 });
+    await expectAiError(fast.service.run({ ...request, timeoutMs: 1 }, ctx), 'timeout');
+  });
+});
+
+describe('routesForProviders', () => {
+  const gemini = new FakeProvider({ id: 'gemini', script: [{ data: {} }] });
+  const anthropic = new FakeProvider({ id: 'anthropic', script: [{ data: {} }] });
+
+  it('sends the behavioral evaluation to Claude with Gemini as fallback when both exist', () => {
+    expect(routesForProviders({ gemini, anthropic })).toEqual({
+      behavioral_eval: { provider: 'anthropic', fallback: 'gemini' },
+    });
+    expect(routesForProviders({ anthropic })).toEqual({
+      behavioral_eval: { provider: 'anthropic' },
+    });
+  });
+
+  it('keeps every task on Gemini without a Claude key', () => {
+    expect(routesForProviders({ gemini })).toEqual({});
   });
 });
