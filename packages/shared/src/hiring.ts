@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { errorCodeSchema, localeSchema } from './auth.js';
+import { roundStatusSchema, roundTypeSchema } from './behavioral.js';
 
 /**
  * Contrato de F2 (vacantes, personas, candidatos, entrevistas, magic link) entre apps/api y apps/web.
@@ -20,6 +21,7 @@ import { errorCodeSchema, localeSchema } from './auth.js';
  * - GET   /v1/orgs/:orgId/candidates/:candidateId           -> 200 candidate
  * - GET   /v1/orgs/:orgId/candidates/:candidateId/cv        -> 200 signedUrl (expira en 5 min)
  * - GET   /v1/orgs/:orgId/interviews                        -> 200 interviewList
+ * - GET   /v1/orgs/:orgId/interviews/:interviewId           -> 200 interviewDetail | 404
  * - POST  /v1/orgs/:orgId/interviews     body interviewInput    -> 201 interview (envía el magic link por correo)
  * - POST  /v1/orgs/:orgId/interviews/:interviewId/cancel    -> 200 interview
  * - POST  /v1/orgs/:orgId/interviews/:interviewId/resend    -> 200 interview (nuevo link, invalida el anterior)
@@ -258,6 +260,37 @@ export const interviewSchema = z.object({
 });
 export type Interview = z.infer<typeof interviewSchema>;
 export const interviewListSchema = z.object({ items: z.array(interviewSchema) });
+
+/** Resumen de una ronda en el detalle de la entrevista (sin transcripción ni evaluación). */
+export const interviewRoundSummarySchema = z.object({
+  type: roundTypeSchema,
+  status: roundStatusSchema,
+  startedAt: isoDate.nullable(),
+  endedAt: isoDate.nullable(),
+  durationMs: z.number(),
+  score: z.number().nullable(),
+});
+export type InterviewRoundSummary = z.infer<typeof interviewRoundSummarySchema>;
+
+/** Detalle de una entrevista para la empresa: cabecera, candidato, vacante y rondas creadas. */
+export const interviewDetailSchema = interviewSchema.omit({ devOnlyMagicLink: true }).extend({
+  updatedAt: isoDate,
+  candidate: z.object({
+    id,
+    name: z.string(),
+    email: z.string(),
+    profileStatus: profileStatusSchema,
+  }),
+  job: z.object({
+    id,
+    title: z.string(),
+    level: jobLevelSchema,
+    language: localeSchema,
+    status: jobStatusSchema,
+  }),
+  rounds: z.array(interviewRoundSummarySchema),
+});
+export type InterviewDetail = z.infer<typeof interviewDetailSchema>;
 
 export const candidateSessionRequestSchema = z.strictObject({
   token: z.string().min(32).max(128),

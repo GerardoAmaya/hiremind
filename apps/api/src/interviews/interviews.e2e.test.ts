@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import type { Interview } from '@hiremind/shared';
+import { randomUUID } from 'node:crypto';
+import { interviewDetailSchema, type Interview } from '@hiremind/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createCandidate,
@@ -7,7 +8,14 @@ import {
   createJob,
   tokenFromLink,
 } from '../test/hiring-fixtures.js';
-import { createTestApp, registerOrg, TEST_ORIGIN, type TestApp } from '../test/test-app.js';
+import {
+  createTestApp,
+  HttpClient,
+  registerOrg,
+  STRONG_PASSWORD,
+  TEST_ORIGIN,
+  type TestApp,
+} from '../test/test-app.js';
 import { TEST_DB, withPg } from '../test/test-db.js';
 
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
@@ -170,6 +178,80 @@ describe('interviews (e2e)', () => {
     expect(items.length).toBeGreaterThan(3);
     expect(items.every((i) => i.jobTitle.length > 0 && i.candidateName.length > 0)).toBe(true);
     expect(items.every((i) => i.devOnlyMagicLink === undefined)).toBe(true);
+  });
+
+  it('GET by id returns the detail with candidate, job and round summaries', async () => {
+    const job = await createJob(owner.client, orgId, { title: 'Detail Dev', level: 'SENIOR' });
+    const candidate = await createCandidate(owner.client, orgId, { name: 'Dana Detail' });
+    const interview = await createInterview(owner.client, orgId, job.id, candidate.id);
+    const res = await owner.client.get(`${path}/${interview.id}`);
+    expect(res.status).toBe(200);
+    const detail = interviewDetailSchema.parse(await res.json());
+    expect(detail).toMatchObject({
+      id: interview.id,
+      status: 'INVITED',
+      jobTitle: 'Detail Dev',
+      candidateName: 'Dana Detail',
+      candidate: { id: candidate.id, name: 'Dana Detail', email: candidate.email },
+      job: { id: job.id, title: 'Detail Dev', level: 'SENIOR', status: 'OPEN' },
+      rounds: [],
+    });
+    expect(detail).not.toHaveProperty('devOnlyMagicLink');
+
+    // Con una ronda creada, aparece su resumen.
+    const roundId = randomUUID();
+    await withPg(TEST_DB.migrationUrl, (pg) =>
+      pg.query(
+        `INSERT INTO "Round" (id, "organizationId", "interviewId", type, status, "durationMs", "updatedAt")
+         VALUES ($1, $2, $3, 'BEHAVIORAL', 'IN_PROGRESS', 42000, now())`,
+        [roundId, orgId, interview.id],
+      ),
+    );
+    const withRound = interviewDetailSchema.parse(
+      await (await owner.client.get(`${path}/${interview.id}`)).json(),
+    );
+    expect(withRound.rounds).toEqual([
+      expect.objectContaining({ type: 'BEHAVIORAL', status: 'IN_PROGRESS', durationMs: 42000 }),
+    ]);
+  });
+
+  it('GET by id: 404 for an unknown or non-uuid id', async () => {
+    expect((await owner.client.get(`${path}/${randomUUID()}`)).status).toBe(404);
+    expect((await owner.client.get(`${path}/not-a-uuid`)).status).toBe(404);
+  });
+
+  it('GET by id is anti-BOLA: another org gets 404 (own path) or 403 (foreign path)', async () => {
+    const job = await createJob(owner.client, orgId);
+    const candidate = await createCandidate(owner.client, orgId);
+    const interview = await createInterview(owner.client, orgId, job.id, candidate.id);
+    const other = await registerOrg(t.baseUrl, 'Interviews Other Org');
+    const otherOrg = other.session.organization.id;
+    // Con su propia empresa en la ruta, la entrevista de A no existe.
+    expect((await other.client.get(`/v1/orgs/${otherOrg}/interviews/${interview.id}`)).status).toBe(
+      404,
+    );
+    // Con la empresa de A en la ruta, el guard de membresía corta antes.
+    expect((await other.client.get(`${path}/${interview.id}`)).status).toBe(403);
+    expect((await new HttpClient(t.baseUrl).get(`${path}/${interview.id}`)).status).toBe(401);
+  });
+
+  it('GET by id is readable by a RECRUITER, like the list', async () => {
+    const job = await createJob(owner.client, orgId);
+    const candidate = await createCandidate(owner.client, orgId);
+    const interview = await createInterview(owner.client, orgId, job.id, candidate.id);
+    const inv = await owner.client.post(`/v1/orgs/${orgId}/invitations`, {
+      email: `recruiter-${randomUUID()}@example.test`,
+      role: 'RECRUITER',
+    });
+    const { devOnlyToken } = (await inv.json()) as { devOnlyToken: string };
+    const recruiter = new HttpClient(t.baseUrl);
+    await recruiter.post('/v1/invitations/accept', {
+      token: devOnlyToken,
+      name: 'Recruiter',
+      password: STRONG_PASSWORD,
+    });
+    expect((await recruiter.get(path)).status).toBe(200);
+    expect((await recruiter.get(`${path}/${interview.id}`)).status).toBe(200);
   });
 
   it('never returns the magic link in production', async () => {

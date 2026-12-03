@@ -3,6 +3,7 @@ import {
   interviewInputSchema,
   type ApiEnv,
   type Interview,
+  type InterviewDetail,
   type InterviewInput,
 } from '@hiremind/shared';
 import {
@@ -35,6 +36,12 @@ export class InterviewsController {
   @Get()
   list(): Promise<{ items: Interview[] }> {
     return this.interviews.list();
+  }
+
+  /** Cualquier miembro (como la lista); la empresa sale del guard, nunca del cliente. */
+  @Get(':interviewId')
+  get(@Param('interviewId', UuidParamPipe) interviewId: string): Promise<InterviewDetail> {
+    return this.interviews.get(interviewId);
   }
 
   @Post()
