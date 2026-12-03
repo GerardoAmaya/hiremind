@@ -104,8 +104,8 @@ jobs:
             --port=8080 \
             --min-instances=0 --max-instances=2 \
             --concurrency=40 --cpu=1 --memory=512Mi \
-            --set-env-vars="NODE_ENV=production,API_PORT=8080,TRUST_PROXY_HOPS=2,CORS_ORIGINS=${{ vars.WEB_ORIGIN }},WEB_BASE_URL=${{ vars.WEB_ORIGIN }},S3_ENDPOINT=${{ vars.S3_ENDPOINT }},S3_BUCKET=${{ vars.S3_BUCKET }},S3_REGION=auto,SMTP_HOST=${{ vars.SMTP_HOST }},SMTP_PORT=${{ vars.SMTP_PORT }},SMTP_SECURE=${{ vars.SMTP_SECURE }},AI_MONTHLY_BUDGET_USD=5,AI_DAILY_CALLS_PER_ORG=50" \
-            --set-secrets="DATABASE_URL=DATABASE_URL:latest,JWT_SECRET=JWT_SECRET:latest,S3_ACCESS_KEY_ID=S3_ACCESS_KEY_ID:latest,S3_SECRET_ACCESS_KEY=S3_SECRET_ACCESS_KEY:latest,SMTP_USER=SMTP_USER:latest,SMTP_PASSWORD=SMTP_PASSWORD:latest,EMAIL_FROM=EMAIL_FROM:latest" \
+            --set-env-vars="NODE_ENV=production,API_PORT=8080,TRUST_PROXY_HOPS=2,CORS_ORIGINS=${{ vars.WEB_ORIGIN }},WEB_BASE_URL=${{ vars.WEB_ORIGIN }},S3_ENDPOINT=${{ vars.S3_ENDPOINT }},S3_BUCKET=${{ vars.S3_BUCKET }},S3_REGION=auto,SMTP_HOST=${{ vars.SMTP_HOST }},SMTP_PORT=${{ vars.SMTP_PORT }},SMTP_SECURE=${{ vars.SMTP_SECURE }},AI_MONTHLY_BUDGET_USD=5,AI_DAILY_CALLS_PER_ORG=50,GEMINI_TEXT_MODEL=gemini-flash-lite-latest" \
+            --set-secrets="DATABASE_URL=DATABASE_URL:latest,JWT_SECRET=JWT_SECRET:latest,S3_ACCESS_KEY_ID=S3_ACCESS_KEY_ID:latest,S3_SECRET_ACCESS_KEY=S3_SECRET_ACCESS_KEY:latest,SMTP_USER=SMTP_USER:latest,SMTP_PASSWORD=SMTP_PASSWORD:latest,EMAIL_FROM=EMAIL_FROM:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest" \
             --quiet
 
       - name: Smoke test
