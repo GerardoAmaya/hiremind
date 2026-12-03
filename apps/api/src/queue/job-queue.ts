@@ -1,4 +1,5 @@
 import { Logger, type OnModuleDestroy } from '@nestjs/common';
+import type { z } from 'zod';
 
 /** Definición de un trabajo en segundo plano. */
 export interface JobDefinition<P> {
@@ -10,40 +11,107 @@ export interface JobDefinition<P> {
   onFailure(payload: P, error: unknown): Promise<void>;
   /** Intentos totales (1 = sin reintentos). */
   attempts: number;
+  /**
+   * Ruta HTTP bajo /internal/v1/jobs/ por la que Cloud Tasks entrega el trabajo (F3). Sin ruta, el
+   * trabajo corre siempre en el proceso, también en producción.
+   */
+  route?: string;
+  /** Lista blanca del payload que llega por HTTP. Obligatoria si hay `route`. */
+  schema?: z.ZodType<P>;
+}
+
+export interface EnqueueOptions {
+  /**
+   * Clave de deduplicación (nombre de la tarea en Cloud Tasks): dos encolados con la misma clave
+   * producen una sola ejecución. Solo [A-Za-z0-9_-].
+   */
+  dedupeKey?: string;
+}
+
+/** Resultado de un intento: terminado, reintentar más tarde o fallido sin más reintentos. */
+export type AttemptOutcome = 'done' | 'retry' | 'failed';
+
+const logger = new Logger('JobQueue');
+
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : 'UnknownError';
 }
 
 /**
- * Cola de trabajos detrás de una interfaz: hoy en memoria (un proceso), en F3 BullMQ sobre Redis.
- * Los payloads solo llevan ids, nunca PII.
+ * Ejecuta UN intento de un trabajo. Si falla sin poder reintentar, llama a `onFailure` (una vez).
+ * Lo comparten la cola en proceso y la ruta HTTP de Cloud Tasks.
+ */
+export async function runJobAttempt<P>(
+  definition: JobDefinition<P>,
+  payload: P,
+  attempt: number,
+  canRetry = true,
+): Promise<AttemptOutcome> {
+  try {
+    await definition.handle(payload, attempt);
+    return 'done';
+  } catch (error) {
+    const retry = canRetry && attempt < definition.attempts && definition.isRetryable(error);
+    // Solo el nombre del error: el mensaje podría traer PII o detalles del proveedor.
+    logger.warn(
+      `Job ${definition.name} attempt ${String(attempt)} failed (${errorName(error)})${retry ? ', retrying' : ''}`,
+    );
+    if (retry) return 'retry';
+    await definition.onFailure(payload, error).catch((failure: unknown) => {
+      logger.error(`Job ${definition.name} failure handler failed (${errorName(failure)})`);
+    });
+    return 'failed';
+  }
+}
+
+/**
+ * Cola de trabajos detrás de una interfaz. Producción: Cloud Tasks (Cloud Run escala a cero y
+ * limita la CPU fuera de un request, así que el trabajo llega como un request HTTP). Local y
+ * tests: en el proceso. Los payloads solo llevan ids, nunca PII.
  */
 export abstract class JobQueue {
-  abstract register<P>(definition: JobDefinition<P>): void;
-  abstract enqueue(name: string, payload: unknown): Promise<void>;
-}
-
-export interface InMemoryJobQueueOptions {
-  /** Espera base del backoff exponencial (x4 por intento). */
-  baseDelayMs?: number;
-}
-
-export class InMemoryJobQueue extends JobQueue implements OnModuleDestroy {
-  private readonly logger = new Logger('JobQueue');
   // Las definiciones se guardan con payload desconocido; enqueue solo recibe lo que registró el dueño.
-  private readonly definitions = new Map<string, JobDefinition<unknown>>();
-  private readonly pending = new Set<Promise<void>>();
-  private readonly baseDelayMs: number;
-  private stopped = false;
+  protected readonly definitions = new Map<string, JobDefinition<unknown>>();
 
-  constructor(options: InMemoryJobQueueOptions = {}) {
-    super();
-    this.baseDelayMs = options.baseDelayMs ?? 2_000;
-  }
+  /** true si los trabajos con ruta llegan por HTTP (Cloud Tasks); si no, la ruta HTTP da 404. */
+  abstract readonly dispatchesOverHttp: boolean;
 
   register<P>(definition: JobDefinition<P>): void {
     if (this.definitions.has(definition.name)) {
       throw new Error(`Job ${definition.name} already registered`);
     }
+    if (definition.route !== undefined && definition.schema === undefined) {
+      throw new Error(`Job ${definition.name} has a route but no payload schema`);
+    }
     this.definitions.set(definition.name, definition);
+  }
+
+  /** Definición que atiende una ruta HTTP de trabajos (Cloud Tasks). */
+  definitionForRoute(route: string): JobDefinition<unknown> | undefined {
+    for (const definition of this.definitions.values()) {
+      if (definition.route !== undefined && definition.route === route) return definition;
+    }
+    return undefined;
+  }
+
+  abstract enqueue(name: string, payload: unknown, options?: EnqueueOptions): Promise<void>;
+}
+
+export interface InlineJobQueueOptions {
+  /** Espera base del backoff exponencial (x4 por intento). */
+  baseDelayMs?: number;
+}
+
+/** Cola en el proceso (local y tests): corre el trabajo en segundo plano con reintentos. */
+export class InlineJobQueue extends JobQueue implements OnModuleDestroy {
+  readonly dispatchesOverHttp = false;
+  private readonly pending = new Set<Promise<void>>();
+  private readonly baseDelayMs: number;
+  private stopped = false;
+
+  constructor(options: InlineJobQueueOptions = {}) {
+    super();
+    this.baseDelayMs = options.baseDelayMs ?? 2_000;
   }
 
   enqueue(name: string, payload: unknown): Promise<void> {
@@ -75,26 +143,9 @@ export class InMemoryJobQueue extends JobQueue implements OnModuleDestroy {
 
   private async run(definition: JobDefinition<unknown>, payload: unknown): Promise<void> {
     for (let attempt = 1; attempt <= definition.attempts; attempt += 1) {
-      try {
-        await definition.handle(payload, attempt);
-        return;
-      } catch (error) {
-        const retry =
-          !this.stopped && attempt < definition.attempts && definition.isRetryable(error);
-        // Solo el nombre del error: el mensaje podría traer PII o detalles del proveedor.
-        this.logger.warn(
-          `Job ${definition.name} attempt ${String(attempt)} failed (${error instanceof Error ? error.name : 'UnknownError'})${retry ? ', retrying' : ''}`,
-        );
-        if (!retry) {
-          await definition.onFailure(payload, error).catch((failure: unknown) => {
-            this.logger.error(
-              `Job ${definition.name} failure handler failed (${failure instanceof Error ? failure.name : 'UnknownError'})`,
-            );
-          });
-          return;
-        }
-        await delay(this.baseDelayMs * 4 ** (attempt - 1));
-      }
+      const outcome = await runJobAttempt(definition, payload, attempt, !this.stopped);
+      if (outcome !== 'retry') return;
+      await delay(this.baseDelayMs * 4 ** (attempt - 1));
     }
   }
 }

@@ -1,8 +1,17 @@
 import type { ApiEnv } from '@hiremind/shared';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
+import express, { type Request } from 'express';
 import helmet from 'helmet';
-import { noStore, originCheck, tenantContext } from './common/middleware.js';
+import { isInternalPath, noStore, originCheck, tenantContext } from './common/middleware.js';
+import type { RawBodyRequest } from './internal/internal-signature.js';
+
+/**
+ * Las rutas internas del gateway de voz llevan la transcripción completa de una sesión: tienen su
+ * propio límite y guardan el cuerpo crudo para verificar la firma HMAC byte a byte.
+ */
+export const INTERNAL_VOICE_PATH = '/internal/v1/voice';
+export const INTERNAL_VOICE_BODY_LIMIT = '2mb';
 
 /** Pipeline HTTP común a main.ts y a los tests e2e: lo que se prueba es lo que se despliega. */
 export function configureApp(app: NestExpressApplication, env: ApiEnv): void {
@@ -10,12 +19,30 @@ export function configureApp(app: NestExpressApplication, env: ApiEnv): void {
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
   app.disable('x-powered-by');
   app.use(helmet());
-  // CORS solo para orígenes propios, nunca '*'.
-  app.enableCors({ origin: env.CORS_ORIGINS, credentials: true });
+  // CORS solo para orígenes propios, nunca '*'. Las rutas internas (servidor a servidor) no
+  // exponen CORS a ningún origen.
+  app.enableCors((req: Request, callback) => {
+    callback(
+      null,
+      isInternalPath(req.originalUrl)
+        ? { origin: false }
+        : { origin: env.CORS_ORIGINS, credentials: true },
+    );
+  });
   app.use(cookieParser());
   app.use(originCheck(env.CORS_ORIGINS));
   app.use(noStore);
   app.use(tenantContext);
+  // Va antes del parser general: body-parser no vuelve a leer un cuerpo ya parseado.
+  app.use(
+    INTERNAL_VOICE_PATH,
+    express.json({
+      limit: INTERNAL_VOICE_BODY_LIMIT,
+      verify: (req, _res, buf) => {
+        (req as RawBodyRequest).rawBody = Buffer.from(buf);
+      },
+    }),
+  );
   app.useBodyParser('json', { limit: '32kb' });
   app.enableShutdownHooks();
 }

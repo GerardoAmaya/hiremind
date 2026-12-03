@@ -3,10 +3,12 @@ import {
   assertTransition,
   canTransition,
   isTerminalStatus,
+  type BehavioralRoundSummary,
   type CandidateInterview,
   type ConsentRequest,
 } from '@hiremind/shared';
 import { audit } from '../audit/audit.js';
+import { behavioralSummary } from '../behavioral/round-state.js';
 import {
   type CandidateClaims,
   hashToken,
@@ -30,7 +32,7 @@ const interviewSelect = {
   linkExpiresAt: true,
 } as const;
 
-interface InterviewState {
+export interface InterviewState {
   id: string;
   organizationId: string;
   status: CandidateInterview['status'];
@@ -69,8 +71,11 @@ async function checkAccess(tx: Tx, interview: InterviewState, now: Date): Promis
   return { ok: false, reason: 'expired' };
 }
 
+/** Vista del candidato (F2) más el estado de su ronda conductual (F3). */
+export type CandidateInterviewView = CandidateInterview & { behavioral: BehavioralRoundSummary };
+
 /** Vista del candidato: sin pesos, perfil, notas ni datos de otros candidatos. */
-async function loadView(tx: Tx, interviewId: string): Promise<CandidateInterview> {
+async function loadView(tx: Tx, interviewId: string): Promise<CandidateInterviewView> {
   const row = await tx.interview.findUniqueOrThrow({
     where: { id: interviewId },
     select: {
@@ -103,11 +108,30 @@ async function loadView(tx: Tx, interviewId: string): Promise<CandidateInterview
     },
     consentRequired: row.status === 'INVITED',
     linkExpiresAt: row.linkExpiresAt.toISOString(),
+    behavioral: await behavioralSummary(tx, row.id),
   };
 }
 
+/**
+ * La sesión vale solo si la entrevista sigue abierta, el link no venció y es el MISMO link con
+ * el que entró (un reenvío invalida las sesiones del link anterior).
+ */
+export async function loadInterviewForSession(
+  tx: Tx,
+  claims: CandidateClaims,
+): Promise<InterviewState | null> {
+  const interview = await tx.interview.findUnique({
+    where: { id: claims.interviewId },
+    select: interviewSelect,
+  });
+  if (interview === null) return null;
+  if (linkHashPrefix(interview.magicLinkHash) !== claims.linkHashPrefix) return null;
+  const access = await checkAccess(tx, interview, new Date());
+  return access.ok ? interview : null;
+}
+
 export interface CandidateSession {
-  view: CandidateInterview;
+  view: CandidateInterviewView;
   token: string;
   expiresAt: Date;
 }
@@ -155,9 +179,9 @@ export class CandidatePortalService {
     return { view: result.view, token, expiresAt };
   }
 
-  async view(claims: CandidateClaims): Promise<CandidateInterview> {
+  async view(claims: CandidateClaims): Promise<CandidateInterviewView> {
     const view = await this.db.asOrg(claims.orgId, async (tx) => {
-      const interview = await this.loadForSession(tx, claims);
+      const interview = await loadInterviewForSession(tx, claims);
       return interview === null ? null : loadView(tx, interview.id);
     });
     if (view === null) throw invalidLink();
@@ -165,9 +189,9 @@ export class CandidatePortalService {
   }
 
   /** Consentimiento explícito antes de grabar: INVITED -> CONSENTED, con la versión del texto. */
-  async consent(claims: CandidateClaims, input: ConsentRequest): Promise<CandidateInterview> {
+  async consent(claims: CandidateClaims, input: ConsentRequest): Promise<CandidateInterviewView> {
     const view = await this.db.asOrg(claims.orgId, async (tx) => {
-      const interview = await this.loadForSession(tx, claims);
+      const interview = await loadInterviewForSession(tx, claims);
       if (interview === null) return null;
       // Doble clic o reintento: si ya consintió, se responde igual sin otra transición.
       if (interview.status !== 'INVITED') {
@@ -202,20 +226,5 @@ export class CandidatePortalService {
     });
     if (view === null) throw invalidLink();
     return view;
-  }
-
-  /**
-   * La sesión vale solo si la entrevista sigue abierta, el link no venció y es el MISMO link con
-   * el que entró (un reenvío invalida las sesiones del link anterior).
-   */
-  private async loadForSession(tx: Tx, claims: CandidateClaims): Promise<InterviewState | null> {
-    const interview = await tx.interview.findUnique({
-      where: { id: claims.interviewId },
-      select: interviewSelect,
-    });
-    if (interview === null) return null;
-    if (linkHashPrefix(interview.magicLinkHash) !== claims.linkHashPrefix) return null;
-    const access = await checkAccess(tx, interview, new Date());
-    return access.ok ? interview : null;
   }
 }

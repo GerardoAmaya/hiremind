@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import {
+  behavioralEvaluationSchema,
+  behavioralScore,
+  voiceCompleteRequestSchema,
+  type BehavioralEvaluation,
+} from './behavioral.js';
+
+const competency = (key: string, score: number | null) => ({
+  key,
+  score,
+  rationale: 'r',
+  evidence: [],
+});
+
+const evaluation = (scores: (number | null)[]): BehavioralEvaluation =>
+  behavioralEvaluationSchema.parse({
+    competencies: [
+      'communication',
+      'ownership',
+      'collaboration',
+      'problem_solving',
+      'adaptability',
+    ].map((k, i) => competency(k, scores[i] ?? null)),
+    stories: [],
+    strengths: [],
+    concerns: [],
+    summary: 's',
+    recommendation: 'mixed',
+  });
+
+describe('behavioralScore', () => {
+  it('maps the 1-5 average to 0-100 ignoring nulls', () => {
+    expect(behavioralScore(evaluation([5, 5, 5, 5, 5]))).toBe(100);
+    expect(behavioralScore(evaluation([1, 1, null, null, null]))).toBe(0);
+    expect(behavioralScore(evaluation([3, 4, null, 5, 3]))).toBe(69);
+  });
+
+  it('is null when no competency has evidence', () => {
+    expect(behavioralScore(evaluation([null, null, null, null, null]))).toBeNull();
+  });
+});
+
+describe('voiceCompleteRequestSchema', () => {
+  const base = {
+    endReason: 'completed',
+    durationMs: 1000,
+    provider: 'gemini-live',
+    model: 'm',
+    latency: { p50Ms: 900, p95Ms: 1400, samples: 4 },
+    recording: null,
+  };
+
+  it('accepts ordered segments and rejects inverted ones', () => {
+    const seg = { speaker: 'candidate', text: 'hola', startMs: 10, endMs: 20 };
+    expect(voiceCompleteRequestSchema.safeParse({ ...base, segments: [seg] }).success).toBe(true);
+    expect(
+      voiceCompleteRequestSchema.safeParse({ ...base, segments: [{ ...seg, endMs: 5 }] }).success,
+    ).toBe(false);
+  });
+
+  it('rejects unknown fields', () => {
+    expect(voiceCompleteRequestSchema.safeParse({ ...base, segments: [], extra: 1 }).success).toBe(
+      false,
+    );
+  });
+});

@@ -53,6 +53,11 @@ declare module '@met4citizen/talkinghead' {
     streamInterrupt(): void;
     streamStop(): void;
     lookAtCamera(t: number): void;
+    /** Mira hacia otro lado un rato (lo usamos para "pensando"). */
+    lookAhead(t: number): void;
+    makeEyeContact(t: number): void;
+    /** Gestos y animaciones con nombre; 'yes' es un asentimiento con la cabeza. */
+    playGesture(name: string, dur?: number, mirror?: boolean, ms?: number): void;
     speakWithHands(): void;
     start(): void;
     stop(): void;

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { InMemoryJobQueue, type JobDefinition } from './job-queue.js';
+import { InlineJobQueue, type JobDefinition } from './job-queue.js';
 
 class Transient extends Error {}
 
@@ -21,9 +21,9 @@ function definition(
   };
 }
 
-describe('InMemoryJobQueue', () => {
+describe('InlineJobQueue', () => {
   it('runs a job in the background', async () => {
-    const queue = new InMemoryJobQueue({ baseDelayMs: 1 });
+    const queue = new InlineJobQueue({ baseDelayMs: 1 });
     const handle = vi.fn(() => Promise.resolve());
     queue.register(definition(handle));
     await queue.enqueue('test', { id: '1' });
@@ -32,7 +32,7 @@ describe('InMemoryJobQueue', () => {
   });
 
   it('retries retryable errors with backoff and stops after success', async () => {
-    const queue = new InMemoryJobQueue({ baseDelayMs: 1 });
+    const queue = new InlineJobQueue({ baseDelayMs: 1 });
     let calls = 0;
     const def = definition(() => {
       calls += 1;
@@ -46,14 +46,14 @@ describe('InMemoryJobQueue', () => {
   });
 
   it('calls onFailure once when attempts run out or the error is not retryable', async () => {
-    const queue = new InMemoryJobQueue({ baseDelayMs: 1 });
+    const queue = new InlineJobQueue({ baseDelayMs: 1 });
     const exhausted = definition(() => Promise.reject(new Transient()), 2);
     queue.register(exhausted);
     await queue.enqueue('test', { id: '1' });
     await queue.drain();
     expect(exhausted.failures).toHaveLength(1);
 
-    const other = new InMemoryJobQueue({ baseDelayMs: 1 });
+    const other = new InlineJobQueue({ baseDelayMs: 1 });
     let calls = 0;
     const fatal = definition(() => {
       calls += 1;
@@ -67,7 +67,7 @@ describe('InMemoryJobQueue', () => {
   });
 
   it('rejects unknown jobs and duplicate registrations', async () => {
-    const queue = new InMemoryJobQueue();
+    const queue = new InlineJobQueue();
     await expect(queue.enqueue('missing', {})).rejects.toThrow(/Unknown job/);
     queue.register(definition(() => Promise.resolve()));
     expect(() => {

@@ -1,5 +1,6 @@
 export * from './voice/voice-session.js';
 export * from './voice/gemini-live.js';
+export * from '../prompts/voice-session-notes.js';
 export * from '../prompts/index.js';
 export * from './llm/types.js';
 export * from './llm/provider-error.js';

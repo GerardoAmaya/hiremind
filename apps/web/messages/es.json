@@ -193,14 +193,17 @@
       "interviews": "interviews procesos",
       "newJob": "crear vacante new job puesto",
       "uploadCandidate": "subir cv nuevo candidato upload",
-      "inviteInterview": "invitar entrevista magic link invite"
+      "inviteInterview": "invitar entrevista magic link invite",
+      "interviewDetail": "entrevista detalle conductual grabación"
     },
     "actions": {
       "newJob": "Nueva vacante",
       "uploadCandidate": "Subir candidato",
       "inviteInterview": "Invitar a entrevista",
       "logout": "Cerrar sesión"
-    }
+    },
+    "interviewCommand": "Entrevista de {name}",
+    "groupInterviews": "Entrevistas"
   },
   "dashboard": {
     "eyebrow": "01 // Panel",
@@ -555,7 +558,9 @@
       "COMPLETED": "Completada",
       "EXPIRED": "Vencida",
       "CANCELLED": "Cancelada"
-    }
+    },
+    "open": "Abrir",
+    "openFor": "Abrir la entrevista de {name}"
   },
   "inviteInterview": {
     "metaTitle": "Invitar a entrevista",
@@ -597,9 +602,6 @@
     "invalidBody": "Puede haber vencido, haberse reemplazado por uno nuevo o la entrevista se canceló. Revisa tu correo o escribe a la empresa que te invitó.",
     "noSessionTitle": "Abre el enlace de tu correo.",
     "noSessionBody": "Por seguridad, la sesión solo empieza desde el enlace personal que te enviamos.",
-    "inProgressLabel": "En curso",
-    "inProgressTitle": "Tu entrevista con {organization} ya empezó.",
-    "inProgressBody": "Continúa desde el punto en que lo dejaste cuando la sala esté disponible.",
     "closed": {
       "COMPLETED": {
         "label": "Completada",
@@ -676,20 +678,51 @@
         "body": "Puedes pedir que borren tus grabaciones, transcripciones y CV desde este mismo enlace, y queda registrado."
       }
     },
-    "next": {
-      "consented": "Consentimiento registrado",
-      "title": "Siguiente: ronda conductual.",
-      "lede": "{persona} te hará preguntas por voz. Prepara esto:",
-      "checklistTitle": "Antes de empezar",
-      "soon": "Sala disponible pronto",
-      "roomSoon": "La sala de voz con prueba de micrófono se abre en este mismo enlace.",
-      "comeBack": "Puedes cerrar esta página: tu enlace sigue funcionando hasta que venza.",
-      "checklist": {
-        "quiet": "Un lugar tranquilo, sin eco.",
-        "mic": "Micrófono o auriculares; el navegador te pedirá permiso.",
-        "time": "Unos 15 minutos sin interrupciones.",
-        "mobile": "Puedes hacerla desde el celular."
-      }
+    "home": {
+      "loading": "Revisando tu ronda",
+      "title": {
+        "start": "Siguiente: ronda conductual.",
+        "reconnect": "Tu ronda quedó a medias.",
+        "contact": "Se agotaron las reconexiones.",
+        "done": "Ronda conductual lista."
+      },
+      "lede": {
+        "start": "{persona} te hará preguntas por voz sobre tu experiencia, unos 15 minutos. Antes probamos tu micrófono.",
+        "reconnect": "Se cortó la conexión. Puedes retomar donde quedó: {n, plural, one {te queda # reconexión} other {te quedan # reconexiones}}.",
+        "contact": "La conexión se cortó varias veces y ya no se puede retomar desde aquí.",
+        "done": "Tu conversación con {persona} quedó grabada. Lo que sigue se abrirá en este mismo enlace."
+      },
+      "roundsTitle": "Tus rondas",
+      "upcoming": "Próximamente",
+      "needsComputer": "Requiere computadora",
+      "devices": "La ronda conductual funciona en el celular. El reto y la defensa piden computadora.",
+      "rounds": {
+        "behavioral": {
+          "title": "Ronda conductual por voz",
+          "body": "Conversas con {persona} sobre situaciones reales de tu trabajo. Verás subtítulos todo el tiempo."
+        },
+        "challenge": {
+          "title": "Reto técnico",
+          "body": "Tres historias de usuario en un repositorio privado, con tests que no ves."
+        },
+        "review": {
+          "title": "Revisión del código",
+          "body": "La IA revisa tu entrega. No necesitas hacer nada."
+        },
+        "defense": {
+          "title": "Defensa por voz",
+          "body": "Explicas tus decisiones sobre tu propio código."
+        }
+      },
+      "chip": {
+        "start": "Lista para empezar",
+        "reconnect": "A medias",
+        "contact": "Sin reconexiones",
+        "done": "Completada"
+      },
+      "startCta": "Empezar",
+      "reconnectCta": "Reconectar",
+      "contactBody": "Escribe a la empresa que te invitó para que revisen tu caso."
     }
   },
   "privacy": {
@@ -761,6 +794,303 @@
       "logs": {
         "title": "Registros sin datos personales",
         "body": "Los registros técnicos no guardan tu nombre, correo, voz ni respuestas."
+      }
+    }
+  },
+  "behavioral": {
+    "metaTitle": "Ronda conductual",
+    "loading": "Preparando la sala",
+    "retry": "Reintentar",
+    "backHome": "Volver al inicio",
+    "eyebrow": "Ronda conductual",
+    "stepPrecheck": "Paso 1 de 2 · Prueba de equipo",
+    "stepRoom": "Paso 2 de 2 · Conversación",
+    "titlePrecheck": "Prueba de micrófono y altavoz",
+    "titleRoom": "Conversación con {persona}",
+    "personaRole": "Entrevista conductual",
+    "invalid": {
+      "label": "Sesión no válida",
+      "title": "Abre el enlace de tu correo.",
+      "body": "Por seguridad, la sala solo se abre desde el enlace personal que te enviamos. Si venció, pide uno nuevo a la empresa."
+    },
+    "unavailable": {
+      "label": "Ronda conductual",
+      "contactTitle": "Ya no quedan reconexiones.",
+      "contactBody": "La conexión se cortó varias veces. Escribe a {organization} para que revisen tu caso.",
+      "doneTitle": "Esta ronda ya terminó.",
+      "doneBody": "Tu conversación quedó grabada. Lo que sigue se abrirá en este mismo enlace."
+    },
+    "stage": {
+      "mode": {
+        "idle": "En espera",
+        "listening": "Escuchando",
+        "thinking": "Pensando",
+        "speaking": "Hablando"
+      },
+      "avatar3d": "Avatar 3D",
+      "avatar2d": "Modo 2D",
+      "loadingAvatar": "Cargando avatar"
+    },
+    "precheck": {
+      "title": "Antes de empezar, probemos tu equipo.",
+      "lede": "La conversación dura unos {minutes} minutos y será en {language}. No se graba nada hasta que entres a la sala.",
+      "languages": {
+        "es": "español",
+        "en": "inglés"
+      },
+      "status": {
+        "pending": "Pendiente",
+        "running": "Comprobando",
+        "ok": "Listo",
+        "warn": "Revisa",
+        "fail": "Con problema"
+      },
+      "browser": {
+        "title": "Navegador",
+        "checking": "Comprobando compatibilidad…",
+        "ok": "Tu navegador es compatible.",
+        "gaps": {
+          "secure_context": "La página debe abrirse con https.",
+          "media_devices": "Este navegador no permite usar el micrófono. Prueba con Chrome, Edge, Firefox o Safari actualizados.",
+          "audio_worklet": "Este navegador no procesa audio en tiempo real. Actualízalo o usa otro.",
+          "websocket": "Este navegador no admite conexiones en tiempo real."
+        }
+      },
+      "mic": {
+        "title": "Micrófono",
+        "allow": "Permitir micrófono",
+        "retry": "Probar de nuevo",
+        "body": "El navegador te pedirá permiso. Solo se usa durante la entrevista.",
+        "heard": "Te escuchamos bien.",
+        "speak": "Di algo en voz normal para comprobar el nivel.",
+        "meter": "Nivel del micrófono",
+        "errors": {
+          "denied": "Bloqueaste el permiso. Ábrelo desde el candado de la barra de direcciones, permite el micrófono y prueba de nuevo.",
+          "no_device": "No encontramos ningún micrófono. Conecta uno o usa tus audífonos con micrófono.",
+          "in_use": "Otra aplicación está usando el micrófono. Ciérrala (Zoom, Meet, Teams…) y prueba de nuevo.",
+          "unsupported": "Este navegador no permite usar el micrófono aquí.",
+          "unknown": "No pudimos abrir el micrófono. Recarga la página y prueba de nuevo."
+        }
+      },
+      "speaker": {
+        "title": "Altavoz",
+        "play": "Probar sonido",
+        "again": "Repetir",
+        "body": "Escucharás dos notas cortas.",
+        "played": "Si no escuchaste nada, sube el volumen o revisa la salida de audio."
+      },
+      "tips": {
+        "headphones": {
+          "title": "Usa audífonos",
+          "body": "Evitan el eco y que el micrófono capte la voz del entrevistador."
+        },
+        "quiet": {
+          "title": "Busca un lugar tranquilo",
+          "body": "Sin ruido de fondo ni otras voces cerca."
+        },
+        "captions": {
+          "title": "Subtítulos siempre visibles",
+          "body": "Verás lo que dice cada uno mientras hablan."
+        },
+        "finish": {
+          "title": "Puedes terminar cuando quieras",
+          "body": "Con el botón Terminar. Si se corta la conexión, podrás reconectar."
+        }
+      },
+      "ready": "Todo listo. Cuando entres, el entrevistador te saludará.",
+      "readyReconnect": "Todo listo. Retomas la conversación donde quedó.",
+      "notReady": "Permite el micrófono para continuar.",
+      "start": "Empezar entrevista",
+      "reconnect": "Reconectar",
+      "starting": "Conectando"
+    },
+    "room": {
+      "label": "Controles de la conversación",
+      "muted": "Micrófono silenciado",
+      "micOn": "Micrófono activo",
+      "shortcutMute": "silenciar o activar",
+      "micMeter": "Nivel de tu micrófono",
+      "mute": "Silenciar",
+      "unmute": "Activar micrófono",
+      "finish": "Terminar",
+      "finishing": "Terminando",
+      "confirmTitle": "¿Terminar la entrevista?",
+      "confirmBody": "Tu conversación con {persona} se guarda tal como está y ya no podrás retomarla.",
+      "confirmFinish": "Sí, terminar",
+      "confirmBack": "Seguir hablando",
+      "captions": "Subtítulos",
+      "captionsHint": "En vivo",
+      "captionsConnecting": "Conectando con el entrevistador…",
+      "captionsEmpty": "Los subtítulos aparecerán aquí.",
+      "you": "Tú",
+      "timeLeft": "Tiempo restante",
+      "lastMinute": "Último minuto",
+      "connected": "Conectado",
+      "connecting": "Conectando",
+      "disconnected": "Sin conexión"
+    },
+    "ticketError": {
+      "conflict": "La ronda ya no admite más conexiones. Si crees que es un error, escribe a {organization}.",
+      "quota": "{organization} agotó los minutos de voz de hoy. Intenta mañana o escríbeles para reprogramar.",
+      "rate_limited": "Demasiados intentos seguidos. Espera un momento y vuelve a probar.",
+      "session": "Tu sesión venció. Abre de nuevo el enlace de tu correo.",
+      "network": "Sin conexión con el servidor. Revisa tu red y vuelve a probar.",
+      "generic": "No pudimos abrir la sala. Vuelve a probar en unos segundos."
+    },
+    "outcome": {
+      "checking": "Revisando el estado de tu ronda…",
+      "quotaTitle": "Se agotaron los minutos de voz de hoy.",
+      "quotaBody": "Lo que alcanzaste a responder quedó guardado. Escribe a {organization} para reprogramar.",
+      "micTitle": "Perdimos el micrófono.",
+      "micBody": {
+        "denied": "Se bloqueó el permiso del micrófono. Permítelo de nuevo desde el candado de la barra de direcciones.",
+        "no_device": "El micrófono se desconectó. Vuelve a conectarlo.",
+        "in_use": "Otra aplicación tomó el micrófono. Ciérrala y vuelve a la prueba.",
+        "unsupported": "Este navegador no permite usar el micrófono aquí.",
+        "unknown": "El micrófono dejó de responder."
+      },
+      "backToCheck": "Volver a la prueba",
+      "savedTitle": "Tu ronda quedó guardada.",
+      "savedBody": "La conversación se cerró y quedó grabada. Lo que sigue se abrirá en este mismo enlace.",
+      "contactTitle": "Ya no quedan reconexiones.",
+      "contactBody": "Lo que alcanzaste a responder quedó guardado. Escribe a {organization} para que revisen tu caso.",
+      "droppedTitle": "Se cortó la conexión.",
+      "droppedBody": {
+        "network": "Revisa tu internet y reconecta: retomas donde quedó.",
+        "provider": "El servicio de voz falló de nuestro lado. Reconecta para retomar donde quedó."
+      },
+      "reconnect": "Reconectar",
+      "reconnecting": "Reconectando"
+    },
+    "thanks": {
+      "label": {
+        "completed": "Ronda completada",
+        "candidate_finished": "Terminaste la ronda",
+        "time_limit": "Se acabó el tiempo"
+      },
+      "title": "¡Gracias! Tu ronda quedó grabada.",
+      "body": "Gracias por tu tiempo con {persona}. La empresa recibirá la transcripción y la evaluación.",
+      "done": "Ronda conductual",
+      "next": "Siguiente paso: reto técnico",
+      "soon": "Próximamente",
+      "closeHint": "Puedes cerrar esta página. Te avisaremos por este mismo enlace cuando se abra el reto."
+    }
+  },
+  "interviewDetail": {
+    "metaTitle": "Entrevista",
+    "loading": "Cargando la entrevista",
+    "notFound": "No encontramos esta entrevista en tu organización.",
+    "back": "Volver a entrevistas",
+    "eyebrow": "04 // Entrevista",
+    "created": "Creada el {at}",
+    "candidateProfile": "Perfil del candidato",
+    "player": {
+      "play": "Reproducir",
+      "pause": "Pausar",
+      "noRecording": "Sin grabación",
+      "rate": "Velocidad {rate}×",
+      "timeline": "Línea de tiempo de la conversación",
+      "evidenceMark": "Evidencia citada",
+      "failed": "No pudimos cargar la grabación. Vuelve a intentar en unos segundos.",
+      "transcript": "Transcripción",
+      "segments": "{n, plural, one {# segmento} other {# segmentos}}",
+      "emptyTranscript": "Todavía no hay transcripción."
+    },
+    "behavioral": {
+      "title": "Ronda conductual",
+      "loading": "Cargando la ronda conductual",
+      "emptyTitle": "La ronda conductual todavía no empieza.",
+      "emptyBody": "Cuando {name} entre a la sala, aquí verás la conversación en cuanto termine.",
+      "retry": "Reintentar",
+      "status": {
+        "PENDING": "Pendiente",
+        "IN_PROGRESS": "En curso",
+        "COMPLETED": "Cerrada",
+        "EVALUATING": "Evaluando",
+        "EVALUATED": "Evaluada",
+        "FAILED": "Evaluación fallida"
+      },
+      "duration": "Duración",
+      "sessions": "Sesiones",
+      "latency": "Latencia",
+      "latencyN": "Latencia sesión {n}",
+      "language": "Idioma",
+      "languages": {
+        "es": "Español",
+        "en": "Inglés"
+      },
+      "refreshing": "Actualizando…",
+      "reevaluate": "Reevaluar",
+      "requeued": "En cola"
+    },
+    "evaluation": {
+      "score": "Puntaje conductual",
+      "noScore": "Sin evidencia",
+      "recommendation": {
+        "strong_yes": "Muy recomendable",
+        "yes": "Recomendable",
+        "mixed": "Con reservas",
+        "no": "No recomendable"
+      },
+      "competencies": "Competencias",
+      "competency": {
+        "communication": "Comunicación",
+        "ownership": "Responsabilidad",
+        "collaboration": "Colaboración",
+        "problem_solving": "Resolución de problemas",
+        "adaptability": "Adaptabilidad"
+      },
+      "noEvidence": "Sin evidencia",
+      "competencyMeter": "Puntaje de {name}, de 1 a 5",
+      "strengths": "Fortalezas",
+      "concerns": "Riesgos",
+      "none": "Ninguno señalado.",
+      "meta": "Modelo {model} · prompt {prompt} · {discarded, plural, =0 {sin evidencias descartadas} one {# evidencia descartada por no aparecer en la transcripción} other {# evidencias descartadas por no aparecer en la transcripción}} · {at}",
+      "stories": "Historias STAR ({n})",
+      "noStories": "El evaluador no identificó historias completas.",
+      "completeness": "{pct}% completa",
+      "completenessLabel": "Completitud STAR",
+      "star": {
+        "situation": {
+          "letter": "S",
+          "name": "Situación"
+        },
+        "task": {
+          "letter": "T",
+          "name": "Tarea"
+        },
+        "action": {
+          "letter": "A",
+          "name": "Acción"
+        },
+        "result": {
+          "letter": "R",
+          "name": "Resultado"
+        }
+      },
+      "missingPart": "No lo mencionó.",
+      "evidence": "Evidencia citada",
+      "evidenceSeek": "Escuchar este momento"
+    },
+    "pending": {
+      "title": "Evaluación",
+      "terminal": "Estado de la evaluación",
+      "tag": {
+        "recorded": "voz",
+        "queued": "cola",
+        "evaluating": "star"
+      },
+      "recorded": "Conversación grabada",
+      "queued": "Evaluación en cola",
+      "evaluating": "Evaluación STAR",
+      "failedBody": "La evaluación falló tras varios intentos. Una persona con rol de dueño puede reevaluar.",
+      "body": {
+        "PENDING": "La ronda todavía no empieza.",
+        "IN_PROGRESS": "El candidato está en la conversación. Esta vista se actualiza sola.",
+        "COMPLETED": "La conversación terminó; la evaluación arranca en breve.",
+        "EVALUATING": "Evaluando la transcripción contra la rúbrica. Suele tardar menos de un minuto.",
+        "EVALUATED": "La evaluación no está disponible.",
+        "FAILED": "La evaluación falló tras varios intentos."
       }
     }
   }

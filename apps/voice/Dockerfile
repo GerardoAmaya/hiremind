@@ -11,6 +11,10 @@ RUN pnpm --filter @hiremind/voice deploy --prod --legacy /out
 
 FROM node:22-slim AS runtime
 ENV NODE_ENV=production
+# ffmpeg codifica la grabación de la ronda (PCM -> Ogg Opus). Se instala como root, antes de USER.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ffmpeg \
+  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 # Usuario sin privilegios.
 USER node

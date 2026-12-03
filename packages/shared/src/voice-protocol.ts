@@ -17,24 +17,57 @@ export const languageSchema = z.enum(['es', 'en']);
 export type Language = z.infer<typeof languageSchema>;
 
 // Lista blanca estricta: cualquier campo extra se rechaza.
+// F3: `start` lleva el ticket de voz de un solo uso (ver behavioral.ts); el idioma lo decide la API.
+// `finish`: el candidato pulsó "Terminar" (cierra la ronda). `stop`: el micrófono se apagó.
 export const clientControlMessageSchema = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('start'), language: languageSchema }),
+  z.strictObject({ type: z.literal('start'), ticket: z.string().min(32).max(2048) }),
   z.strictObject({ type: z.literal('stop') }),
+  z.strictObject({ type: z.literal('finish') }),
 ]);
 export type ClientControlMessage = z.infer<typeof clientControlMessageSchema>;
 
 export const speakerSchema = z.enum(['candidate', 'interviewer']);
 export type Speaker = z.infer<typeof speakerSchema>;
 
+/** Estado del entrevistador para animar el avatar. */
+export const interviewerStateSchema = z.enum(['listening', 'thinking', 'speaking']);
+export type InterviewerState = z.infer<typeof interviewerStateSchema>;
+
 export const serverMessageSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('ready'), sessionId: z.string() }),
-  z.object({ type: z.literal('transcript'), speaker: speakerSchema, text: z.string() }),
+  z.object({
+    type: z.literal('ready'),
+    sessionId: z.string(),
+    language: languageSchema,
+    /** Segundos que quedan en la ronda al empezar esta sesión. */
+    remainingSeconds: z.number().int().nonnegative(),
+  }),
+  /**
+   * Subtítulos. Los parciales del mismo turno comparten `turnId`; `final` marca el texto definitivo
+   * del turno (la web reemplaza el parcial por el final).
+   */
+  z.object({
+    type: z.literal('transcript'),
+    speaker: speakerSchema,
+    text: z.string(),
+    turnId: z.number().int().nonnegative(),
+    final: z.boolean(),
+  }),
+  z.object({ type: z.literal('state'), value: interviewerStateSchema }),
+  /** Tiempo restante, cada 15 s y en los últimos 60 s cada 5 s. */
+  z.object({ type: z.literal('time'), remainingSeconds: z.number().int().nonnegative() }),
   z.object({ type: z.literal('interrupted') }),
   z.object({ type: z.literal('turn_complete') }),
+  /** `reason` es un VoiceEndReason (behavioral.ts) o 'error'. */
   z.object({ type: z.literal('closed'), reason: z.string() }),
   z.object({
     type: z.literal('error'),
-    code: z.enum(['bad_message', 'provider_unavailable', 'quota_exceeded', 'session_limit']),
+    code: z.enum([
+      'bad_message',
+      'unauthorized',
+      'provider_unavailable',
+      'quota_exceeded',
+      'session_limit',
+    ]),
     message: z.string(),
   }),
 ]);

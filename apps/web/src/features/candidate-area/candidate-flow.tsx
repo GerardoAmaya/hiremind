@@ -5,10 +5,10 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { CandidateInterview } from '@hiremind/shared';
-import { Button, Checkbox, HudFrame, MonoLabel, Notice, Skeleton, StatusChip } from '@hiremind/ui';
+import { Button, Checkbox, HudFrame, MonoLabel, Notice, Skeleton } from '@hiremind/ui';
 import { useApiErrorText } from '@/features/auth/use-form';
 import { useDateFormat } from '@/features/shell/format';
-import { candidateApi } from '@/lib/api/candidate';
+import { candidateApi, type CandidateHome as CandidateHomeData } from '@/lib/api/candidate';
 import { isApiError, type ApiErrorCode } from '@/lib/api/errors';
 import {
   buildConsent,
@@ -18,12 +18,13 @@ import {
   type CandidateView,
 } from '@/lib/candidate/consent';
 import { exchangeOnce, isCandidateTokenShape, stripTokenFromUrl } from '@/lib/candidate/token';
+import { CandidateHome } from './candidate-home';
 
 type FlowState =
   | { status: 'loading' }
   | { status: 'invalid'; reason: 'link' | 'session' }
   | { status: 'error'; code: ApiErrorCode }
-  | { status: 'ready'; interview: CandidateInterview; view: CandidateView };
+  | { status: 'ready'; interview: CandidateHomeData; view: CandidateView };
 
 // Errores que significan "este link ya no sirve" (no tiene sentido reintentar con el mismo token).
 const DEAD_LINK: readonly ApiErrorCode[] = [
@@ -48,7 +49,7 @@ export function CandidateFlow({ token }: { token?: string }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    let request: Promise<CandidateInterview>;
+    let request: Promise<CandidateHomeData>;
     if (token !== undefined) {
       if (!isCandidateTokenShape(token)) {
         stripUrl();
@@ -125,7 +126,7 @@ export function CandidateFlow({ token }: { token?: string }) {
     interview.status === 'COMPLETED' || interview.status === 'CANCELLED'
       ? interview.status
       : 'EXPIRED';
-  const setView = (next: CandidateView, updated: CandidateInterview = interview) => {
+  const setView = (next: CandidateView, updated: CandidateHomeData = interview) => {
     setState({ status: 'ready', interview: updated, view: next });
     requestAnimationFrame(() => document.getElementById('candidate-step-title')?.focus());
   };
@@ -152,14 +153,8 @@ export function CandidateFlow({ token }: { token?: string }) {
             setState({ status: 'invalid', reason: 'session' });
           }}
         />
-      ) : view === 'ready' ? (
-        <NextStep interview={interview} />
-      ) : view === 'inProgress' ? (
-        <Simple
-          label={t('inProgressLabel')}
-          title={t('inProgressTitle', { organization: interview.organizationName })}
-          body={t('inProgressBody')}
-        />
+      ) : view === 'home' ? (
+        <CandidateHome interview={interview} titleSlot={(text) => <StepTitle>{text}</StepTitle>} />
       ) : (
         <Simple
           label={t(`closed.${closedKey}.label`)}
@@ -293,7 +288,7 @@ function Consent({
 }: {
   interview: CandidateInterview;
   onBack: () => void;
-  onAccepted: (interview: CandidateInterview) => void;
+  onAccepted: (interview: CandidateHomeData) => void;
   onSessionLost: () => void;
 }) {
   const t = useTranslations('candidate.consent');
@@ -387,41 +382,6 @@ function Consent({
         </div>
       </div>
     </form>
-  );
-}
-
-function NextStep({ interview }: { interview: CandidateInterview }) {
-  const t = useTranslations('candidate.next');
-  const checklist = ['quiet', 'mic', 'time', 'mobile'] as const;
-  return (
-    <div className="space-y-8">
-      <div className="space-y-3">
-        <MonoLabel className="block text-pass">✓ {t('consented')}</MonoLabel>
-        <StepTitle>{t('title')}</StepTitle>
-        <p className="text-lg text-text-2">
-          {t('lede', { persona: interview.behavioralPersona.name })}
-        </p>
-      </div>
-
-      <HudFrame className="space-y-5 p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <MonoLabel>{t('checklistTitle')}</MonoLabel>
-          <StatusChip tone="amber" label={t('soon')} />
-        </div>
-        <ul className="space-y-3">
-          {checklist.map((item) => (
-            <li key={item} className="flex gap-3 text-sm">
-              <span aria-hidden className="font-mono text-amber">
-                □
-              </span>
-              <span className="text-text-2">{t(`checklist.${item}`)}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="border-t border-border pt-4 text-sm text-text-3">{t('roomSoon')}</p>
-      </HudFrame>
-      <p className="text-sm text-text-3">{t('comeBack')}</p>
-    </div>
   );
 }
 

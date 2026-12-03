@@ -69,6 +69,8 @@ describe('candidate magic link and session (e2e)', () => {
       behavioralPersona: { name: 'Lucía', avatarUrl: null },
       consentRequired: true,
       linkExpiresAt: view.linkExpiresAt,
+      // F3: estado de la ronda conductual (aún no existe).
+      behavioral: { status: 'PENDING', reconnectsLeft: 2 },
     });
     // Nada interno: ni pesos, ni perfil, ni email, ni ids de otras entidades.
     const raw = JSON.stringify(view);

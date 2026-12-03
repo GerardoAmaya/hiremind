@@ -48,7 +48,7 @@ export const apiEnvSchema = z.object({
   NODE_ENV: nodeEnv,
   API_PORT: port.default(4000),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-  // Opcional hasta F3 (BullMQ): en F1 los rate limits viven en memoria.
+  // Opcional: los jobs van por Cloud Tasks (F3) y los rate limits viven en memoria.
   REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
   CORS_ORIGINS: originList,
   // Secreto HS256 de los access tokens. Mínimo 32 caracteres (256 bits si es aleatorio).
@@ -93,6 +93,30 @@ export const apiEnvSchema = z.object({
   // Tope global de gasto mensual en IA de pago (USD) y cuota diaria de llamadas por empresa.
   AI_MONTHLY_BUDGET_USD: z.coerce.number().min(0).max(1000).default(5),
   AI_DAILY_CALLS_PER_ORG: z.coerce.number().int().min(0).max(10_000).default(50),
+
+  // F3 · Rutas internas gateway de voz -> API (firma HMAC). Mínimo 32 caracteres.
+  INTERNAL_API_SECRET: z.string().min(32),
+  // Minutos de voz por empresa y día (ronda conductual y defensa).
+  ORG_VOICE_MINUTES_PER_DAY: z.coerce.number().int().min(0).max(1440).default(60),
+  // Cola de jobs: sin CLOUD_TASKS_QUEUE se usa la cola en proceso (local y tests).
+  // Formato: projects/<id>/locations/<región>/queues/<nombre>.
+  CLOUD_TASKS_QUEUE: z.preprocess(
+    blankAsUndefined,
+    z
+      .string()
+      .regex(/^projects\/[\w-]+\/locations\/[\w-]+\/queues\/[\w-]+$/, 'must be a queue path')
+      .optional(),
+  ),
+  // Cuenta de servicio con la que Cloud Tasks firma el token OIDC; la API solo acepta ese email.
+  CLOUD_TASKS_SA_EMAIL: z.preprocess(blankAsUndefined, z.email().optional()),
+  // URL pública de la API (audiencia del token OIDC y destino de las tareas).
+  API_PUBLIC_URL: z.preprocess(
+    blankAsUndefined,
+    z
+      .url({ protocol: /^https?$/ })
+      .transform((value) => value.replace(/\/+$/, ''))
+      .optional(),
+  ),
 });
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
 
@@ -104,8 +128,26 @@ export const voiceEnvSchema = z.object({
   GEMINI_LIVE_MODEL: z.string().min(1).default('gemini-3.8-live'),
   // Silencio (ms) que Gemini espera antes de cerrar el turno del candidato. Vacío = valor del proveedor.
   GEMINI_VAD_SILENCE_MS: z.coerce.number().int().min(100).max(2000).optional(),
-  // Límite de duración de una sesión de voz (protege la cuota gratuita).
-  VOICE_MAX_SESSION_SECONDS: z.coerce.number().int().min(30).max(900).default(600),
+  // Límite de duración de una sesión de voz (protege la cuota gratuita). La ronda conductual
+  // usa el `maxSeconds` que devuelve la API, acotado por este valor.
+  VOICE_MAX_SESSION_SECONDS: z.coerce.number().int().min(30).max(1500).default(1260),
+
+  // Quién decide el fin del turno del candidato: 'manual' = el gateway (detector propio con
+  // margen VOICE_TURN_HANGOVER_MS, no corta pausas para pensar); 'provider' = VAD del proveedor.
+  VOICE_TURN_DETECTION: z.enum(['manual', 'provider']).default('manual'),
+  VOICE_TURN_HANGOVER_MS: z.coerce.number().int().min(500).max(3000).default(1300),
+
+  // F3 · Canje de tickets y cierre de sesiones contra la API (firma HMAC, ver behavioral.ts).
+  API_INTERNAL_URL: z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, '')),
+  INTERNAL_API_SECRET: z.string().min(32),
+
+  // Grabaciones: el gateway sube a la clave que le da la API (mismo bucket que la API).
+  S3_ENDPOINT: z.url({ protocol: /^https?$/ }),
+  S3_REGION: z.string().min(1).default('auto'),
+  S3_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, 'must be a valid bucket name'),
+  S3_ACCESS_KEY_ID: z.string().min(1),
+  S3_SECRET_ACCESS_KEY: z.string().min(1),
+  S3_FORCE_PATH_STYLE: booleanFlag.default(false),
 });
 export type VoiceEnv = z.infer<typeof voiceEnvSchema>;
 

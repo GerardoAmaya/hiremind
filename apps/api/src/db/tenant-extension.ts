@@ -11,6 +11,12 @@ export const TENANT_MODELS: ReadonlySet<string> = new Set([
   'Candidate',
   'Interview',
   'AiCall',
+  // F3
+  'Round',
+  'VoiceSession',
+  'TranscriptSegment',
+  'Recording',
+  'Evaluation',
 ]);
 
 /**

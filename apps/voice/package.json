@@ -13,6 +13,7 @@
     "probe:latency": "node scripts/latency-probe.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1184.0",
     "@hiremind/ai": "workspace:*",
     "@hiremind/shared": "workspace:*",
     "@nestjs/common": "^12.6.3",
@@ -21,7 +22,8 @@
     "helmet": "^8.3.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "ws": "^8.23.1"
+    "ws": "^8.23.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@hiremind/config": "workspace:*",

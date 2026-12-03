@@ -182,10 +182,7 @@ function Board({
             header: t('columns.candidate'),
             rowHeader: true,
             cell: (i) => (
-              <Link
-                href={`/app/candidates/${i.candidateId}`}
-                className="font-medium hover:text-amber-text"
-              >
+              <Link href={`/app/interviews/${i.id}`} className="font-medium hover:text-amber-text">
                 {i.candidateName}
               </Link>
             ),
@@ -228,6 +225,13 @@ function Board({
             className: 'text-right whitespace-nowrap',
             cell: (i) => (
               <span className="inline-flex gap-2">
+                <Link
+                  href={`/app/interviews/${i.id}`}
+                  aria-label={t('openFor', { name: i.candidateName })}
+                  className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                >
+                  {t('open')}
+                </Link>
                 {canResend(i.status) ? (
                   <Button
                     variant="outline"

@@ -6,7 +6,7 @@ import type { z } from 'zod';
  */
 
 /** Tareas con IA. Cada una tiene un proveedor por defecto y un prompt versionado. */
-export type AiTask = 'cv_profile' | 'job_draft';
+export type AiTask = 'cv_profile' | 'job_draft' | 'behavioral_eval';
 
 export type LlmProviderId = 'gemini' | 'anthropic' | 'fake';
 
@@ -21,6 +21,13 @@ export interface StructuredRequest<T> {
   readonly document?: { readonly mimeType: 'application/pdf'; readonly data: Uint8Array };
   readonly schema: z.ZodType<T>;
   readonly maxOutputTokens?: number;
+  /**
+   * Timeout propio de la tarea (ms). Las evaluaciones largas (transcripción completa) necesitan
+   * más que el default del servicio; nunca menos.
+   */
+  readonly timeoutMs?: number;
+  /** Esfuerzo de razonamiento sugerido (Claude lo usa como `effort`; Gemini lo ignora). */
+  readonly reasoning?: 'low' | 'medium' | 'high';
 }
 
 export interface LlmUsage {
@@ -91,4 +98,18 @@ export class AiError extends Error {
 /** Fachada que usa la API: elige proveedor por tarea, aplica tope, cortacircuitos y registra. */
 export interface AiService {
   run<T>(request: StructuredRequest<T>, context: { organizationId: string | null }): Promise<T>;
+  /**
+   * Igual que `run`, pero dice qué proveedor y modelo respondieron (las evaluaciones lo guardan
+   * junto con la versión del prompt).
+   */
+  runDetailed<T>(
+    request: StructuredRequest<T>,
+    context: { organizationId: string | null },
+  ): Promise<AiRunResult<T>>;
+}
+
+export interface AiRunResult<T> {
+  readonly data: T;
+  readonly provider: LlmProviderId;
+  readonly model: string;
 }

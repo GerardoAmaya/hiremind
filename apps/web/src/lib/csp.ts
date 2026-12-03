@@ -1,10 +1,35 @@
+/** Host de las URLs firmadas de Cloudflare R2 (grabaciones de las rondas de voz). */
+export const R2_MEDIA_ORIGIN = 'https://*.r2.cloudflarestorage.com';
+
+/**
+ * Orígenes extra para media-src (p. ej. el S3 local en desarrollo), separados por comas en la
+ * variable de servidor MEDIA_SRC_ORIGINS. Solo se aceptan orígenes http(s) válidos; lo demás se
+ * descarta para no abrir la CSP por un error de configuración.
+ */
+export function mediaOrigins(raw: string | undefined): string[] {
+  const origins = new Set<string>([R2_MEDIA_ORIGIN]);
+  for (const part of (raw ?? '').split(',')) {
+    const value = part.trim();
+    if (!value) continue;
+    try {
+      const url = new URL(value);
+      if (url.protocol === 'https:' || url.protocol === 'http:') origins.add(url.origin);
+    } catch {
+      // No es una URL: se ignora.
+    }
+  }
+  return [...origins];
+}
+
 /** Construye la CSP estricta con nonce. Pura para poder probarla. */
 export function buildCsp(options: {
   nonce: string;
   isDev: boolean;
   connectSrc: readonly string[];
+  /** Orígenes de audio (URLs firmadas de grabaciones). */
+  mediaSrc?: readonly string[];
 }): string {
-  const { nonce, isDev, connectSrc } = options;
+  const { nonce, isDev, connectSrc, mediaSrc = [] } = options;
   const directives: Record<string, string[]> = {
     'default-src': ["'self'"],
     // 'strict-dynamic': solo scripts con nonce y los que ellos carguen.
@@ -19,7 +44,7 @@ export function buildCsp(options: {
     'style-src': ["'self'", isDev ? "'unsafe-inline'" : `'nonce-${nonce}'`],
     'img-src': ["'self'", 'blob:', 'data:'],
     'font-src': ["'self'"],
-    'media-src': ["'self'", 'blob:'],
+    'media-src': ["'self'", 'blob:', ...mediaSrc],
     // blob: para las texturas que GLTFLoader extrae del propio modelo.
     'connect-src': ["'self'", 'blob:', ...connectSrc],
     'worker-src': ["'self'", 'blob:'],

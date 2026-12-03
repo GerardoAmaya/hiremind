@@ -31,6 +31,9 @@ export const RATE_LIMITS = {
   // F2: tareas de IA y subidas, por empresa (van después del AuthGuard).
   jobDraft: { limit: 20, windowSeconds: 60 * 60, by: 'org' },
   cvUpload: { limit: 60, windowSeconds: 60 * 60, by: 'org' },
+  // F3: tickets de voz del candidato (por IP) y rutas internas del gateway (por IP del gateway).
+  voiceTicket: { limit: 20, windowSeconds: 15 * 60 },
+  internalVoice: { limit: 600, windowSeconds: 60 },
 } as const satisfies Record<string, RateLimitPolicyRule>;
 
 /** Bloqueo tras intentos fallidos de login, por cuenta (además del límite por IP). */
