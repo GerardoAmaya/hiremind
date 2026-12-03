@@ -5,6 +5,7 @@ import {
   parseEnv,
   voiceEnvSchema,
   webPublicEnvSchema,
+  webServerEnvSchema,
 } from './env.js';
 
 const validApi = {
@@ -73,5 +74,20 @@ describe('webPublicEnvSchema', () => {
         NEXT_PUBLIC_AVATAR_URL: 'https://evil.example/x.glb',
       }),
     ).toThrow(EnvValidationError);
+  });
+});
+
+describe('webServerEnvSchema', () => {
+  it('accepts an http(s) API origin and strips trailing slashes', () => {
+    expect(parseEnv(webServerEnvSchema, { API_URL: 'http://localhost:4000/' }).API_URL).toBe(
+      'http://localhost:4000',
+    );
+  });
+
+  it('rejects a missing or non-http API origin', () => {
+    expect(() => parseEnv(webServerEnvSchema, {})).toThrow(EnvValidationError);
+    expect(() => parseEnv(webServerEnvSchema, { API_URL: 'file:///etc/passwd' })).toThrow(
+      EnvValidationError,
+    );
   });
 });

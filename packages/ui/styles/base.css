@@ -38,6 +38,101 @@
   }
 }
 
+/*
+ * Entradas escalonadas sin JavaScript ni estilos inline (compatibles con la CSP con nonce).
+ * .hm-stagger: los hijos suben y aparecen en cascada. .hm-type-in: líneas de terminal que se "imprimen".
+ */
+@layer components {
+  .hm-stagger > * {
+    animation: hm-rise 480ms var(--hm-ease-out) both;
+    animation-delay: calc(var(--hm-stagger-index, 0) * 70ms + 60ms);
+  }
+  .hm-type-in > * {
+    animation: hm-type 260ms steps(6, end) both;
+    animation-delay: calc(var(--hm-stagger-index, 0) * 170ms + 200ms);
+  }
+  .hm-stagger > :nth-child(2),
+  .hm-type-in > :nth-child(2) {
+    --hm-stagger-index: 1;
+  }
+  .hm-stagger > :nth-child(3),
+  .hm-type-in > :nth-child(3) {
+    --hm-stagger-index: 2;
+  }
+  .hm-stagger > :nth-child(4),
+  .hm-type-in > :nth-child(4) {
+    --hm-stagger-index: 3;
+  }
+  .hm-stagger > :nth-child(5),
+  .hm-type-in > :nth-child(5) {
+    --hm-stagger-index: 4;
+  }
+  .hm-stagger > :nth-child(6),
+  .hm-type-in > :nth-child(6) {
+    --hm-stagger-index: 5;
+  }
+  .hm-stagger > :nth-child(7),
+  .hm-type-in > :nth-child(7) {
+    --hm-stagger-index: 6;
+  }
+  .hm-stagger > :nth-child(8),
+  .hm-type-in > :nth-child(8) {
+    --hm-stagger-index: 7;
+  }
+  .hm-stagger > :nth-child(n + 9),
+  .hm-type-in > :nth-child(n + 9) {
+    --hm-stagger-index: 8;
+  }
+
+  /* Barrido de carga para Skeleton */
+  .hm-skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--hm-text) 7%, transparent),
+      transparent
+    );
+    animation: hm-shimmer 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes hm-type {
+  from {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* Fuera de @theme: .hm-stagger la usa directamente y Tailwind no debe descartarla. */
+@keyframes hm-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes hm-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-stagger > *,
+  .hm-type-in > *,
+  .hm-skeleton::after {
+    animation: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

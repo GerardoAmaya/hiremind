@@ -70,3 +70,10 @@ export const webPublicEnvSchema = z.object({
     .optional(),
 });
 export type WebPublicEnv = z.infer<typeof webPublicEnvSchema>;
+
+// Variables SOLO de servidor de la web (next.config y código de servidor). Nunca llegan al navegador.
+export const webServerEnvSchema = z.object({
+  // Origen de la API. Next reescribe /api/* hacia aquí para que las cookies sean de primera parte.
+  API_URL: z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, '')),
+});
+export type WebServerEnv = z.infer<typeof webServerEnvSchema>;

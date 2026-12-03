@@ -1,4 +1,9 @@
 import type { NextConfig } from 'next';
+import createNextIntlPlugin from 'next-intl/plugin';
+import { parseEnv, webServerEnvSchema } from '@hiremind/shared';
+
+// Falla al compilar si falta API_URL: las reescrituras se fijan en el build.
+const serverEnv = parseEnv(webServerEnvSchema, { API_URL: process.env.API_URL });
 
 // Cabeceras de seguridad comunes. La CSP con nonce se arma por petición en src/proxy.ts.
 const securityHeaders = [
@@ -25,6 +30,13 @@ const nextConfig: NextConfig = {
   headers() {
     return Promise.resolve([{ source: '/(.*)', headers: securityHeaders }]);
   },
+  // Mismo origen: el navegador llama a /api/v1/... y Next lo reenvía a la API.
+  // Así las cookies httpOnly de sesión son de primera parte (SameSite=Lax) aunque la API viva aparte.
+  rewrites() {
+    return Promise.resolve([{ source: '/api/:path*', destination: `${serverEnv.API_URL}/:path*` }]);
+  },
 };
 
-export default nextConfig;
+const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
+
+export default withNextIntl(nextConfig);

@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 20
     env:
       # Valores públicos de ejemplo para compilar la web; ningún secreto en CI.
+      API_URL: http://localhost:4000
       NEXT_PUBLIC_API_URL: http://localhost:4000
       NEXT_PUBLIC_VOICE_WS_URL: ws://localhost:4001
       TURBO_TELEMETRY_DISABLED: 1
