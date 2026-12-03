@@ -17,7 +17,6 @@
     "db:down": "docker compose down"
   },
   "devDependencies": {
-    "neonctl": "^9.12.0",
     "prettier": "^3.10.2",
     "turbo": "^2.11.13",
     "typescript": "~6.0.2"
