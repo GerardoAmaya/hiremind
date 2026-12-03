@@ -28,6 +28,11 @@ export interface StructuredRequest<T> {
   readonly timeoutMs?: number;
   /** Esfuerzo de razonamiento sugerido (Claude lo usa como `effort`; Gemini lo ignora). */
   readonly reasoning?: 'low' | 'medium' | 'high';
+  /**
+   * Reintentos ante salida inválida para esta tarea (por defecto, los del servicio). La
+   * generación de retos usa 0: su procesador ya regenera con feedback y cada intento es caro.
+   */
+  readonly maxInvalidOutputRetries?: number;
 }
 
 export interface LlmUsage {

@@ -127,6 +127,22 @@ describe('AnthropicProvider', () => {
     expect(error).toMatchObject({ kind: 'invalid_output', usage: { inputTokens: 125 } });
   });
 
+  it('keeps the tokens of a streamed answer that fails to parse (they are billed)', async () => {
+    const stream = () => ({
+      currentMessage: { usage: { input_tokens: 900, output_tokens: 31_000 } },
+      finalMessage: () =>
+        Promise.reject(new Anthropic.AnthropicError('Failed to parse structured output')),
+    });
+    const client = { beta: { messages: { stream } } } as unknown as Anthropic;
+    const error = await rejectionOf<ProviderError>(
+      new AnthropicProvider({ client }).generateStructured(jobRequest),
+    );
+    expect(error).toMatchObject({
+      kind: 'invalid_output',
+      usage: { inputTokens: 900, outputTokens: 31_000 },
+    });
+  });
+
   it('maps SDK errors to normalized kinds', () => {
     const headers = new Headers();
     const cases: [unknown, string][] = [

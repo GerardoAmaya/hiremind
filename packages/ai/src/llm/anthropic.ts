@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
+import type { BetaMessageStream } from '@anthropic-ai/sdk/lib/BetaMessageStream';
 import { isAbortError, ProviderError } from './provider-error.js';
 import type {
   LlmCallOptions,
@@ -96,40 +97,41 @@ export class AnthropicProvider implements LlmProvider {
     content.push({ type: 'text', text: request.user });
 
     let response;
+    let stream: BetaMessageStream<T> | undefined;
     try {
       // Streaming siempre: el SDK rechaza peticiones sin streaming con max_tokens altos (p. ej. la
       // generación de retos) y así no hay timeouts HTTP largos. finalMessage() trae parsed_output.
-      response = await this.client.beta.messages
-        .stream(
-          {
-            model: this.model,
-            // El razonamiento (siempre activo en Opus 5.5) consume max_tokens: nunca bajamos del default.
-            max_tokens: Math.max(request.maxOutputTokens ?? 0, DEFAULT_MAX_TOKENS),
-            // El system prompt es estático por versión: se cachea (prefijo estable).
-            system: [{ type: 'text', text: request.system, cache_control: { type: 'ephemeral' } }],
-            messages: [{ role: 'user', content }],
-            output_config: {
-              effort: request.reasoning ?? this.effort,
-              format: betaZodOutputFormat(request.schema),
-            },
-            ...(this.serverFallbacks
-              ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }
-              : {}),
+      stream = this.client.beta.messages.stream(
+        {
+          model: this.model,
+          // El razonamiento (siempre activo en Opus 5.5) consume max_tokens: nunca bajamos del default.
+          max_tokens: Math.max(request.maxOutputTokens ?? 0, DEFAULT_MAX_TOKENS),
+          // El system prompt es estático por versión: se cachea (prefijo estable).
+          system: [{ type: 'text', text: request.system, cache_control: { type: 'ephemeral' } }],
+          messages: [{ role: 'user', content }],
+          output_config: {
+            effort: request.reasoning ?? this.effort,
+            format: betaZodOutputFormat(request.schema),
           },
-          options.signal ? { signal: options.signal } : undefined,
-        )
-        .finalMessage();
+          ...(this.serverFallbacks
+            ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }
+            : {}),
+        },
+        options.signal ? { signal: options.signal } : undefined,
+      );
+      response = await stream.finalMessage();
     } catch (error) {
-      throw mapAnthropicError(error);
+      const mapped = mapAnthropicError(error);
+      // Si el modelo alcanzó a generar (p. ej. salida truncada que no parsea), esos tokens se
+      // cobran igual: se registran para que el tope de gasto no los pierda.
+      const partial = stream?.currentMessage?.usage;
+      if (partial && mapped.usage === null) {
+        throw new ProviderError(mapped.kind, toUsage(partial));
+      }
+      throw mapped;
     }
 
-    const u = response.usage;
-    // Conservador: los tokens de caché se suman como entrada completa (sobreestima el costo).
-    const usage: LlmUsage = {
-      inputTokens:
-        u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
-      outputTokens: u.output_tokens,
-    };
+    const usage = toUsage(response.usage);
 
     // `refusal` o `max_tokens` dejan parsed_output en null: salida inválida, se reintenta.
     if (response.stop_reason !== 'end_turn' || response.parsed_output === null) {
@@ -145,4 +147,18 @@ export class AnthropicProvider implements LlmProvider {
       attempts: 1,
     };
   }
+}
+
+/** Conservador: los tokens de caché se suman como entrada completa (sobreestima el costo). */
+function toUsage(u: {
+  input_tokens: number;
+  output_tokens: number;
+  cache_creation_input_tokens?: number | null;
+  cache_read_input_tokens?: number | null;
+}): LlmUsage {
+  return {
+    inputTokens:
+      u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
+    outputTokens: u.output_tokens,
+  };
 }

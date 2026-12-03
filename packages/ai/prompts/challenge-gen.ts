@@ -308,9 +308,11 @@ export function buildChallengeGenRequest(
     system: challengeGenPrompt.render({ language: input.language, template: input.template }),
     user,
     schema: generatedChallengeSchema,
-    maxOutputTokens: 32_000,
-    // Genera código, tests y solución: mucho más que una extracción simple.
-    timeoutMs: 300_000,
+    // Código, tests y solución más el razonamiento: un reto fullstack ronda los 30k tokens.
+    maxOutputTokens: 64_000,
+    // Una respuesta larga con streaming tarda varios minutos; Cloud Run y Cloud Tasks admiten más.
+    timeoutMs: 600_000,
+    maxInvalidOutputRetries: 0,
     reasoning: 'high',
   };
 }

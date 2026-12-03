@@ -112,6 +112,15 @@ describe('createAiService: validation and retries', () => {
     expect(gemini.calls).toHaveLength(3);
   });
 
+  it('lets a request opt out of invalid-output retries', async () => {
+    const { service, gemini } = setup([{ data: { nope: true } }]);
+    await expectAiError(
+      service.run({ ...request, maxInvalidOutputRetries: 0 }, ctx),
+      'invalid_output',
+    );
+    expect(gemini.calls).toHaveLength(1);
+  });
+
   it('respects a custom retry count', async () => {
     const { service, gemini } = setup([{ error: 'invalid_output' }], {
       maxInvalidOutputRetries: 0,
