@@ -1,0 +1,576 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { useEffect, useState } from 'react';
+import {
+  CHALLENGE_MAX_GENERATION_ATTEMPTS,
+  DEFAULT_ORG_CHALLENGE_GENERATIONS_PER_DAY,
+  type ChallengeDetail,
+  type ChallengeTemplateKey,
+} from '@hiremind/shared';
+import {
+  Button,
+  CheckRow,
+  ConfirmDialog,
+  HudFrame,
+  MonoLabel,
+  Notice,
+  Skeleton,
+  StatusChip,
+  TerminalBlock,
+  type CheckStatus,
+  type StatusChipTone,
+  type TerminalEntry,
+  type TerminalEntryKind,
+} from '@hiremind/ui';
+import { useDateFormat } from '@/features/shell/format';
+import { EXPIRED_LOGIN } from '@/features/shell/use-resource';
+import { challengeApi, challengeErrorKind, type ChallengeErrorKind } from '@/lib/api/challenge';
+import {
+  displayTestName,
+  generationSteps,
+  groupHiddenTests,
+  isGenerating,
+  RECRUITER_POLL_MS,
+  tailLines,
+  validationRun,
+  type StepStatus,
+  type ValidationRun,
+} from '@/lib/challenge/challenge';
+import { ChallengeBrief } from './challenge-brief';
+
+type PanelState =
+  | { status: 'loading' }
+  | { status: 'none' }
+  | { status: 'error'; kind: ChallengeErrorKind }
+  | { status: 'ready'; detail: ChallengeDetail };
+
+const STATUS_TONE: Record<ChallengeDetail['status'], StatusChipTone> = {
+  GENERATING: 'amber',
+  VALIDATING: 'amber',
+  READY_FOR_REVIEW: 'candidate',
+  PUBLISHED: 'pass',
+  FAILED: 'fail',
+};
+
+/**
+ * Reto técnico de la vacante (F4): generar, seguir la generación en vivo, revisar y publicar.
+ * Mientras se genera o valida consulta cada 3 s; un fallo de red durante el sondeo no borra la
+ * vista, solo se reintenta en el siguiente ciclo.
+ */
+export function JobChallengePanel({
+  orgId,
+  jobId,
+  template,
+}: {
+  orgId: string;
+  jobId: string;
+  template: ChallengeTemplateKey;
+}) {
+  const t = useTranslations('jobChallenge');
+  const tc = useTranslations('common');
+  const router = useRouter();
+  const [state, setState] = useState<PanelState>({ status: 'loading' });
+  const [nonce, setNonce] = useState(0);
+  const [busy, setBusy] = useState<'generate' | 'publish' | null>(null);
+  const [confirm, setConfirm] = useState<'publish' | 'regenerate' | null>(null);
+  const [actionError, setActionError] = useState<ChallengeErrorKind | null>(null);
+
+  const [sessionLost, setSessionLost] = useState(false);
+
+  // 401 tras el intento de refresh del cliente: sesión perdida, vuelve al login con la ruta.
+  useEffect(() => {
+    if (sessionLost) router.replace(EXPIRED_LOGIN(window.location.pathname));
+  }, [sessionLost, router]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    challengeApi
+      .detail(orgId, jobId, controller.signal)
+      .then((detail) => {
+        setState({ status: 'ready', detail });
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        const kind = challengeErrorKind(error);
+        if (kind === 'session') {
+          setSessionLost(true);
+          return;
+        }
+        if (kind === 'not_found') {
+          setState({ status: 'none' });
+          return;
+        }
+        // Si ya había datos (sondeo), se conservan; el objeto nuevo reprograma el siguiente ciclo.
+        setState((prev) => (prev.status === 'ready' ? { ...prev } : { status: 'error', kind }));
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [orgId, jobId, nonce]);
+
+  // Sondeo mientras la generación sigue en curso.
+  useEffect(() => {
+    if (state.status !== 'ready' || !isGenerating(state.detail.status)) return;
+    const id = setTimeout(() => {
+      setNonce((n) => n + 1);
+    }, RECRUITER_POLL_MS);
+    return () => {
+      clearTimeout(id);
+    };
+  }, [state]);
+
+  const run = async (action: 'generate' | 'publish') => {
+    setBusy(action);
+    setActionError(null);
+    try {
+      const detail =
+        action === 'generate'
+          ? await challengeApi.generate(orgId, jobId)
+          : await challengeApi.publish(orgId, jobId);
+      setState({ status: 'ready', detail });
+    } catch (error) {
+      const kind = challengeErrorKind(error);
+      if (kind === 'session') {
+        setSessionLost(true);
+        return;
+      }
+      setActionError(kind);
+      // 409: el estado cambió en el servidor; se vuelve a pedir para mostrar el real.
+      if (kind === 'conflict') setNonce((n) => n + 1);
+    } finally {
+      setBusy(null);
+      setConfirm(null);
+    }
+  };
+
+  const detail = state.status === 'ready' ? state.detail : null;
+
+  return (
+    <section aria-labelledby="job-challenge" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+        <h2 id="job-challenge" className="label-mono text-text-3">
+          {t('title')}
+        </h2>
+        {detail ? (
+          <StatusChip
+            tone={STATUS_TONE[detail.status]}
+            label={t(`status.${detail.status}`)}
+            live={isGenerating(detail.status)}
+          />
+        ) : null}
+      </div>
+
+      <div aria-live="polite">
+        {actionError ? <Notice tone="fail">{t(`errors.${actionError}`)}</Notice> : null}
+      </div>
+
+      {state.status === 'loading' ? (
+        <div aria-busy="true" className="space-y-3">
+          <p role="status" className="label-mono text-text-3">
+            {t('loading')}
+          </p>
+          <Skeleton className="h-40" />
+        </div>
+      ) : state.status === 'error' ? (
+        <div className="space-y-3">
+          <Notice tone="fail">{t(`errors.${state.kind}`)}</Notice>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setState({ status: 'loading' });
+              setNonce((n) => n + 1);
+            }}
+          >
+            {tc('retry')}
+          </Button>
+        </div>
+      ) : state.status === 'none' ? (
+        <NoneView
+          template={template}
+          busy={busy === 'generate'}
+          onGenerate={() => void run('generate')}
+        />
+      ) : isGenerating(state.detail.status) ? (
+        <LiveView detail={state.detail} />
+      ) : state.detail.status === 'FAILED' ? (
+        <FailedView
+          detail={state.detail}
+          busy={busy === 'generate'}
+          onRegenerate={() => void run('generate')}
+        />
+      ) : (
+        <ReviewView
+          detail={state.detail}
+          busy={busy}
+          onPublish={() => {
+            setConfirm('publish');
+          }}
+          onRegenerate={() => {
+            setConfirm('regenerate');
+          }}
+        />
+      )}
+
+      <ConfirmDialog
+        open={confirm === 'publish'}
+        title={t('confirmPublish.title')}
+        confirmLabel={t('confirmPublish.confirm')}
+        cancelLabel={t('confirmPublish.cancel')}
+        busy={busy === 'publish'}
+        onConfirm={() => void run('publish')}
+        onCancel={() => {
+          setConfirm(null);
+        }}
+      >
+        {t('confirmPublish.body')}
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirm === 'regenerate'}
+        title={t('confirmRegenerate.title')}
+        confirmLabel={t('confirmRegenerate.confirm')}
+        cancelLabel={t('confirmRegenerate.cancel')}
+        tone="danger"
+        busy={busy === 'generate'}
+        onConfirm={() => void run('generate')}
+        onCancel={() => {
+          setConfirm(null);
+        }}
+      >
+        {t('confirmRegenerate.body')}
+      </ConfirmDialog>
+    </section>
+  );
+}
+
+function NoneView({
+  template,
+  busy,
+  onGenerate,
+}: {
+  template: ChallengeTemplateKey;
+  busy: boolean;
+  onGenerate: () => void;
+}) {
+  const t = useTranslations('jobChallenge.none');
+  const tc = useTranslations('jobChallenge');
+  const items = ['context', 'stories', 'contract', 'tests'] as const;
+  return (
+    <HudFrame className="space-y-5 p-6">
+      <div className="space-y-2">
+        <p className="font-condensed text-2xl font-semibold">{t('title')}</p>
+        <p className="text-text-2">{t('body', { template })}</p>
+      </div>
+      <ol className="space-y-2">
+        {items.map((item, index) => (
+          <li key={item} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-2 text-sm">
+            <span className="font-mono text-xs leading-6 text-amber-text">
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <span className="leading-6 text-text-2">{t(`items.${item}`)}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs text-text-3">
+          {t('note', { n: DEFAULT_ORG_CHALLENGE_GENERATIONS_PER_DAY })}
+        </p>
+        <Button onClick={onGenerate} loading={busy} className="shrink-0">
+          {busy ? tc('generating') : tc('generate')}
+        </Button>
+      </div>
+    </HudFrame>
+  );
+}
+
+const STEP_KIND: Record<StepStatus, TerminalEntryKind> = {
+  pending: 'info',
+  running: 'wait',
+  ok: 'ok',
+  fail: 'fail',
+};
+
+/** Arma las líneas de la terminal a partir del estado del reto y de sus corridas. */
+function useGenerationLog(detail: ChallengeDetail): TerminalEntry[] {
+  const t = useTranslations('jobChallenge.live');
+  const steps = generationSteps(detail);
+  const attempt = Math.max(1, detail.attempt);
+  const runs: [ValidationRun | null, ValidationRun | null] = [
+    validationRun(detail, 'VALIDATE_REFERENCE'),
+    validationRun(detail, 'VALIDATE_TEMPLATE'),
+  ];
+  const entries: TerminalEntry[] = [
+    {
+      id: `${attempt}-cmd`,
+      kind: 'command',
+      text: t('command', { template: detail.template, n: attempt }),
+    },
+    {
+      id: `${attempt}-gen-${steps[0]}`,
+      kind: STEP_KIND[steps[0]],
+      text: t('steps.generate'),
+      meta: t(`stepStatus.${steps[0]}`),
+    },
+  ];
+  (['reference', 'template'] as const).forEach((key, index) => {
+    const step = steps[index + 1] as StepStatus;
+    const run = runs[index] ?? null;
+    entries.push({
+      id: `${attempt}-${key}-${step}`,
+      kind: STEP_KIND[step],
+      text: t(`steps.${key}`),
+      meta:
+        run && run.outcome === 'completed'
+          ? t('counts', { passed: run.passed, failed: run.failed })
+          : t(`stepStatus.${step}`),
+    });
+    if (run?.outcome === 'error') {
+      entries.push({ id: `${attempt}-${key}-error`, kind: 'fail', text: t('runError') });
+    }
+    const tail = run ? tailLines(run.logTail) : '';
+    if (tail) entries.push({ id: `${attempt}-${key}-log`, kind: 'output', text: tail });
+  });
+  return entries;
+}
+
+function LiveView({ detail }: { detail: ChallengeDetail }) {
+  const t = useTranslations('jobChallenge.live');
+  const entries = useGenerationLog(detail);
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <p className="font-condensed text-2xl font-semibold">{t('title')}</p>
+        <p className="text-sm text-text-2">{t('lede')}</p>
+      </div>
+      <TerminalBlock
+        title={t('terminalTitle')}
+        label={t('terminalLabel')}
+        entries={entries}
+        live
+        liveLabel={t('liveLabel')}
+        status={
+          <span className="text-code-foreground/70">
+            {t('attempt', {
+              n: Math.max(1, detail.attempt),
+              max: CHALLENGE_MAX_GENERATION_ATTEMPTS,
+            })}
+          </span>
+        }
+      />
+    </div>
+  );
+}
+
+function FailedView({
+  detail,
+  busy,
+  onRegenerate,
+}: {
+  detail: ChallengeDetail;
+  busy: boolean;
+  onRegenerate: () => void;
+}) {
+  const t = useTranslations('jobChallenge');
+  const tl = useTranslations('jobChallenge.live');
+  const entries = useGenerationLog(detail);
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <p className="font-condensed text-2xl font-semibold">{t('failed.title')}</p>
+        <p className="text-sm text-text-2">
+          {t('failed.body', { n: Math.max(1, detail.attempt) })}
+        </p>
+      </div>
+      <Notice tone="fail" label={t('failed.reason')}>
+        {detail.failureReason ?? t('failed.noReason')}
+      </Notice>
+      <TerminalBlock title={tl('terminalTitle')} label={tl('terminalLabel')} entries={entries} />
+      <Button onClick={onRegenerate} loading={busy}>
+        {busy ? t('regenerating') : t('regenerate')}
+      </Button>
+    </div>
+  );
+}
+
+function ReviewView({
+  detail,
+  busy,
+  onPublish,
+  onRegenerate,
+}: {
+  detail: ChallengeDetail;
+  busy: 'generate' | 'publish' | null;
+  onPublish: () => void;
+  onRegenerate: () => void;
+}) {
+  const t = useTranslations('jobChallenge');
+  const tb = useTranslations('challenge');
+  const dates = useDateFormat();
+  const published = detail.status === 'PUBLISHED';
+  return (
+    <div className="space-y-8">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
+        <div className="space-y-2">
+          <p className="font-condensed text-3xl font-semibold leading-tight">
+            {detail.title ?? tb('untitled')}
+          </p>
+          <p className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-text-3">
+            <span>{t('review.attempt', { n: Math.max(1, detail.attempt) })}</span>
+            {detail.promptVersion ? (
+              <span>{t('review.promptVersion', { version: detail.promptVersion })}</span>
+            ) : null}
+            <span>
+              {published && detail.publishedAt
+                ? t('published.at', { date: dates.dateTime(detail.publishedAt) })
+                : t('updated', { date: dates.dateTime(detail.updatedAt) })}
+            </span>
+          </p>
+          <p className="max-w-prose text-sm text-text-2">
+            {published ? t('published.body') : t('review.lede')}
+          </p>
+        </div>
+        {published ? null : (
+          <div className="flex flex-col gap-2 lg:items-stretch">
+            <Button size="lg" onClick={onPublish} disabled={busy !== null}>
+              {t('publish')}
+            </Button>
+            <Button variant="outline" onClick={onRegenerate} disabled={busy !== null}>
+              {t('regenerate')}
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <ValidationSummary detail={detail} />
+
+      <ChallengeBrief
+        businessContext={detail.businessContext}
+        stories={detail.stories}
+        contract={detail.contract}
+        headingLevel={3}
+      />
+
+      <HiddenTests detail={detail} />
+    </div>
+  );
+}
+
+function runCheck(run: ValidationRun | null): CheckStatus {
+  if (!run || run.outcome === 'pending') return 'pending';
+  if (run.outcome === 'error' || run.ok === false) return 'fail';
+  return 'ok';
+}
+
+function ValidationSummary({ detail }: { detail: ChallengeDetail }) {
+  const t = useTranslations('jobChallenge.review');
+  const tl = useTranslations('jobChallenge.live');
+  const rows = [
+    { key: 'reference', run: validationRun(detail, 'VALIDATE_REFERENCE'), ok: t('referenceOk') },
+    { key: 'template', run: validationRun(detail, 'VALIDATE_TEMPLATE'), ok: t('templateOk') },
+  ] as const;
+  return (
+    <section aria-labelledby="challenge-validation" className="space-y-3">
+      <h3 id="challenge-validation" className="label-mono text-text-3">
+        {t('validation')}
+      </h3>
+      <div className="grid gap-px border border-border bg-border sm:grid-cols-2">
+        {rows.map(({ key, run, ok }) => {
+          const status = runCheck(run);
+          const statusLabel = status === 'ok' ? ok : status === 'fail' ? t('notOk') : t('pending');
+          const tail = run ? tailLines(run.logTail) : '';
+          return (
+            <div key={key} className="bg-panel">
+              <CheckRow status={status} statusLabel={statusLabel} title={t(key)}>
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span
+                    className={
+                      status === 'ok'
+                        ? 'label-mono text-pass'
+                        : status === 'fail'
+                          ? 'label-mono text-fail'
+                          : 'label-mono text-text-3'
+                    }
+                  >
+                    {statusLabel}
+                  </span>
+                  {run && run.outcome === 'completed' ? (
+                    <span className="font-mono text-xs tabular-nums text-text-3">
+                      {tl('counts', { passed: run.passed, failed: run.failed })}
+                    </span>
+                  ) : null}
+                </p>
+              </CheckRow>
+              {tail ? (
+                <details className="border-t border-border px-4 py-2">
+                  <summary className="label-mono cursor-pointer py-1 text-text-3 hover:text-foreground">
+                    {t('showLog')}
+                  </summary>
+                  <TerminalBlock
+                    className="mt-2"
+                    title={t(key)}
+                    label={t('showLog')}
+                    entries={[{ id: 'log', kind: 'output', text: tail }]}
+                  />
+                </details>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function HiddenTests({ detail }: { detail: ChallengeDetail }) {
+  const t = useTranslations('jobChallenge.review');
+  const groups = groupHiddenTests(detail.hiddenTestNames, detail.stories);
+  if (groups.length === 0) return null;
+  return (
+    <section aria-labelledby="challenge-hidden-tests" className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 id="challenge-hidden-tests" className="label-mono text-text-3">
+          {t('hiddenTests')}{' '}
+          <span className="text-amber-text">
+            {t('hiddenTotal', { n: detail.hiddenTestNames.length })}
+          </span>
+        </h3>
+        <p className="text-xs text-text-3">{t('hiddenTestsHint')}</p>
+      </div>
+      <ol className="divide-y divide-border border border-border bg-panel">
+        {groups.map((group) => (
+          <li key={group.storyKey} className="space-y-3 px-5 py-4">
+            <p className="flex flex-wrap items-baseline gap-2">
+              <span className="font-mono text-xs text-amber-text">{group.storyKey}</span>
+              {group.title ? <span className="font-medium">{group.title}</span> : null}
+            </p>
+            <ul className="space-y-2">
+              {group.criteria.map((criterion) => (
+                <li
+                  key={criterion.criterionKey}
+                  className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-4"
+                >
+                  <MonoLabel className="pt-0.5">{criterion.criterionKey}</MonoLabel>
+                  <ul className="space-y-1 border-l border-border pl-4">
+                    {criterion.names.map((name, index) => (
+                      <li
+                        key={`${name}-${index}`}
+                        className="font-mono text-xs leading-5 text-text-2"
+                      >
+                        <span aria-hidden className="text-text-3">
+                          it(){' '}
+                        </span>
+                        {displayTestName(name)}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}

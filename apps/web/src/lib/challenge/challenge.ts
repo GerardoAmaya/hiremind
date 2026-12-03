@@ -1,0 +1,170 @@
+import type {
+  CandidateChallenge,
+  ChallengeDetail,
+  ChallengeStatus,
+  InterviewStatus,
+  RunnerPurpose,
+  UserStory,
+} from '@hiremind/shared';
+
+/** Ruta del reto dentro del área del candidato. */
+export const CHALLENGE_PATH = '/i/challenge';
+
+/** Mientras se genera o valida, el panel del reclutador consulta cada 3 s. */
+export const RECRUITER_POLL_MS = 3_000;
+/** Durante el reto, la línea de pushes del candidato se refresca cada 10 s. */
+export const CANDIDATE_POLL_MS = 10_000;
+
+export type ValidationRun = ChallengeDetail['validation'][number];
+export type PushEvent = CandidateChallenge['pushes'][number];
+export type StepStatus = 'pending' | 'running' | 'ok' | 'fail';
+
+export function isGenerating(status: ChallengeStatus): boolean {
+  return status === 'GENERATING' || status === 'VALIDATING';
+}
+
+export function difficultyLevel(difficulty: UserStory['difficulty']): 1 | 2 | 3 {
+  return difficulty === 'EASY' ? 1 : difficulty === 'MEDIUM' ? 2 : 3;
+}
+
+export function validationRun(
+  detail: Pick<ChallengeDetail, 'validation'>,
+  purpose: RunnerPurpose,
+): ValidationRun | null {
+  return detail.validation.find((run) => run.purpose === purpose) ?? null;
+}
+
+function runStatus(run: ValidationRun | null, active: boolean): StepStatus {
+  if (!run) return active ? 'running' : 'pending';
+  if (run.outcome === 'pending') return 'running';
+  if (run.outcome === 'error' || run.ok === false) return 'fail';
+  return 'ok';
+}
+
+/**
+ * Los tres pasos de la generación: HUs y tests -> corrida contra la referencia -> corrida contra la
+ * plantilla vacía. Se deducen del estado del reto y de las corridas que trae la respuesta.
+ */
+export function generationSteps(
+  detail: Pick<ChallengeDetail, 'status' | 'validation'>,
+): readonly [StepStatus, StepStatus, StepStatus] {
+  const reference = validationRun(detail, 'VALIDATE_REFERENCE');
+  const template = validationRun(detail, 'VALIDATE_TEMPLATE');
+  if (detail.status === 'GENERATING') return ['running', 'pending', 'pending'];
+  if (detail.status === 'VALIDATING') {
+    const ref = runStatus(reference, true);
+    return ['ok', ref, runStatus(template, ref === 'ok')];
+  }
+  if (detail.status === 'FAILED') {
+    // Sin corridas: falló la generación misma (respuesta inválida de la IA, cuota...).
+    if (!reference && !template) return ['fail', 'pending', 'pending'];
+    return ['ok', runStatus(reference, false), runStatus(template, false)];
+  }
+  return ['ok', runStatus(reference, false), runStatus(template, false)];
+}
+
+export interface CriterionTests {
+  readonly criterionKey: string;
+  readonly names: readonly string[];
+}
+export interface StoryTests {
+  readonly storyKey: string;
+  readonly title: string | null;
+  readonly criteria: readonly CriterionTests[];
+}
+
+const keyNumber = (key: string) => Number(/\d+/.exec(key)?.[0] ?? 0);
+
+/** Nombres de tests ocultos agrupados por HU y criterio, en orden numérico (AC-2 antes de AC-10). */
+export function groupHiddenTests(
+  names: ChallengeDetail['hiddenTestNames'],
+  stories: readonly Pick<UserStory, 'key' | 'title'>[],
+): StoryTests[] {
+  const byStory = new Map<string, Map<string, string[]>>();
+  for (const test of names) {
+    const criteria = byStory.get(test.storyKey) ?? new Map<string, string[]>();
+    const list = criteria.get(test.criterionKey) ?? [];
+    list.push(test.name);
+    criteria.set(test.criterionKey, list);
+    byStory.set(test.storyKey, criteria);
+  }
+  return [...byStory.entries()]
+    .sort(([a], [b]) => keyNumber(a) - keyNumber(b))
+    .map(([storyKey, criteria]) => ({
+      storyKey,
+      title: stories.find((s) => s.key === storyKey)?.title ?? null,
+      criteria: [...criteria.entries()]
+        .sort(([a], [b]) => keyNumber(a) - keyNumber(b))
+        .map(([criterionKey, list]) => ({ criterionKey, names: list })),
+    }));
+}
+
+/** Últimas líneas no vacías de un log (la terminal no necesita los 8000 caracteres). */
+export function tailLines(log: string, max = 30): string {
+  return log
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== '')
+    .slice(-max)
+    .join('\n');
+}
+
+/** Segundos que faltan hasta `deadline` (nunca negativos). null si no hay fecha. */
+export function secondsUntil(deadline: string | null, nowMs: number): number | null {
+  if (!deadline) return null;
+  const at = Date.parse(deadline);
+  if (Number.isNaN(at)) return null;
+  return Math.max(0, Math.ceil((at - nowMs) / 1000));
+}
+
+export function shortSha(sha: string): string {
+  return sha.slice(0, 7);
+}
+
+/**
+ * Solo se enlaza un repo de github.com por https. La URL viene de la API, pero un enlace con otro
+ * esquema (javascript:, data:) nunca debe llegar a un href.
+ */
+export function safeGithubRepoUrl(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' || parsed.hostname !== 'github.com') return null;
+    const parts = parsed.pathname.split('/').filter(Boolean);
+    if (parts.length !== 2) return null;
+    return `https://github.com/${parts.map(encodeURIComponent).join('/')}`;
+  } catch {
+    return null;
+  }
+}
+
+/** Página donde GitHub muestra la invitación pendiente al repo. */
+export function invitationUrl(repoUrl: string): string {
+  return `${repoUrl}/invitations`;
+}
+
+/** Nombre del test sin el prefijo `[HU-n][AC-m]` (la agrupación ya lo muestra). */
+export function displayTestName(name: string): string {
+  return name.replace(/^\[HU-\d\]\[AC-\d{1,2}\]\s*/, '') || name;
+}
+
+/** Pushes del más reciente al más antiguo. */
+export function sortPushes(pushes: readonly PushEvent[]): PushEvent[] {
+  return [...pushes].sort((a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt));
+}
+
+/** Estado del paso "reto" en el inicio del candidato, según el estado de la entrevista. */
+export type ChallengeStep = 'locked' | 'open' | 'done';
+
+export function challengeStepOf(status: InterviewStatus): ChallengeStep {
+  switch (status) {
+    case 'CHALLENGE':
+      return 'open';
+    case 'GRADING':
+    case 'DEFENSE':
+    case 'EVALUATING':
+    case 'COMPLETED':
+      return 'done';
+    default:
+      return 'locked';
+  }
+}
