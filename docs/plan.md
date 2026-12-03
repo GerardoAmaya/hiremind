@@ -147,6 +147,15 @@ La IA genera las HUs y los tests; el repo sale de plantillas curadas. Ningún re
 - Los tests ocultos se copian solo al ejecutar. Cada resultado se mapea a su HU y criterio: completa, parcial o fallida.
 - Los minutos gratuitos de Actions en repos privados son limitados: verificarlos al implementar.
 
+**Repo base propio de la empresa (opcional).** Además de las plantillas de HireMind, una empresa puede usar su propio repo como base del reto.
+
+- La empresa instala la GitHub App en su organización y le da acceso solo a ese repo.
+- El repo incluye `hiremind.yml` con `runtime` (node22, python3.12, java21…), `install`, `start`, `port` y `health`. Runtimes iniciales: Node, Python y Java; el resto bajo demanda.
+- La IA genera HUs y tests ocultos leyendo el repo; la validación es la misma: la referencia sobre su repo pasa todo y su repo tal cual falla.
+- La empresa elige dónde viven los repos de los candidatos: en la organización de HireMind o en la suya (su código no sale de su GitHub).
+- Topes de tamaño del repo y de tiempo de instalación; corre en el mismo sandbox aislado.
+- El reto guarda su origen de plantilla (`templateSource`: `builtin` u `org_repo`) desde F4, para sumar esto sin migraciones de ruptura.
+
 **Tipos de reto (motor extensible).** El motor no asume que todo reto es código. Cada reto tiene un `kind` y un calificador intercambiable detrás de una interfaz común (`prepare`, `deliver`, `grade`), así sumar un puesto nuevo es una plantilla más, no otra arquitectura.
 
 | Tipo | Qué entrega el candidato | Cómo se califica | Puestos |
@@ -309,6 +318,8 @@ Nueve fases en orden; cada una termina en algo demostrable y con tests. Lo más 
    - Listo cuando: un reto generado pasa la validación y un candidato puede trabajarlo y entregar.
    - **F4.5 · Puestos más allá del código.** `RoleTemplate` y categoría de puesto en la vacante. Primero QA (app con fallas sembradas; sus tests se califican por cuántas fallas detectan, reutilizando el runner) y product owner (`DELIVERABLE`: HUs con criterios y priorización justificada, defendidas por voz ante un stakeholder). Después auditoría y contaduría (`CASE`: Excel con irregularidades sembradas y clave oculta) y recursos humanos (caso escrito más role-play por voz).
      - Listo cuando: una vacante de QA y una de product owner completan el flujo de punta a punta con su reto y su calificación.
+   - **F4.6 · Repo base propio.** Conectar el repo de la empresa con la GitHub App, `hiremind.yml`, imágenes del runner para Node, Python y Java, generación de HUs y tests sobre ese repo y elección de dónde viven los repos de los candidatos.
+     - Listo cuando: una empresa conecta su repo, publica un reto validado sobre él y un candidato lo resuelve.
 6. **F5 · Calificación.** Ejecución de tests sobre la entrega, resultados por criterio, análisis estático, code review con IA y regla anti-alucinación, publicación opcional en el PR.
    - Listo cuando: una entrega produce resultados de tests y comentarios verificados.
 7. **F6 · Defensa.** Banco de preguntas, sala con avatar y editor Monaco, herramienta para resaltar líneas en vivo, evaluación posterior.

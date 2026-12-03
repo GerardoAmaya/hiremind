@@ -46,6 +46,8 @@ export const aiErrorCodeSchema = z.enum(['quota_exceeded', 'ai_unavailable']);
 export const hiringErrorCodeSchema = z.enum([
   ...errorCodeSchema.options,
   ...aiErrorCodeSchema.options,
+  // F4: dato bien formado pero rechazado por una verificación externa (usuario de GitHub inexistente).
+  'validation_failed',
 ]);
 export type HiringErrorCode = z.infer<typeof hiringErrorCodeSchema>;
 export const hiringErrorResponseSchema = z.object({

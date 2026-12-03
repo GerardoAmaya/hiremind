@@ -54,6 +54,21 @@ import {
 import { JobQueue } from './queue/job-queue.js';
 import { CloudTasksGuard, InternalJobsController } from './queue/jobs.controller.js';
 import { S3StorageService, StorageService } from './storage/storage.service.js';
+import { CandidateChallengeService } from './challenge/candidate-challenge.service.js';
+import {
+  CandidateChallengeController,
+  ChallengeController,
+  GitHubSignatureGuard,
+  GitHubWebhookController,
+  InternalRunnerController,
+  RunnerSignatureGuard,
+} from './challenge/challenge.controller.js';
+import { ChallengeGenerationProcessor } from './challenge/challenge-gen.processor.js';
+import { createGitHubGateway, createTestRunner } from './challenge/challenge.providers.js';
+import { ChallengeService } from './challenge/challenge.service.js';
+import { GitHubWebhookService } from './challenge/github-webhook.service.js';
+import { GitHubGateway } from './challenge/github/github.gateway.js';
+import { TestRunner } from './challenge/runner/test-runner.js';
 
 export interface AppModuleOverrides extends AiProviderOverrides {
   /** Permite inyectar otro limitador (Redis en F8, o uno sin límites en tests). */
@@ -66,6 +81,9 @@ export interface AppModuleOverrides extends AiProviderOverrides {
   googleOidc?: GoogleOidcClient;
   /** Verificador del token OIDC de Cloud Tasks: un doble sin red en los tests. */
   cloudTasksVerifier?: CloudTasksTokenVerifier;
+  /** F4: GitHub App y runner de tests ocultos (dobles en memoria en los tests). */
+  github?: GitHubGateway;
+  testRunner?: TestRunner;
 }
 
 @Module({})
@@ -88,6 +106,10 @@ export class AppModule {
         InternalVoiceController,
         BehavioralController,
         InternalJobsController,
+        ChallengeController,
+        CandidateChallengeController,
+        InternalRunnerController,
+        GitHubWebhookController,
       ],
       providers: [
         { provide: API_ENV, useValue: env },
@@ -131,6 +153,20 @@ export class AppModule {
         InternalSignatureGuard,
         BehavioralEvalProcessor,
         BehavioralService,
+        // F4 · Motor de retos.
+        { provide: GitHubGateway, useValue: overrides.github ?? createGitHubGateway(env) },
+        {
+          provide: TestRunner,
+          inject: [GitHubGateway],
+          useFactory: (github: GitHubGateway) =>
+            overrides.testRunner ?? createTestRunner(env, github),
+        },
+        ChallengeGenerationProcessor,
+        ChallengeService,
+        CandidateChallengeService,
+        GitHubWebhookService,
+        RunnerSignatureGuard,
+        GitHubSignatureGuard,
         VoiceSessionSweeper,
       ],
     };

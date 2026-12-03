@@ -38,6 +38,13 @@ export const RATE_LIMITS = {
   // F3: tickets de voz del candidato (por IP) y rutas internas del gateway (por IP del gateway).
   voiceTicket: { limit: 20, windowSeconds: 15 * 60 },
   internalVoice: { limit: 600, windowSeconds: 60 },
+  // F4: generación de retos (IA de pago, por empresa), acciones del candidato que llaman a
+  // GitHub (por IP), resultados del runner y webhook de GitHub (por IP de origen).
+  challengeGenerate: { limit: 10, windowSeconds: 60 * 60, by: 'org' },
+  candidateGithub: { limit: 10, windowSeconds: 15 * 60 },
+  candidateChallengeStart: { limit: 20, windowSeconds: 15 * 60 },
+  runnerCallback: { limit: 600, windowSeconds: 60 },
+  githubWebhook: { limit: 600, windowSeconds: 60 },
 } as const satisfies Record<string, RateLimitPolicyRule>;
 
 /** Bloqueo tras intentos fallidos de login, por cuenta (además del límite por IP). */

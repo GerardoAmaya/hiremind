@@ -1,0 +1,210 @@
+import { generateKeyPairSync, verify } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { createAppJwt, GITHUB_API, HttpGitHubGateway, parseAppPrivateKey } from './github-app.js';
+import { candidateRepoName, GitHubError, resolveTemplateRepo } from './github.gateway.js';
+
+// Llave RSA generada en el test (nunca una llave real).
+const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const PEM_B64 = Buffer.from(
+  privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
+  'utf8',
+).toString('base64');
+
+function decode(part: string): Record<string, unknown> {
+  return JSON.parse(Buffer.from(part, 'base64url').toString('utf8')) as Record<string, unknown>;
+}
+
+interface Recorded {
+  url: string;
+  method: string;
+  authorization: string;
+  body: unknown;
+}
+
+function fakeFetch(routes: (req: Recorded) => Response) {
+  const calls: Recorded[] = [];
+  const fn = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const headers = new Headers(init?.headers);
+    const recorded: Recorded = {
+      url: typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+      method: init?.method ?? 'GET',
+      authorization: headers.get('authorization') ?? '',
+      body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+    };
+    calls.push(recorded);
+    expect(init?.redirect).toBe('error');
+    return Promise.resolve(routes(recorded));
+  };
+  return { fetch: fn, calls };
+}
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+const tokenRoute = (req: Recorded): Response | null =>
+  req.url.endsWith('/app/installations/42/access_tokens')
+    ? json(201, { token: 'ghs_installation_token_1', expires_at: '2030-01-01T00:00:00Z' })
+    : null;
+
+describe('GitHub App JWT', () => {
+  it('creates an RS256 JWT with iss = app id, backdated iat and exp under 10 minutes', () => {
+    const now = 1_800_000_000;
+    const jwt = createAppJwt('12345', parseAppPrivateKey(PEM_B64), now);
+    const [header = '', payload = '', signature = ''] = jwt.split('.');
+    expect(decode(header)).toEqual({ alg: 'RS256', typ: 'JWT' });
+    const claims = decode(payload);
+    expect(claims).toEqual({ iss: '12345', iat: now - 60, exp: now + 540 });
+    expect((claims.exp as number) - (claims.iat as number)).toBeLessThanOrEqual(600);
+    const valid = verify(
+      'RSA-SHA256',
+      Buffer.from(`${header}.${payload}`),
+      publicKey,
+      Buffer.from(signature, 'base64url'),
+    );
+    expect(valid).toBe(true);
+  });
+
+  it('rejects a private key that is not a base64 PEM', () => {
+    expect(() => parseAppPrivateKey(Buffer.from('not a key').toString('base64'))).toThrow();
+  });
+});
+
+describe('HttpGitHubGateway', () => {
+  function gateway(routes: (req: Recorded) => Response, now = () => Date.now()) {
+    const fake = fakeFetch((req) => tokenRoute(req) ?? routes(req));
+    const gw = new HttpGitHubGateway({
+      appId: '12345',
+      privateKey: PEM_B64,
+      installationId: '42',
+      org: 'hiremind-challenges',
+      fetch: fake.fetch,
+      now,
+      retryDelayMs: 1,
+    });
+    return { gw, calls: fake.calls };
+  }
+
+  it('caches the installation token and only calls the fixed GitHub API base', async () => {
+    const { gw, calls } = gateway((req) =>
+      req.url.includes('/users/missing-user') ? json(404, {}) : json(200, { login: 'ana', id: 7 }),
+    );
+    expect(await gw.getUser('ana')).toEqual({ login: 'ana', id: 7 });
+    expect(await gw.getUser('missing-user')).toBeNull();
+    const tokenCalls = calls.filter((c) => c.url.endsWith('/access_tokens'));
+    expect(tokenCalls).toHaveLength(1);
+    // El token de instalación se pide con el JWT de la App; el resto, con el token.
+    expect(tokenCalls[0]?.authorization).toMatch(/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/);
+    for (const call of calls) expect(call.url.startsWith(`${GITHUB_API}/`)).toBe(true);
+    expect(calls.at(-1)?.authorization).toBe('Bearer ghs_installation_token_1');
+  });
+
+  it('refreshes the token five minutes before it expires', async () => {
+    let now = new Date('2029-12-31T23:00:00Z').getTime();
+    const { gw, calls } = gateway(
+      () => json(200, { login: 'ana', id: 7 }),
+      () => now,
+    );
+    await gw.getUser('ana');
+    now = new Date('2029-12-31T23:56:00Z').getTime();
+    await gw.getUser('ana');
+    expect(calls.filter((c) => c.url.endsWith('/access_tokens'))).toHaveLength(2);
+  });
+
+  it('rejects invalid names before any request (no user input reaches the URL)', async () => {
+    const { gw, calls } = gateway(() => json(200, {}));
+    await expect(gw.getUser('../orgs/x')).rejects.toBeInstanceOf(GitHubError);
+    await expect(
+      gw.createRepoFromTemplate('https://evil.example/x', 'ch-x'),
+    ).rejects.toBeInstanceOf(GitHubError);
+    await expect(gw.putFile('a/b', '../secret', 'x', 'm')).rejects.toBeInstanceOf(GitHubError);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('creates the repo from the template and reuses it when it already exists', async () => {
+    const repo = {
+      full_name: 'hiremind-challenges/ch-x-1',
+      html_url: 'https://github.com/hiremind-challenges/ch-x-1',
+      default_branch: 'main',
+    };
+    // La primera consulta de commits responde 409 (repo vacío): debe esperar a la copia.
+    let polls = 0;
+    const first = gateway((req) => {
+      if (req.url.endsWith('/generate')) return json(201, repo);
+      if (req.url.includes('/commits?per_page=1')) {
+        polls += 1;
+        return polls === 1 ? json(409, { message: 'empty' }) : json(200, [{ sha: 'a'.repeat(40) }]);
+      }
+      return json(500, {});
+    });
+    expect(
+      await first.gw.createRepoFromTemplate('hiremind-challenges/template-api', 'ch-x-1'),
+    ).toEqual({ fullName: repo.full_name, htmlUrl: repo.html_url, defaultBranch: 'main' });
+    expect(polls).toBe(2);
+    const generate = first.calls.find((c) => c.url.endsWith('/generate'));
+    expect(generate?.url).toBe(`${GITHUB_API}/repos/hiremind-challenges/template-api/generate`);
+    expect(generate?.body).toEqual({
+      owner: 'hiremind-challenges',
+      name: 'ch-x-1',
+      private: true,
+      include_all_branches: false,
+    });
+
+    const retry = gateway((req) => {
+      if (req.url.endsWith('/generate')) return json(422, { message: 'exists' });
+      if (req.url.includes('/commits?per_page=1')) return json(200, [{ sha: 'b'.repeat(40) }]);
+      return json(200, repo);
+    });
+    expect(
+      (await retry.gw.createRepoFromTemplate('hiremind-challenges/template-api', 'ch-x-1'))
+        .fullName,
+    ).toBe(repo.full_name);
+  });
+
+  it('revokes write: cancels pending invitations and sets the permission to pull', async () => {
+    const { gw, calls } = gateway((req) => {
+      if (req.url.includes('/invitations?')) {
+        return json(200, [
+          { id: 5, invitee: { login: 'Ana' } },
+          { id: 6, invitee: { login: 'someone-else' } },
+        ]);
+      }
+      return new Response(null, { status: 204 });
+    });
+    await gw.setCollaboratorPermission('hiremind-challenges/ch-x-1', 'ana', 'pull');
+    const actions = calls.filter((c) => !c.url.endsWith('/access_tokens'));
+    expect(actions.map((c) => `${c.method} ${c.url.replace(GITHUB_API, '')}`)).toEqual([
+      'GET /repos/hiremind-challenges/ch-x-1/invitations?per_page=100',
+      'DELETE /repos/hiremind-challenges/ch-x-1/invitations/5',
+      'PUT /repos/hiremind-challenges/ch-x-1/collaborators/ana',
+    ]);
+    expect(actions.at(-1)?.body).toEqual({ permission: 'pull' });
+  });
+
+  it('maps errors to GitHubError without the response body', async () => {
+    const { gw } = gateway(() => json(500, { message: 'internal secret detail' }));
+    const error = await gw.getUser('ana').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(GitHubError);
+    expect((error as GitHubError).retryable).toBe(true);
+    expect((error as Error).message).not.toContain('secret');
+  });
+});
+
+describe('template source and repo names', () => {
+  it('resolves builtin templates through one function', () => {
+    expect(resolveTemplateRepo({ templateSource: { kind: 'builtin', key: 'API' } }, 'org')).toBe(
+      'org/template-api',
+    );
+    expect(
+      resolveTemplateRepo({ templateSource: { kind: 'builtin', key: 'FULLSTACK' } }, 'org'),
+    ).toBe('org/template-fullstack');
+    expect(() =>
+      resolveTemplateRepo({ templateSource: { kind: 'org_repo', fullName: 'a/b' } }, 'org'),
+    ).toThrow();
+  });
+
+  it('names candidate repos from the job, never from the candidate', () => {
+    const name = candidateRepoName('Señor Backend Engineer (Node.js) / Ñandú');
+    expect(name).toMatch(/^ch-senor-backend-engineer-n-[0-9a-f]{10}$/);
+    expect(candidateRepoName('!!!')).toMatch(/^ch-[0-9a-f]{10}$/);
+  });
+});

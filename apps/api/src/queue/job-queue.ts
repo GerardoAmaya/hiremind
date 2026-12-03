@@ -26,6 +26,11 @@ export interface EnqueueOptions {
    * producen una sola ejecución. Solo [A-Za-z0-9_-].
    */
   dedupeKey?: string;
+  /**
+   * Hora a partir de la cual corre el trabajo (F4: cierre del reto al vencer el plazo). Cloud
+   * Tasks lo guarda como scheduleTime; la cola en proceso usa un temporizador.
+   */
+  runAt?: Date;
 }
 
 /** Resultado de un intento: terminado, reintentar más tarde o fallido sin más reintentos. */
@@ -102,10 +107,26 @@ export interface InlineJobQueueOptions {
   baseDelayMs?: number;
 }
 
-/** Cola en el proceso (local y tests): corre el trabajo en segundo plano con reintentos. */
+/** Mayor espera que admite setTimeout (~24,8 días). */
+const MAX_TIMER_MS = 2_147_483_647;
+
+interface ScheduledJob {
+  name: string;
+  payload: unknown;
+  runAt: Date;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+/**
+ * Cola en el proceso (local y tests): corre el trabajo en segundo plano con reintentos. Los
+ * trabajos programados (`runAt`) viven en memoria: un reinicio los pierde, por eso cada dueño
+ * tiene su red de seguridad (p. ej. el cierre del reto se reencola al leerlo vencido).
+ */
 export class InlineJobQueue extends JobQueue implements OnModuleDestroy {
   readonly dispatchesOverHttp = false;
   private readonly pending = new Set<Promise<void>>();
+  private readonly scheduled = new Map<string, ScheduledJob>();
+  private scheduleSeq = 0;
   private readonly baseDelayMs: number;
   private stopped = false;
 
@@ -114,9 +135,26 @@ export class InlineJobQueue extends JobQueue implements OnModuleDestroy {
     this.baseDelayMs = options.baseDelayMs ?? 2_000;
   }
 
-  enqueue(name: string, payload: unknown): Promise<void> {
+  enqueue(name: string, payload: unknown, options: EnqueueOptions = {}): Promise<void> {
     const definition = this.definitions.get(name);
     if (definition === undefined) return Promise.reject(new Error(`Unknown job ${name}`));
+    const waitMs = options.runAt === undefined ? 0 : options.runAt.getTime() - Date.now();
+    if (waitMs > 0) {
+      // La clave de deduplicación evita dos temporizadores para el mismo trabajo.
+      const key = options.dedupeKey ?? `job-${String((this.scheduleSeq += 1))}`;
+      if (this.scheduled.has(key) || this.stopped) return Promise.resolve();
+      const timer = setTimeout(
+        () => {
+          this.scheduled.delete(key);
+          void this.enqueue(name, payload);
+        },
+        Math.min(waitMs, MAX_TIMER_MS),
+      );
+      // unref: un trabajo programado no impide que el proceso termine.
+      timer.unref();
+      this.scheduled.set(key, { name, payload, runAt: options.runAt ?? new Date(), timer });
+      return Promise.resolve();
+    }
     const run = this.run(definition, payload).finally(() => {
       this.pending.delete(run);
     });
@@ -131,8 +169,31 @@ export class InlineJobQueue extends JobQueue implements OnModuleDestroy {
     }
   }
 
+  /** Trabajos programados pendientes (tests). */
+  scheduledJobs(): { key: string; name: string; payload: unknown; runAt: Date }[] {
+    return [...this.scheduled].map(([key, job]) => ({
+      key,
+      name: job.name,
+      payload: job.payload,
+      runAt: job.runAt,
+    }));
+  }
+
+  /** Corre ya los trabajos programados (tests: simula que llegó la hora). */
+  async fireScheduled(name?: string): Promise<void> {
+    for (const [key, job] of [...this.scheduled]) {
+      if (name !== undefined && job.name !== name) continue;
+      clearTimeout(job.timer);
+      this.scheduled.delete(key);
+      await this.enqueue(job.name, job.payload);
+    }
+    await this.drain();
+  }
+
   stop(): void {
     this.stopped = true;
+    for (const job of this.scheduled.values()) clearTimeout(job.timer);
+    this.scheduled.clear();
   }
 
   /** Apagado de Nest: no se agendan más reintentos y se espera lo que está corriendo. */

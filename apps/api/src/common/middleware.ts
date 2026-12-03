@@ -13,6 +13,14 @@ export function isInternalPath(url: string): boolean {
   return url.startsWith('/internal/') && !/\.\.|%2e/i.test(url);
 }
 
+/** Prefijo de los webhooks de terceros (F4: GitHub). Llevan firma propia, sin cookies ni Origin. */
+export const WEBHOOKS_PREFIX = '/v1/webhooks/';
+
+/** Webhook entrante (servidor a servidor, autenticado por firma HMAC, nunca por cookie). */
+export function isWebhookPath(url: string): boolean {
+  return url.startsWith(WEBHOOKS_PREFIX) && !/\.\.|%2e/i.test(url);
+}
+
 /**
  * Defensa CSRF adicional a SameSite: toda petición que cambia estado debe traer un Origin propio.
  * Los navegadores siempre envían Origin en POST/PUT/PATCH/DELETE; si falta, se rechaza.
@@ -20,7 +28,11 @@ export function isInternalPath(url: string): boolean {
 export function originCheck(allowed: readonly string[]) {
   const origins = new Set(allowed);
   return (req: Request, res: Response, next: NextFunction): void => {
-    if (SAFE_METHODS.has(req.method) || isInternalPath(req.originalUrl)) {
+    if (
+      SAFE_METHODS.has(req.method) ||
+      isInternalPath(req.originalUrl) ||
+      isWebhookPath(req.originalUrl)
+    ) {
       next();
       return;
     }

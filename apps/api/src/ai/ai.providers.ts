@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, type Provider } from '@nestjs/common';
 import {
   AiError,
   buildBehavioralEvalRequest,
+  buildChallengeGenRequest,
   buildCvProfileRequest,
   buildJobDraftRequest,
   createAiService,
@@ -11,12 +12,14 @@ import {
   type AiCallRecorder,
   type AiService,
   type BehavioralEvalInput,
+  type ChallengeGenInput,
   type StructuredRequest,
 } from '@hiremind/ai';
 import type {
   ApiEnv,
   BehavioralEvaluation,
   CandidateProfile,
+  GeneratedChallenge,
   JobDraft,
   JobDraftRequest,
 } from '@hiremind/shared';
@@ -38,6 +41,7 @@ export interface AiRequestBuilders {
   cvProfile(input: { pdf: Uint8Array }): StructuredRequest<CandidateProfile>;
   jobDraft(input: JobDraftRequest): StructuredRequest<JobDraft>;
   behavioralEval(input: BehavioralEvalInput): StructuredRequest<BehavioralEvaluation>;
+  challengeGen(input: ChallengeGenInput): StructuredRequest<GeneratedChallenge>;
 }
 
 const notConfigured = (): AiError => new AiError('provider_unavailable', 'AI not configured');
@@ -62,6 +66,9 @@ export function createUnconfiguredAiRequests(): AiRequestBuilders {
       throw notConfigured();
     },
     behavioralEval: () => {
+      throw notConfigured();
+    },
+    challengeGen: () => {
       throw notConfigured();
     },
   };
@@ -156,6 +163,7 @@ export const aiRequestBuilders: AiRequestBuilders = {
   cvProfile: (input) => buildCvProfileRequest(input),
   jobDraft: (input) => buildJobDraftRequest(input),
   behavioralEval: (input) => buildBehavioralEvalRequest(input),
+  challengeGen: (input) => buildChallengeGenRequest(input),
 };
 
 export interface AiProviderOverrides {

@@ -112,6 +112,15 @@ describe('createAiService: validation and retries', () => {
     expect(gemini.calls).toHaveLength(3);
   });
 
+  it('lets a request opt out of invalid-output retries', async () => {
+    const { service, gemini } = setup([{ data: { nope: true } }]);
+    await expectAiError(
+      service.run({ ...request, maxInvalidOutputRetries: 0 }, ctx),
+      'invalid_output',
+    );
+    expect(gemini.calls).toHaveLength(1);
+  });
+
   it('respects a custom retry count', async () => {
     const { service, gemini } = setup([{ error: 'invalid_output' }], {
       maxInvalidOutputRetries: 0,
@@ -295,12 +304,14 @@ describe('routesForProviders', () => {
   const gemini = new FakeProvider({ id: 'gemini', script: [{ data: {} }] });
   const anthropic = new FakeProvider({ id: 'anthropic', script: [{ data: {} }] });
 
-  it('sends the behavioral evaluation to Claude with Gemini as fallback when both exist', () => {
+  it('sends the behavioral evaluation and challenge generation to Claude with Gemini as fallback', () => {
     expect(routesForProviders({ gemini, anthropic })).toEqual({
       behavioral_eval: { provider: 'anthropic', fallback: 'gemini' },
+      challenge_gen: { provider: 'anthropic', fallback: 'gemini' },
     });
     expect(routesForProviders({ anthropic })).toEqual({
       behavioral_eval: { provider: 'anthropic' },
+      challenge_gen: { provider: 'anthropic' },
     });
   });
 

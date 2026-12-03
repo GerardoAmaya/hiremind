@@ -1,5 +1,6 @@
 // Esquema de HireMind. F1: identidad. F2: vacantes, personas, candidatos, entrevistas y AiCall.
 // F3: rondas, sesiones de voz, transcripción, grabaciones y evaluaciones.
+// F4: retos (generación validada por el runner), repos de candidatos y pushes (anti-trampa).
 // Toda tabla de una empresa lleva organizationId: filtro en la extensión de Prisma + RLS en PostgreSQL.
 
 generator client {
@@ -35,20 +36,24 @@ model Organization {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  memberships   Membership[]
-  invitations   Invitation[]
-  auditLogs     AuditLog[]
-  refreshTokens RefreshToken[]
-  personas      Persona[]
-  jobs          Job[]
-  candidates    Candidate[]
-  interviews    Interview[]
-  aiCalls       AiCall[]
-  rounds        Round[]
-  voiceSessions VoiceSession[]
-  segments      TranscriptSegment[]
-  recordings    Recording[]
-  evaluations   Evaluation[]
+  memberships    Membership[]
+  invitations    Invitation[]
+  auditLogs      AuditLog[]
+  refreshTokens  RefreshToken[]
+  personas       Persona[]
+  jobs           Job[]
+  candidates     Candidate[]
+  interviews     Interview[]
+  aiCalls        AiCall[]
+  rounds         Round[]
+  voiceSessions  VoiceSession[]
+  segments       TranscriptSegment[]
+  recordings     Recording[]
+  evaluations    Evaluation[]
+  challenges     Challenge[]
+  challengeRuns  ChallengeRun[]
+  candidateRepos CandidateRepo[]
+  pushEvents     PushEvent[]
 }
 
 // Usuario global: puede pertenecer a varias empresas a través de Membership.
@@ -244,6 +249,7 @@ model Job {
   behavioralPersona Persona      @relation("BehavioralPersona", fields: [behavioralPersonaId], references: [id], onDelete: Restrict)
   defensePersona    Persona      @relation("DefensePersona", fields: [defensePersonaId], references: [id], onDelete: Restrict)
   interviews        Interview[]
+  challenge         Challenge?
 
   // Llave compuesta: una entrevista solo puede apuntar a una vacante de su misma empresa.
   @@unique([organizationId, id])
@@ -294,7 +300,8 @@ model Interview {
   job          Job          @relation(fields: [organizationId, jobId], references: [organizationId, id], onDelete: Restrict)
   candidate    Candidate    @relation(fields: [organizationId, candidateId], references: [organizationId, id], onDelete: Cascade)
 
-  rounds Round[]
+  rounds         Round[]
+  candidateRepos CandidateRepo[]
 
   // Llave compuesta: una ronda solo puede apuntar a una entrevista de su misma empresa (F3).
   @@unique([organizationId, id])
@@ -358,6 +365,7 @@ model Round {
   segments      TranscriptSegment[]
   recordings    Recording[]
   evaluation    Evaluation?
+  candidateRepo CandidateRepo?
 
   @@unique([interviewId, type])
   @@unique([organizationId, id])
@@ -478,4 +486,165 @@ model AiCall {
 
   @@index([organizationId, createdAt])
   @@index([createdAt])
+}
+
+// ---------- F4: motor de retos ----------
+
+// Tipo de reto (motor extensible). F4 solo implementa CODE; CASE y DELIVERABLE llegan en F4.5.
+enum ChallengeType {
+  CODE
+  CASE
+  DELIVERABLE
+}
+
+// GENERATING -> VALIDATING -> READY_FOR_REVIEW -> PUBLISHED; GENERATING | VALIDATING -> FAILED.
+enum ChallengeStatus {
+  GENERATING
+  VALIDATING
+  READY_FOR_REVIEW
+  PUBLISHED
+  FAILED
+}
+
+enum RunnerPurpose {
+  VALIDATE_REFERENCE
+  VALIDATE_TEMPLATE
+  GRADE
+}
+
+enum RunnerOutcome {
+  PENDING
+  COMPLETED
+  ERROR
+}
+
+// Reto de una vacante (uno por vacante). Los tests ocultos (cifrados) y la solución de referencia
+// viven en R2; aquí solo sus llaves, que nunca salen hacia el cliente.
+model Challenge {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  organizationId  String          @db.Uuid
+  jobId           String          @unique @db.Uuid
+  type            ChallengeType   @default(CODE)
+  template        ChallengeKind
+  // Origen del repo base (challengeTemplateSourceSchema): hoy solo { kind: 'builtin', key }.
+  templateSource  Json
+  status          ChallengeStatus @default(GENERATING)
+  // Intento dentro de la generación pedida por el reclutador (1..CHALLENGE_MAX_GENERATION_ATTEMPTS).
+  attempt         Int             @default(0)
+  // Contador monotónico de pasadas de generación: deduplica tareas y descarta resultados viejos.
+  generation      Int             @default(0)
+  title           String?
+  businessContext String?
+  stories         Json            @default("[]")
+  contract        Json            @default("[]")
+  hiddenTestNames Json            @default("[]")
+  testsKey        String?
+  referenceKey    String?
+  templateKey     String?
+  promptVersion   String?
+  model           String?
+  failureReason   String?
+  // Diagnóstico del intento anterior (validación o runner) que se le pasa a la IA al regenerar.
+  lastFeedback    String?
+  publishedAt     DateTime?       @db.Timestamptz(3)
+  createdAt       DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime        @updatedAt @db.Timestamptz(3)
+
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  job            Job             @relation(fields: [organizationId, jobId], references: [organizationId, id], onDelete: Cascade)
+  runs           ChallengeRun[]
+  candidateRepos CandidateRepo[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, jobId])
+  @@index([organizationId, createdAt])
+}
+
+// Corrida del runner (validación de un reto o, en F5, calificación de una entrega).
+model ChallengeRun {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  organizationId String        @db.Uuid
+  challengeId    String        @db.Uuid
+  purpose        RunnerPurpose
+  generation     Int
+  outcome        RunnerOutcome @default(PENDING)
+  errorCode      String?
+  passed         Int           @default(0)
+  failed         Int           @default(0)
+  // ¿Cumplió lo esperado? (referencia: todo pasa; plantilla: todo test de HU falla).
+  ok             Boolean?
+  results        Json?
+  logTail        String        @default("")
+  durationMs     Int?
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+  finishedAt     DateTime?     @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  challenge    Challenge    @relation(fields: [organizationId, challengeId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, id])
+  @@index([challengeId, generation])
+}
+
+// Repo privado del candidato. El reloj y el corte anti-trampa se basan en horas del servidor.
+model CandidateRepo {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @db.Uuid
+  interviewId    String    @unique @db.Uuid
+  roundId        String    @unique @db.Uuid
+  challengeId    String    @db.Uuid
+  githubUsername String?
+  // owner/name en minúsculas (GitHub no distingue mayúsculas): llave de búsqueda del webhook.
+  repoFullName   String?   @unique
+  repoUrl        String?
+  defaultBranch  String?
+  // Commit de la App al subir CHALLENGE.md: nunca cuenta como entrega.
+  baseSha        String?
+  startedAt      DateTime? @db.Timestamptz(3)
+  deadlineAt     DateTime? @db.Timestamptz(3)
+  writeRevokedAt DateTime? @db.Timestamptz(3)
+  submittedAt    DateTime? @db.Timestamptz(3)
+  submittedSha   String?
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  interview    Interview    @relation(fields: [organizationId, interviewId], references: [organizationId, id], onDelete: Cascade)
+  round        Round        @relation(fields: [organizationId, roundId], references: [organizationId, id], onDelete: Cascade)
+  challenge    Challenge    @relation(fields: [organizationId, challengeId], references: [organizationId, id], onDelete: Restrict)
+  pushEvents   PushEvent[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, roundId])
+  @@index([organizationId, createdAt])
+}
+
+// Push recibido por webhook. receivedAt es la hora del servidor al recibirlo (fuente anti-trampa);
+// la fecha del commit nunca se usa.
+model PushEvent {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  organizationId  String   @db.Uuid
+  candidateRepoId String   @db.Uuid
+  deliveryId      String   @unique
+  sha             String
+  ref             String
+  receivedAt      DateTime @db.Timestamptz(3)
+  late            Boolean
+  commitCount     Int
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+
+  organization  Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  candidateRepo CandidateRepo @relation(fields: [organizationId, candidateRepoId], references: [organizationId, id], onDelete: Cascade)
+
+  @@index([candidateRepoId, receivedAt])
+}
+
+// Entregas del webhook de GitHub ya procesadas (deduplicación por X-GitHub-Delivery). Global: sin
+// empresa ni datos personales, solo el id de la entrega y el evento.
+model WebhookDelivery {
+  deliveryId String   @id
+  event      String
+  receivedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([receivedAt])
 }

@@ -6,7 +6,7 @@ import type { z } from 'zod';
  */
 
 /** Tareas con IA. Cada una tiene un proveedor por defecto y un prompt versionado. */
-export type AiTask = 'cv_profile' | 'job_draft' | 'behavioral_eval';
+export type AiTask = 'cv_profile' | 'job_draft' | 'behavioral_eval' | 'challenge_gen';
 
 export type LlmProviderId = 'gemini' | 'anthropic' | 'fake';
 
@@ -28,6 +28,11 @@ export interface StructuredRequest<T> {
   readonly timeoutMs?: number;
   /** Esfuerzo de razonamiento sugerido (Claude lo usa como `effort`; Gemini lo ignora). */
   readonly reasoning?: 'low' | 'medium' | 'high';
+  /**
+   * Reintentos ante salida inválida para esta tarea (por defecto, los del servicio). La
+   * generación de retos usa 0: su procesador ya regenera con feedback y cada intento es caro.
+   */
+  readonly maxInvalidOutputRetries?: number;
 }
 
 export interface LlmUsage {

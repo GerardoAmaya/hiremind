@@ -684,13 +684,15 @@
         "start": "Siguiente: ronda conductual.",
         "reconnect": "Tu ronda quedó a medias.",
         "contact": "Se agotaron las reconexiones.",
-        "done": "Ronda conductual lista."
+        "done": "Ronda conductual lista.",
+        "challenge": "Siguiente: reto técnico."
       },
       "lede": {
         "start": "{persona} te hará preguntas por voz sobre tu experiencia, unos 15 minutos. Antes probamos tu micrófono.",
         "reconnect": "Se cortó la conexión. Puedes retomar donde quedó: {n, plural, one {te queda # reconexión} other {te quedan # reconexiones}}.",
         "contact": "La conexión se cortó varias veces y ya no se puede retomar desde aquí.",
-        "done": "Tu conversación con {persona} quedó grabada. Lo que sigue se abrirá en este mismo enlace."
+        "done": "Tu conversación con {persona} quedó grabada. Lo que sigue se abrirá en este mismo enlace.",
+        "challenge": "Tu conversación con {persona} quedó grabada. Ahora resuelves 3 historias de usuario en un repositorio privado."
       },
       "roundsTitle": "Tus rondas",
       "upcoming": "Próximamente",
@@ -718,11 +720,15 @@
         "start": "Lista para empezar",
         "reconnect": "A medias",
         "contact": "Sin reconexiones",
-        "done": "Completada"
+        "done": "Completada",
+        "challengeOpen": "Disponible",
+        "challengeDone": "Entregado"
       },
       "startCta": "Empezar",
       "reconnectCta": "Reconectar",
-      "contactBody": "Escribe a la empresa que te invitó para que revisen tu caso."
+      "contactBody": "Escribe a la empresa que te invitó para que revisen tu caso.",
+      "challengeCta": "Ir al reto",
+      "challengeView": "Ver entrega"
     }
   },
   "privacy": {
@@ -1092,6 +1098,231 @@
         "EVALUATED": "La evaluación no está disponible.",
         "FAILED": "La evaluación falló tras varios intentos."
       }
+    }
+  },
+  "challenge": {
+    "untitled": "Reto sin título",
+    "context": "Contexto de negocio",
+    "stories": "Historias de usuario",
+    "criteriaCount": "{n, plural, one {# criterio} other {# criterios}}",
+    "difficulty": {
+      "EASY": "Sencilla",
+      "MEDIUM": "Media",
+      "OPEN": "Abierta"
+    },
+    "gherkin": {
+      "given": "Dado",
+      "when": "Cuando",
+      "then": "Entonces"
+    },
+    "contract": "Contrato público",
+    "contractHint": "Solo esto se prueba. El diseño interno es libre.",
+    "contractCols": {
+      "method": "Método",
+      "path": "Ruta",
+      "summary": "Qué hace",
+      "stories": "HUs",
+      "responses": "Respuestas"
+    }
+  },
+  "jobChallenge": {
+    "title": "Reto técnico",
+    "loading": "Cargando reto",
+    "updated": "Actualizado el {date}",
+    "status": {
+      "GENERATING": "Generando",
+      "VALIDATING": "Validando",
+      "READY_FOR_REVIEW": "Listo para revisar",
+      "PUBLISHED": "Publicado",
+      "FAILED": "Falló"
+    },
+    "none": {
+      "title": "Esta vacante aún no tiene reto.",
+      "body": "A partir de la ficha y la plantilla {template}, la IA genera:",
+      "items": {
+        "context": "Un contexto de negocio realista para el puesto.",
+        "stories": "3 historias de usuario con dificultad escalonada (sencilla, media, abierta) y criterios Gherkin.",
+        "contract": "El contrato público de la API: rutas, códigos de estado y ejemplos.",
+        "tests": "Tests ocultos de caja negra, validados contra una solución de referencia y contra la plantilla vacía."
+      },
+      "note": "Revisas el resultado antes de publicarlo. Cada generación usa una de las {n} generaciones diarias de tu empresa."
+    },
+    "generate": "Generar reto",
+    "generating": "Encolando",
+    "live": {
+      "title": "Generando el reto",
+      "lede": "Tarda unos minutos. Puedes salir de esta página: el proceso sigue en el servidor.",
+      "terminalTitle": "runner // generación y validación",
+      "terminalLabel": "Registro de generación y validación del reto",
+      "liveLabel": "En vivo",
+      "attempt": "Intento {n}/{max}",
+      "command": "hiremind challenge generate --template {template} --attempt {n}",
+      "steps": {
+        "generate": "Generar historias, contrato y tests ocultos",
+        "reference": "Validar contra la solución de referencia: todo debe pasar",
+        "template": "Validar contra la plantilla vacía: todo debe fallar"
+      },
+      "stepStatus": {
+        "pending": "en cola",
+        "running": "en curso",
+        "ok": "listo",
+        "fail": "falló"
+      },
+      "counts": "{passed} pasan · {failed} fallan",
+      "runError": "La corrida no terminó (instalación, arranque o tiempo agotado)."
+    },
+    "review": {
+      "lede": "Revisa el reto antes de publicarlo. Los candidatos ven el contexto, las historias y el contrato; nunca los tests.",
+      "hiddenTests": "Tests ocultos",
+      "hiddenTestsHint": "Solo los nombres. El código de los tests nunca se muestra ni llega al repositorio del candidato.",
+      "hiddenTotal": "{n, plural, one {# test} other {# tests}}",
+      "validation": "Validación en el sandbox",
+      "reference": "Solución de referencia",
+      "referenceOk": "Todos pasan",
+      "template": "Plantilla vacía",
+      "templateOk": "Todos fallan",
+      "notOk": "No cumple",
+      "pending": "Pendiente",
+      "promptVersion": "Prompt {version}",
+      "attempt": "Intento {n}",
+      "showLog": "Salida del runner"
+    },
+    "publish": "Publicar reto",
+    "publishing": "Publicando",
+    "regenerate": "Regenerar",
+    "regenerating": "Regenerando",
+    "confirmPublish": {
+      "title": "¿Publicar este reto?",
+      "body": "Desde ahora los candidatos de esta vacante recibirán este reto. Una vez publicado ya no se puede regenerar.",
+      "confirm": "Publicar",
+      "cancel": "Volver"
+    },
+    "confirmRegenerate": {
+      "title": "¿Regenerar el reto?",
+      "body": "Se descarta este reto y se genera otro desde cero. Usa una de las generaciones diarias de tu empresa.",
+      "confirm": "Regenerar",
+      "cancel": "Volver"
+    },
+    "published": {
+      "at": "Publicado el {date}",
+      "body": "Los candidatos de esta vacante reciben este reto. Ya no se puede regenerar."
+    },
+    "failed": {
+      "title": "La generación falló.",
+      "reason": "Motivo",
+      "noReason": "El servidor no dejó detalle del motivo.",
+      "body": "{n, plural, one {Se hizo # intento} other {Se hicieron # intentos}} sin pasar la validación. Puedes regenerar."
+    },
+    "errors": {
+      "conflict": "El reto cambió mientras tanto: hay una generación en curso o ya está publicado. Actualizamos la vista.",
+      "quota": "Tu empresa agotó las generaciones de reto de hoy. Inténtalo de nuevo mañana.",
+      "rate_limited": "Demasiados intentos seguidos. Espera un momento.",
+      "forbidden": "Tu rol no permite esta acción.",
+      "not_found": "Esta vacante ya no existe.",
+      "session": "Tu sesión venció. Inicia sesión de nuevo.",
+      "network": "No hay conexión con el servidor. Revisa tu red.",
+      "github_not_found": "Revisa los datos.",
+      "generic": "Algo falló de nuestro lado. Inténtalo de nuevo."
+    }
+  },
+  "candidateChallenge": {
+    "metaTitle": "Reto técnico",
+    "loading": "Cargando tu reto",
+    "back": "Volver al inicio",
+    "retry": "Reintentar",
+    "invalid": {
+      "label": "Sesión no válida",
+      "title": "No encontramos tu sesión.",
+      "body": "Vuelve a abrir el enlace que te llegó por correo."
+    },
+    "locked": {
+      "label": "Bloqueado",
+      "title": "El reto se abre después de la ronda de voz.",
+      "body": "Cuando termines la ronda conductual, vuelve a este enlace: aquí verás las reglas y podrás empezar."
+    },
+    "ready": {
+      "label": "Reto técnico",
+      "title": "Antes de empezar.",
+      "lede": "Tendrás {minutes} minutos para resolver 3 historias de usuario en un repositorio privado de GitHub.",
+      "rulesTitle": "Reglas",
+      "rules": {
+        "timer": "El reloj de {minutes} minutos arranca cuando presionas «Empezar», no antes, y no se puede pausar.",
+        "aiYes": "Puedes usar asistentes de IA.",
+        "aiNo": "No se permite usar asistentes de IA.",
+        "pushes": "Cada push cuenta por la hora en que lo recibimos, no por la fecha del commit.",
+        "deadline": "Al vencer el tiempo pierdes el permiso de escritura. Cuenta el último push recibido a tiempo.",
+        "tests": "Tu código se prueba con tests ocultos contra el contrato público. El diseño interno es libre."
+      },
+      "githubTitle": "Tu usuario de GitHub",
+      "githubBody": "Te invitaremos al repositorio con este usuario.",
+      "githubLabel": "Usuario de GitHub",
+      "githubInvalid": "Usa letras, números y guiones (máximo 39, sin guion al inicio ni al final).",
+      "githubNotFound": "No encontramos ese usuario en GitHub. Revisa cómo está escrito.",
+      "githubSave": "Guardar usuario",
+      "githubSaving": "Comprobando",
+      "githubLinked": "Vinculado como @{username}",
+      "githubChange": "Cambiar",
+      "start": "Empezar el reto",
+      "startHint": "Primero guarda tu usuario de GitHub.",
+      "starting": "Creando tu repositorio",
+      "confirm": {
+        "title": "¿Empezar ahora?",
+        "body": "El reloj de {minutes} minutos empieza en cuanto confirmes y no se puede pausar. Creamos tu repositorio y te invitamos como @{username}.",
+        "confirm": "Empezar ahora",
+        "cancel": "Todavía no"
+      }
+    },
+    "progress": {
+      "label": "En curso",
+      "timeLeft": "Tiempo restante",
+      "lastMinutes": "Últimos 5 minutos",
+      "deadline": "Vence a las {time}",
+      "repoTitle": "Tu repositorio",
+      "repoOpen": "Abrir en GitHub",
+      "invitation": "Acepta la invitación de GitHub antes de clonar. Llega a tu correo y también está en",
+      "invitationLink": "la página de invitaciones",
+      "repoPending": "Estamos creando tu repositorio. Aparecerá aquí en unos segundos.",
+      "pushesTitle": "Pushes recibidos",
+      "pushesHint": "Se actualiza cada 10 s. Cuenta la hora de recepción.",
+      "pushesEmpty": "Aún no recibimos pushes. Haz push cuando quieras: puedes hacerlo varias veces.",
+      "commits": "{n, plural, one {# commit} other {# commits}}",
+      "late": "Tarde",
+      "latest": "Último a tiempo",
+      "submit": "Entregar ahora",
+      "submitHint": "Si ya terminaste, entrega antes. Cuenta el último push recibido a tiempo.",
+      "submitting": "Entregando",
+      "briefTitle": "El reto",
+      "confirm": {
+        "title": "¿Entregar ahora?",
+        "body": "Pierdes el permiso de escritura y cuenta el último push recibido ({sha}). No se puede deshacer.",
+        "bodyNoPush": "Aún no recibimos ningún push: entregarías la plantilla sin cambios. No se puede deshacer.",
+        "confirm": "Entregar",
+        "cancel": "Seguir trabajando"
+      },
+      "expired": {
+        "title": "Se acabó el tiempo.",
+        "body": "Estamos cerrando tu repositorio y registrando tu último push a tiempo. Esta página se actualiza sola."
+      }
+    },
+    "submitted": {
+      "label": "Entregado",
+      "title": "Reto entregado.",
+      "body": "Lo que sigue: la IA revisa tu código y después defiendes tus decisiones por voz. Te avisaremos en este mismo enlace.",
+      "sha": "Commit entregado",
+      "noSha": "No recibimos pushes a tiempo: se entregó la plantilla sin cambios.",
+      "at": "Entregado el {date}",
+      "repo": "Ver repositorio"
+    },
+    "errors": {
+      "conflict": "El reto cambió de estado. Actualizamos la vista.",
+      "quota": "El servicio está saturado. Inténtalo en unos minutos.",
+      "rate_limited": "Demasiados intentos seguidos. Espera un momento.",
+      "forbidden": "Esta acción no está disponible.",
+      "not_found": "No encontramos tu reto.",
+      "session": "Tu sesión venció. Vuelve a abrir el enlace del correo.",
+      "network": "No hay conexión con el servidor. Revisa tu red.",
+      "github_not_found": "No encontramos ese usuario en GitHub. Revisa cómo está escrito.",
+      "generic": "Algo falló de nuestro lado. Inténtalo de nuevo."
     }
   }
 }

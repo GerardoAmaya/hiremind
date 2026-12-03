@@ -1,0 +1,176 @@
+{
+  "title": "Task manager API",
+  "businessContext": "A small product team tracks its daily work in spreadsheets and keeps losing track of what is pending. They want a minimal HTTP API to create tasks, mark them as done, and browse them by status, so a lightweight web client can be built on top of it later. Data can live in memory for now.",
+  "stories": [
+    {
+      "key": "HU-1",
+      "title": "Create and list tasks",
+      "narrative": "As a team member, I want to create tasks and see the list of tasks so that nothing we agreed on gets lost.",
+      "difficulty": "EASY",
+      "criteria": [
+        {
+          "key": "AC-1",
+          "given": "the API is running",
+          "when": "I POST /tasks with a non-blank title",
+          "then": "I get 201 with the task: id, title, done=false and an ISO createdAt"
+        },
+        {
+          "key": "AC-2",
+          "given": "I created a task",
+          "when": "I GET /tasks",
+          "then": "I get 200 with an array that contains that task"
+        },
+        {
+          "key": "AC-3",
+          "given": "the API is running",
+          "when": "I POST /tasks without a title, with a blank title or with a non-string title",
+          "then": "I get 400 with {\"error\":\"validation_failed\"}"
+        }
+      ]
+    },
+    {
+      "key": "HU-2",
+      "title": "Update, complete and delete tasks",
+      "narrative": "As a team member, I want to rename, complete and delete tasks so that the list reflects the real state of our work.",
+      "difficulty": "MEDIUM",
+      "criteria": [
+        {
+          "key": "AC-1",
+          "given": "an existing pending task",
+          "when": "I PATCH /tasks/:id with {\"done\":true}",
+          "then": "I get 200 with the updated task and GET /tasks/:id returns it as done"
+        },
+        {
+          "key": "AC-2",
+          "given": "a task id that does not exist",
+          "when": "I PATCH or GET /tasks/:id",
+          "then": "I get 404 with {\"error\":\"task_not_found\"}"
+        },
+        {
+          "key": "AC-3",
+          "given": "an existing task",
+          "when": "I PATCH it with a non-boolean done, a blank title or an empty body",
+          "then": "I get 400 with {\"error\":\"validation_failed\"}"
+        },
+        {
+          "key": "AC-4",
+          "given": "an existing task",
+          "when": "I DELETE /tasks/:id",
+          "then": "I get 204 and the task no longer appears in GET /tasks/:id (404) nor in GET /tasks"
+        }
+      ]
+    },
+    {
+      "key": "HU-3",
+      "title": "Filter and paginate tasks",
+      "narrative": "As a team lead, I want to filter tasks by status and page through them so that the client stays fast as the list grows.",
+      "difficulty": "OPEN",
+      "criteria": [
+        {
+          "key": "AC-1",
+          "given": "done and pending tasks exist",
+          "when": "I GET /tasks?status=done or /tasks?status=pending",
+          "then": "I get 200 with only the tasks in that state"
+        },
+        {
+          "key": "AC-2",
+          "given": "at least three tasks exist",
+          "when": "I GET /tasks?limit=2&offset=0 and then offset=2",
+          "then": "each page has at most 2 tasks, pages do not overlap and X-Total-Count has the total"
+        },
+        {
+          "key": "AC-3",
+          "given": "the API is running",
+          "when": "I GET /tasks with an unknown status, limit outside 1-100 or a non-numeric/negative offset",
+          "then": "I get 400 with {\"error\":\"validation_failed\"}"
+        }
+      ]
+    }
+  ],
+  "contract": [
+    {
+      "method": "POST",
+      "path": "/tasks",
+      "summary": "Create a task",
+      "storyKeys": ["HU-1"],
+      "requestExample": "{\"title\":\"Write the onboarding guide\"}",
+      "responses": [
+        {
+          "status": 201,
+          "description": "Task created",
+          "example": "{\"id\":\"2b7e...\",\"title\":\"Write the onboarding guide\",\"done\":false,\"createdAt\":\"2026-01-01T10:00:00.000Z\"}"
+        },
+        {
+          "status": 400,
+          "description": "Invalid title",
+          "example": "{\"error\":\"validation_failed\",\"message\":\"title is required\"}"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/tasks",
+      "summary": "List tasks; optional status (done|pending), limit (1-100) and offset (>=0)",
+      "storyKeys": ["HU-1", "HU-3"],
+      "responses": [
+        {
+          "status": 200,
+          "description": "Array of tasks; header X-Total-Count has the total before pagination"
+        },
+        {
+          "status": 400,
+          "description": "Invalid filter or pagination",
+          "example": "{\"error\":\"validation_failed\"}"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/tasks/{id}",
+      "summary": "Get one task",
+      "storyKeys": ["HU-2"],
+      "responses": [
+        { "status": 200, "description": "The task" },
+        {
+          "status": 404,
+          "description": "Unknown task",
+          "example": "{\"error\":\"task_not_found\"}"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/tasks/{id}",
+      "summary": "Update title and/or done",
+      "storyKeys": ["HU-2"],
+      "requestExample": "{\"done\":true}",
+      "responses": [
+        { "status": 200, "description": "Updated task" },
+        {
+          "status": 400,
+          "description": "Invalid body",
+          "example": "{\"error\":\"validation_failed\"}"
+        },
+        {
+          "status": 404,
+          "description": "Unknown task",
+          "example": "{\"error\":\"task_not_found\"}"
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/tasks/{id}",
+      "summary": "Delete a task",
+      "storyKeys": ["HU-2"],
+      "responses": [
+        { "status": 204, "description": "Deleted" },
+        {
+          "status": 404,
+          "description": "Unknown task",
+          "example": "{\"error\":\"task_not_found\"}"
+        }
+      ]
+    }
+  ]
+}

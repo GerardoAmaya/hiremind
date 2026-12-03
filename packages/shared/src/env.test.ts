@@ -3,6 +3,7 @@ import {
   apiEnvSchema,
   EnvValidationError,
   parseEnv,
+  resolveRunnerMode,
   voiceEnvSchema,
   webPublicEnvSchema,
   webServerEnvSchema,
@@ -23,6 +24,58 @@ const validApi = {
   SMTP_PORT: '1026',
   EMAIL_FROM: 'HireMind <no-reply@hiremind.local>',
 };
+
+describe('F4 challenge engine env', () => {
+  it('treats every GitHub and runner variable as optional', () => {
+    const env = parseEnv(apiEnvSchema, { ...validApi, GITHUB_APP_ID: '', RUNNER_MODE: '' });
+    expect(env.GITHUB_APP_ID).toBeUndefined();
+    expect(env.RUNNER_MODE).toBeUndefined();
+    expect(env.ORG_CHALLENGE_GENERATIONS_PER_DAY).toBe(5);
+  });
+
+  it('validates the hidden tests key, repos and the runner command', () => {
+    const key = Buffer.alloc(32, 7).toString('base64');
+    const env = parseEnv(apiEnvSchema, {
+      ...validApi,
+      HIDDEN_TESTS_KEY: key,
+      GITHUB_RUNNER_REPO: 'hiremind-challenges/runner',
+      RUNNER_LOCAL_COMMAND: 'apps/runner/dist/cli.js',
+    });
+    expect(env.HIDDEN_TESTS_KEY).toBe(key);
+    for (const bad of [
+      { HIDDEN_TESTS_KEY: Buffer.alloc(16).toString('base64') },
+      { GITHUB_RUNNER_REPO: 'https://evil.example/repo' },
+      { RUNNER_LOCAL_COMMAND: 'node -e "x"; rm -rf /' },
+      { RUNNER_MODE: 'docker' },
+    ]) {
+      expect(() => parseEnv(apiEnvSchema, { ...validApi, ...bad })).toThrow(EnvValidationError);
+    }
+  });
+
+  it('resolves the runner mode per environment', () => {
+    expect(resolveRunnerMode({ NODE_ENV: 'test', RUNNER_MODE: undefined })).toBe('fake');
+    expect(resolveRunnerMode({ NODE_ENV: 'development', RUNNER_MODE: undefined })).toBe('local');
+    expect(resolveRunnerMode({ NODE_ENV: 'production', RUNNER_MODE: undefined })).toBe('github');
+    expect(resolveRunnerMode({ NODE_ENV: 'production', RUNNER_MODE: 'fake' })).toBe('fake');
+  });
+
+  it('allows the fixture challenge source only outside production', () => {
+    expect(parseEnv(apiEnvSchema, validApi).CHALLENGE_GEN_SOURCE).toBeUndefined();
+    expect(
+      parseEnv(apiEnvSchema, { ...validApi, CHALLENGE_GEN_SOURCE: 'fixture' }).CHALLENGE_GEN_SOURCE,
+    ).toBe('fixture');
+    expect(() =>
+      parseEnv(apiEnvSchema, {
+        ...validApi,
+        NODE_ENV: 'production',
+        CHALLENGE_GEN_SOURCE: 'fixture',
+      }),
+    ).toThrow(/CHALLENGE_GEN_SOURCE/);
+    expect(() => parseEnv(apiEnvSchema, { ...validApi, CHALLENGE_GEN_SOURCE: 'other' })).toThrow(
+      EnvValidationError,
+    );
+  });
+});
 
 describe('parseEnv', () => {
   it('parses a valid api env and applies defaults', () => {

@@ -1,0 +1,10 @@
+{
+  "name": "hiremind-fullstack-hidden-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Imagen de tests ocultos FULLSTACK (Playwright E2E, caja negra).",
+  "type": "commonjs",
+  "dependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}

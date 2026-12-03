@@ -4,11 +4,13 @@ import {
   canTransition,
   isTerminalStatus,
   type BehavioralRoundSummary,
+  type CandidateChallengeSummary,
   type CandidateInterview,
   type ConsentRequest,
 } from '@hiremind/shared';
 import { audit } from '../audit/audit.js';
 import { behavioralSummary } from '../behavioral/round-state.js';
+import { challengeSummary } from '../challenge/candidate-challenge-state.js';
 import {
   type CandidateClaims,
   hashToken,
@@ -71,8 +73,11 @@ async function checkAccess(tx: Tx, interview: InterviewState, now: Date): Promis
   return { ok: false, reason: 'expired' };
 }
 
-/** Vista del candidato (F2) más el estado de su ronda conductual (F3). */
-export type CandidateInterviewView = CandidateInterview & { behavioral: BehavioralRoundSummary };
+/** Vista del candidato (F2) más el estado de su ronda conductual (F3) y de su reto (F4). */
+export type CandidateInterviewView = CandidateInterview & {
+  behavioral: BehavioralRoundSummary;
+  challenge: CandidateChallengeSummary | null;
+};
 
 /** Vista del candidato: sin pesos, perfil, notas ni datos de otros candidatos. */
 async function loadView(tx: Tx, interviewId: string): Promise<CandidateInterviewView> {
@@ -109,6 +114,7 @@ async function loadView(tx: Tx, interviewId: string): Promise<CandidateInterview
     consentRequired: row.status === 'INVITED',
     linkExpiresAt: row.linkExpiresAt.toISOString(),
     behavioral: await behavioralSummary(tx, row.id),
+    challenge: await challengeSummary(tx, row.id),
   };
 }
 

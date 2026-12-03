@@ -17,6 +17,8 @@ export interface CountdownClockProps {
   readonly label: string;
   /** Texto del aviso, p. ej. "Último minuto". */
   readonly warnLabel?: string;
+  /** md: barra de la sala; xl: protagonista de la pantalla (reto de código). */
+  readonly size?: 'md' | 'xl';
   readonly className?: string;
 }
 
@@ -29,16 +31,24 @@ export function CountdownClock({
   warnAt = 60,
   label,
   warnLabel,
+  size = 'md',
   className,
 }: CountdownClockProps) {
   const warn = seconds !== null && seconds <= warnAt;
   return (
-    <span className={cn('inline-flex items-baseline gap-3', className)}>
+    <span
+      className={cn(
+        'inline-flex gap-3',
+        size === 'xl' ? 'flex-col items-start' : 'items-baseline',
+        className,
+      )}
+    >
       <span
         role="timer"
         aria-label={label}
         className={cn(
-          'font-mono text-2xl tabular-nums leading-none transition-colors duration-200',
+          'font-mono tabular-nums leading-none transition-colors duration-200',
+          size === 'xl' ? 'text-6xl font-medium tracking-tight sm:text-7xl' : 'text-2xl',
           warn ? 'text-amber-text' : 'text-foreground',
         )}
       >

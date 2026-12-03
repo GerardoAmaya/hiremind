@@ -47,6 +47,7 @@ export const DEFAULT_AI_ROUTES: Readonly<Record<AiTask, AiRoute>> = {
   cv_profile: { provider: 'gemini' },
   job_draft: { provider: 'gemini' },
   behavioral_eval: { provider: 'gemini' },
+  challenge_gen: { provider: 'gemini' },
 };
 
 export const DEFAULT_AI_TIMEOUT_MS = 30_000;
@@ -157,7 +158,8 @@ class DefaultAiService implements AiService {
     request: StructuredRequest<T>,
     context: { organizationId: string | null },
   ): Promise<AiRunResult<T>> {
-    for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
+    const maxRetries = request.maxInvalidOutputRetries ?? this.maxRetries;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
       await this.checkBudget();
       const result = await this.callOnce(provider, request, context);
       if (result.ok) return { data: result.data, provider: provider.id, model: result.model };

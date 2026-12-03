@@ -22,6 +22,7 @@ const STATUS_CODES: Record<number, ErrorCode> = {
   409: 'conflict',
   413: 'bad_request',
   415: 'bad_request',
+  422: 'validation_failed',
   429: 'rate_limited',
 };
 
@@ -35,6 +36,7 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   rate_limited: 'Too many requests',
   quota_exceeded: 'Quota exceeded',
   ai_unavailable: 'AI is temporarily unavailable',
+  validation_failed: 'Validation failed',
   internal: 'Internal server error',
 };
 
