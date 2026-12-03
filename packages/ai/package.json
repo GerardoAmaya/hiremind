@@ -1,0 +1,31 @@
+{
+  "name": "@hiremind/ai",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@google/genai": "^3.6.1",
+    "@hiremind/shared": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@hiremind/config": "workspace:*",
+    "@types/node": "^22.20.7",
+    "eslint": "^10.16.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

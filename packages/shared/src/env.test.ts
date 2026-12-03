@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import {
+  apiEnvSchema,
+  EnvValidationError,
+  parseEnv,
+  voiceEnvSchema,
+  webPublicEnvSchema,
+} from './env.js';
+
+const validApi = {
+  DATABASE_URL: 'postgresql://hiremind:hiremind@localhost:5432/hiremind',
+  REDIS_URL: 'redis://localhost:6379',
+  CORS_ORIGINS: 'http://localhost:3000, https://hiremind.dev',
+};
+
+describe('parseEnv', () => {
+  it('parses a valid api env and applies defaults', () => {
+    const env = parseEnv(apiEnvSchema, validApi);
+    expect(env.API_PORT).toBe(4000);
+    expect(env.NODE_ENV).toBe('development');
+    expect(env.CORS_ORIGINS).toEqual(['http://localhost:3000', 'https://hiremind.dev']);
+  });
+
+  it('lists missing variables by name', () => {
+    expect(() => parseEnv(apiEnvSchema, {})).toThrow(EnvValidationError);
+    try {
+      parseEnv(apiEnvSchema, {});
+    } catch (error) {
+      const message = (error as Error).message;
+      expect(message).toContain('DATABASE_URL');
+      expect(message).toContain('REDIS_URL');
+    }
+  });
+
+  it('never leaks secret values in the error message', () => {
+    const secret = 'short-secret';
+    try {
+      parseEnv(voiceEnvSchema, { CORS_ORIGINS: 'http://localhost:3000', GEMINI_API_KEY: secret });
+      expect.unreachable();
+    } catch (error) {
+      expect((error as Error).message).toContain('GEMINI_API_KEY');
+      expect((error as Error).message).not.toContain(secret);
+    }
+  });
+
+  it('rejects non-http CORS origins', () => {
+    expect(() =>
+      parseEnv(apiEnvSchema, { ...validApi, CORS_ORIGINS: 'javascript:alert(1)' }),
+    ).toThrow(EnvValidationError);
+  });
+
+  it('rejects a non-postgres database url', () => {
+    expect(() =>
+      parseEnv(apiEnvSchema, { ...validApi, DATABASE_URL: 'mysql://localhost/db' }),
+    ).toThrow(EnvValidationError);
+  });
+});
+
+describe('webPublicEnvSchema', () => {
+  const base = {
+    NEXT_PUBLIC_API_URL: 'http://localhost:4000',
+    NEXT_PUBLIC_VOICE_WS_URL: 'ws://localhost:4001',
+  };
+
+  it('accepts a same-origin avatar path and rejects external URLs', () => {
+    expect(
+      parseEnv(webPublicEnvSchema, { ...base, NEXT_PUBLIC_AVATAR_URL: '/avatars/lucia.glb' })
+        .NEXT_PUBLIC_AVATAR_URL,
+    ).toBe('/avatars/lucia.glb');
+    expect(() =>
+      parseEnv(webPublicEnvSchema, {
+        ...base,
+        NEXT_PUBLIC_AVATAR_URL: 'https://evil.example/x.glb',
+      }),
+    ).toThrow(EnvValidationError);
+  });
+});
