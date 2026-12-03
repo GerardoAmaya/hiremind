@@ -97,24 +97,28 @@ export class AnthropicProvider implements LlmProvider {
 
     let response;
     try {
-      response = await this.client.beta.messages.parse(
-        {
-          model: this.model,
-          // El razonamiento (siempre activo en Opus 5.5) consume max_tokens: nunca bajamos del default.
-          max_tokens: Math.max(request.maxOutputTokens ?? 0, DEFAULT_MAX_TOKENS),
-          // El system prompt es estático por versión: se cachea (prefijo estable).
-          system: [{ type: 'text', text: request.system, cache_control: { type: 'ephemeral' } }],
-          messages: [{ role: 'user', content }],
-          output_config: {
-            effort: request.reasoning ?? this.effort,
-            format: betaZodOutputFormat(request.schema),
+      // Streaming siempre: el SDK rechaza peticiones sin streaming con max_tokens altos (p. ej. la
+      // generación de retos) y así no hay timeouts HTTP largos. finalMessage() trae parsed_output.
+      response = await this.client.beta.messages
+        .stream(
+          {
+            model: this.model,
+            // El razonamiento (siempre activo en Opus 5.5) consume max_tokens: nunca bajamos del default.
+            max_tokens: Math.max(request.maxOutputTokens ?? 0, DEFAULT_MAX_TOKENS),
+            // El system prompt es estático por versión: se cachea (prefijo estable).
+            system: [{ type: 'text', text: request.system, cache_control: { type: 'ephemeral' } }],
+            messages: [{ role: 'user', content }],
+            output_config: {
+              effort: request.reasoning ?? this.effort,
+              format: betaZodOutputFormat(request.schema),
+            },
+            ...(this.serverFallbacks
+              ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }
+              : {}),
           },
-          ...(this.serverFallbacks
-            ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }
-            : {}),
-        },
-        options.signal ? { signal: options.signal } : undefined,
-      );
+          options.signal ? { signal: options.signal } : undefined,
+        )
+        .finalMessage();
     } catch (error) {
       throw mapAnthropicError(error);
     }

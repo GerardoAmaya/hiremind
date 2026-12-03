@@ -136,11 +136,30 @@ export class HttpGitHubGateway extends GitHubGateway {
         : res;
     const parsed = repoSchema.safeParse(await repo.json().catch(() => null));
     if (!parsed.success) throw new GitHubError('repo_response_invalid', false);
+    // GitHub copia la plantilla de forma asíncrona. Si se escribe antes (p. ej. CHALLENGE.md), el
+    // "Initial commit" de la plantilla llega después y reemplaza el árbol: hay que esperar a que
+    // la rama tenga su primer commit.
+    await this.waitForFirstCommit(parsed.data.full_name);
     return {
       fullName: parsed.data.full_name,
       htmlUrl: parsed.data.html_url,
       defaultBranch: parsed.data.default_branch ?? 'main',
     };
+  }
+
+  private async waitForFirstCommit(repo: string): Promise<void> {
+    for (let attempt = 1; attempt <= 10; attempt += 1) {
+      const res = await this.call('GET', `/repos/${repoPath(repo)}/commits?per_page=1`, undefined, {
+        accept: [404, 409],
+      });
+      // 409: repo vacío; 404: aún no visible. 200 con al menos un commit: la copia terminó.
+      if (res.status === 200) {
+        const commits: unknown = await res.json().catch(() => null);
+        if (Array.isArray(commits) && commits.length > 0) return;
+      }
+      await delay(this.retryDelayMs * Math.min(attempt, 4));
+    }
+    throw new GitHubError('repo_not_ready', true);
   }
 
   async putFile(repo: string, path: string, content: string, message: string): Promise<string> {

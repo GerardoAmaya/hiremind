@@ -31,9 +31,14 @@ async function rejectionOf<E>(promise: Promise<unknown>): Promise<E> {
 }
 
 function mockClient(impl: (...args: unknown[]) => Promise<unknown>) {
+  // `parse` registra los argumentos; `stream` lo envuelve como el SDK (finalMessage()).
   const parse = vi.fn(impl);
-  // Doble mínimo del SDK: solo `beta.messages.parse`.
-  const client = { beta: { messages: { parse } } } as unknown as Anthropic;
+  const stream = (...args: unknown[]) => ({
+    finalMessage: () =>
+      Promise.resolve().then(() => (parse as (...a: unknown[]) => unknown)(...args)),
+  });
+  // Doble mínimo del SDK: solo `beta.messages.stream(...).finalMessage()`.
+  const client = { beta: { messages: { stream } } } as unknown as Anthropic;
   return { client, parse };
 }
 

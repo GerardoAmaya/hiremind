@@ -126,12 +126,20 @@ describe('HttpGitHubGateway', () => {
       html_url: 'https://github.com/hiremind-challenges/ch-x-1',
       default_branch: 'main',
     };
-    const first = gateway((req) =>
-      req.url.endsWith('/generate') ? json(201, repo) : json(500, {}),
-    );
+    // La primera consulta de commits responde 409 (repo vacío): debe esperar a la copia.
+    let polls = 0;
+    const first = gateway((req) => {
+      if (req.url.endsWith('/generate')) return json(201, repo);
+      if (req.url.includes('/commits?per_page=1')) {
+        polls += 1;
+        return polls === 1 ? json(409, { message: 'empty' }) : json(200, [{ sha: 'a'.repeat(40) }]);
+      }
+      return json(500, {});
+    });
     expect(
       await first.gw.createRepoFromTemplate('hiremind-challenges/template-api', 'ch-x-1'),
     ).toEqual({ fullName: repo.full_name, htmlUrl: repo.html_url, defaultBranch: 'main' });
+    expect(polls).toBe(2);
     const generate = first.calls.find((c) => c.url.endsWith('/generate'));
     expect(generate?.url).toBe(`${GITHUB_API}/repos/hiremind-challenges/template-api/generate`);
     expect(generate?.body).toEqual({
@@ -141,9 +149,11 @@ describe('HttpGitHubGateway', () => {
       include_all_branches: false,
     });
 
-    const retry = gateway((req) =>
-      req.url.endsWith('/generate') ? json(422, { message: 'exists' }) : json(200, repo),
-    );
+    const retry = gateway((req) => {
+      if (req.url.endsWith('/generate')) return json(422, { message: 'exists' });
+      if (req.url.includes('/commits?per_page=1')) return json(200, [{ sha: 'b'.repeat(40) }]);
+      return json(200, repo);
+    });
     expect(
       (await retry.gw.createRepoFromTemplate('hiremind-challenges/template-api', 'ch-x-1'))
         .fullName,
