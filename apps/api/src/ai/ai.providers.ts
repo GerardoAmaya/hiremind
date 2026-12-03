@@ -1,6 +1,10 @@
-import { Inject, Injectable, type Provider } from '@nestjs/common';
+import { Inject, Injectable, Logger, type Provider } from '@nestjs/common';
 import {
   AiError,
+  buildCvProfileRequest,
+  buildJobDraftRequest,
+  createAiService,
+  createLlmProviders,
   type AiCallRecord,
   type AiCallRecorder,
   type AiService,
@@ -107,22 +111,53 @@ export class AiQuotaService {
   }
 }
 
+/**
+ * AiService real: Gemini (capa gratuita) por defecto y Claude solo si hay key. Sin key de Gemini
+ * o con presupuesto 0, la IA queda apagada de forma controlada (503 ai_unavailable).
+ */
+export function createConfiguredAiService(env: ApiEnv, recorder: AiCallRecorder): AiService {
+  if (!env.GEMINI_API_KEY || env.AI_MONTHLY_BUDGET_USD <= 0) return createUnconfiguredAiService();
+  const logger = new Logger('AiService');
+  return createAiService({
+    providers: createLlmProviders({
+      geminiApiKey: env.GEMINI_API_KEY,
+      geminiTextModel: env.GEMINI_TEXT_MODEL,
+      anthropicApiKey: env.ANTHROPIC_API_KEY,
+      anthropicModel: env.ANTHROPIC_MODEL,
+    }),
+    recorder,
+    monthlyBudgetUsd: env.AI_MONTHLY_BUDGET_USD,
+    logger: {
+      warn: (message: string) => {
+        logger.warn(message);
+      },
+    },
+  });
+}
+
+export const aiRequestBuilders: AiRequestBuilders = {
+  cvProfile: (input) => buildCvProfileRequest(input),
+  jobDraft: (input) => buildJobDraftRequest(input),
+};
+
 export interface AiProviderOverrides {
   aiService?: AiService;
   aiRequests?: AiRequestBuilders;
 }
 
-/** Proveedores de IA de la app. En la integración, aquí se conecta `createAiService` real. */
+/** Proveedores de IA de la app. Los tests inyectan fakes con `overrides`. */
 export function aiProviders(overrides: AiProviderOverrides = {}): Provider[] {
   return [
     { provide: AI_CALL_RECORDER, useClass: PrismaAiCallRecorder },
     {
       provide: AI_SERVICE,
-      useFactory: () => overrides.aiService ?? createUnconfiguredAiService(),
+      inject: [API_ENV, AI_CALL_RECORDER],
+      useFactory: (env: ApiEnv, recorder: AiCallRecorder) =>
+        overrides.aiService ?? createConfiguredAiService(env, recorder),
     },
     {
       provide: AI_REQUESTS,
-      useFactory: () => overrides.aiRequests ?? createUnconfiguredAiRequests(),
+      useFactory: () => overrides.aiRequests ?? aiRequestBuilders,
     },
     AiQuotaService,
   ];

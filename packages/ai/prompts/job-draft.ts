@@ -8,7 +8,7 @@ import { promptRef, type LanguageInput, type VersionedPrompt } from './types.js'
  */
 export const jobDraftPrompt: VersionedPrompt<LanguageInput> = {
   id: 'job-draft',
-  version: 1,
+  version: 2,
   render({ language }) {
     const languageName = language === 'es' ? 'Spanish (neutral Latin American)' : 'English';
     return [
@@ -22,6 +22,8 @@ export const jobDraftPrompt: VersionedPrompt<LanguageInput> = {
       '',
       'Output rules:',
       `- Write title and description in ${languageName}, whatever the language of the brief.`,
+      '- Use correct spelling and full orthography of that language, including every accent and',
+      '  diacritic (e.g. "misión", "ingeniería", "años"). Never strip accents.',
       '- title: a clear job title, 2 to 120 characters, no emojis.',
       '- description: 2 to 4 short paragraphs (between 300 and 2000 characters) covering the mission,',
       '  responsibilities and requirements. Plain text, no markdown headings, no emojis.',

@@ -82,7 +82,7 @@ describe('GeminiTextProvider', () => {
     expect(params.contents[0]?.parts[0]).toEqual({
       inlineData: { mimeType: 'application/pdf', data: 'JVBERg==' },
     });
-    expect(provider.model).toBe('gemini-3.8-flash');
+    expect(provider.model).toBe('gemini-flash-lite-latest');
   });
 
   it('flags non-JSON and schema-invalid output as invalid_output, keeping usage', async () => {

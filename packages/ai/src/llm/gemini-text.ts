@@ -10,7 +10,8 @@ import type {
 } from './types.js';
 
 /** Modelo Flash de texto con capa gratuita. Configurable con GEMINI_TEXT_MODEL. */
-export const DEFAULT_GEMINI_TEXT_MODEL = 'gemini-3.8-flash';
+// Flash Lite: límites gratuitos más holgados y disponible cuando Flash está saturado (503).
+export const DEFAULT_GEMINI_TEXT_MODEL = 'gemini-flash-lite-latest';
 
 const DEFAULT_MAX_OUTPUT_TOKENS = 8192;
 
