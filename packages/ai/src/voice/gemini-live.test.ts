@@ -71,7 +71,18 @@ describe('buildLiveConnectConfig', () => {
     expect(config.tools).toBeUndefined();
     expect(config.systemInstruction).toBe('prompt');
     expect(config.speechConfig?.languageCode).toBe('es-US');
-    expect(config.realtimeInputConfig).toBeUndefined();
+    // Sin ajuste explícito: fin de habla con sensibilidad baja para no cortar pausas.
+    expect(config.realtimeInputConfig).toEqual({
+      automaticActivityDetection: { endOfSpeechSensitivity: 'END_SENSITIVITY_LOW' },
+    });
+  });
+
+  it('disables provider VAD when the gateway detects turns', () => {
+    const config = buildLiveConnectConfig(
+      { ...base, turnDetection: 'manual' },
+      { silenceDurationMs: 500 },
+    );
+    expect(config.realtimeInputConfig).toEqual({ automaticActivityDetection: { disabled: true } });
   });
 
   it('declares function tools without parameters, voice and VAD tuning', () => {
@@ -95,7 +106,10 @@ describe('buildLiveConnectConfig', () => {
       voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } },
     });
     expect(config.realtimeInputConfig).toEqual({
-      automaticActivityDetection: { silenceDurationMs: 500 },
+      automaticActivityDetection: {
+        endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',
+        silenceDurationMs: 500,
+      },
     });
   });
 });

@@ -1,7 +1,8 @@
 /**
- * Detector de fin de habla por energía (RMS) sobre el PCM entrante. Solo sirve para medir
- * latencia y animar el estado "pensando"; el turno real lo decide el VAD del proveedor.
- * Módulo puro: recibe el tiempo de cada frame, no lee relojes.
+ * Detector de habla por energía (RMS) sobre el PCM entrante. Módulo puro: recibe el tiempo de
+ * cada frame, no lee relojes. Dos usos en el gateway:
+ * - corto (hangover ~350 ms): medir latencia y animar el estado "pensando";
+ * - largo (hangover ~1.3 s, umbral adaptativo): decidir los turnos en modo manual.
  */
 
 export interface SpeechDetectorOptions {
@@ -12,6 +13,13 @@ export interface SpeechDetectorOptions {
   /** Voz mínima acumulada para considerar que hubo habla (descarta clics). */
   readonly minSpeechMs?: number;
   readonly sampleRate?: number;
+  /**
+   * Umbral adaptativo: sigue el ruido de fondo (media móvil de los frames sin voz) y exige
+   * `adaptiveFactor` veces ese nivel, nunca menos que `threshold`. Evita que un ventilador o
+   * un cuarto ruidoso cuenten como habla eterna.
+   */
+  readonly adaptive?: boolean;
+  readonly adaptiveFactor?: number;
 }
 
 export type SpeechEvent =
@@ -36,6 +44,9 @@ export class SpeechDetector {
   private readonly hangoverMs: number;
   private readonly minSpeechMs: number;
   private readonly sampleRate: number;
+  private readonly adaptive: boolean;
+  private readonly adaptiveFactor: number;
+  private noiseFloor = 0;
 
   private voicedMs = 0;
   private started = false;
@@ -47,6 +58,15 @@ export class SpeechDetector {
     this.hangoverMs = options.hangoverMs ?? 350;
     this.minSpeechMs = options.minSpeechMs ?? 120;
     this.sampleRate = options.sampleRate ?? 16_000;
+    this.adaptive = options.adaptive ?? false;
+    this.adaptiveFactor = options.adaptiveFactor ?? 3;
+  }
+
+  /** Umbral vigente (fijo, o adaptado al ruido de fondo). */
+  get currentThreshold(): number {
+    return this.adaptive
+      ? Math.max(this.threshold, this.noiseFloor * this.adaptiveFactor)
+      : this.threshold;
   }
 
   /** true mientras hay habla en curso (aunque esté en la ventana de silencio). */
@@ -62,7 +82,11 @@ export class SpeechDetector {
     const frameStart = nowMs - durationMs;
     const events: SpeechEvent[] = [];
 
-    if (pcmRms(pcm) >= this.threshold) {
+    const rms = pcmRms(pcm);
+    const threshold = this.currentThreshold;
+    // Solo los frames sin voz alimentan el nivel de ruido (la voz no lo arrastra hacia arriba).
+    if (this.adaptive && rms < threshold) this.noiseFloor = this.noiseFloor * 0.95 + rms * 0.05;
+    if (rms >= threshold) {
       // Voz interrumpida por un silencio largo antes de llegar al mínimo: empieza de cero.
       if (
         !this.started &&

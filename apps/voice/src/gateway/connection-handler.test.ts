@@ -64,7 +64,10 @@ describe('VoiceConnectionHandler', () => {
   let logs: string[];
   let handler: VoiceConnectionHandler;
 
-  const create = (maxSessionSeconds = 1260) => {
+  const create = (
+    maxSessionSeconds = 1260,
+    extra: Partial<ConstructorParameters<typeof VoiceConnectionHandler>[2]> = {},
+  ) => {
     handler = new VoiceConnectionHandler(
       socket,
       {
@@ -74,7 +77,7 @@ describe('VoiceConnectionHandler', () => {
         store,
         logger: { log: (m) => logs.push(m), warn: (m) => logs.push(m) },
       },
-      { maxSessionSeconds },
+      { maxSessionSeconds, ...extra },
     );
   };
   const start = async () => {
@@ -176,6 +179,7 @@ describe('VoiceConnectionHandler', () => {
         voiceName: 'Kore',
         tools: [{ name: 'end_interview', description: expect.any(String) as string }],
         transcription: { input: true, output: true },
+        turnDetection: 'provider',
       });
       expect(socket.json()[0]).toEqual({
         type: 'ready',
@@ -614,6 +618,47 @@ describe('VoiceConnectionHandler', () => {
       provider.fire({ type: 'audio', pcm24k: interviewerChunk() });
       handler.onSocketClosed();
       expect((await finished()).report.recording).toBeNull();
+    });
+  });
+
+  describe('manual turn detection', () => {
+    const startManual = async () => {
+      create(1260, { turnDetection: 'manual', turnHangoverMs: 1000, turnPreRollMs: 120 });
+      await start();
+      await vi.waitFor(() => {
+        expect(socket.json().some((m) => m.type === 'ready')).toBe(true);
+      });
+    };
+
+    it('asks the provider to disable its VAD', async () => {
+      await startManual();
+      expect(provider.lastOptions?.turnDetection).toBe('manual');
+    });
+
+    it('sends no audio before speech, then activityStart with pre-roll and activityEnd after the hangover', async () => {
+      await startManual();
+      for (let i = 0; i < 10; i++) {
+        vi.advanceTimersByTime(FRAME_MS);
+        await handler.onMessage(SILENCE, true);
+      }
+      expect(provider.received).toHaveLength(0);
+      expect(provider.activity).toHaveLength(0);
+
+      // 600 ms de voz, una pausa de 600 ms (no cierra) y más voz.
+      await candidateSpeaks(600, 600);
+      expect(provider.activity.map((a) => a.kind)).toEqual(['start']);
+      // El inicio llega con el audio previo (pre-roll) ya reenviado.
+      expect(provider.received.length).toBeGreaterThan(15);
+      await candidateSpeaks(400, 1200);
+      expect(provider.activity.map((a) => a.kind)).toEqual(['start', 'end']);
+
+      // Después del fin del turno, el silencio ya no viaja al proveedor.
+      const sent = provider.received.length;
+      for (let i = 0; i < 10; i++) {
+        vi.advanceTimersByTime(FRAME_MS);
+        await handler.onMessage(SILENCE, true);
+      }
+      expect(provider.received).toHaveLength(sent);
     });
   });
 });

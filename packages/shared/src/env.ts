@@ -132,6 +132,11 @@ export const voiceEnvSchema = z.object({
   // usa el `maxSeconds` que devuelve la API, acotado por este valor.
   VOICE_MAX_SESSION_SECONDS: z.coerce.number().int().min(30).max(1500).default(1260),
 
+  // Quién decide el fin del turno del candidato: 'manual' = el gateway (detector propio con
+  // margen VOICE_TURN_HANGOVER_MS, no corta pausas para pensar); 'provider' = VAD del proveedor.
+  VOICE_TURN_DETECTION: z.enum(['manual', 'provider']).default('manual'),
+  VOICE_TURN_HANGOVER_MS: z.coerce.number().int().min(500).max(3000).default(1300),
+
   // F3 · Canje de tickets y cierre de sesiones contra la API (firma HMAC, ver behavioral.ts).
   API_INTERNAL_URL: z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, '')),
   INTERNAL_API_SECRET: z.string().min(32),

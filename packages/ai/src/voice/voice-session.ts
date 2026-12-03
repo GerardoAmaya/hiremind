@@ -36,6 +36,12 @@ export interface VoiceSessionOptions {
   readonly tools?: readonly VoiceToolDeclaration[];
   /** Transcripción del audio de entrada y de salida. Por defecto ambas activas. */
   readonly transcription?: { readonly input?: boolean; readonly output?: boolean };
+  /**
+   * Quién decide cuándo termina el turno del candidato:
+   * - 'provider': el VAD del proveedor (por defecto).
+   * - 'manual': el gateway marca `activityStart`/`activityEnd` con su propio detector.
+   */
+  readonly turnDetection?: 'provider' | 'manual';
 }
 
 /** Sesión de voz a voz en curso (patrón Strategy: Gemini Live o cascada). */
@@ -49,6 +55,12 @@ export interface VoiceSession {
    * Con `respond: true` el modelo responde de inmediato; si no, queda como contexto.
    */
   sendText(text: string, options: { readonly respond: boolean }): void;
+  /**
+   * Turnos manuales (`turnDetection: 'manual'`): el candidato empezó / terminó de hablar.
+   * `activityStart` mientras el entrevistador habla lo interrumpe. Sin efecto en modo 'provider'.
+   */
+  activityStart(): void;
+  activityEnd(): void;
   /** Respuesta a un `tool_call` (mismo `id` y `name`). */
   sendToolResponse(id: string, name: string, response: Readonly<Record<string, unknown>>): void;
   close(): void;

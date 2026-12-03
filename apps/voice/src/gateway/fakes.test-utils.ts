@@ -12,6 +12,8 @@ export class FakeVoiceProvider implements VoiceProvider {
   readonly name = 'gemini-live' as const;
   readonly model = 'fake-live';
   readonly received: Buffer[] = [];
+  /** Marcas de turno manual en orden, intercaladas con el audio recibido (índice). */
+  readonly activity: { kind: 'start' | 'end'; afterFrames: number }[] = [];
   readonly texts: { text: string; respond: boolean }[] = [];
   readonly toolResponses: { id: string; name: string; response: Record<string, unknown> }[] = [];
   lastOptions: VoiceSessionOptions | undefined;
@@ -36,6 +38,8 @@ export class FakeVoiceProvider implements VoiceProvider {
         this.audioEnded = true;
       },
       sendText: (text, { respond }) => this.texts.push({ text, respond }),
+      activityStart: () => this.activity.push({ kind: 'start', afterFrames: this.received.length }),
+      activityEnd: () => this.activity.push({ kind: 'end', afterFrames: this.received.length }),
       sendToolResponse: (id, name, response) =>
         this.toolResponses.push({ id, name, response: { ...response } }),
       close: () => {

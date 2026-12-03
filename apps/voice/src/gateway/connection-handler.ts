@@ -11,6 +11,7 @@ import {
 import {
   BEHAVIORAL_MAX_SECONDS,
   clientControlMessageSchema,
+  VOICE_INPUT_SAMPLE_RATE,
   VOICE_MAX_AUDIO_FRAME_BYTES,
   VOICE_MAX_CONTROL_MESSAGE_BYTES,
   type InterviewerState,
@@ -65,6 +66,12 @@ export interface ConnectionConfig {
   readonly farewellMaxMs?: number;
   /** Margen para fragmentos tardíos de la transcripción del candidato. */
   readonly candidateCloseGraceMs?: number;
+  /** Turnos: 'manual' (el gateway marca inicio/fin del habla) o 'provider' (VAD del proveedor). */
+  readonly turnDetection?: 'manual' | 'provider';
+  /** Modo manual: silencio que cierra el turno del candidato. */
+  readonly turnHangoverMs?: number;
+  /** Modo manual: audio previo que se reenvía al detectar habla (no perder la primera sílaba). */
+  readonly turnPreRollMs?: number;
 }
 
 type Phase = 'awaiting_start' | 'redeeming' | 'connecting' | 'active' | 'closed';
@@ -107,6 +114,11 @@ export class VoiceConnectionHandler {
 
   private timeline: RecordingTimeline | undefined;
   private readonly detector = new SpeechDetector();
+  // Modo manual: detector de turnos (margen largo, umbral adaptativo) y audio previo al habla.
+  private readonly turnDetector: SpeechDetector;
+  private candidateActive = false;
+  private preRoll: Buffer[] = [];
+  private preRollBytes = 0;
   private readonly latency = new LatencyMeter();
   private readonly transcript = new TranscriptAggregator();
 
@@ -143,7 +155,15 @@ export class VoiceConnectionHandler {
       farewellGraceMs: config.farewellGraceMs ?? 3_000,
       farewellMaxMs: config.farewellMaxMs ?? 20_000,
       candidateCloseGraceMs: config.candidateCloseGraceMs ?? 800,
+      turnDetection: config.turnDetection ?? 'provider',
+      turnHangoverMs: config.turnHangoverMs ?? 1300,
+      turnPreRollMs: config.turnPreRollMs ?? 300,
     };
+    this.turnDetector = new SpeechDetector({
+      adaptive: true,
+      hangoverMs: this.cfg.turnHangoverMs,
+      minSpeechMs: 160,
+    });
     this.lastInboundAt = this.now();
     this.startTimer = this.after(this.cfg.startTimeoutMs, () => {
       if (this.phase === 'awaiting_start')
@@ -203,7 +223,11 @@ export class VoiceConnectionHandler {
 
     const t = this.elapsed();
     this.timeline?.addCandidate(data, t);
-    this.session.sendAudio(data);
+    if (this.cfg.turnDetection === 'manual') {
+      this.forwardManual(data, t);
+    } else {
+      this.session.sendAudio(data);
+    }
     for (const event of this.detector.push(data, t)) {
       if (event.type === 'speech_start') {
         this.candidateSpeechStartMs = event.atMs;
@@ -302,6 +326,7 @@ export class VoiceConnectionHandler {
             { name: END_INTERVIEW_TOOL, description: endInterviewToolDescription.render({}) },
           ],
           transcription: { input: true, output: true },
+          turnDetection: this.cfg.turnDetection,
         },
         (event) => {
           this.onProviderEvent(event);
@@ -401,6 +426,41 @@ export class VoiceConnectionHandler {
         });
         this.end('provider_error', CLOSE_PROVIDER);
         return;
+    }
+  }
+
+  /**
+   * Modo manual: el audio solo viaja al proveedor entre `activityStart` y `activityEnd`
+   * (con el audio previo al inicio), así el modelo responde cuando el candidato de verdad
+   * terminó y no en cada pausa. Hablar encima del entrevistador lo interrumpe.
+   */
+  private forwardManual(data: Buffer, t: number): void {
+    const session = this.session;
+    if (!session) return;
+    for (const event of this.turnDetector.push(data, t)) {
+      if (event.type === 'speech_start' && !this.candidateActive) {
+        this.candidateActive = true;
+        session.activityStart();
+        for (const frame of this.preRoll) session.sendAudio(frame);
+        this.preRoll = [];
+        this.preRollBytes = 0;
+      } else if (event.type === 'speech_end' && this.candidateActive) {
+        session.sendAudio(data);
+        session.activityEnd();
+        this.candidateActive = false;
+        return;
+      }
+    }
+    if (this.candidateActive) {
+      session.sendAudio(data);
+      return;
+    }
+    // Fuera del habla: guardamos solo los últimos `turnPreRollMs` de audio.
+    this.preRoll.push(data);
+    this.preRollBytes += data.length;
+    const maxBytes = (VOICE_INPUT_SAMPLE_RATE * 2 * this.cfg.turnPreRollMs) / 1000;
+    while (this.preRollBytes > maxBytes && this.preRoll.length > 1) {
+      this.preRollBytes -= this.preRoll.shift()?.length ?? 0;
     }
   }
 

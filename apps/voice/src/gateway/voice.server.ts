@@ -85,7 +85,11 @@ export class VoiceServer implements OnApplicationBootstrap, OnApplicationShutdow
       const handler = new VoiceConnectionHandler(
         ws,
         { ...this.deps, logger: this.logger },
-        { maxSessionSeconds: this.env.VOICE_MAX_SESSION_SECONDS },
+        {
+          maxSessionSeconds: this.env.VOICE_MAX_SESSION_SECONDS,
+          turnDetection: this.env.VOICE_TURN_DETECTION,
+          turnHangoverMs: this.env.VOICE_TURN_HANGOVER_MS,
+        },
       );
       this.handlers.add(handler);
       ws.on('message', (data: Buffer, isBinary: boolean) => {

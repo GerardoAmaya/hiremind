@@ -30,6 +30,8 @@ describe('voice gateway (e2e)', () => {
             NODE_ENV: 'test',
             VOICE_PORT: 0,
             CORS_ORIGINS: [ORIGIN],
+            VOICE_TURN_DETECTION: 'provider',
+            VOICE_TURN_HANGOVER_MS: 1300,
             GEMINI_API_KEY: 'x'.repeat(32),
             GEMINI_LIVE_MODEL: 'fake',
             VOICE_MAX_SESSION_SECONDS: 60,

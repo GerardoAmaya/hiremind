@@ -1,4 +1,5 @@
 import {
+  EndSensitivity,
   GoogleGenAI,
   Modality,
   type LiveConnectConfig,
@@ -68,6 +69,8 @@ function isQuotaClose(code: number, reason: string): boolean {
 export interface GeminiLiveTuning {
   /** Silencio requerido para cerrar el turno: menor = respuesta más rápida, más riesgo de cortar. */
   readonly silenceDurationMs?: number | undefined;
+  /** Sensibilidad para detectar el fin del habla. Por defecto 'low' (no corta pausas naturales). */
+  readonly endOfSpeechSensitivity?: 'low' | 'high' | undefined;
 }
 
 /** Configuración de la sesión Live. Función pura: se prueba sin red. */
@@ -95,13 +98,23 @@ export function buildLiveConnectConfig(
           ],
         }
       : {}),
-    ...(tuning.silenceDurationMs === undefined
-      ? {}
-      : {
-          realtimeInputConfig: {
-            automaticActivityDetection: { silenceDurationMs: tuning.silenceDurationMs },
-          },
-        }),
+    // Turnos manuales: el gateway marca inicio y fin del habla; el VAD del proveedor se apaga.
+    // Si no, Gemini Live trae END_SENSITIVITY_HIGH por defecto: cierra el turno en cuanto una
+    // frase "suena" completa ("Claro."), aunque el candidato siga hablando; se usa LOW.
+    realtimeInputConfig: {
+      automaticActivityDetection:
+        options.turnDetection === 'manual'
+          ? { disabled: true }
+          : {
+              endOfSpeechSensitivity:
+                tuning.endOfSpeechSensitivity === 'high'
+                  ? EndSensitivity.END_SENSITIVITY_HIGH
+                  : EndSensitivity.END_SENSITIVITY_LOW,
+              ...(tuning.silenceDurationMs === undefined
+                ? {}
+                : { silenceDurationMs: tuning.silenceDurationMs }),
+            },
+    },
     speechConfig: {
       languageCode: options.language === 'es' ? 'es-US' : 'en-US',
       ...(options.voiceName
@@ -163,6 +176,12 @@ export class GeminiLiveProvider implements VoiceProvider {
       },
       endAudio() {
         session.sendRealtimeInput({ audioStreamEnd: true });
+      },
+      activityStart() {
+        if (options.turnDetection === 'manual') session.sendRealtimeInput({ activityStart: {} });
+      },
+      activityEnd() {
+        if (options.turnDetection === 'manual') session.sendRealtimeInput({ activityEnd: {} });
       },
       sendText(text, { respond }) {
         session.sendClientContent({

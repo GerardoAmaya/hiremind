@@ -37,6 +37,30 @@ describe('SpeechDetector', () => {
     expect(d.speaking).toBe(false);
   });
 
+  it('adapts the threshold to steady background noise', () => {
+    const d = new SpeechDetector({ adaptive: true, threshold: 0.015, minSpeechMs: 120 });
+    let t = 0;
+    // Ruido constante algo por debajo del umbral base: sube el nivel de ruido sin contar como voz.
+    const hum = voice(400);
+    for (let i = 0; i < 200; i++) expect(d.push(hum, (t += 40))).toEqual([]);
+    expect(d.currentThreshold).toBeGreaterThan(0.015 * 0.99);
+    // La voz real sigue superando el umbral adaptado.
+    const events = [];
+    for (let i = 0; i < 5; i++) events.push(...d.push(voice(8000), (t += 40)));
+    expect(events.map((e) => e.type)).toEqual(['speech_start']);
+  });
+
+  it('a pause shorter than the hangover does not end the speech', () => {
+    const d = new SpeechDetector({ hangoverMs: 1300, minSpeechMs: 120 });
+    let t = 0;
+    const events = [];
+    for (let i = 0; i < 10; i++) events.push(...d.push(voice(), (t += 40)));
+    // Pausa de 800 ms para pensar: no cierra el turno.
+    for (let i = 0; i < 20; i++) events.push(...d.push(silence(), (t += 40)));
+    for (let i = 0; i < 10; i++) events.push(...d.push(voice(), (t += 40)));
+    expect(events.map((e) => e.type)).toEqual(['speech_start']);
+  });
+
   it('ignores short clicks below the minimum speech', () => {
     const d = new SpeechDetector({ hangoverMs: 200, minSpeechMs: 120 });
     const events = [...d.push(voice(), 40)];
