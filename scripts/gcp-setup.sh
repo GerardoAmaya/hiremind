@@ -41,7 +41,8 @@ fi
 
 echo "==> APIs"
 g services enable run.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com \
-  iamcredentials.googleapis.com iam.googleapis.com sts.googleapis.com billingbudgets.googleapis.com
+  iamcredentials.googleapis.com iam.googleapis.com sts.googleapis.com billingbudgets.googleapis.com \
+  cloudtasks.googleapis.com
 
 echo "==> Alerta de presupuesto (${BUDGET_USD} USD)"
 if ! gcloud --account="$GCP_ACCOUNT" billing budgets list --billing-account="$BILLING_ACCOUNT" \
@@ -86,6 +87,30 @@ if ! g secrets describe GEMINI_API_KEY >/dev/null 2>&1; then
     g secrets versions add GEMINI_API_KEY --data-file=-
 fi
 g secrets add-iam-policy-binding GEMINI_API_KEY --member="serviceAccount:$RUNTIME_EMAIL" \
+  --role=roles/secretmanager.secretAccessor >/dev/null
+
+echo "==> Cloud Tasks (jobs asíncronos: evaluaciones)"
+# Cloud Run escala a cero y quita CPU tras responder: los jobs llegan como peticiones HTTP
+# firmadas con OIDC por la cuenta hiremind-tasks; la API solo acepta ese email.
+TASKS_SA="hiremind-tasks"
+TASKS_EMAIL="$TASKS_SA@$PROJECT_ID.iam.gserviceaccount.com"
+g iam service-accounts describe "$TASKS_EMAIL" >/dev/null 2>&1 ||
+  g iam service-accounts create "$TASKS_SA" --display-name="HireMind Cloud Tasks invoker"
+g tasks queues describe hiremind-jobs --location="$REGION" >/dev/null 2>&1 ||
+  g tasks queues create hiremind-jobs --location="$REGION" --max-attempts=5 \
+    --min-backoff=10s --max-backoff=300s --max-dispatches-per-second=2 --max-concurrent-dispatches=5
+g projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$RUNTIME_EMAIL" \
+  --role=roles/cloudtasks.enqueuer --condition=None >/dev/null
+# El runtime necesita actuar como hiremind-tasks para crear tareas con su token OIDC.
+g iam service-accounts add-iam-policy-binding "$TASKS_EMAIL" \
+  --member="serviceAccount:$RUNTIME_EMAIL" --role=roles/iam.serviceAccountUser >/dev/null
+
+echo "==> Secreto INTERNAL_API_SECRET (gateway de voz -> API)"
+if ! g secrets describe INTERNAL_API_SECRET >/dev/null 2>&1; then
+  openssl rand -base64 48 | tr -d '\n' |
+    g secrets create INTERNAL_API_SECRET --replication-policy=automatic --data-file=-
+fi
+g secrets add-iam-policy-binding INTERNAL_API_SECRET --member="serviceAccount:$RUNTIME_EMAIL" \
   --role=roles/secretmanager.secretAccessor >/dev/null
 
 echo "==> Workload Identity Federation (solo $GITHUB_REPO en main)"
