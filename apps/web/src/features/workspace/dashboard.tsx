@@ -27,6 +27,7 @@ export function Dashboard() {
   const t = useTranslations('dashboard');
   const tr = useTranslations('app');
   const ts = useTranslations('interviews.statuses');
+  const troles = useTranslations('roles');
   const session = useSession();
   const dates = useDateFormat();
   const orgId = session.organization.id;
@@ -43,7 +44,7 @@ export function Dashboard() {
     <div className="space-y-10">
       <PageHeader
         eyebrow={t('eyebrow')}
-        title={tr('greeting', { name: session.user.name })}
+        title={tr('greeting', { name: session.user.name, role: troles(session.role) })}
         lede={t('lede', { organization: session.organization.name })}
       />
 

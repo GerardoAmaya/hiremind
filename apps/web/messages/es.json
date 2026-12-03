@@ -148,7 +148,7 @@
     "slug": "Identificador",
     "logout": "Salir",
     "loggingOut": "Saliendo",
-    "greeting": "Hola, {name}.",
+    "greeting": "Hola, {name} ({role}).",
     "summary": "Estás dentro de {organization}. Crea vacantes, sube candidatos e invítalos a entrevistar.",
     "nextUp": "Siguiente módulo",
     "nextUpBody": "F2 · Vacantes y candidatos",
