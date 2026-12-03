@@ -31,6 +31,12 @@ export const voiceQuotaExceeded = () =>
   new ApiError(429, 'quota_exceeded', 'Daily voice minutes reached for this organization');
 const invalidTicket = () => unauthorized('Invalid or expired ticket');
 
+/** Datos de cierre de una sesión: los del gateway, o los del barrido (sin proveedor ni modelo). */
+type SessionClose = Omit<VoiceCompleteRequest, 'provider' | 'model'> & {
+  provider: string | null;
+  model: string | null;
+};
+
 /** Ronda a evaluar tras cerrar una sesión (se encola después del commit). */
 interface ClosedRound {
   organizationId: string;
@@ -314,152 +320,204 @@ export class BehavioralService {
     });
     if (organizationId === null) throw notFound('Voice session not found');
     const now = new Date();
+    const result = await this.db.asOrg(organizationId, (tx) =>
+      this.closeSession(tx, organizationId, voiceSessionId, input, now, 'voice_session.completed'),
+    );
+    await this.enqueueEvaluation(result.closedRound);
+  }
 
-    const closed = await this.db.asOrg(organizationId, async (tx): Promise<ClosedRound | null> => {
-      const session = await tx.voiceSession.findUniqueOrThrow({
-        where: { id: voiceSessionId },
-        select: {
-          status: true,
-          roundId: true,
-          round: {
-            select: {
-              interviewId: true,
-              interview: { select: { job: { select: { language: true } } } },
-            },
+  /**
+   * Barrido (F3): cierra como `disconnected` una sesión ACTIVE que el gateway nunca reportó. Sin
+   * transcripción ni grabación, y con duración 0: pasado el tope, una sesión colgada ya no suma
+   * tiempo (ver ACTIVE_SESSION_STALE_MS), así que el candidato no pierde minutos por la caída. La
+   * ronda se recalcula igual que en `complete` (se cierra si ya no quedan reconexiones).
+   * Devuelve true si esta llamada cerró la sesión (false si ya estaba cerrada).
+   */
+  async expireStaleSession(organizationId: string, voiceSessionId: string): Promise<boolean> {
+    const now = new Date();
+    const result = await this.db.asOrg(organizationId, (tx) =>
+      this.closeSession(
+        tx,
+        organizationId,
+        voiceSessionId,
+        {
+          endReason: 'disconnected',
+          durationMs: 0,
+          provider: null,
+          model: null,
+          latency: { p50Ms: null, p95Ms: null, samples: 0 },
+          segments: [],
+          recording: null,
+        },
+        now,
+        'voice_session.expired',
+      ),
+    );
+    await this.enqueueEvaluation(result.closedRound);
+    return result.ended;
+  }
+
+  /** Encola la evaluación de una ronda recién cerrada (después del commit). */
+  private async enqueueEvaluation(closed: ClosedRound | null): Promise<void> {
+    if (closed === null) return;
+    try {
+      await this.evaluations.enqueue(closed.organizationId, closed.roundId, closed.generation);
+    } catch (error) {
+      // La ronda queda COMPLETED: el reclutador puede reencolar la evaluación.
+      this.logger.error(
+        `Could not enqueue the behavioral evaluation (${error instanceof Error ? error.name : 'UnknownError'})`,
+      );
+    }
+  }
+
+  /**
+   * Núcleo del cierre de una sesión, compartido por `complete` (gateway) y el barrido. Bloquea la
+   * ronda, pasa la sesión de ACTIVE a ENDED (una sola vez), guarda transcripción y grabación, y
+   * cierra la ronda si corresponde. Corre dentro de la transacción de la empresa (RLS).
+   */
+  private async closeSession(
+    tx: Tx,
+    organizationId: string,
+    voiceSessionId: string,
+    input: SessionClose,
+    now: Date,
+    auditAction: 'voice_session.completed' | 'voice_session.expired',
+  ): Promise<{ ended: boolean; closedRound: ClosedRound | null }> {
+    const session = await tx.voiceSession.findUniqueOrThrow({
+      where: { id: voiceSessionId },
+      select: {
+        status: true,
+        roundId: true,
+        round: {
+          select: {
+            interviewId: true,
+            interview: { select: { job: { select: { language: true } } } },
           },
         },
-      });
-      if (session.status === 'ENDED') return null;
-      if (session.status !== 'ACTIVE') throw conflict('Voice session was never started');
+      },
+    });
+    if (session.status === 'ENDED') return { ended: false, closedRound: null };
+    if (session.status !== 'ACTIVE') throw conflict('Voice session was never started');
 
-      // Nunca se confía en otra llave: el gateway solo puede reportar la de esta sesión.
-      const expectedKey = recordingKeyFor({
-        organizationId,
-        interviewId: session.round.interviewId,
-        roundId: session.roundId,
-        voiceSessionId,
-      });
-      if (input.recording !== null && input.recording.key !== expectedKey) {
-        throw badRequest('Unexpected recording key');
-      }
+    // Nunca se confía en otra llave: el gateway solo puede reportar la de esta sesión.
+    const expectedKey = recordingKeyFor({
+      organizationId,
+      interviewId: session.round.interviewId,
+      roundId: session.roundId,
+      voiceSessionId,
+    });
+    if (input.recording !== null && input.recording.key !== expectedKey) {
+      throw badRequest('Unexpected recording key');
+    }
 
-      // Bloquea la ronda: los cierres concurrentes de la misma ronda se serializan aquí.
-      const locked = await tx.$queryRaw<
-        { durationMs: number; status: string; evalGeneration: number }[]
-      >`
+    // Bloquea la ronda: los cierres concurrentes de la misma ronda se serializan aquí.
+    const locked = await tx.$queryRaw<
+      { durationMs: number; status: string; evalGeneration: number }[]
+    >`
         SELECT "durationMs", "status"::text AS "status", "evalGeneration"
         FROM "Round" WHERE "id" = ${session.roundId}::uuid FOR UPDATE`;
-      const round = locked[0];
-      if (round === undefined) throw notFound('Round not found');
-      const offset = round.durationMs;
+    const round = locked[0];
+    if (round === undefined) throw notFound('Round not found');
+    const offset = round.durationMs;
 
-      const flipped = await tx.voiceSession.updateMany({
-        where: { id: voiceSessionId, status: 'ACTIVE' },
+    const flipped = await tx.voiceSession.updateMany({
+      where: { id: voiceSessionId, status: 'ACTIVE' },
+      data: {
+        status: 'ENDED',
+        endedAt: now,
+        endReason: input.endReason,
+        durationMs: input.durationMs,
+        provider: input.provider,
+        model: input.model,
+        latencyP50Ms: input.latency.p50Ms,
+        latencyP95Ms: input.latency.p95Ms,
+        latencySamples: input.latency.samples,
+        timelineOffsetMs: offset,
+      },
+    });
+    // Otro cierre de la misma sesión ganó la carrera: no-op.
+    if (flipped.count !== 1) return { ended: false, closedRound: null };
+
+    const last = await tx.transcriptSegment.aggregate({
+      _max: { seq: true },
+      where: { roundId: session.roundId },
+    });
+    const firstSeq = (last._max.seq ?? -1) + 1;
+    const language = session.round.interview.job.language;
+    // Orden estable por inicio: seq queda cronológico aunque el gateway mande en desorden.
+    const segments = input.segments
+      .map((segment, index) => ({ segment, index }))
+      .sort((a, b) => a.segment.startMs - b.segment.startMs || a.index - b.index);
+    if (segments.length > 0) {
+      await tx.transcriptSegment.createMany({
+        data: segments.map(({ segment }, i) => ({
+          organizationId,
+          roundId: session.roundId,
+          voiceSessionId,
+          seq: firstSeq + i,
+          speaker: segment.speaker,
+          text: segment.text,
+          startMs: offset + segment.startMs,
+          endMs: offset + segment.endMs,
+          language,
+        })),
+      });
+    }
+    if (input.recording !== null) {
+      await tx.recording.create({
         data: {
-          status: 'ENDED',
-          endedAt: now,
-          endReason: input.endReason,
-          durationMs: input.durationMs,
-          provider: input.provider,
-          model: input.model,
-          latencyP50Ms: input.latency.p50Ms,
-          latencyP95Ms: input.latency.p95Ms,
-          latencySamples: input.latency.samples,
-          timelineOffsetMs: offset,
+          organizationId,
+          roundId: session.roundId,
+          voiceSessionId,
+          key: expectedKey,
+          mimeType: input.recording.mimeType,
+          durationMs: input.recording.durationMs,
+          bytes: input.recording.bytes,
         },
       });
-      // Otro cierre de la misma sesión ganó la carrera: no-op.
-      if (flipped.count !== 1) return null;
+    }
 
-      const last = await tx.transcriptSegment.aggregate({
-        _max: { seq: true },
-        where: { roundId: session.roundId },
-      });
-      const firstSeq = (last._max.seq ?? -1) + 1;
-      const language = session.round.interview.job.language;
-      // Orden estable por inicio: seq queda cronológico aunque el gateway mande en desorden.
-      const segments = input.segments
-        .map((segment, index) => ({ segment, index }))
-        .sort((a, b) => a.segment.startMs - b.segment.startMs || a.index - b.index);
-      if (segments.length > 0) {
-        await tx.transcriptSegment.createMany({
-          data: segments.map(({ segment }, i) => ({
-            organizationId,
-            roundId: session.roundId,
-            voiceSessionId,
-            seq: firstSeq + i,
-            speaker: segment.speaker,
-            text: segment.text,
-            startMs: offset + segment.startMs,
-            endMs: offset + segment.endMs,
-            language,
-          })),
-        });
-      }
-      if (input.recording !== null) {
-        await tx.recording.create({
-          data: {
-            organizationId,
-            roundId: session.roundId,
-            voiceSessionId,
-            key: expectedKey,
-            mimeType: input.recording.mimeType,
-            durationMs: input.recording.durationMs,
-            bytes: input.recording.bytes,
-          },
-        });
-      }
-
-      const totalMs = offset + input.durationMs;
-      const usage = await roundUsage(
-        tx,
-        { id: session.roundId, durationMs: totalMs },
-        now,
-        voiceSessionId,
-      );
-      // Se cierra por motivo explícito, o porque ya no queda tiempo ni reconexiones posibles.
-      const exhausted =
-        usage.otherActive === 0 &&
-        (totalMs >= BEHAVIORAL_MAX_MS || usage.sessionsUsed - 1 >= BEHAVIORAL_MAX_RECONNECTS);
-      const closing = ROUND_CLOSING_END_REASONS.includes(input.endReason) || exhausted;
-      const closesNow = closing && round.status === 'IN_PROGRESS';
-      await tx.round.update({
-        where: { id: session.roundId },
-        data: {
-          durationMs: { increment: input.durationMs },
-          ...(closesNow ? { status: 'COMPLETED', endedAt: now } : {}),
-        },
-      });
-
-      await audit(tx, {
-        organizationId,
-        actorId: null,
-        action: 'voice_session.completed',
-        targetType: 'VoiceSession',
-        targetId: voiceSessionId,
-        after: {
-          endReason: input.endReason,
-          durationMs: input.durationMs,
-          segments: segments.length,
-          hasRecording: input.recording !== null,
-          roundCompleted: closesNow,
-        },
-      });
-      return closesNow
-        ? { organizationId, roundId: session.roundId, generation: round.evalGeneration }
-        : null;
+    const totalMs = offset + input.durationMs;
+    const usage = await roundUsage(
+      tx,
+      { id: session.roundId, durationMs: totalMs },
+      now,
+      voiceSessionId,
+    );
+    // Se cierra por motivo explícito, o porque ya no queda tiempo ni reconexiones posibles.
+    const exhausted =
+      usage.otherActive === 0 &&
+      (totalMs >= BEHAVIORAL_MAX_MS || usage.sessionsUsed - 1 >= BEHAVIORAL_MAX_RECONNECTS);
+    const closing = ROUND_CLOSING_END_REASONS.includes(input.endReason) || exhausted;
+    const closesNow = closing && round.status === 'IN_PROGRESS';
+    await tx.round.update({
+      where: { id: session.roundId },
+      data: {
+        durationMs: { increment: input.durationMs },
+        ...(closesNow ? { status: 'COMPLETED', endedAt: now } : {}),
+      },
     });
 
-    if (closed !== null) {
-      try {
-        await this.evaluations.enqueue(closed.organizationId, closed.roundId, closed.generation);
-      } catch (error) {
-        // La ronda queda COMPLETED: el reclutador puede reencolar la evaluación.
-        this.logger.error(
-          `Could not enqueue the behavioral evaluation (${error instanceof Error ? error.name : 'UnknownError'})`,
-        );
-      }
-    }
+    await audit(tx, {
+      organizationId,
+      actorId: null,
+      action: auditAction,
+      targetType: 'VoiceSession',
+      targetId: voiceSessionId,
+      after: {
+        endReason: input.endReason,
+        durationMs: input.durationMs,
+        segments: segments.length,
+        hasRecording: input.recording !== null,
+        roundCompleted: closesNow,
+      },
+    });
+    return {
+      ended: true,
+      closedRound: closesNow
+        ? { organizationId, roundId: session.roundId, generation: round.evalGeneration }
+        : null,
+    };
   }
 
   // ------------------------------------------------------------------------------------------

@@ -144,6 +144,30 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Empresas con sesiones de voz colgadas (barrido de F3). Única consulta que cruza empresas en
+   * VoiceSession: activa `app.voice_sweep_scan` solo en esta transacción, ve solo sesiones en vuelo
+   * y devuelve ids de empresa, nunca filas. El cierre va después, empresa por empresa (asOrg).
+   */
+  async staleVoiceSessionOrgs(
+    issuedBefore: Date,
+    activeBefore: Date,
+    limit: number,
+  ): Promise<string[]> {
+    return tenantStorage.run({ crossTenant: true }, () =>
+      this.client.$transaction(async (tx) => {
+        await applyContext(tx, {});
+        await tx.$executeRaw`SELECT set_config('app.voice_sweep_scan', 'on', true)`;
+        const rows = await tx.$queryRaw<{ organizationId: string }[]>`
+          SELECT DISTINCT "organizationId"::text AS "organizationId" FROM "VoiceSession"
+          WHERE ("status" = 'ISSUED' AND "issuedAt" < ${issuedBefore})
+             OR ("status" = 'ACTIVE' AND "redeemedAt" < ${activeBefore})
+          ORDER BY 1 LIMIT ${limit}::int`;
+        return rows.map((r) => r.organizationId).filter((id) => UUID.test(id));
+      }),
+    );
+  }
+
+  /**
    * Transacción para flujos de autenticación que empiezan sin contexto (registro, login, refresh,
    * invitaciones). El filtro de la extensión no aplica; RLS sí, y solo ve lo que permita el
    * contexto que el flujo va fijando con `ctx.set` a medida que verifica cada dato.
