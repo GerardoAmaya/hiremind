@@ -1,0 +1,111 @@
+'use client';
+
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import type { Job } from '@hiremind/shared';
+import { buttonVariants, DataTable, PageHeader, StatusChip, Tag } from '@hiremind/ui';
+import { useDateFormat } from '@/features/shell/format';
+import { LoadState } from '@/features/shell/load-state';
+import { useSession } from '@/features/shell/session-context';
+import { useResource } from '@/features/shell/use-resource';
+import { hiringApi } from '@/lib/api/hiring';
+import { jobTone } from '@/lib/hiring/status';
+
+export function JobsList() {
+  const t = useTranslations('jobs');
+  const tl = useTranslations('jobs.levels');
+  const ts = useTranslations('jobs.statuses');
+  const { organization } = useSession();
+  const dates = useDateFormat();
+  const { state, reload } = useResource(`jobs:${organization.id}`, (signal) =>
+    hiringApi.listJobs(organization.id, signal),
+  );
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow={t('eyebrow')}
+        title={t('title')}
+        lede={t('lede')}
+        actions={
+          <Link href="/app/jobs/new" className={buttonVariants({ size: 'md' })}>
+            + {t('new')}
+          </Link>
+        }
+      />
+      <LoadState resource={state} onRetry={reload} loadingLabel={t('loading')}>
+        {(jobs) => (
+          <DataTable<Job>
+            caption={t('tableCaption')}
+            rows={jobs}
+            rowKey={(job) => job.id}
+            empty={
+              <span className="space-y-3">
+                <span className="block">{t('empty')}</span>
+                <Link href="/app/jobs/new" className="font-mono text-xs text-amber-text underline">
+                  {t('emptyCta')}
+                </Link>
+              </span>
+            }
+            columns={[
+              {
+                id: 'title',
+                header: t('columns.title'),
+                rowHeader: true,
+                cell: (job) => (
+                  <Link
+                    href={`/app/jobs/${job.id}`}
+                    className="font-medium text-foreground after:absolute after:inset-0 hover:text-amber-text focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring"
+                  >
+                    {job.title}
+                  </Link>
+                ),
+              },
+              {
+                id: 'level',
+                header: t('columns.level'),
+                cell: (job) => <span className="font-mono text-xs">{tl(job.level)}</span>,
+              },
+              {
+                id: 'stack',
+                header: t('columns.stack'),
+                className: 'hidden md:table-cell',
+                cell: (job) => (
+                  <span className="flex flex-wrap gap-1.5">
+                    {job.stack.slice(0, 3).map((item) => (
+                      <Tag key={item}>{item}</Tag>
+                    ))}
+                    {job.stack.length > 3 ? (
+                      <span className="font-mono text-xs text-text-3">+{job.stack.length - 3}</span>
+                    ) : null}
+                  </span>
+                ),
+              },
+              {
+                id: 'template',
+                header: t('columns.template'),
+                className: 'hidden sm:table-cell',
+                cell: (job) => (
+                  <span className="font-mono text-xs text-text-2">
+                    {job.template} · {job.challengeMinutes}′
+                  </span>
+                ),
+              },
+              {
+                id: 'status',
+                header: t('columns.status'),
+                cell: (job) => <StatusChip tone={jobTone(job.status)} label={ts(job.status)} />,
+              },
+              {
+                id: 'updated',
+                header: t('columns.updated'),
+                className: 'hidden lg:table-cell whitespace-nowrap text-text-3 font-mono text-xs',
+                cell: (job) => dates.date(job.updatedAt),
+              },
+            ]}
+          />
+        )}
+      </LoadState>
+    </div>
+  );
+}

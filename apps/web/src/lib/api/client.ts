@@ -14,6 +14,7 @@ export interface ApiClientOptions {
 
 interface BaseRequest {
   readonly method?: Method;
+  /** JSON por defecto; un FormData se envía como multipart (el navegador pone el boundary). */
   readonly body?: unknown;
   readonly signal?: AbortSignal;
   /**
@@ -63,14 +64,21 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       throw new ApiError('bad_request', 0, 'Invalid API path');
     }
     const hasBody = request.body !== undefined;
+    const isForm = typeof FormData !== 'undefined' && request.body instanceof FormData;
     const init: RequestInit = {
       method: request.method ?? (hasBody ? 'POST' : 'GET'),
       credentials: 'same-origin',
       cache: 'no-store',
-      headers: hasBody
-        ? { Accept: 'application/json', 'Content-Type': 'application/json' }
-        : { Accept: 'application/json' },
-      body: hasBody ? JSON.stringify(request.body) : undefined,
+      // Con FormData no fijamos Content-Type: el navegador añade multipart/form-data con su boundary.
+      headers:
+        hasBody && !isForm
+          ? { Accept: 'application/json', 'Content-Type': 'application/json' }
+          : { Accept: 'application/json' },
+      body: isForm
+        ? (request.body as FormData)
+        : hasBody
+          ? JSON.stringify(request.body)
+          : undefined,
       signal: request.signal,
     };
 

@@ -100,6 +100,38 @@
   }
 }
 
+/*
+ * View Transitions entre secciones de /app (React <ViewTransition enter="hm-page-in" exit="hm-page-out">).
+ * Salida rápida, entrada que sube un poco: la nueva sección "llega" a la consola.
+ */
+::view-transition-old(.hm-page-out) {
+  animation: hm-vt-out 140ms var(--hm-ease-out) both;
+}
+::view-transition-new(.hm-page-in) {
+  animation: hm-vt-in 280ms var(--hm-ease-out) 60ms both;
+}
+
+@keyframes hm-vt-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes hm-vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation: none !important;
+  }
+}
+
 @keyframes hm-type {
   from {
     opacity: 0;

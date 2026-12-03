@@ -42,6 +42,9 @@
   --radius-lg: calc(var(--radius) * 2);
 
   --ease-hm-out: var(--hm-ease-out);
+
+  /* Sombra de capas flotantes (paleta de comandos, diálogos) */
+  --shadow-hm-pop: var(--hm-shadow-pop);
 }
 
 /* Animaciones del sistema (utilidades animate-hm-*). Todas se apagan con prefers-reduced-motion. */
