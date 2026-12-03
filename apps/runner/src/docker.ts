@@ -9,20 +9,24 @@ import { execArgs, type ExecResult } from './process.js';
  */
 
 /** Límites de cada contenedor del candidato y de los tests. */
-export const SANDBOX_FLAGS: readonly string[] = [
-  '--cpus',
-  '1',
-  '--memory',
-  '1g',
-  '--memory-swap',
-  '1g',
-  '--pids-limit',
-  '256',
-  '--cap-drop',
-  'ALL',
-  '--security-opt',
-  'no-new-privileges',
-];
+export function sandboxFlags(opts: { pidsLimit?: number } = {}): string[] {
+  return [
+    '--cpus',
+    '1',
+    '--memory',
+    '1g',
+    '--memory-swap',
+    '1g',
+    '--pids-limit',
+    String(opts.pidsLimit ?? 256),
+    '--cap-drop',
+    'ALL',
+    '--security-opt',
+    'no-new-privileges',
+  ];
+}
+
+export const SANDBOX_FLAGS: readonly string[] = sandboxFlags();
 
 export interface DockerOptions {
   bin: string;

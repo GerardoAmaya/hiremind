@@ -81,7 +81,22 @@ traces/screenshots/video apagados, reporter `line` a stdout y `json` a `/results
 Los tests se montan en `/runner/tests` para que `@playwright/test` se resuelva desde
 `/runner/node_modules` al subir directorios.
 
-## Cómo debe invocarlo el runner (FULLSTACK)
+## Cómo lo invoca el runner (FULLSTACK)
+
+Implementado en el CLI (`src/run.ts`). Lo que cambia por plantilla vive en una estrategia
+(`src/strategy.ts`: imagen y usuario de tests, montajes, nombre del reporte, flags extra, paso de
+build y parser del reporte); los argumentos de `docker` de cada paso son funciones puras en
+`src/steps.ts` (probadas en `steps.test.ts`). El resto (workspace, descifrado, `npm ci`, red
+interna, health check, límites, `RUNNER_MAX_SECONDS`, limpieza, redacción y callback firmado) es
+común con API. Una plantilla nueva, o los repos propios de empresa de F4.6, es una estrategia más.
+
+Diferencias con los pasos de abajo (que describen la prueba manual de `verify.sh`): el workspace
+se monta en `/app` (imagen `docker/app`, la misma que API), los límites son los de
+`sandboxFlags()` (`--cpus 1 --memory 1g`; el contenedor de Playwright sube `--pids-limit` a 512),
+la app corre como `1000:1000` y Playwright como `pwuser` (`1001:1001`). La imagen de Playwright
+se construye bajo demanda con el hash de `docker/playwright` como tag, como las otras. El parser
+del reporte es `src/playwright-report.ts` (port tipado y probado de `summarize.mjs`). API también
+usa el alias `challenge-app`.
 
 Siempre `execFile`/`spawn` con arreglo de argumentos (nunca un shell). `<id>` es un sufijo propio
 del run (p. ej. los primeros 12 caracteres del `runId`, que ya es un UUID validado).
@@ -128,6 +143,57 @@ del run (p. ej. los primeros 12 caracteres del `runId`, que ya es un UUID valida
 Validación (igual que API): `VALIDATE_REFERENCE` exige todos los tests en `passed`;
 `VALIDATE_TEMPLATE` exige que todo test con `[HU-n][AC-m]` quede en `failed`.
 
+## Reglas de tests ocultos para el prompt de generación (FULLSTACK)
+
+El prompt de `generate-challenge` (`packages/ai/prompts`) debe exigir esto cuando
+`Job.template === 'FULLSTACK'`; el reto de muestra (`fixtures/sample-fullstack/hidden-tests/`)
+las cumple y sirve de ejemplo few-shot. `fixture.test.ts` comprueba las mecánicas en la muestra.
+
+Archivos y estructura
+- Archivos `*.spec.ts` (Playwright, no vitest), en la raíz o bajo `hidden-tests/`; máximo 6.
+- Solo `import { test, expect } from '@playwright/test'` (más tipos como `APIRequestContext`).
+  Nada de otros paquetes, `fs`, `child_process`, `process.env` ni código del candidato.
+- Cada `test()` en el nivel superior del archivo: sin `test.describe`, `test.only`, `test.skip`,
+  `test.fixme`, `test.use` ni hooks globales que dependan de orden.
+- Título `[HU-n][AC-m] descripción` (`HIDDEN_TEST_NAME_PATTERN`), con al menos un test por
+  criterio de cada HU.
+
+URL y red
+- Solo rutas relativas (`page.goto('/')`, `request.post('/api/books')`): la config pone
+  `baseURL` desde `CHALLENGE_BASE_URL` (`http://challenge-app:3000`). Nunca escribir un host,
+  puerto ni `http(s)://`; no hay internet (red `--internal`).
+- Nada de esperas por tiempo fijo (`waitForTimeout`): solo aserciones web-first (`expect(locator)
+  .toHaveText/toBeVisible/toHaveCount`), que reintentan hasta 5 s.
+
+Selectores
+- Primero roles y nombres accesibles: `getByRole('button', { name })`,
+  `getByLabel(text, { exact: true })`, `getByRole('list', { name })`,
+  `getByRole('checkbox', { name })`, `getByRole('listitem').filter({ hasText })`.
+- `getByTestId` solo para lo que no tiene rol ni nombre (contadores, badges), en kebab-case.
+- Nada de CSS, XPath, clases, `nth()` por posición ni texto que no aparezca literal en las HUs o
+  el contrato: todo nombre, etiqueta, opción o test id que use un test debe estar escrito tal
+  cual en la narrativa o los criterios (es lo único que ve el candidato en `CHALLENGE.md`).
+
+Interacciones
+- Casillas: `click()` + `await expect(checkbox).toBeChecked()`, nunca `check()`/`uncheck()`
+  (fallan con casillas controladas que esperan a la API aunque la UI sea correcta).
+- Selects: `selectOption({ label })` con la etiqueta visible de la HU.
+- Formularios: `fill()` sobre `getByLabel`, y el botón por rol y nombre.
+
+Datos e independencia
+- Un solo servidor para toda la corrida y tests en serie: cada test crea sus propios datos con
+  nombres únicos (`Date.now()` + aleatorio) y no asume lista vacía ni conteos absolutos (compara
+  contra lo que diga la API en ese momento o contra el valor antes de actuar).
+- Mezclar flujos de UI (`page`) y comprobaciones de contrato (`request`); preparar datos por API
+  es válido y más rápido que por UI.
+- Los estados HTTP y formas de respuesta comprobados deben coincidir con el contrato publicado.
+
+Validación (el runner la usa para aceptar el reto)
+- La referencia debe pasar todos los tests y la plantilla vacía debe fallar todo test de HU: un
+  test que pase sobre la plantilla (p. ej. solo hace `page.goto('/')`) invalida el reto.
+- Cada test debe fallar rápido sobre la plantilla: con `actionTimeout` de 5 s, un elemento
+  ausente falla en segundos; no agregar timeouts más largos.
+
 ## Verificación local
 
 ```
@@ -138,7 +204,17 @@ Hace exactamente los pasos de arriba para dos casos: plantilla + `reference/` (t
 y plantilla vacía (todo test de HU debe fallar). Variables: `NODE_IMAGE`, `PW_IMAGE`. Trabaja en
 `fixtures/sample-fullstack/.work/` (ignorado por git).
 
-### Resultados (2026-12-03, macOS arm64, Docker 29.5.3, imágenes ya descargadas)
+`pnpm --filter @hiremind/runner test:docker` corre lo mismo a través del CLI real (con callback
+firmado), más el caso de build roto (`start_failed`); `scripts/run-sample.mjs reference fullstack`
+lo hace con el `dist/cli.js` empaquetado.
+
+| Caso (CLI, `test:docker`, 2026-12-03, imágenes descargadas) | install | build | tests | total | Resultado |
+| --- | --- | --- | --- | --- | --- |
+| FULLSTACK referencia | 15 s | 1 s | 3 s | 20 s | 9/9 pasan |
+| FULLSTACK plantilla vacía | 12 s | 2 s | 11 s | 25 s | 9/9 fallan |
+| FULLSTACK build roto | 15 s | 1 s | | 16 s | `start_failed` |
+
+### Resultados de `verify.sh` (2026-12-03, macOS arm64, Docker 29.5.3, imágenes ya descargadas)
 
 | Caso | npm ci | build | arranque hasta /health | Playwright (contenedor) | total | Resultado |
 | --- | --- | --- | --- | --- | --- | --- |
