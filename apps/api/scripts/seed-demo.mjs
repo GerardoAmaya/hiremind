@@ -10,6 +10,7 @@
  * Variables:
  *   SEED_BASE_URL        http://localhost:3000/api (por el rewrite de la web) o la API directa
  *   DEMO_OWNER_EMAIL     email del dueño (los demás usan alias +recruiter, +candidato1...)
+ *   DEMO_OWNER_NAME      nombre del dueño (por defecto "Demo Owner")
  *   DEMO_OWNER_PASSWORD  contraseña del dueño (y del recruiter), 12+ caracteres
  *   DEMO_ORIGIN          origen permitido por CORS_ORIGINS (http://localhost:3000)
  *
@@ -25,6 +26,7 @@ if (process.env.NODE_ENV !== 'production' && existsSync(envFile)) process.loadEn
 const BASE_URL = (process.env.SEED_BASE_URL ?? 'http://localhost:3000/api').replace(/\/+$/, '');
 const ORIGIN = process.env.DEMO_ORIGIN ?? 'http://localhost:3000';
 const OWNER_EMAIL = process.env.DEMO_OWNER_EMAIL?.trim().toLowerCase();
+const OWNER_NAME = process.env.DEMO_OWNER_NAME?.trim().slice(0, 100) || 'Demo Owner';
 const PASSWORD = process.env.DEMO_OWNER_PASSWORD;
 const ORG_NAME = 'Acme Demo';
 // Personas globales sembradas por la migración (Lucía conductual y Diego defensa, es/en).
@@ -163,7 +165,7 @@ async function main() {
         json: {
           email: OWNER_EMAIL,
           password: PASSWORD,
-          name: 'Demo Owner',
+          name: OWNER_NAME,
           organizationName: ORG_NAME,
           locale: 'es',
         },

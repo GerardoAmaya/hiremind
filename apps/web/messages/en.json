@@ -148,7 +148,7 @@
     "slug": "Slug",
     "logout": "Sign out",
     "loggingOut": "Signing out",
-    "greeting": "Hi, {name}.",
+    "greeting": "Hi, {name} ({role}).",
     "summary": "You’re inside {organization}. Create jobs, upload candidates and invite them to interview.",
     "nextUp": "Next module",
     "nextUpBody": "F2 · Openings and candidates",
