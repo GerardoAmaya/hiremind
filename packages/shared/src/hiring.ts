@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { localeSchema } from './auth.js';
+import { errorCodeSchema, localeSchema } from './auth.js';
 
 /**
  * Contrato de F2 (vacantes, personas, candidatos, entrevistas, magic link) entre apps/api y apps/web.
@@ -33,6 +33,24 @@ import { localeSchema } from './auth.js';
  *
  * Fuera de producción, interview y resend incluyen `devOnlyMagicLink` para probar sin correo.
  */
+
+/**
+ * Códigos de error de F2, además de los de auth.ts: 429 `quota_exceeded` (cuota diaria de IA de la
+ * empresa) y 503 `ai_unavailable` (proveedor caído, tope global de gasto o respuesta inválida).
+ * Van aparte para no romper la UI que traduce ErrorCode exhaustivamente; la web debe agregar sus
+ * mensajes y pasar a usar `hiringErrorResponseSchema`.
+ */
+export const aiErrorCodeSchema = z.enum(['quota_exceeded', 'ai_unavailable']);
+export const hiringErrorCodeSchema = z.enum([
+  ...errorCodeSchema.options,
+  ...aiErrorCodeSchema.options,
+]);
+export type HiringErrorCode = z.infer<typeof hiringErrorCodeSchema>;
+export const hiringErrorResponseSchema = z.object({
+  error: hiringErrorCodeSchema,
+  message: z.string(),
+});
+export type HiringErrorResponse = z.infer<typeof hiringErrorResponseSchema>;
 
 export const CV_MAX_BYTES = 5 * 1024 * 1024;
 export const MAGIC_LINK_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -70,23 +88,36 @@ export const DEFAULT_ROUND_WEIGHTS: RoundWeights = {
 
 const stack = z.array(z.string().trim().min(1).max(40)).min(1).max(15);
 
-export const jobInputSchema = z.strictObject({
+// Campos de una vacante sin valores por defecto: la base de jobInput (crear) y de jobPatch (editar).
+const jobFields = {
   title,
   description: z.string().trim().min(20).max(8000),
   level: jobLevelSchema,
   stack,
   language: localeSchema,
   template: challengeTemplateSchema,
-  challengeMinutes: z.number().int().min(30).max(180).default(60),
-  aiAllowed: z.boolean().default(false),
-  weights: roundWeightsSchema.default(DEFAULT_ROUND_WEIGHTS),
+  challengeMinutes: z.number().int().min(30).max(180),
+  aiAllowed: z.boolean(),
+  weights: roundWeightsSchema,
   behavioralPersonaId: id,
   defensePersonaId: id,
-  status: jobStatusSchema.default('DRAFT'),
+  status: jobStatusSchema,
+};
+
+export const jobInputSchema = z.strictObject({
+  ...jobFields,
+  challengeMinutes: jobFields.challengeMinutes.default(60),
+  aiAllowed: jobFields.aiAllowed.default(false),
+  weights: jobFields.weights.default(DEFAULT_ROUND_WEIGHTS),
+  status: jobFields.status.default('DRAFT'),
 });
 export type JobInput = z.infer<typeof jobInputSchema>;
 
-export const jobPatchSchema = jobInputSchema.partial();
+/**
+ * Sin defaults: con `jobInputSchema.partial()` Zod 4 aplica los defaults a los campos ausentes y un
+ * PATCH de solo el título reiniciaría duración, pesos, IA permitida y estado.
+ */
+export const jobPatchSchema = z.strictObject(jobFields).partial();
 export type JobPatch = z.infer<typeof jobPatchSchema>;
 
 export const jobSchema = z.object({

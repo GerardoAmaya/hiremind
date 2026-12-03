@@ -13,6 +13,14 @@ const validApi = {
   REDIS_URL: 'redis://localhost:6379',
   CORS_ORIGINS: 'http://localhost:3000, https://hiremind.dev',
   JWT_SECRET: 'test-secret-with-at-least-32-characters!!',
+  WEB_BASE_URL: 'http://localhost:3000/',
+  S3_ENDPOINT: 'http://localhost:9100',
+  S3_BUCKET: 'hiremind-local',
+  S3_ACCESS_KEY_ID: 'local',
+  S3_SECRET_ACCESS_KEY: 'local-secret',
+  SMTP_HOST: 'localhost',
+  SMTP_PORT: '1026',
+  EMAIL_FROM: 'HireMind <no-reply@hiremind.local>',
 };
 
 describe('parseEnv', () => {
@@ -21,6 +29,31 @@ describe('parseEnv', () => {
     expect(env.API_PORT).toBe(4000);
     expect(env.NODE_ENV).toBe('development');
     expect(env.CORS_ORIGINS).toEqual(['http://localhost:3000', 'https://hiremind.dev']);
+    expect(env.WEB_BASE_URL).toBe('http://localhost:3000');
+    expect(env.S3_REGION).toBe('auto');
+    expect(env.S3_FORCE_PATH_STYLE).toBe(false);
+    expect(env.SMTP_SECURE).toBe(false);
+    expect(env.AI_MONTHLY_BUDGET_USD).toBe(5);
+    expect(env.AI_DAILY_CALLS_PER_ORG).toBe(50);
+  });
+
+  it('treats blank optional values as unset', () => {
+    const env = parseEnv(apiEnvSchema, { ...validApi, SMTP_USER: '', ANTHROPIC_API_KEY: '' });
+    expect(env.SMTP_USER).toBeUndefined();
+    expect(env.ANTHROPIC_API_KEY).toBeUndefined();
+  });
+
+  it('parses boolean flags literally ("false" stays false)', () => {
+    const env = parseEnv(apiEnvSchema, {
+      ...validApi,
+      S3_FORCE_PATH_STYLE: 'true',
+      SMTP_SECURE: 'false',
+    });
+    expect(env.S3_FORCE_PATH_STYLE).toBe(true);
+    expect(env.SMTP_SECURE).toBe(false);
+    expect(() => parseEnv(apiEnvSchema, { ...validApi, SMTP_SECURE: 'yes' })).toThrow(
+      EnvValidationError,
+    );
   });
 
   it('lists missing variables by name', () => {

@@ -29,6 +29,13 @@ export function parseEnv<S extends z.ZodType>(
 
 const nodeEnv = z.enum(['development', 'test', 'production']).default('development');
 const port = z.coerce.number().int().min(1).max(65535);
+// z.coerce.boolean() convierte "false" en true: se aceptan solo los literales.
+// En un .env, `CLAVE=` llega como '': se trata igual que no definirla.
+const blankAsUndefined = (value: unknown) => (value === '' ? undefined : value);
+const optionalString = (min: number) =>
+  z.preprocess(blankAsUndefined, z.string().min(min).optional());
+
+const booleanFlag = z.enum(['true', 'false']).transform((value) => value === 'true');
 
 // Lista de orígenes permitidos para CORS, separada por comas. Solo http(s).
 const originList = z
@@ -48,6 +55,34 @@ export const apiEnvSchema = z.object({
   JWT_SECRET: z.string().min(32),
   // Saltos de proxy de confianza para leer la IP real (X-Forwarded-For). 0 = conexión directa.
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+
+  // Origen de la web para armar los links de los correos (magic link del candidato).
+  WEB_BASE_URL: z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, '')),
+
+  // Almacenamiento S3 compatible: SeaweedFS en local, Cloudflare R2 en producción.
+  S3_ENDPOINT: z.url({ protocol: /^https?$/ }),
+  S3_REGION: z.string().min(1).default('auto'),
+  S3_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, 'must be a valid bucket name'),
+  S3_ACCESS_KEY_ID: z.string().min(1),
+  S3_SECRET_ACCESS_KEY: z.string().min(1),
+  S3_FORCE_PATH_STYLE: booleanFlag.default(false),
+
+  // Correo SMTP: Mailpit en local; en producción un SMTP con capa gratuita.
+  SMTP_HOST: z.string().min(1),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535),
+  SMTP_USER: optionalString(1),
+  SMTP_PASSWORD: optionalString(1),
+  SMTP_SECURE: booleanFlag.default(false),
+  EMAIL_FROM: z.string().min(3).max(200),
+
+  // IA de texto (packages/ai). Las llaves son opcionales: sin ellas las tareas de IA responden 503.
+  GEMINI_API_KEY: optionalString(20),
+  GEMINI_TEXT_MODEL: optionalString(1),
+  ANTHROPIC_API_KEY: optionalString(20),
+  ANTHROPIC_MODEL: optionalString(1),
+  // Tope global de gasto mensual en IA de pago (USD) y cuota diaria de llamadas por empresa.
+  AI_MONTHLY_BUDGET_USD: z.coerce.number().min(0).max(1000).default(5),
+  AI_DAILY_CALLS_PER_ORG: z.coerce.number().int().min(0).max(10_000).default(50),
 });
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
 
