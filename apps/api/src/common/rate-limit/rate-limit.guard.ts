@@ -22,6 +22,10 @@ export const RATE_LIMITS = {
   refresh: { limit: 30, windowSeconds: 60 },
   invitationPreview: { limit: 30, windowSeconds: 60 },
   invitationAccept: { limit: 10, windowSeconds: 15 * 60 },
+  // F2.5: entrada con Google (como el login, por IP).
+  googleStart: { limit: 20, windowSeconds: 60 },
+  googleCallback: { limit: 10, windowSeconds: 60 },
+  googlePending: { limit: 30, windowSeconds: 60 },
   // F2: canje del magic link del candidato (fuerza bruta de tokens).
   candidateSession: { limit: 20, windowSeconds: 15 * 60 },
   // F2: tareas de IA y subidas, por empresa (van después del AuthGuard).

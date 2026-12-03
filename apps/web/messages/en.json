@@ -105,6 +105,33 @@
     "invalid": "This link doesn't exist, was already used or expired. Ask your team for a new one.",
     "toLogin": "Go to sign in"
   },
+  "google": {
+    "continue": "Continue with Google",
+    "or": "or",
+    "errors": {
+      "google_state": "Your Google session expired or did not match. Please try again from here.",
+      "google_failed": "We could not finish signing you in with Google. Try again or use your email.",
+      "google_unverified": "Your Google email is not verified. Verify it with Google or use your email.",
+      "google_cancelled": "You cancelled the Google sign-in. You can try again any time.",
+      "google_disabled": "Google sign-in is not available right now. Use your email and password.",
+      "google_invite": "The invitation was already used, expired or is for another email. Ask your team for a new one."
+    },
+    "register": {
+      "metaTitle": "Create organization with Google",
+      "step": "02 // Google sign-up",
+      "headline": "One last thing.",
+      "lede": "Google already confirmed who you are. Name your organization and you become its OWNER.",
+      "title": "Name your organization",
+      "loading": "Loading your Google profile",
+      "name": "Name",
+      "email": "Email",
+      "submit": "Create and enter",
+      "submitting": "Creating",
+      "expiredTitle": "Sign-up expired",
+      "expired": "More than 15 minutes passed or this link was already used. Continue with Google again.",
+      "toRegister": "Start over"
+    }
+  },
   "roles": {
     "OWNER": "Owner",
     "RECRUITER": "Recruiter",

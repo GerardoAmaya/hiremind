@@ -16,7 +16,8 @@ import { type IssuedSession, SessionService } from '../auth/session.service.js';
 import { generateOpaqueToken, hashToken, opaqueTokenSchema } from '../auth/token.service.js';
 import { conflict, invalidCredentials, notFound } from '../common/api-error.js';
 import { API_ENV } from '../config.js';
-import { DbService } from '../db/db.service.js';
+import { DbService, type DbContextHandle, type Tx } from '../db/db.service.js';
+import type { Invitation } from '../generated/prisma/client.js';
 import { EmailService } from '../email/email.service.js';
 import { teamInvitationEmail } from '../email/templates.js';
 
@@ -145,28 +146,62 @@ export class InvitationsService {
    * Acepta la invitación (un solo uso). Si el email ya tiene cuenta, la contraseña debe ser la
    * suya y se agrega la membresía; si no, se crea la cuenta con el nombre y la contraseña dados.
    */
-  async accept(input: AcceptInvitationRequest): Promise<IssuedSession> {
-    const parsed = opaqueTokenSchema.safeParse(input.token);
+  /**
+   * Busca y reclama (un solo uso) la invitación dentro de la transacción en curso. Deja en el
+   * contexto RLS la empresa de la invitación. Lanza 404 si no existe, venció o ya se usó; si la
+   * transacción falla después, el reclamo se revierte y el token sigue sin usar.
+   */
+  async claim(tx: Tx, ctx: DbContextHandle, rawToken: string, now: Date): Promise<Invitation> {
+    const parsed = opaqueTokenSchema.safeParse(rawToken);
     if (!parsed.success) throw invitationNotFound();
     const tokenHash = hashToken(parsed.data);
-    const now = new Date();
+    await ctx.set({ lookupHash: tokenHash });
+    const invitation = await tx.invitation.findUnique({ where: { tokenHash } });
+    if (invitation === null || invitation.acceptedAt !== null || invitation.expiresAt <= now) {
+      throw invitationNotFound();
+    }
+    await ctx.set({ lookupHash: undefined, orgId: invitation.organizationId });
 
+    // Reclamo atómico del token: dos aceptaciones simultáneas no pueden ganar ambas.
+    const claimed = await tx.invitation.updateMany({
+      where: { id: invitation.id, acceptedAt: null },
+      data: { acceptedAt: now },
+    });
+    if (claimed.count !== 1) throw invitationNotFound();
+    return invitation;
+  }
+
+  /** Crea la membresía de la invitación ya reclamada y la registra en la bitácora. */
+  async join(
+    tx: Tx,
+    invitation: Invitation,
+    userId: string,
+    via: 'password' | 'google',
+  ): Promise<void> {
+    await tx.membership.create({
+      data: { organizationId: invitation.organizationId, userId, role: invitation.role },
+    });
+    await audit(tx, {
+      organizationId: invitation.organizationId,
+      actorId: userId,
+      action: 'invitation.accepted',
+      targetType: 'Invitation',
+      targetId: invitation.id,
+      after: { userId, role: invitation.role, via },
+    });
+  }
+
+  /**
+   * Acepta la invitación (un solo uso). Si el email ya tiene cuenta, la contraseña debe ser la
+   * suya y se agrega la membresía; si no, se crea la cuenta con el nombre y la contraseña dados.
+   */
+  async accept(input: AcceptInvitationRequest): Promise<IssuedSession> {
+    const now = new Date();
     try {
       return await this.db.authFlow(async (tx, ctx) => {
-        await ctx.set({ lookupHash: tokenHash });
-        const invitation = await tx.invitation.findUnique({ where: { tokenHash } });
-        if (invitation === null || invitation.acceptedAt !== null || invitation.expiresAt <= now) {
-          throw invitationNotFound();
-        }
+        const invitation = await this.claim(tx, ctx, input.token, now);
         const orgId = invitation.organizationId;
-        await ctx.set({ lookupHash: undefined, orgId, lookupEmail: invitation.email });
-
-        // Reclamo atómico del token: dos aceptaciones simultáneas no pueden ganar ambas.
-        const claimed = await tx.invitation.updateMany({
-          where: { id: invitation.id, acceptedAt: null },
-          data: { acceptedAt: now },
-        });
-        if (claimed.count !== 1) throw invitationNotFound();
+        await ctx.set({ lookupEmail: invitation.email });
 
         const existing = await tx.user.findUnique({
           where: { email: invitation.email },
@@ -175,7 +210,11 @@ export class InvitationsService {
         let userId: string;
         if (existing !== null) {
           // Cualquier error lanza y revierte la transacción: el token sigue sin usar.
-          const valid = await this.passwords.verify(existing.passwordHash, input.password);
+          // Una cuenta solo con Google no tiene contraseña: mismo error genérico y mismo tiempo.
+          const valid =
+            existing.passwordHash === null
+              ? await this.passwords.verifyDummy(input.password)
+              : await this.passwords.verify(existing.passwordHash, input.password);
           if (!valid) throw invalidCredentials();
           userId = existing.id;
           await ctx.set({ lookupEmail: undefined, userId });
@@ -192,17 +231,7 @@ export class InvitationsService {
           });
         }
 
-        await tx.membership.create({
-          data: { organizationId: orgId, userId, role: invitation.role },
-        });
-        await audit(tx, {
-          organizationId: orgId,
-          actorId: userId,
-          action: 'invitation.accepted',
-          targetType: 'Invitation',
-          targetId: invitation.id,
-          after: { userId, role: invitation.role },
-        });
+        await this.join(tx, invitation, userId, 'password');
         return this.sessions.issue(tx, { userId, orgId });
       });
     } catch (error) {

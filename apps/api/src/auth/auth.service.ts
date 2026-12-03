@@ -1,11 +1,11 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { HttpException, Injectable } from '@nestjs/common';
-import type { LoginRequest, RegisterRequest, SessionResponse } from '@hiremind/shared';
+import type { Locale, LoginRequest, RegisterRequest, SessionResponse } from '@hiremind/shared';
 import { audit } from '../audit/audit.js';
 import { conflict, invalidCredentials } from '../common/api-error.js';
 import { LOGIN_FAILURE_RULE } from '../common/rate-limit/rate-limit.guard.js';
 import { RateLimiter } from '../common/rate-limit/rate-limiter.js';
-import { DbService, type Tx } from '../db/db.service.js';
+import { DbService, type DbContextHandle, type Tx } from '../db/db.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PasswordService } from './password.service.js';
 import { type IssuedSession, SessionService } from './session.service.js';
@@ -52,39 +52,64 @@ export class AuthService {
 
   async register(input: RegisterRequest): Promise<IssuedSession> {
     const passwordHash = await this.passwords.hash(input.password);
-    const orgId = randomUUID();
-    const userId = randomUUID();
     try {
-      return await this.db.authFlow(async (tx, ctx) => {
-        // Los ids se generan aquí para fijar el contexto RLS antes de insertar.
-        await ctx.set({ orgId, userId });
-        await tx.organization.create({
-          data: { id: orgId, name: input.organizationName, slug: slugify(input.organizationName) },
-        });
-        await tx.user.create({
-          data: {
-            id: userId,
-            email: input.email,
-            passwordHash,
-            name: input.name,
-            locale: input.locale,
-          },
-        });
-        await tx.membership.create({ data: { organizationId: orgId, userId, role: 'OWNER' } });
-        await audit(tx, {
-          organizationId: orgId,
-          actorId: userId,
-          action: 'organization.registered',
-          targetType: 'Organization',
-          targetId: orgId,
-          after: { name: input.organizationName, ownerId: userId },
-        });
-        return this.sessions.issue(tx, { userId, orgId });
-      });
+      return await this.db.authFlow((tx, ctx) =>
+        this.createOrganizationWithOwner(tx, ctx, {
+          organizationName: input.organizationName,
+          user: { email: input.email, name: input.name, locale: input.locale, passwordHash },
+        }),
+      );
     } catch (error) {
       if (isUniqueViolation(error)) throw conflict('An account with this email already exists');
       throw error;
     }
+  }
+
+  /**
+   * Crea empresa + usuario + membresía OWNER y emite la sesión, dentro de la transacción dada.
+   * Lo usan el registro con contraseña y el de Google (`passwordHash` null y su OAuthIdentity).
+   */
+  async createOrganizationWithOwner(
+    tx: Tx,
+    ctx: DbContextHandle,
+    input: {
+      organizationName: string;
+      user: { email: string; name: string; locale: Locale; passwordHash: string | null };
+      googleSubject?: string;
+    },
+  ): Promise<IssuedSession> {
+    const orgId = randomUUID();
+    const userId = randomUUID();
+    // Los ids se generan aquí para fijar el contexto RLS antes de insertar.
+    await ctx.set({ orgId, userId });
+    await tx.organization.create({
+      data: { id: orgId, name: input.organizationName, slug: slugify(input.organizationName) },
+    });
+    await tx.user.create({ data: { id: userId, ...input.user } });
+    if (input.googleSubject !== undefined) {
+      await tx.oAuthIdentity.create({
+        data: {
+          provider: 'GOOGLE',
+          subject: input.googleSubject,
+          userId,
+          email: input.user.email,
+        },
+      });
+    }
+    await tx.membership.create({ data: { organizationId: orgId, userId, role: 'OWNER' } });
+    await audit(tx, {
+      organizationId: orgId,
+      actorId: userId,
+      action: 'organization.registered',
+      targetType: 'Organization',
+      targetId: orgId,
+      after: {
+        name: input.organizationName,
+        ownerId: userId,
+        via: input.googleSubject === undefined ? 'password' : 'google',
+      },
+    });
+    return this.sessions.issue(tx, { userId, orgId });
   }
 
   async login(input: LoginRequest): Promise<IssuedSession> {
@@ -104,8 +129,9 @@ export class AuthService {
     });
 
     // 2) Verificación fuera de la transacción; con email inexistente se gasta el mismo tiempo.
+    // Una cuenta creada solo con Google (sin contraseña) responde igual que un email inexistente.
     const valid =
-      user === null
+      user === null || user.passwordHash === null
         ? await this.passwords.verifyDummy(input.password)
         : await this.passwords.verify(user.passwordHash, input.password);
 

@@ -75,6 +75,16 @@ export const apiEnvSchema = z.object({
   SMTP_SECURE: booleanFlag.default(false),
   EMAIL_FROM: z.string().min(3).max(200),
 
+  // Entrada con Google (OpenID Connect). Opcionales: sin ambas, el proveedor queda desactivado.
+  GOOGLE_CLIENT_ID: z.preprocess(
+    blankAsUndefined,
+    z
+      .string()
+      .regex(/^[\w.-]+\.apps\.googleusercontent\.com$/, 'must be a Google OAuth client id')
+      .optional(),
+  ),
+  GOOGLE_CLIENT_SECRET: optionalString(10),
+
   // IA de texto (packages/ai). Las llaves son opcionales: sin ellas las tareas de IA responden 503.
   GEMINI_API_KEY: optionalString(20),
   GEMINI_TEXT_MODEL: optionalString(1),

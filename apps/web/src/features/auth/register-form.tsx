@@ -8,6 +8,7 @@ import { registerRequestSchema } from '@hiremind/shared';
 import { Button, Notice, TextField } from '@hiremind/ui';
 import { authApi } from '@/lib/api/auth';
 import { DEFAULT_AFTER_LOGIN } from '@/lib/auth/redirect';
+import { GoogleSignIn } from './google-sign-in';
 import { PasswordField } from './password-field';
 import { useApiErrorText, useForm } from './use-form';
 
@@ -40,6 +41,8 @@ export function RegisterForm() {
           {apiErrorText(form.apiError)}
         </Notice>
       ) : null}
+
+      <GoogleSignIn intent="register" />
 
       <div className="space-y-4">
         <TextField

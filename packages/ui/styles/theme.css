@@ -32,6 +32,10 @@
   --color-fail: var(--hm-fail);
   --color-code: var(--hm-code-bg);
   --color-code-foreground: var(--hm-code-text);
+  --color-google-blue: var(--hm-google-blue);
+  --color-google-green: var(--hm-google-green);
+  --color-google-yellow: var(--hm-google-yellow);
+  --color-google-red: var(--hm-google-red);
 
   --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
   --font-condensed: var(--font-plex-condensed), var(--font-plex-sans), ui-sans-serif, sans-serif;

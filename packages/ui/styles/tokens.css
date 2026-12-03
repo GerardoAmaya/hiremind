@@ -22,6 +22,12 @@
   --hm-pass: #3ddc97;
   --hm-fail: #ff6b6b;
 
+  /* Marca de Google ("G" oficial): colores fijados por sus guías de marca, iguales en ambos modos */
+  --hm-google-blue: #4285f4;
+  --hm-google-green: #34a853;
+  --hm-google-yellow: #fbbc05;
+  --hm-google-red: #ea4335;
+
   /* Editor y terminal: oscuros en ambos modos */
   --hm-code-bg: #0b0c0e;
   --hm-code-text: #ecedee;
