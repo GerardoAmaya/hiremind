@@ -11,6 +11,7 @@ const validApi = {
   DATABASE_URL: 'postgresql://hiremind:hiremind@localhost:5432/hiremind',
   REDIS_URL: 'redis://localhost:6379',
   CORS_ORIGINS: 'http://localhost:3000, https://hiremind.dev',
+  JWT_SECRET: 'test-secret-with-at-least-32-characters!!',
 };
 
 describe('parseEnv', () => {
@@ -47,6 +48,16 @@ describe('parseEnv', () => {
     expect(() =>
       parseEnv(apiEnvSchema, { ...validApi, CORS_ORIGINS: 'javascript:alert(1)' }),
     ).toThrow(EnvValidationError);
+  });
+
+  it('rejects a short JWT secret without echoing it', () => {
+    try {
+      parseEnv(apiEnvSchema, { ...validApi, JWT_SECRET: 'too-short-secret' });
+      expect.unreachable();
+    } catch (error) {
+      expect((error as Error).message).toContain('JWT_SECRET');
+      expect((error as Error).message).not.toContain('too-short-secret');
+    }
   });
 
   it('rejects a non-postgres database url', () => {

@@ -43,6 +43,10 @@ export const apiEnvSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   CORS_ORIGINS: originList,
+  // Secreto HS256 de los access tokens. Mínimo 32 caracteres (256 bits si es aleatorio).
+  JWT_SECRET: z.string().min(32),
+  // Saltos de proxy de confianza para leer la IP real (X-Forwarded-For). 0 = conexión directa.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
 });
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
 
