@@ -1,3 +1,7 @@
 import { baseConfig } from '@hiremind/config/eslint';
 
-export default baseConfig({ tsconfigRootDir: import.meta.dirname });
+// scripts/: herramientas de diagnóstico en JS plano (no se despliegan).
+export default [
+  { ignores: ['scripts/**'] },
+  ...baseConfig({ tsconfigRootDir: import.meta.dirname }),
+];

@@ -9,7 +9,8 @@
     "start": "node dist/main.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "probe:latency": "node scripts/latency-probe.mjs"
   },
   "dependencies": {
     "@hiremind/ai": "workspace:*",
