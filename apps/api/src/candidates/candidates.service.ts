@@ -1,0 +1,129 @@
+import { Injectable, Logger } from '@nestjs/common';
+import {
+  candidateProfileSchema,
+  SIGNED_URL_TTL_SECONDS,
+  type Candidate,
+  type CandidateInput,
+  type SignedUrl,
+} from '@hiremind/shared';
+import { audit } from '../audit/audit.js';
+import { isUniqueViolation } from '../auth/auth.service.js';
+import type { AuthContext } from '../auth/guards.js';
+import { conflict, notFound } from '../common/api-error.js';
+import { DbService } from '../db/db.service.js';
+import type { Candidate as CandidateRow } from '../generated/prisma/client.js';
+import { JobQueue } from '../queue/job-queue.js';
+import { candidateCvKey, StorageService } from '../storage/storage.service.js';
+import { CV_PROFILE_JOB, type CvProfileJob } from './cv-profile.processor.js';
+
+const candidateNotFound = () => notFound('Candidate not found');
+
+export function toCandidate(row: CandidateRow): Candidate {
+  const profile = row.profile === null ? null : candidateProfileSchema.safeParse(row.profile);
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    hasCv: row.cvKey !== null,
+    profileStatus: row.profileStatus,
+    profile: profile?.success === true ? profile.data : null,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+@Injectable()
+export class CandidatesService {
+  private readonly logger = new Logger('Candidates');
+
+  constructor(
+    private readonly db: DbService,
+    private readonly storage: StorageService,
+    private readonly queue: JobQueue,
+  ) {}
+
+  async list(): Promise<{ items: Candidate[] }> {
+    const rows = await this.db.tenant((tx) =>
+      tx.candidate.findMany({ orderBy: { createdAt: 'desc' }, take: 500 }),
+    );
+    return { items: rows.map(toCandidate) };
+  }
+
+  async get(candidateId: string): Promise<Candidate> {
+    const row = await this.db.tenant((tx) =>
+      tx.candidate.findUnique({ where: { id: candidateId } }),
+    );
+    if (row === null) throw candidateNotFound();
+    return toCandidate(row);
+  }
+
+  /**
+   * Crea el candidato con su CV (ya validado como PDF). El archivo se sube primero con una llave
+   * aleatoria; si la fila no se crea, se borra. La extracción del perfil corre en segundo plano.
+   */
+  async create(auth: AuthContext, input: CandidateInput, cv: Uint8Array): Promise<Candidate> {
+    const key = candidateCvKey(auth.orgId);
+    await this.storage.put({
+      key,
+      body: cv,
+      contentType: 'application/pdf',
+      contentDisposition: 'inline; filename="cv.pdf"',
+    });
+
+    let row: CandidateRow;
+    try {
+      row = await this.db.tenant(async (tx) => {
+        const created = await tx.candidate.create({
+          data: {
+            organizationId: auth.orgId,
+            name: input.name,
+            email: input.email,
+            cvKey: key,
+            cvSizeBytes: cv.byteLength,
+            profileStatus: 'PENDING',
+            createdById: auth.userId,
+          },
+        });
+        await audit(tx, {
+          organizationId: auth.orgId,
+          actorId: auth.userId,
+          action: 'candidate.created',
+          targetType: 'Candidate',
+          targetId: created.id,
+        });
+        return created;
+      });
+    } catch (error) {
+      await this.storage.delete(key).catch(() => {
+        this.logger.warn('Could not delete orphan CV object');
+      });
+      if (isUniqueViolation(error)) throw conflict('A candidate with this email already exists');
+      throw error;
+    }
+
+    const job: CvProfileJob = { organizationId: auth.orgId, candidateId: row.id };
+    await this.queue.enqueue(CV_PROFILE_JOB, job);
+    return toCandidate(row);
+  }
+
+  /** URL firmada de 5 minutos para ver el CV. Cada acceso queda en la auditoría. */
+  async cvUrl(auth: AuthContext, candidateId: string): Promise<SignedUrl> {
+    const key = await this.db.tenant(async (tx) => {
+      const row = await tx.candidate.findUnique({
+        where: { id: candidateId },
+        select: { cvKey: true },
+      });
+      if (row?.cvKey == null) throw notFound('CV not found');
+      await audit(tx, {
+        organizationId: auth.orgId,
+        actorId: auth.userId,
+        action: 'candidate.cv_viewed',
+        targetType: 'Candidate',
+        targetId: candidateId,
+      });
+      return row.cvKey;
+    });
+    const expiresAt = new Date(Date.now() + SIGNED_URL_TTL_SECONDS * 1000);
+    const url = await this.storage.signedGetUrl(key, SIGNED_URL_TTL_SECONDS);
+    return { url, expiresAt: expiresAt.toISOString() };
+  }
+}

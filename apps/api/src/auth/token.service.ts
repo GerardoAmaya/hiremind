@@ -7,8 +7,27 @@ import { API_ENV } from '../config.js';
 
 const ISSUER = 'hiremind-api';
 const AUDIENCE = 'hiremind';
+// Audiencia propia: un token de candidato nunca sirve como access token de empresa, ni al revés.
+const CANDIDATE_AUDIENCE = 'hiremind-candidate';
 
 const accessClaimsSchema = z.object({ sub: z.uuid(), org: z.uuid() });
+const candidateClaimsSchema = z.object({
+  sub: z.uuid(),
+  org: z.uuid(),
+  lh: z.string().regex(/^[0-9a-f]{16}$/),
+});
+
+/** Sesión del candidato: UNA entrevista, ligada al magic link vigente (prefijo de su hash). */
+export interface CandidateClaims {
+  interviewId: string;
+  orgId: string;
+  /** Prefijo del SHA-256 del link con el que entró: si el link se reenvía, la sesión muere. */
+  linkHashPrefix: string;
+}
+
+export function linkHashPrefix(magicLinkHash: string): string {
+  return magicLinkHash.slice(0, 16);
+}
 
 export interface AccessClaims {
   userId: string;
@@ -49,6 +68,33 @@ export class TokenService {
       .setIssuedAt()
       .setExpirationTime(`${String(ACCESS_TOKEN_TTL_SECONDS)}s`)
       .sign(this.key);
+  }
+
+  signCandidate(claims: CandidateClaims, expiresAt: Date): Promise<string> {
+    return new SignJWT({ org: claims.orgId, lh: claims.linkHashPrefix })
+      .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+      .setSubject(claims.interviewId)
+      .setIssuer(ISSUER)
+      .setAudience(CANDIDATE_AUDIENCE)
+      .setIssuedAt()
+      .setExpirationTime(Math.floor(expiresAt.getTime() / 1000))
+      .sign(this.key);
+  }
+
+  async verifyCandidate(token: string): Promise<CandidateClaims | null> {
+    try {
+      const { payload } = await jwtVerify(token, this.key, {
+        algorithms: ['HS256'],
+        issuer: ISSUER,
+        audience: CANDIDATE_AUDIENCE,
+      });
+      const claims = candidateClaimsSchema.safeParse(payload);
+      return claims.success
+        ? { interviewId: claims.data.sub, orgId: claims.data.org, linkHashPrefix: claims.data.lh }
+        : null;
+    } catch {
+      return null;
+    }
   }
 
   /** Devuelve los claims si la firma, el algoritmo, el emisor, la audiencia y la expiración son válidos. */

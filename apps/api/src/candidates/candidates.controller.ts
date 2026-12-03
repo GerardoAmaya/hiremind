@@ -1,0 +1,94 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  candidateInputSchema,
+  CV_MAX_BYTES,
+  type Candidate,
+  type CandidateInput,
+  type SignedUrl,
+} from '@hiremind/shared';
+import {
+  AuthGuard,
+  type AuthContext,
+  CurrentAuth,
+  OrgAccessGuard,
+  RolesGuard,
+} from '../auth/guards.js';
+import { badRequest } from '../common/api-error.js';
+import { RateLimit, RateLimitGuard } from '../common/rate-limit/rate-limit.guard.js';
+import { UuidParamPipe } from '../common/uuid-param.pipe.js';
+import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
+import { CandidatesService } from './candidates.service.js';
+import { assertPdf } from './pdf.js';
+
+/** Lo único que se usa del archivo que entrega multer (en memoria, con límite de tamaño). */
+interface UploadedCv {
+  fieldname: string;
+  size: number;
+  buffer: Buffer;
+}
+
+/**
+ * Multipart con límites duros: multer corta el stream al pasar CV_MAX_BYTES (413) y rechaza
+ * archivos de más o con otro nombre de campo (400). El tipo se verifica después por magic bytes.
+ */
+const cvUpload = FileInterceptor('cv', {
+  limits: {
+    fileSize: CV_MAX_BYTES,
+    files: 1,
+    fields: 5,
+    fieldSize: 1024,
+    parts: 6,
+    headerPairs: 20,
+  },
+});
+
+@Controller('v1/orgs/:orgId/candidates')
+@UseGuards(AuthGuard, OrgAccessGuard, RolesGuard)
+export class CandidatesController {
+  constructor(private readonly candidates: CandidatesService) {}
+
+  @Get()
+  list(): Promise<{ items: Candidate[] }> {
+    return this.candidates.list();
+  }
+
+  // Los guards (auth, empresa, límite) corren antes del interceptor: nadie sin sesión sube bytes.
+  @Post()
+  @HttpCode(201)
+  @UseGuards(RateLimitGuard)
+  @RateLimit('cvUpload')
+  @UseInterceptors(cvUpload)
+  create(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(candidateInputSchema)) body: CandidateInput,
+    @UploadedFile() file: UploadedCv | undefined,
+  ): Promise<Candidate> {
+    if (file === undefined) throw badRequest('A CV file is required');
+    assertPdf(file.buffer);
+    return this.candidates.create(auth, body, file.buffer);
+  }
+
+  @Get(':candidateId')
+  get(@Param('candidateId', UuidParamPipe) candidateId: string): Promise<Candidate> {
+    return this.candidates.get(candidateId);
+  }
+
+  @Get(':candidateId/cv')
+  cv(
+    @CurrentAuth() auth: AuthContext,
+    @Param('candidateId', UuidParamPipe) candidateId: string,
+  ): Promise<SignedUrl> {
+    return this.candidates.cvUrl(auth, candidateId);
+  }
+}

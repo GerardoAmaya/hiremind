@@ -35,8 +35,8 @@ import { API_ENV } from '../config.js';
 import { InvitationsService } from './invitations.service.js';
 
 /**
- * Respuesta de creación. Mientras no haya correo (F2), fuera de producción se devuelve el token
- * en `devOnlyToken` para poder probar el flujo en local. En producción nunca sale de la API.
+ * Respuesta de creación. El token viaja por correo; fuera de producción también se devuelve en
+ * `devOnlyToken` para probar el flujo sin abrir Mailpit. En producción nunca sale de la API.
  */
 export type CreateInvitationResult = InvitationResponse;
 

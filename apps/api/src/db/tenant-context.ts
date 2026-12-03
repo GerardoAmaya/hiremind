@@ -14,6 +14,8 @@ export interface TenantStore {
    * desactiva el filtro de la extensión. RLS sigue aplicando con las llaves de búsqueda exactas.
    */
   crossTenant?: boolean | undefined;
+  /** Sesión del candidato (cookie hm_cs verificada): la única entrevista a la que tiene acceso. */
+  candidate?: { interviewId: string; linkHashPrefix: string } | undefined;
 }
 
 export const tenantStorage = new AsyncLocalStorage<TenantStore>();

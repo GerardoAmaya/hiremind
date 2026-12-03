@@ -31,6 +31,23 @@ services:
       timeout: 3s
       retries: 10
 
+  # Almacenamiento compatible con S3 (en producción: Cloudflare R2). Sin credenciales en local.
+  s3:
+    image: chrislusf/seaweedfs:latest
+    command: ['server', '-dir=/data', '-s3', '-s3.port=8333', '-master.volumeSizeLimitMB=128']
+    ports:
+      - '127.0.0.1:${S3_HOST_PORT:-9100}:8333'
+    volumes:
+      - s3-data:/data
+
+  # Atrapa todos los correos en local (UI en http://localhost:8026); nunca envía a internet.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - '127.0.0.1:${SMTP_HOST_PORT:-1026}:1025'
+      - '127.0.0.1:${MAILPIT_UI_HOST_PORT:-8026}:8025'
+
 volumes:
   postgres-data:
   redis-data:
+  s3-data:

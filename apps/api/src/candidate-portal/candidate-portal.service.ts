@@ -1,0 +1,221 @@
+import { Injectable } from '@nestjs/common';
+import {
+  assertTransition,
+  canTransition,
+  isTerminalStatus,
+  type CandidateInterview,
+  type ConsentRequest,
+} from '@hiremind/shared';
+import { audit } from '../audit/audit.js';
+import {
+  type CandidateClaims,
+  hashToken,
+  linkHashPrefix,
+  opaqueTokenSchema,
+  TokenService,
+} from '../auth/token.service.js';
+import { unauthorized } from '../common/api-error.js';
+import { DbService, type Tx } from '../db/db.service.js';
+
+/** Vida máxima de la sesión del candidato; nunca pasa de la expiración del link. */
+export const CANDIDATE_SESSION_MAX_SECONDS = 8 * 60 * 60;
+
+const invalidLink = () => unauthorized('Invalid or expired link');
+
+const interviewSelect = {
+  id: true,
+  organizationId: true,
+  status: true,
+  magicLinkHash: true,
+  linkExpiresAt: true,
+} as const;
+
+interface InterviewState {
+  id: string;
+  organizationId: string;
+  status: CandidateInterview['status'];
+  magicLinkHash: string;
+  linkExpiresAt: Date;
+}
+
+/** Resultado de validar el acceso: lo vencido se confirma en la base ANTES de responder 401. */
+type Access = { ok: true } | { ok: false; reason: 'expired' | 'invalid' };
+
+/**
+ * Link vencido: la entrevista pasa a EXPIRED si la máquina de estados lo permite (INVITED o
+ * CONSENTED). Una ya empezada no se expira por el link; solo se niega el acceso.
+ */
+async function checkAccess(tx: Tx, interview: InterviewState, now: Date): Promise<Access> {
+  if (isTerminalStatus(interview.status)) return { ok: false, reason: 'invalid' };
+  if (interview.linkExpiresAt > now) return { ok: true };
+  if (canTransition(interview.status, 'EXPIRED')) {
+    assertTransition(interview.status, 'EXPIRED');
+    const updated = await tx.interview.updateMany({
+      where: { id: interview.id, status: interview.status },
+      data: { status: 'EXPIRED' },
+    });
+    if (updated.count === 1) {
+      await audit(tx, {
+        organizationId: interview.organizationId,
+        actorId: null,
+        action: 'interview.expired',
+        targetType: 'Interview',
+        targetId: interview.id,
+        before: { status: interview.status },
+        after: { status: 'EXPIRED' },
+      });
+    }
+  }
+  return { ok: false, reason: 'expired' };
+}
+
+/** Vista del candidato: sin pesos, perfil, notas ni datos de otros candidatos. */
+async function loadView(tx: Tx, interviewId: string): Promise<CandidateInterview> {
+  const row = await tx.interview.findUniqueOrThrow({
+    where: { id: interviewId },
+    select: {
+      id: true,
+      status: true,
+      linkExpiresAt: true,
+      candidate: { select: { name: true } },
+      organization: { select: { name: true } },
+      job: {
+        select: {
+          title: true,
+          language: true,
+          challengeMinutes: true,
+          behavioralPersona: { select: { name: true, avatarUrl: true } },
+        },
+      },
+    },
+  });
+  return {
+    interviewId: row.id,
+    status: row.status,
+    candidateName: row.candidate.name,
+    organizationName: row.organization.name,
+    jobTitle: row.job.title,
+    language: row.job.language,
+    challengeMinutes: row.job.challengeMinutes,
+    behavioralPersona: {
+      name: row.job.behavioralPersona.name,
+      avatarUrl: row.job.behavioralPersona.avatarUrl,
+    },
+    consentRequired: row.status === 'INVITED',
+    linkExpiresAt: row.linkExpiresAt.toISOString(),
+  };
+}
+
+export interface CandidateSession {
+  view: CandidateInterview;
+  token: string;
+  expiresAt: Date;
+}
+
+@Injectable()
+export class CandidatePortalService {
+  constructor(
+    private readonly db: DbService,
+    private readonly tokens: TokenService,
+  ) {}
+
+  /** Canjea el magic link (reutilizable hasta vencer o cerrar la entrevista) por la sesión hm_cs. */
+  async exchange(rawToken: string): Promise<CandidateSession> {
+    const parsed = opaqueTokenSchema.safeParse(rawToken);
+    if (!parsed.success) throw invalidLink();
+    const magicLinkHash = hashToken(parsed.data);
+    const now = new Date();
+
+    const result = await this.db.authFlow(async (tx, ctx) => {
+      // RLS: sin empresa en contexto, solo la fila cuyo hash coincide exactamente.
+      await ctx.set({ lookupHash: magicLinkHash });
+      const interview = await tx.interview.findUnique({
+        where: { magicLinkHash },
+        select: interviewSelect,
+      });
+      if (interview === null) return null;
+      await ctx.set({ lookupHash: undefined, orgId: interview.organizationId });
+      const access = await checkAccess(tx, interview, now);
+      if (!access.ok) return null;
+      return { interview, view: await loadView(tx, interview.id) };
+    });
+    if (result === null) throw invalidLink();
+
+    const maxExpiry = new Date(now.getTime() + CANDIDATE_SESSION_MAX_SECONDS * 1000);
+    const expiresAt =
+      result.interview.linkExpiresAt < maxExpiry ? result.interview.linkExpiresAt : maxExpiry;
+    const token = await this.tokens.signCandidate(
+      {
+        interviewId: result.interview.id,
+        orgId: result.interview.organizationId,
+        linkHashPrefix: linkHashPrefix(magicLinkHash),
+      },
+      expiresAt,
+    );
+    return { view: result.view, token, expiresAt };
+  }
+
+  async view(claims: CandidateClaims): Promise<CandidateInterview> {
+    const view = await this.db.asOrg(claims.orgId, async (tx) => {
+      const interview = await this.loadForSession(tx, claims);
+      return interview === null ? null : loadView(tx, interview.id);
+    });
+    if (view === null) throw invalidLink();
+    return view;
+  }
+
+  /** Consentimiento explícito antes de grabar: INVITED -> CONSENTED, con la versión del texto. */
+  async consent(claims: CandidateClaims, input: ConsentRequest): Promise<CandidateInterview> {
+    const view = await this.db.asOrg(claims.orgId, async (tx) => {
+      const interview = await this.loadForSession(tx, claims);
+      if (interview === null) return null;
+      // Doble clic o reintento: si ya consintió, se responde igual sin otra transición.
+      if (interview.status !== 'INVITED') {
+        const row = await tx.interview.findUniqueOrThrow({
+          where: { id: interview.id },
+          select: { consentedAt: true },
+        });
+        if (row.consentedAt === null) assertTransition(interview.status, 'CONSENTED');
+        return loadView(tx, interview.id);
+      }
+      assertTransition(interview.status, 'CONSENTED');
+      const updated = await tx.interview.updateMany({
+        where: { id: interview.id, status: 'INVITED' },
+        data: {
+          status: 'CONSENTED',
+          consentedAt: new Date(),
+          consentVersion: input.consentVersion,
+        },
+      });
+      if (updated.count === 1) {
+        await audit(tx, {
+          organizationId: claims.orgId,
+          actorId: null,
+          action: 'interview.consented',
+          targetType: 'Interview',
+          targetId: interview.id,
+          before: { status: 'INVITED' },
+          after: { status: 'CONSENTED', consentVersion: input.consentVersion },
+        });
+      }
+      return loadView(tx, interview.id);
+    });
+    if (view === null) throw invalidLink();
+    return view;
+  }
+
+  /**
+   * La sesión vale solo si la entrevista sigue abierta, el link no venció y es el MISMO link con
+   * el que entró (un reenvío invalida las sesiones del link anterior).
+   */
+  private async loadForSession(tx: Tx, claims: CandidateClaims): Promise<InterviewState | null> {
+    const interview = await tx.interview.findUnique({
+      where: { id: claims.interviewId },
+      select: interviewSelect,
+    });
+    if (interview === null) return null;
+    if (linkHashPrefix(interview.magicLinkHash) !== claims.linkHashPrefix) return null;
+    const access = await checkAccess(tx, interview, new Date());
+    return access.ok ? interview : null;
+  }
+}

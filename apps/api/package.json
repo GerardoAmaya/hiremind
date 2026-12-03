@@ -12,9 +12,12 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:migrate": "prisma migrate deploy",
-    "db:setup": "node src/db/setup.cli.ts"
+    "db:setup": "node src/db/setup.cli.ts",
+    "seed:demo": "node scripts/seed-demo.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1184.0",
+    "@aws-sdk/s3-request-presigner": "^3.1184.0",
     "@hiremind/ai": "workspace:*",
     "@hiremind/shared": "workspace:*",
     "@nestjs/common": "^12.6.3",
@@ -26,6 +29,7 @@
     "cookie-parser": "^1.4.7",
     "helmet": "^8.3.0",
     "jose": "^6.2.19",
+    "nodemailer": "^10.6.3",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
@@ -40,6 +44,7 @@
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
     "@types/node": "^22.20.7",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "@types/ws": "^8.18.2",

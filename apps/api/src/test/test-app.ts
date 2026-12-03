@@ -4,10 +4,16 @@ import type { AddressInfo } from 'node:net';
 import type { ApiEnv, SessionResponse } from '@hiremind/shared';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import type { AiCallRecorder } from '@hiremind/ai';
+import { AI_CALL_RECORDER, type AiRequestBuilders } from '../ai/ai.providers.js';
 import { AppModule } from '../app.module.js';
 import { configureApp } from '../bootstrap.js';
 import { NoopRateLimiter, type RateLimiter } from '../common/rate-limit/rate-limiter.js';
 import { DbService } from '../db/db.service.js';
+import { type EmailService, MemoryEmailService } from '../email/email.service.js';
+import { InMemoryJobQueue } from '../queue/job-queue.js';
+import { MemoryStorageService, type StorageService } from '../storage/storage.service.js';
+import { FakeAiService, fakeAiRequests } from './fake-ai.js';
 import { TEST_DB } from './test-db.js';
 
 export const TEST_ORIGIN = 'http://localhost:3000';
@@ -21,6 +27,19 @@ export function testEnv(overrides: Partial<ApiEnv> = {}): ApiEnv {
     CORS_ORIGINS: [TEST_ORIGIN],
     JWT_SECRET: 'test-only-jwt-secret-with-more-than-32-chars',
     TRUST_PROXY_HOPS: 0,
+    WEB_BASE_URL: TEST_ORIGIN,
+    S3_ENDPOINT: 'http://localhost:9100',
+    S3_REGION: 'auto',
+    S3_BUCKET: 'hiremind-test',
+    S3_ACCESS_KEY_ID: 'test',
+    S3_SECRET_ACCESS_KEY: 'test-secret',
+    S3_FORCE_PATH_STYLE: true,
+    SMTP_HOST: 'localhost',
+    SMTP_PORT: 1026,
+    SMTP_SECURE: false,
+    EMAIL_FROM: 'HireMind <no-reply@hiremind.test>',
+    AI_MONTHLY_BUDGET_USD: 5,
+    AI_DAILY_CALLS_PER_ORG: 50,
     ...overrides,
   };
 }
@@ -30,17 +49,39 @@ export interface TestApp {
   baseUrl: string;
   db: DbService;
   env: ApiEnv;
+  /** Dobles en memoria (por defecto) de almacenamiento, correo, cola e IA. */
+  storage: StorageService;
+  email: MemoryEmailService;
+  queue: InMemoryJobQueue;
+  ai: FakeAiService;
   close(): Promise<void>;
 }
 
+export interface TestAppOptions {
+  env?: Partial<ApiEnv>;
+  rateLimiter?: RateLimiter;
+  storage?: StorageService;
+  email?: EmailService;
+  aiRequests?: AiRequestBuilders;
+}
+
 /** Levanta la API real (mismo pipeline que main.ts) sobre la base de tests. */
-export async function createTestApp(
-  options: { env?: Partial<ApiEnv>; rateLimiter?: RateLimiter } = {},
-): Promise<TestApp> {
+export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
   const env = testEnv(options.env);
+  const storage = options.storage ?? new MemoryStorageService();
+  const memoryEmail = new MemoryEmailService();
+  const queue = new InMemoryJobQueue({ baseDelayMs: 1 });
+  const ai = new FakeAiService();
   const moduleRef = await Test.createTestingModule({
     imports: [
-      AppModule.register(env, { rateLimiter: options.rateLimiter ?? new NoopRateLimiter() }),
+      AppModule.register(env, {
+        rateLimiter: options.rateLimiter ?? new NoopRateLimiter(),
+        storage,
+        email: options.email ?? memoryEmail,
+        jobQueue: queue,
+        aiService: ai,
+        aiRequests: options.aiRequests ?? fakeAiRequests,
+      }),
     ],
   }).compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({
@@ -50,12 +91,21 @@ export async function createTestApp(
   configureApp(app, env);
   await app.listen(0, '127.0.0.1');
   const { port } = app.getHttpServer().address() as AddressInfo;
+  // Como el AiService real, el doble registra cada llamada en AiCall (cuota y presupuesto).
+  ai.recorder = app.get<AiCallRecorder>(AI_CALL_RECORDER);
   return {
     app,
     baseUrl: `http://127.0.0.1:${String(port)}`,
     db: app.get(DbService),
     env,
-    close: () => app.close(),
+    storage,
+    email: memoryEmail,
+    queue,
+    ai,
+    close: async () => {
+      await queue.drain();
+      await app.close();
+    },
   };
 }
 
@@ -73,7 +123,13 @@ export class HttpClient {
     private readonly origin: string | null = TEST_ORIGIN,
   ) {}
 
-  async request(method: string, path: string, body?: unknown, raw?: string): Promise<Response> {
+  async request(
+    method: string,
+    path: string,
+    body?: unknown,
+    raw?: string,
+    form?: FormData,
+  ): Promise<Response> {
     const headers: Record<string, string> = {};
     if (this.origin !== null) headers.origin = this.origin;
     if (body !== undefined || raw !== undefined) headers['content-type'] = 'application/json';
@@ -82,11 +138,13 @@ export class HttpClient {
     const res = await fetch(`${this.baseUrl}${path}`, {
       method,
       headers,
-      ...(raw !== undefined
-        ? { body: raw }
-        : body !== undefined
-          ? { body: JSON.stringify(body) }
-          : {}),
+      ...(form !== undefined
+        ? { body: form }
+        : raw !== undefined
+          ? { body: raw }
+          : body !== undefined
+            ? { body: JSON.stringify(body) }
+            : {}),
     });
     for (const line of res.headers.getSetCookie()) {
       const [pair = '', ...attributes] = line.split(';').map((part) => part.trim());
@@ -108,6 +166,15 @@ export class HttpClient {
 
   get(path: string): Promise<Response> {
     return this.request('GET', path);
+  }
+
+  patch(path: string, body?: unknown): Promise<Response> {
+    return this.request('PATCH', path, body);
+  }
+
+  /** multipart/form-data (fetch arma el boundary). */
+  upload(path: string, form: FormData): Promise<Response> {
+    return this.request('POST', path, undefined, undefined, form);
   }
 }
 

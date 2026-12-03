@@ -7,7 +7,8 @@
       "en": "EN"
     },
     "showPassword": "Mostrar contraseña",
-    "skipToForm": "Saltar al formulario"
+    "skipToForm": "Saltar al formulario",
+    "retry": "Reintentar"
   },
   "field": {
     "required": "Este campo es obligatorio.",
@@ -26,7 +27,9 @@
     "rate_limited": "Demasiados intentos. Espera un momento y vuelve a probar.",
     "internal": "Algo falló de nuestro lado. Inténtalo de nuevo.",
     "network": "Sin conexión con el servidor. Revisa tu red.",
-    "invalid_response": "El servidor respondió algo inesperado. Inténtalo de nuevo."
+    "invalid_response": "El servidor respondió algo inesperado. Inténtalo de nuevo.",
+    "quota_exceeded": "Se agotó la cuota de IA de tu organización para este periodo.",
+    "ai_unavailable": "La IA no está disponible en este momento. Inténtalo en unos minutos."
   },
   "shell": {
     "panelLabel": "Estado del sistema de identidad",
@@ -119,7 +122,7 @@
     "logout": "Salir",
     "loggingOut": "Saliendo",
     "greeting": "Hola, {name}.",
-    "summary": "Estás dentro de {organization}. Las vacantes y entrevistas llegan en la próxima fase.",
+    "summary": "Estás dentro de {organization}. Crea vacantes, sube candidatos e invítalos a entrevistar.",
     "nextUp": "Siguiente módulo",
     "nextUpBody": "F2 · Vacantes y candidatos",
     "loadError": "No pudimos cargar tu sesión.",
@@ -134,6 +137,604 @@
       "sent": "Invitación creada para {email} como {role}. Vence el {expiresAt}.",
       "ownerOnly": "Solo el OWNER puede invitar.",
       "devLink": "Enlace de prueba (solo local):"
+    }
+  },
+  "nav": {
+    "label": "Secciones",
+    "skipToContent": "Saltar al contenido",
+    "paletteButton": "Buscar o ejecutar…",
+    "paletteLabel": "Paleta de comandos",
+    "palettePlaceholder": "Escribe una sección o una acción",
+    "paletteEmpty": "Sin coincidencias. Prueba con «vacante» o «candidato».",
+    "paletteMove": "moverse",
+    "paletteRun": "ejecutar",
+    "paletteClose": "cerrar",
+    "groupGo": "Ir a",
+    "groupActions": "Acciones",
+    "logout": "Salir",
+    "loggingOut": "Saliendo",
+    "items": {
+      "dashboard": "Panel",
+      "jobs": "Vacantes",
+      "candidates": "Candidatos",
+      "interviews": "Entrevistas"
+    },
+    "keywords": {
+      "dashboard": "inicio dashboard home",
+      "jobs": "jobs puestos",
+      "candidates": "candidates personas cv",
+      "interviews": "interviews procesos",
+      "newJob": "crear vacante new job puesto",
+      "uploadCandidate": "subir cv nuevo candidato upload",
+      "inviteInterview": "invitar entrevista magic link invite"
+    },
+    "actions": {
+      "newJob": "Nueva vacante",
+      "uploadCandidate": "Subir candidato",
+      "inviteInterview": "Invitar a entrevista",
+      "logout": "Cerrar sesión"
+    }
+  },
+  "dashboard": {
+    "eyebrow": "01 // Panel",
+    "lede": "Estado de {organization} en tiempo real: vacantes, candidatos y entrevistas en curso.",
+    "loading": "Leyendo telemetría",
+    "recent": "Entrevistas recientes",
+    "seeAll": "Ver todas",
+    "noInterviews": "Aún no hay entrevistas. Publica una vacante, sube un candidato e invítalo.",
+    "quick": "Acciones rápidas",
+    "paletteHint": "o abre la paleta",
+    "stats": {
+      "openJobs": "Vacantes abiertas",
+      "ofTotal": "de {n} en total",
+      "candidates": "Candidatos",
+      "profilesReady": "{n} con perfil listo",
+      "active": "Entrevistas activas",
+      "awaiting": "Esperando al candidato",
+      "awaitingDetail": "link enviado, sin abrir"
+    },
+    "actions": {
+      "newJob": "Nueva vacante",
+      "newJobDetail": "Con asistente de IA, pesos y entrevistadores.",
+      "upload": "Subir candidato",
+      "uploadDetail": "PDF del CV; la IA extrae el perfil.",
+      "invite": "Invitar a entrevista",
+      "inviteDetail": "Envía el magic link a un candidato."
+    }
+  },
+  "jobs": {
+    "metaTitle": "Vacantes",
+    "eyebrow": "02 // Vacantes",
+    "title": "Vacantes",
+    "lede": "Cada vacante define el reto, el peso de cada ronda y quién entrevista.",
+    "new": "Nueva vacante",
+    "loading": "Cargando vacantes",
+    "tableCaption": "Vacantes de la organización",
+    "empty": "Todavía no hay vacantes.",
+    "emptyCta": "Crear la primera",
+    "columns": {
+      "title": "Vacante",
+      "level": "Nivel",
+      "stack": "Stack",
+      "template": "Reto",
+      "status": "Estado",
+      "updated": "Actualizada"
+    },
+    "levels": {
+      "JUNIOR": "Junior",
+      "MID": "Mid",
+      "SENIOR": "Senior"
+    },
+    "statuses": {
+      "DRAFT": "Borrador",
+      "OPEN": "Abierta",
+      "CLOSED": "Cerrada"
+    }
+  },
+  "jobWizard": {
+    "metaTitle": "Nueva vacante",
+    "eyebrow": "02 // Vacantes · Nueva",
+    "title": "Nueva vacante",
+    "lede": "Cuatro pasos. Puedes guardarla como borrador y publicarla después.",
+    "back": "Vacantes",
+    "loading": "Cargando entrevistadores",
+    "stepsLabel": "Pasos del asistente",
+    "stepOf": "Paso {n} de {total}",
+    "prev": "Anterior",
+    "next": "Siguiente",
+    "saveDraft": "Guardar borrador",
+    "publish": "Publicar vacante",
+    "steps": {
+      "data": "Datos",
+      "rounds": "Rondas y pesos",
+      "challenge": "Reto",
+      "interviewers": "Entrevistadores"
+    },
+    "titles": {
+      "data": "¿Qué puesto buscas?",
+      "rounds": "¿Cuánto pesa cada ronda?",
+      "challenge": "El reto técnico",
+      "interviewers": "¿Quién entrevista?"
+    },
+    "ledes": {
+      "data": "Escríbelo tú o descríbeselo al asistente y revisa lo que proponga.",
+      "rounds": "El puntaje final pondera las cuatro rondas. Deben sumar 100.",
+      "challenge": "Plantilla del repositorio y tiempo para resolver las 3 historias de usuario.",
+      "interviewers": "Personas con voz y personalidad propias, del mismo idioma que la vacante."
+    },
+    "data": {
+      "aiFilled": "Campos rellenados por la IA. Revísalos: tú decides lo que se publica.",
+      "title": "Título",
+      "description": "Descripción",
+      "descriptionHint": "Responsabilidades, contexto del equipo y lo que se espera. Mínimo 20 caracteres.",
+      "stack": "Stack",
+      "stackHint": "Separado por comas. Máximo 15.",
+      "stackPreview": "Stack detectado",
+      "stackRequired": "Añade al menos una tecnología.",
+      "level": "Nivel",
+      "language": "Idioma de la entrevista",
+      "languageDetail": {
+        "es": "Español",
+        "en": "Inglés"
+      }
+    },
+    "assistant": {
+      "title": "Asistente de IA",
+      "statusWorking": "Generando",
+      "statusReady": "Listo",
+      "lede": "Describe el puesto como se lo contarías a un colega. La IA propone título, descripción, nivel, stack y plantilla.",
+      "brief": "Descripción breve",
+      "briefPlaceholder": "Backend senior para pagos en NestJS y Postgres, equipo de 5, foco en fiabilidad…",
+      "briefInvalid": "Escribe entre {min} y {max} caracteres.",
+      "run": "Generar borrador",
+      "working": "Generando",
+      "again": "Generar otra vez",
+      "logLabel": "Registro del asistente",
+      "quota": "La cuota de IA de tu organización se agotó. Se renueva en el próximo periodo.",
+      "rateLimited": "Demasiadas peticiones a la IA. Espera un minuto y vuelve a probar.",
+      "manualFallback": "Puedes rellenar los campos a mano y seguir.",
+      "done": "Borrador aplicado al formulario.",
+      "log": {
+        "request": "brief enviado · {chars} caracteres · {language}",
+        "waiting": "esperando al modelo · {s} s",
+        "answered": "respuesta en {s} s",
+        "validated": "respuesta validada con el contrato (Zod)",
+        "filled": "{n} campos rellenados",
+        "quota": "429 · cuota o presupuesto de IA agotado",
+        "failed": "fallo tras {s} s",
+        "prompt": "generando borrador"
+      }
+    },
+    "weights": {
+      "barLabel": "Reparto de pesos: {summary}. Total {total} de 100.",
+      "sliderLabel": "Peso de {round}",
+      "total": "Total {total}/100",
+      "under": "faltan {n}",
+      "over": "sobran {n}",
+      "invalid": "usa enteros de 0 a 100",
+      "balance": "Cuadrar a 100",
+      "reset": "Restaurar 20/30/25/25",
+      "blocker": "Los pesos deben sumar 100",
+      "rounds": {
+        "behavioral": "Conductual",
+        "tests": "Tests ocultos",
+        "review": "Code review",
+        "defense": "Defensa"
+      },
+      "details": {
+        "behavioral": "Entrevista por voz con método STAR.",
+        "tests": "Historias de usuario que pasan los tests ocultos.",
+        "review": "Calidad del código revisada por IA.",
+        "defense": "Explica y defiende su código por voz."
+      }
+    },
+    "challenge": {
+      "template": "Plantilla",
+      "api": "Backend: endpoints, datos y tests",
+      "fullstack": "API más interfaz web",
+      "minutes": "Tiempo del reto",
+      "minutesValue": "{n} min",
+      "aiAllowed": "Permitir asistentes de IA durante el reto",
+      "aiAllowedDetail": "Si lo permites, en la defensa se le pregunta cómo los usó.",
+      "testsLabel": "Validación de tests ocultos",
+      "testsTitle": "Prueba de los tests con la solución de referencia",
+      "testsBody": "Antes de publicar, los tests ocultos se ejecutarán contra una solución de referencia para garantizar que el reto es resoluble. Llega con el motor de retos.",
+      "soon": "Próximamente"
+    },
+    "personas": {
+      "none": "No hay entrevistadores para este rol en este idioma.",
+      "avatar3d": "Avatar 3D",
+      "avatar2d": "Modo 2D",
+      "global": "Global",
+      "own": "Propia",
+      "voice": "voz: {voice}",
+      "filtered": "Mostrando entrevistadores en {language}, el idioma de la vacante.",
+      "behavioral": "Ronda conductual",
+      "defense": "Defensa técnica",
+      "required": "Elige un entrevistador."
+    }
+  },
+  "jobDetail": {
+    "metaTitle": "Vacante",
+    "eyebrow": "02 // Vacantes · Detalle",
+    "loading": "Cargando vacante",
+    "notFound": "Esta vacante no existe o no es de tu organización.",
+    "back": "Vacantes",
+    "unknownPersona": "Entrevistador no disponible",
+    "updated": "Actualizada el {date}",
+    "invite": "Invitar candidato",
+    "spec": "Ficha",
+    "level": "Nivel",
+    "language": "Idioma",
+    "template": "Reto",
+    "minutes": "Tiempo",
+    "minutesValue": "{n} min",
+    "stack": "Stack",
+    "aiAllowed": "IA permitida en el reto",
+    "aiNotAllowed": "IA no permitida en el reto",
+    "weights": "Pesos de las rondas",
+    "statusTitle": "Estado de la vacante",
+    "statusLegend": "Estado",
+    "statusHelp": {
+      "DRAFT": "Borrador: solo la ve tu equipo y no admite invitaciones.",
+      "OPEN": "Abierta: puedes invitar candidatos a entrevistar.",
+      "CLOSED": "Cerrada: no admite invitaciones nuevas; las entrevistas en curso siguen."
+    },
+    "saving": "Guardando",
+    "saveStatus": "Guardar estado",
+    "saved": "Estado actualizado.",
+    "interviewers": "Entrevistadores",
+    "behavioral": "Conductual",
+    "defense": "Defensa"
+  },
+  "candidates": {
+    "metaTitle": "Candidatos",
+    "eyebrow": "03 // Candidatos",
+    "title": "Candidatos",
+    "lede": "Sube el CV y la IA extrae un perfil: habilidades, experiencia y seniority.",
+    "upload": "Subir candidato",
+    "loading": "Cargando candidatos",
+    "tableCaption": "Candidatos de la organización",
+    "empty": "Todavía no hay candidatos.",
+    "emptyCta": "Subir el primero",
+    "columns": {
+      "name": "Candidato",
+      "headline": "Perfil",
+      "seniority": "Seniority",
+      "profile": "Extracción",
+      "created": "Alta"
+    },
+    "profileStatus": {
+      "PENDING": "Procesando",
+      "READY": "Listo",
+      "FAILED": "Falló"
+    }
+  },
+  "candidateUpload": {
+    "metaTitle": "Subir candidato",
+    "eyebrow": "03 // Candidatos · Alta",
+    "title": "Subir candidato",
+    "lede": "Nombre, correo y CV en PDF. El perfil se extrae en segundo plano.",
+    "back": "Candidatos",
+    "serverRejected": "El servidor rechazó los datos o el archivo. Revisa que el CV sea un PDF válido.",
+    "name": "Nombre completo",
+    "email": "Correo",
+    "cv": "CV (PDF)",
+    "dropTitle": "Arrastra el PDF aquí",
+    "dropBody": "o pulsa para elegir un archivo",
+    "cvHint": "Solo PDF, hasta {mb} MB. Se guarda en almacenamiento privado y solo se abre con enlaces que caducan.",
+    "fileErrors": {
+      "empty": "El archivo está vacío.",
+      "type": "Solo se aceptan archivos PDF.",
+      "size": "El archivo supera {mb} MB.",
+      "signature": "El archivo no parece un PDF real.",
+      "required": "Adjunta el CV en PDF."
+    },
+    "submit": "Subir candidato",
+    "submitting": "Subiendo",
+    "removeFile": "Quitar archivo",
+    "pipelineTitle": "Qué pasa al subirlo",
+    "pipeline": {
+      "upload": "Se valida el archivo aquí y otra vez en el servidor.",
+      "store": "El CV se guarda en almacenamiento privado.",
+      "extract": "La IA extrae el perfil y se valida con un esquema.",
+      "ready": "El perfil aparece en la ficha del candidato."
+    },
+    "privacyNote": "El candidato puede pedir que se borre su CV en cualquier momento."
+  },
+  "candidateDetail": {
+    "metaTitle": "Candidato",
+    "eyebrow": "03 // Candidatos · Ficha",
+    "loading": "Cargando candidato",
+    "notFound": "Este candidato no existe o no es de tu organización.",
+    "back": "Candidatos",
+    "invite": "Invitar a entrevista",
+    "extracting": "La IA está leyendo el CV",
+    "slow": "La extracción está tardando más de lo normal.",
+    "checkAgain": "Comprobar de nuevo",
+    "failedTitle": "No pudimos extraer el perfil de este CV.",
+    "failedBody": "El archivo puede estar escaneado como imagen o protegido. Puedes invitar al candidato igualmente.",
+    "added": "Alta",
+    "profileLabel": "Perfil extraído",
+    "seniority": "Seniority",
+    "seniorityMeter": "Seniority: {level}",
+    "experience": "Experiencia",
+    "years": "{n, plural, one {# año} other {# años}}",
+    "languages": "Idiomas",
+    "skills": "Habilidades ({n})",
+    "timeline": "Trayectoria",
+    "noExperience": "El CV no detalla experiencia previa.",
+    "aiDisclaimer": "Perfil generado por IA a partir del CV. Puede contener errores: contrástalo en la entrevista.",
+    "cvTitle": "CV original",
+    "noCv": "Sin CV adjunto.",
+    "viewCv": "Ver CV",
+    "renewCv": "Generar enlace nuevo",
+    "openCv": "Abrir CV",
+    "expires": "Enlace firmado, caduca el {at}"
+  },
+  "interviews": {
+    "metaTitle": "Entrevistas",
+    "eyebrow": "04 // Entrevistas",
+    "title": "Entrevistas",
+    "lede": "Cada candidato avanza por las rondas; filtra por fase en la franja.",
+    "invite": "Invitar a entrevista",
+    "loading": "Cargando entrevistas",
+    "pipelineLabel": "Fases de las entrevistas (filtro)",
+    "share": "{n} de {total}",
+    "filtered": "{lane}: {n, plural, one {# entrevista} other {# entrevistas}}",
+    "all": "{n, plural, one {# entrevista} other {# entrevistas}}",
+    "clearFilter": "Quitar filtro",
+    "tableCaption": "Entrevistas de la organización",
+    "empty": "Todavía no hay entrevistas.",
+    "emptyCta": "Invitar al primer candidato",
+    "emptyLane": "No hay entrevistas en esta fase.",
+    "cancelled": "Entrevista de {name} cancelada. Su enlace ya no funciona.",
+    "resent": "Enlace nuevo enviado a {name}. El anterior dejó de funcionar.",
+    "devLink": "Enlace de prueba (solo local):",
+    "resend": "Reenviar",
+    "resendFor": "Reenviar enlace a {name}",
+    "cancel": "Cancelar",
+    "cancelFor": "Cancelar entrevista de {name}",
+    "confirmCancelTitle": "¿Cancelar la entrevista de {name}?",
+    "confirmCancelBody": "El enlace dejará de funcionar y la entrevista no se podrá reanudar.",
+    "confirmCancel": "Sí, cancelar",
+    "confirmResendTitle": "¿Reenviar el enlace a {name}?",
+    "confirmResendBody": "Se envía un enlace nuevo por correo y el anterior deja de funcionar.",
+    "confirmResend": "Reenviar enlace",
+    "confirmBack": "Volver",
+    "lanes": {
+      "invited": "Invitados",
+      "consented": "Con consentimiento",
+      "inProgress": "En curso",
+      "completed": "Completadas",
+      "closed": "Cerradas"
+    },
+    "columns": {
+      "candidate": "Candidato",
+      "job": "Vacante",
+      "status": "Estado",
+      "expires": "Link vence",
+      "created": "Creada",
+      "actions": "Acciones"
+    },
+    "statuses": {
+      "INVITED": "Invitado",
+      "CONSENTED": "Consintió",
+      "BEHAVIORAL": "Conductual",
+      "CHALLENGE": "Reto",
+      "GRADING": "Calificando",
+      "DEFENSE": "Defensa",
+      "EVALUATING": "Evaluando",
+      "COMPLETED": "Completada",
+      "EXPIRED": "Vencida",
+      "CANCELLED": "Cancelada"
+    }
+  },
+  "inviteInterview": {
+    "metaTitle": "Invitar a entrevista",
+    "eyebrow": "04 // Entrevistas · Invitar",
+    "title": "Invitar a entrevista",
+    "lede": "Elige una vacante abierta y un candidato. Recibirá un enlace personal por correo.",
+    "back": "Entrevistas",
+    "loading": "Cargando vacantes y candidatos",
+    "noOpenJobs": "No hay vacantes abiertas.",
+    "toJobs": "Publica una vacante",
+    "noCandidates": "No hay candidatos.",
+    "toUpload": "Sube uno",
+    "job": "Vacante",
+    "candidate": "Candidato",
+    "pickJob": "Elige una vacante",
+    "pickCandidate": "Elige un candidato",
+    "submit": "Enviar invitación",
+    "submitting": "Enviando",
+    "conflict": "Este candidato ya tiene una entrevista activa para esta vacante.",
+    "previewLabel": "Vista previa",
+    "previewNote": "El enlace es personal, vence en 7 días y se puede reenviar o cancelar.",
+    "sentLabel": "Invitación enviada",
+    "sentTitle": "{name} ya tiene su enlace.",
+    "expires": "Vence",
+    "sentBody": "Le enviamos el enlace por correo.",
+    "toBoard": "Ver entrevistas",
+    "another": "Invitar a otro candidato"
+  },
+  "candidate": {
+    "metaTitle": "Tu entrevista",
+    "skip": "Saltar al contenido",
+    "area": "Candidato",
+    "footer": "Entrevista técnica con IA. Tus datos solo los ve la empresa que te invitó.",
+    "privacyLink": "Qué datos guardamos",
+    "loading": "Abriendo tu entrevista",
+    "retry": "Reintentar",
+    "invalidLabel": "Enlace no válido",
+    "invalidTitle": "Este enlace ya no funciona.",
+    "invalidBody": "Puede haber vencido, haberse reemplazado por uno nuevo o la entrevista se canceló. Revisa tu correo o escribe a la empresa que te invitó.",
+    "noSessionTitle": "Abre el enlace de tu correo.",
+    "noSessionBody": "Por seguridad, la sesión solo empieza desde el enlace personal que te enviamos.",
+    "inProgressLabel": "En curso",
+    "inProgressTitle": "Tu entrevista con {organization} ya empezó.",
+    "inProgressBody": "Continúa desde el punto en que lo dejaste cuando la sala esté disponible.",
+    "closed": {
+      "COMPLETED": {
+        "label": "Completada",
+        "title": "Entrevista completada.",
+        "body": "Gracias. {organization} revisará el informe y te contactará."
+      },
+      "CANCELLED": {
+        "label": "Cancelada",
+        "title": "Esta entrevista se canceló.",
+        "body": "Si crees que es un error, escribe a {organization}."
+      },
+      "EXPIRED": {
+        "label": "Vencida",
+        "title": "Este enlace venció.",
+        "body": "Pide a {organization} que te envíe uno nuevo."
+      }
+    },
+    "welcome": {
+      "title": "Hola, {name}.",
+      "lede": "{organization} te invita a la entrevista técnica para «{job}». Así funciona:",
+      "interviewer": "Quien te entrevista",
+      "interviewerBody": "Te hablará por voz en la ronda conductual. Verás subtítulos todo el tiempo.",
+      "stepsTitle": "El proceso",
+      "minutes": "~{n} min",
+      "devices": "La ronda conductual funciona en el celular. El reto y la defensa piden computadora.",
+      "expires": "Tu enlace vence el {at}.",
+      "continue": "Continuar",
+      "privacy": "Qué datos guardamos",
+      "steps": {
+        "behavioral": {
+          "title": "Ronda conductual por voz",
+          "body": "Preguntas sobre tu experiencia. Puedes responder con calma."
+        },
+        "challenge": {
+          "title": "Reto técnico",
+          "body": "Tres historias de usuario en un repositorio privado, con tests que no ves."
+        },
+        "review": {
+          "title": "Revisión del código",
+          "body": "La IA revisa tu entrega. No necesitas hacer nada."
+        },
+        "defense": {
+          "title": "Defensa por voz",
+          "body": "Explicas tus decisiones sobre tu propio código."
+        }
+      }
+    },
+    "consent": {
+      "label": "Consentimiento",
+      "title": "Antes de grabar, tu permiso.",
+      "lede": "Léelo con calma. Sin tu consentimiento no se graba nada.",
+      "moreInfo": "Detalle completo en",
+      "privacyLink": "Qué datos guardamos",
+      "required": "Marca la casilla para continuar.",
+      "checkbox": "Entiendo qué se graba y para qué, y acepto que {organization} use estos datos para evaluar mi candidatura.",
+      "version": "Texto de consentimiento versión {version}.",
+      "back": "Volver",
+      "submit": "Acepto y continúo",
+      "submitting": "Guardando",
+      "what": {
+        "title": "Qué se graba",
+        "body": "Tu voz en las rondas conductual y de defensa, su transcripción, el código que entregues y el CV que ya compartiste."
+      },
+      "why": {
+        "title": "Para qué",
+        "body": "Solo para evaluar tu candidatura en {organization}: el informe cita fragmentos como evidencia de cada puntaje."
+      },
+      "howLong": {
+        "title": "Cuánto tiempo",
+        "body": "El tiempo de retención que fijó {organization}. Al vencer, grabaciones y transcripciones se borran automáticamente."
+      },
+      "rights": {
+        "title": "Tus derechos",
+        "body": "Puedes pedir que borren tus grabaciones, transcripciones y CV desde este mismo enlace, y queda registrado."
+      }
+    },
+    "next": {
+      "consented": "Consentimiento registrado",
+      "title": "Siguiente: ronda conductual.",
+      "lede": "{persona} te hará preguntas por voz. Prepara esto:",
+      "checklistTitle": "Antes de empezar",
+      "soon": "Sala disponible pronto",
+      "roomSoon": "La sala de voz con prueba de micrófono se abre en este mismo enlace.",
+      "comeBack": "Puedes cerrar esta página: tu enlace sigue funcionando hasta que venza.",
+      "checklist": {
+        "quiet": "Un lugar tranquilo, sin eco.",
+        "mic": "Micrófono o auriculares; el navegador te pedirá permiso.",
+        "time": "Unos 15 minutos sin interrupciones.",
+        "mobile": "Puedes hacerla desde el celular."
+      }
+    }
+  },
+  "privacy": {
+    "metaTitle": "Qué datos guardamos",
+    "eyebrow": "Privacidad del candidato",
+    "title": "Qué datos guardamos",
+    "lede": "Lo mínimo para evaluar tu entrevista, nada más. Esto es lo que se guarda, por qué y hasta cuándo.",
+    "dataTitle": "Datos",
+    "principlesTitle": "Cómo los tratamos",
+    "contact": "¿Dudas o quieres ejercer tus derechos? Escribe a la empresa que te invitó: es la responsable de tus datos en este proceso.",
+    "columns": {
+      "data": "Dato",
+      "why": "Para qué",
+      "when": "Cuándo"
+    },
+    "data": {
+      "voice": {
+        "name": "Grabación de voz",
+        "why": "Evaluar las rondas conductual y de defensa; el informe enlaza fragmentos como evidencia.",
+        "when": "Solo tras tu consentimiento."
+      },
+      "transcript": {
+        "name": "Transcripción",
+        "why": "Subtítulos en vivo y evaluación del contenido de tus respuestas.",
+        "when": "Durante las rondas por voz."
+      },
+      "cv": {
+        "name": "CV",
+        "why": "Extraer tu perfil para personalizar las preguntas.",
+        "when": "Lo sube la empresa al invitarte."
+      },
+      "code": {
+        "name": "Código del reto",
+        "why": "Ejecutar los tests y revisar la calidad.",
+        "when": "En cada entrega al repositorio."
+      },
+      "evaluation": {
+        "name": "Evaluación",
+        "why": "Puntajes con su evidencia y el veredicto para la empresa.",
+        "when": "Al terminar cada ronda."
+      },
+      "technical": {
+        "name": "Datos técnicos",
+        "why": "Seguridad y métricas de latencia, sin datos personales en los registros.",
+        "when": "Mientras usas la plataforma."
+      }
+    },
+    "principles": {
+      "purpose": {
+        "title": "Un solo propósito",
+        "body": "Tus datos solo sirven para evaluar esta candidatura. No se venden ni se comparten con otras empresas."
+      },
+      "retention": {
+        "title": "Retención limitada",
+        "body": "Cada empresa fija cuánto tiempo conserva los datos. Al vencer, se borran automáticamente."
+      },
+      "access": {
+        "title": "Acceso con enlaces que caducan",
+        "body": "Audios y CV se guardan en almacenamiento privado y solo se abren con enlaces firmados que caducan en {minutes} minutos."
+      },
+      "delete": {
+        "title": "Borrar mis datos",
+        "body": "Desde tu enlace puedes pedir que se borren grabaciones, transcripciones y CV. La solicitud queda registrada."
+      },
+      "minimal": {
+        "title": "Lo mínimo necesario",
+        "body": "No guardamos nada que el informe no use."
+      },
+      "logs": {
+        "title": "Registros sin datos personales",
+        "body": "Los registros técnicos no guardan tu nombre, correo, voz ni respuestas."
+      }
     }
   }
 }

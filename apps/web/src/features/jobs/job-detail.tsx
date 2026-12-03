@@ -1,0 +1,294 @@
+'use client';
+
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import { useState, type ReactNode } from 'react';
+import { z } from 'zod';
+import type { Job, Persona } from '@hiremind/shared';
+import {
+  Button,
+  buttonVariants,
+  HudFrame,
+  MonoLabel,
+  Notice,
+  PageHeader,
+  SegmentedControl,
+  Skeleton,
+  StatusChip,
+  Tag,
+  WeightDistribution,
+} from '@hiremind/ui';
+import { useApiErrorText } from '@/features/auth/use-form';
+import { useDateFormat } from '@/features/shell/format';
+import { LoadState } from '@/features/shell/load-state';
+import { useSession } from '@/features/shell/session-context';
+import { useResource } from '@/features/shell/use-resource';
+import { hiringApi } from '@/lib/api/hiring';
+import { ApiError, isApiError, type ApiErrorCode } from '@/lib/api/errors';
+import { jobTone } from '@/lib/hiring/status';
+import { ROUND_KEYS } from '@/lib/hiring/weights';
+
+const TONES = {
+  behavioral: 'candidate',
+  tests: 'amber',
+  review: 'text',
+  defense: 'muted',
+} as const;
+
+export function JobDetail({ jobId }: { jobId: string }) {
+  const t = useTranslations('jobDetail');
+  const { organization } = useSession();
+  // Id con forma inválida: 404 sin llamar a la API.
+  const validId = z.uuid().safeParse(jobId).success;
+  const { state, reload, replace } = useResource(
+    `job:${organization.id}:${jobId}`,
+    async (signal) => {
+      if (!validId) throw new ApiError('not_found', 404, 'Invalid id');
+      const [job, personas] = await Promise.all([
+        hiringApi.getJob(organization.id, jobId, signal),
+        hiringApi.listPersonas(organization.id, signal),
+      ]);
+      return { job, personas };
+    },
+  );
+
+  if (state.status === 'error' && state.code === 'not_found') return <JobNotFound />;
+
+  return (
+    <LoadState
+      resource={state}
+      onRetry={reload}
+      loadingLabel={t('loading')}
+      skeleton={
+        <div className="space-y-6">
+          <Skeleton className="h-16 w-2/3" />
+          <Skeleton className="h-48" />
+        </div>
+      }
+    >
+      {(data) => (
+        <Detail
+          job={data.job}
+          personas={data.personas}
+          onUpdated={(job) => {
+            replace({ job, personas: data.personas });
+          }}
+        />
+      )}
+    </LoadState>
+  );
+}
+
+function JobNotFound() {
+  const t = useTranslations('jobDetail');
+  return (
+    <div className="space-y-6">
+      <PageHeader eyebrow={t('eyebrow')} title={t('notFound')} />
+      <Link href="/app/jobs" className={buttonVariants({ variant: 'outline' })}>
+        ← {t('back')}
+      </Link>
+    </div>
+  );
+}
+
+function Detail({
+  job,
+  personas,
+  onUpdated,
+}: {
+  job: Job;
+  personas: Persona[];
+  onUpdated: (job: Job) => void;
+}) {
+  const t = useTranslations('jobDetail');
+  const tj = useTranslations('jobs');
+  const tw = useTranslations('jobWizard.weights');
+  const tc = useTranslations('common');
+  const apiErrorText = useApiErrorText();
+  const dates = useDateFormat();
+  const { organization } = useSession();
+  const [status, setStatus] = useState<Job['status']>(job.status);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<ApiErrorCode | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  const personaName = (id: string) =>
+    personas.find((p) => p.id === id)?.name ?? t('unknownPersona');
+
+  const saveStatus = async () => {
+    setSaving(true);
+    setError(null);
+    setSaved(false);
+    try {
+      const updated = await hiringApi.updateJob(organization.id, job.id, { status });
+      onUpdated(updated);
+      setSaved(true);
+    } catch (e) {
+      setError(isApiError(e) ? e.code : 'internal');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const summary = ROUND_KEYS.map((key) => `${tw(`rounds.${key}`)} ${job.weights[key]} %`).join(
+    ', ',
+  );
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow={t('eyebrow')}
+        title={job.title}
+        lede={
+          <span className="flex flex-wrap items-center gap-3">
+            <StatusChip tone={jobTone(job.status)} label={tj(`statuses.${job.status}`)} />
+            <span className="font-mono text-xs text-text-3">
+              {t('updated', { date: dates.dateTime(job.updatedAt) })}
+            </span>
+          </span>
+        }
+        actions={
+          <>
+            <Link href="/app/jobs" className={buttonVariants({ variant: 'ghost' })}>
+              ← {t('back')}
+            </Link>
+            {job.status === 'OPEN' ? (
+              <Link
+                href={`/app/interviews/new?jobId=${encodeURIComponent(job.id)}`}
+                className={buttonVariants()}
+              >
+                {t('invite')}
+              </Link>
+            ) : null}
+          </>
+        }
+      />
+
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+        <div className="space-y-8">
+          <section aria-labelledby="job-spec" className="space-y-4">
+            <h2 id="job-spec" className="label-mono text-text-3">
+              {t('spec')}
+            </h2>
+            <dl className="grid grid-cols-2 border border-border bg-panel sm:grid-cols-4">
+              <Readout label={t('level')}>{tj(`levels.${job.level}`)}</Readout>
+              <Readout label={t('language')}>{tc(`languages.${job.language}`)}</Readout>
+              <Readout label={t('template')}>{job.template}</Readout>
+              <Readout label={t('minutes')}>
+                {t('minutesValue', { n: job.challengeMinutes })}
+              </Readout>
+            </dl>
+            <ul aria-label={t('stack')} className="flex flex-wrap gap-1.5">
+              {job.stack.map((item) => (
+                <li key={item}>
+                  <Tag tone="candidate">{item}</Tag>
+                </li>
+              ))}
+            </ul>
+            <p className="whitespace-pre-wrap leading-7 text-text-2">{job.description}</p>
+            <p className="font-mono text-xs text-text-3">
+              {job.aiAllowed ? `✓ ${t('aiAllowed')}` : `✗ ${t('aiNotAllowed')}`}
+            </p>
+          </section>
+
+          <section aria-labelledby="job-weights" className="space-y-3">
+            <h2 id="job-weights" className="label-mono text-text-3">
+              {t('weights')}
+            </h2>
+            <WeightDistribution
+              label={tw('barLabel', { summary, total: 100 })}
+              parts={ROUND_KEYS.map((key) => ({
+                key,
+                label: tw(`rounds.${key}`),
+                value: job.weights[key],
+                tone: TONES[key],
+              }))}
+            />
+            <dl className="grid grid-cols-2 gap-px border border-border bg-border sm:grid-cols-4">
+              {ROUND_KEYS.map((key) => (
+                <div key={key} className="bg-panel px-4 py-3">
+                  <dt className="label-mono text-text-3">{tw(`rounds.${key}`)}</dt>
+                  <dd className="font-condensed text-2xl font-semibold tabular-nums">
+                    {job.weights[key]}%
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        </div>
+
+        <aside className="space-y-6">
+          <HudFrame className="space-y-4 p-5">
+            <MonoLabel className="block">{t('statusTitle')}</MonoLabel>
+            <SegmentedControl
+              name="job-status"
+              legend={t('statusLegend')}
+              hideLegend
+              value={status}
+              onChange={(value) => {
+                setStatus(value);
+                setSaved(false);
+              }}
+              options={(['DRAFT', 'OPEN', 'CLOSED'] as const).map((value) => ({
+                value,
+                label: tj(`statuses.${value}`),
+              }))}
+            />
+            <p className="text-xs text-text-3">{t(`statusHelp.${status}`)}</p>
+            <Button
+              className="w-full"
+              onClick={() => void saveStatus()}
+              loading={saving}
+              disabled={status === job.status}
+            >
+              {saving ? t('saving') : t('saveStatus')}
+            </Button>
+            <div aria-live="polite">
+              {error ? <Notice tone="fail">{apiErrorText(error)}</Notice> : null}
+              {saved ? <Notice tone="pass">{t('saved')}</Notice> : null}
+            </div>
+          </HudFrame>
+
+          <section aria-labelledby="job-interviewers" className="border border-border bg-panel">
+            <h2
+              id="job-interviewers"
+              className="label-mono border-b border-border px-5 py-3 text-text-3"
+            >
+              {t('interviewers')}
+            </h2>
+            <dl className="divide-y divide-border">
+              <PersonaRow label={t('behavioral')} name={personaName(job.behavioralPersonaId)} />
+              <PersonaRow label={t('defense')} name={personaName(job.defensePersonaId)} />
+            </dl>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function Readout({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="space-y-1 border-b border-r border-border px-4 py-3 last:border-r-0 sm:border-b-0">
+      <dt className="label-mono text-text-3">{label}</dt>
+      <dd className="font-condensed text-xl font-medium">{children}</dd>
+    </div>
+  );
+}
+
+function PersonaRow({ label, name }: { label: string; name: string }) {
+  return (
+    <div className="flex items-center gap-4 px-5 py-3">
+      <span
+        aria-hidden
+        className="flex size-9 items-center justify-center border border-border font-condensed text-lg text-text-2"
+      >
+        {name.slice(0, 1).toUpperCase()}
+      </span>
+      <div className="min-w-0">
+        <dt className="label-mono text-text-3">{label}</dt>
+        <dd className="truncate">{name}</dd>
+      </div>
+    </div>
+  );
+}

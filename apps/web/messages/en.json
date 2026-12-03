@@ -7,7 +7,8 @@
       "en": "EN"
     },
     "showPassword": "Show password",
-    "skipToForm": "Skip to form"
+    "skipToForm": "Skip to form",
+    "retry": "Retry"
   },
   "field": {
     "required": "This field is required.",
@@ -26,7 +27,9 @@
     "rate_limited": "Too many attempts. Wait a moment and try again.",
     "internal": "Something failed on our side. Please try again.",
     "network": "Can't reach the server. Check your connection.",
-    "invalid_response": "The server sent something unexpected. Please try again."
+    "invalid_response": "The server sent something unexpected. Please try again.",
+    "quota_exceeded": "Your organization’s AI quota for this period is used up.",
+    "ai_unavailable": "AI is unavailable right now. Please try again in a few minutes."
   },
   "shell": {
     "panelLabel": "Identity system status",
@@ -119,7 +122,7 @@
     "logout": "Sign out",
     "loggingOut": "Signing out",
     "greeting": "Hi, {name}.",
-    "summary": "You're inside {organization}. Openings and interviews arrive in the next phase.",
+    "summary": "You’re inside {organization}. Create jobs, upload candidates and invite them to interview.",
     "nextUp": "Next module",
     "nextUpBody": "F2 · Openings and candidates",
     "loadError": "We couldn't load your session.",
@@ -134,6 +137,604 @@
       "sent": "Invitation created for {email} as {role}. Expires {expiresAt}.",
       "ownerOnly": "Only the OWNER can invite.",
       "devLink": "Test link (local only):"
+    }
+  },
+  "nav": {
+    "label": "Sections",
+    "skipToContent": "Skip to content",
+    "paletteButton": "Search or run…",
+    "paletteLabel": "Command palette",
+    "palettePlaceholder": "Type a section or an action",
+    "paletteEmpty": "No matches. Try “job” or “candidate”.",
+    "paletteMove": "move",
+    "paletteRun": "run",
+    "paletteClose": "close",
+    "groupGo": "Go to",
+    "groupActions": "Actions",
+    "logout": "Sign out",
+    "loggingOut": "Signing out",
+    "items": {
+      "dashboard": "Dashboard",
+      "jobs": "Jobs",
+      "candidates": "Candidates",
+      "interviews": "Interviews"
+    },
+    "keywords": {
+      "dashboard": "home panel inicio",
+      "jobs": "vacantes positions roles",
+      "candidates": "candidatos people cv",
+      "interviews": "entrevistas pipeline",
+      "newJob": "create job new position vacante",
+      "uploadCandidate": "upload cv new candidate subir",
+      "inviteInterview": "invite interview magic link invitar"
+    },
+    "actions": {
+      "newJob": "New job",
+      "uploadCandidate": "Upload candidate",
+      "inviteInterview": "Invite to interview",
+      "logout": "Sign out"
+    }
+  },
+  "dashboard": {
+    "eyebrow": "01 // Dashboard",
+    "lede": "Live status of {organization}: jobs, candidates and interviews in progress.",
+    "loading": "Reading telemetry",
+    "recent": "Recent interviews",
+    "seeAll": "See all",
+    "noInterviews": "No interviews yet. Publish a job, upload a candidate and invite them.",
+    "quick": "Quick actions",
+    "paletteHint": "or open the palette",
+    "stats": {
+      "openJobs": "Open jobs",
+      "ofTotal": "of {n} total",
+      "candidates": "Candidates",
+      "profilesReady": "{n} with profile ready",
+      "active": "Active interviews",
+      "awaiting": "Waiting on candidate",
+      "awaitingDetail": "link sent, not opened"
+    },
+    "actions": {
+      "newJob": "New job",
+      "newJobDetail": "With AI assistant, weights and interviewers.",
+      "upload": "Upload candidate",
+      "uploadDetail": "CV as PDF; AI extracts the profile.",
+      "invite": "Invite to interview",
+      "inviteDetail": "Send a magic link to a candidate."
+    }
+  },
+  "jobs": {
+    "metaTitle": "Jobs",
+    "eyebrow": "02 // Jobs",
+    "title": "Jobs",
+    "lede": "Each job defines the challenge, the weight of each round and who interviews.",
+    "new": "New job",
+    "loading": "Loading jobs",
+    "tableCaption": "Organization jobs",
+    "empty": "No jobs yet.",
+    "emptyCta": "Create the first one",
+    "columns": {
+      "title": "Job",
+      "level": "Level",
+      "stack": "Stack",
+      "template": "Challenge",
+      "status": "Status",
+      "updated": "Updated"
+    },
+    "levels": {
+      "JUNIOR": "Junior",
+      "MID": "Mid",
+      "SENIOR": "Senior"
+    },
+    "statuses": {
+      "DRAFT": "Draft",
+      "OPEN": "Open",
+      "CLOSED": "Closed"
+    }
+  },
+  "jobWizard": {
+    "metaTitle": "New job",
+    "eyebrow": "02 // Jobs · New",
+    "title": "New job",
+    "lede": "Four steps. Save it as a draft and publish it later if you like.",
+    "back": "Jobs",
+    "loading": "Loading interviewers",
+    "stepsLabel": "Wizard steps",
+    "stepOf": "Step {n} of {total}",
+    "prev": "Back",
+    "next": "Next",
+    "saveDraft": "Save draft",
+    "publish": "Publish job",
+    "steps": {
+      "data": "Details",
+      "rounds": "Rounds & weights",
+      "challenge": "Challenge",
+      "interviewers": "Interviewers"
+    },
+    "titles": {
+      "data": "What role are you hiring for?",
+      "rounds": "How much does each round weigh?",
+      "challenge": "The technical challenge",
+      "interviewers": "Who interviews?"
+    },
+    "ledes": {
+      "data": "Write it yourself or describe it to the assistant and review its proposal.",
+      "rounds": "The final score weighs the four rounds. They must add up to 100.",
+      "challenge": "Repository template and time to solve the 3 user stories.",
+      "interviewers": "Personas with their own voice and personality, in the job’s language."
+    },
+    "data": {
+      "aiFilled": "Fields filled in by AI. Review them: you decide what gets published.",
+      "title": "Title",
+      "description": "Description",
+      "descriptionHint": "Responsibilities, team context and expectations. At least 20 characters.",
+      "stack": "Stack",
+      "stackHint": "Comma separated. Up to 15.",
+      "stackPreview": "Detected stack",
+      "stackRequired": "Add at least one technology.",
+      "level": "Level",
+      "language": "Interview language",
+      "languageDetail": {
+        "es": "Spanish",
+        "en": "English"
+      }
+    },
+    "assistant": {
+      "title": "AI assistant",
+      "statusWorking": "Generating",
+      "statusReady": "Ready",
+      "lede": "Describe the role as you would to a colleague. The AI proposes title, description, level, stack and template.",
+      "brief": "Short brief",
+      "briefPlaceholder": "Senior backend for payments in NestJS and Postgres, team of 5, focus on reliability…",
+      "briefInvalid": "Write between {min} and {max} characters.",
+      "run": "Generate draft",
+      "working": "Generating",
+      "again": "Generate again",
+      "logLabel": "Assistant log",
+      "quota": "Your organization’s AI quota is used up. It renews next period.",
+      "rateLimited": "Too many AI requests. Wait a minute and try again.",
+      "manualFallback": "You can fill in the fields by hand and continue.",
+      "done": "Draft applied to the form.",
+      "log": {
+        "request": "brief sent · {chars} characters · {language}",
+        "waiting": "waiting for the model · {s} s",
+        "answered": "answered in {s} s",
+        "validated": "response validated against the contract (Zod)",
+        "filled": "{n} fields filled",
+        "quota": "429 · AI quota or budget exhausted",
+        "failed": "failed after {s} s",
+        "prompt": "generating draft"
+      }
+    },
+    "weights": {
+      "barLabel": "Weight split: {summary}. Total {total} of 100.",
+      "sliderLabel": "{round} weight",
+      "total": "Total {total}/100",
+      "under": "{n} missing",
+      "over": "{n} too many",
+      "invalid": "use whole numbers from 0 to 100",
+      "balance": "Balance to 100",
+      "reset": "Reset to 20/30/25/25",
+      "blocker": "Weights must add up to 100",
+      "rounds": {
+        "behavioral": "Behavioral",
+        "tests": "Hidden tests",
+        "review": "Code review",
+        "defense": "Defense"
+      },
+      "details": {
+        "behavioral": "Voice interview using the STAR method.",
+        "tests": "User stories that pass the hidden tests.",
+        "review": "Code quality reviewed by AI.",
+        "defense": "Explains and defends their code by voice."
+      }
+    },
+    "challenge": {
+      "template": "Template",
+      "api": "Backend: endpoints, data and tests",
+      "fullstack": "API plus web interface",
+      "minutes": "Challenge time",
+      "minutesValue": "{n} min",
+      "aiAllowed": "Allow AI assistants during the challenge",
+      "aiAllowedDetail": "If allowed, the defense asks how they were used.",
+      "testsLabel": "Hidden test validation",
+      "testsTitle": "Tests checked against the reference solution",
+      "testsBody": "Before publishing, the hidden tests will run against a reference solution to guarantee the challenge is solvable. Ships with the challenge engine.",
+      "soon": "Coming soon"
+    },
+    "personas": {
+      "none": "No interviewers for this role in this language.",
+      "avatar3d": "3D avatar",
+      "avatar2d": "2D mode",
+      "global": "Global",
+      "own": "Yours",
+      "voice": "voice: {voice}",
+      "filtered": "Showing interviewers in {language}, the job’s language.",
+      "behavioral": "Behavioral round",
+      "defense": "Technical defense",
+      "required": "Pick an interviewer."
+    }
+  },
+  "jobDetail": {
+    "metaTitle": "Job",
+    "eyebrow": "02 // Jobs · Detail",
+    "loading": "Loading job",
+    "notFound": "This job doesn’t exist or isn’t in your organization.",
+    "back": "Jobs",
+    "unknownPersona": "Interviewer unavailable",
+    "updated": "Updated {date}",
+    "invite": "Invite candidate",
+    "spec": "Spec",
+    "level": "Level",
+    "language": "Language",
+    "template": "Challenge",
+    "minutes": "Time",
+    "minutesValue": "{n} min",
+    "stack": "Stack",
+    "aiAllowed": "AI allowed in the challenge",
+    "aiNotAllowed": "AI not allowed in the challenge",
+    "weights": "Round weights",
+    "statusTitle": "Job status",
+    "statusLegend": "Status",
+    "statusHelp": {
+      "DRAFT": "Draft: only your team sees it and it takes no invitations.",
+      "OPEN": "Open: you can invite candidates to interview.",
+      "CLOSED": "Closed: no new invitations; interviews in progress continue."
+    },
+    "saving": "Saving",
+    "saveStatus": "Save status",
+    "saved": "Status updated.",
+    "interviewers": "Interviewers",
+    "behavioral": "Behavioral",
+    "defense": "Defense"
+  },
+  "candidates": {
+    "metaTitle": "Candidates",
+    "eyebrow": "03 // Candidates",
+    "title": "Candidates",
+    "lede": "Upload a CV and AI extracts a profile: skills, experience and seniority.",
+    "upload": "Upload candidate",
+    "loading": "Loading candidates",
+    "tableCaption": "Organization candidates",
+    "empty": "No candidates yet.",
+    "emptyCta": "Upload the first one",
+    "columns": {
+      "name": "Candidate",
+      "headline": "Profile",
+      "seniority": "Seniority",
+      "profile": "Extraction",
+      "created": "Added"
+    },
+    "profileStatus": {
+      "PENDING": "Processing",
+      "READY": "Ready",
+      "FAILED": "Failed"
+    }
+  },
+  "candidateUpload": {
+    "metaTitle": "Upload candidate",
+    "eyebrow": "03 // Candidates · New",
+    "title": "Upload candidate",
+    "lede": "Name, email and CV as PDF. The profile is extracted in the background.",
+    "back": "Candidates",
+    "serverRejected": "The server rejected the data or the file. Check that the CV is a valid PDF.",
+    "name": "Full name",
+    "email": "Email",
+    "cv": "CV (PDF)",
+    "dropTitle": "Drop the PDF here",
+    "dropBody": "or click to choose a file",
+    "cvHint": "PDF only, up to {mb} MB. Stored privately and only opened through expiring links.",
+    "fileErrors": {
+      "empty": "The file is empty.",
+      "type": "Only PDF files are accepted.",
+      "size": "The file is larger than {mb} MB.",
+      "signature": "The file doesn’t look like a real PDF.",
+      "required": "Attach the CV as PDF."
+    },
+    "submit": "Upload candidate",
+    "submitting": "Uploading",
+    "removeFile": "Remove file",
+    "pipelineTitle": "What happens on upload",
+    "pipeline": {
+      "upload": "The file is checked here and again on the server.",
+      "store": "The CV is stored in private storage.",
+      "extract": "AI extracts the profile and it’s validated against a schema.",
+      "ready": "The profile shows up on the candidate page."
+    },
+    "privacyNote": "The candidate can ask for their CV to be deleted at any time."
+  },
+  "candidateDetail": {
+    "metaTitle": "Candidate",
+    "eyebrow": "03 // Candidates · Profile",
+    "loading": "Loading candidate",
+    "notFound": "This candidate doesn’t exist or isn’t in your organization.",
+    "back": "Candidates",
+    "invite": "Invite to interview",
+    "extracting": "AI is reading the CV",
+    "slow": "Extraction is taking longer than usual.",
+    "checkAgain": "Check again",
+    "failedTitle": "We couldn’t extract a profile from this CV.",
+    "failedBody": "The file may be a scanned image or protected. You can still invite the candidate.",
+    "added": "Added",
+    "profileLabel": "Extracted profile",
+    "seniority": "Seniority",
+    "seniorityMeter": "Seniority: {level}",
+    "experience": "Experience",
+    "years": "{n, plural, one {# year} other {# years}}",
+    "languages": "Languages",
+    "skills": "Skills ({n})",
+    "timeline": "Track record",
+    "noExperience": "The CV lists no previous experience.",
+    "aiDisclaimer": "AI-generated profile based on the CV. It may contain mistakes: check it during the interview.",
+    "cvTitle": "Original CV",
+    "noCv": "No CV attached.",
+    "viewCv": "View CV",
+    "renewCv": "Get a new link",
+    "openCv": "Open CV",
+    "expires": "Signed link, expires {at}"
+  },
+  "interviews": {
+    "metaTitle": "Interviews",
+    "eyebrow": "04 // Interviews",
+    "title": "Interviews",
+    "lede": "Each candidate moves through the rounds; filter by phase in the strip.",
+    "invite": "Invite to interview",
+    "loading": "Loading interviews",
+    "pipelineLabel": "Interview phases (filter)",
+    "share": "{n} of {total}",
+    "filtered": "{lane}: {n, plural, one {# interview} other {# interviews}}",
+    "all": "{n, plural, one {# interview} other {# interviews}}",
+    "clearFilter": "Clear filter",
+    "tableCaption": "Organization interviews",
+    "empty": "No interviews yet.",
+    "emptyCta": "Invite the first candidate",
+    "emptyLane": "No interviews in this phase.",
+    "cancelled": "{name}’s interview was cancelled. Their link no longer works.",
+    "resent": "New link sent to {name}. The previous one stopped working.",
+    "devLink": "Test link (local only):",
+    "resend": "Resend",
+    "resendFor": "Resend link to {name}",
+    "cancel": "Cancel",
+    "cancelFor": "Cancel {name}’s interview",
+    "confirmCancelTitle": "Cancel {name}’s interview?",
+    "confirmCancelBody": "The link will stop working and the interview can’t be resumed.",
+    "confirmCancel": "Yes, cancel",
+    "confirmResendTitle": "Resend the link to {name}?",
+    "confirmResendBody": "A new link is emailed and the previous one stops working.",
+    "confirmResend": "Resend link",
+    "confirmBack": "Go back",
+    "lanes": {
+      "invited": "Invited",
+      "consented": "Consented",
+      "inProgress": "In progress",
+      "completed": "Completed",
+      "closed": "Closed"
+    },
+    "columns": {
+      "candidate": "Candidate",
+      "job": "Job",
+      "status": "Status",
+      "expires": "Link expires",
+      "created": "Created",
+      "actions": "Actions"
+    },
+    "statuses": {
+      "INVITED": "Invited",
+      "CONSENTED": "Consented",
+      "BEHAVIORAL": "Behavioral",
+      "CHALLENGE": "Challenge",
+      "GRADING": "Grading",
+      "DEFENSE": "Defense",
+      "EVALUATING": "Evaluating",
+      "COMPLETED": "Completed",
+      "EXPIRED": "Expired",
+      "CANCELLED": "Cancelled"
+    }
+  },
+  "inviteInterview": {
+    "metaTitle": "Invite to interview",
+    "eyebrow": "04 // Interviews · Invite",
+    "title": "Invite to interview",
+    "lede": "Pick an open job and a candidate. They get a personal link by email.",
+    "back": "Interviews",
+    "loading": "Loading jobs and candidates",
+    "noOpenJobs": "There are no open jobs.",
+    "toJobs": "Publish a job",
+    "noCandidates": "There are no candidates.",
+    "toUpload": "Upload one",
+    "job": "Job",
+    "candidate": "Candidate",
+    "pickJob": "Pick a job",
+    "pickCandidate": "Pick a candidate",
+    "submit": "Send invitation",
+    "submitting": "Sending",
+    "conflict": "This candidate already has an active interview for this job.",
+    "previewLabel": "Preview",
+    "previewNote": "The link is personal, expires in 7 days and can be resent or cancelled.",
+    "sentLabel": "Invitation sent",
+    "sentTitle": "{name} has their link.",
+    "expires": "Expires",
+    "sentBody": "We emailed them the link.",
+    "toBoard": "See interviews",
+    "another": "Invite another candidate"
+  },
+  "candidate": {
+    "metaTitle": "Your interview",
+    "skip": "Skip to content",
+    "area": "Candidate",
+    "footer": "AI technical interview. Only the company that invited you sees your data.",
+    "privacyLink": "What data we keep",
+    "loading": "Opening your interview",
+    "retry": "Retry",
+    "invalidLabel": "Invalid link",
+    "invalidTitle": "This link no longer works.",
+    "invalidBody": "It may have expired, been replaced by a new one, or the interview was cancelled. Check your email or write to the company that invited you.",
+    "noSessionTitle": "Open the link from your email.",
+    "noSessionBody": "For security, your session can only start from the personal link we sent you.",
+    "inProgressLabel": "In progress",
+    "inProgressTitle": "Your interview with {organization} has started.",
+    "inProgressBody": "Pick up where you left off once the room is available.",
+    "closed": {
+      "COMPLETED": {
+        "label": "Completed",
+        "title": "Interview completed.",
+        "body": "Thank you. {organization} will review the report and get in touch."
+      },
+      "CANCELLED": {
+        "label": "Cancelled",
+        "title": "This interview was cancelled.",
+        "body": "If you think this is a mistake, write to {organization}."
+      },
+      "EXPIRED": {
+        "label": "Expired",
+        "title": "This link has expired.",
+        "body": "Ask {organization} to send you a new one."
+      }
+    },
+    "welcome": {
+      "title": "Hi, {name}.",
+      "lede": "{organization} invites you to the technical interview for “{job}”. Here’s how it works:",
+      "interviewer": "Your interviewer",
+      "interviewerBody": "They’ll talk to you by voice in the behavioral round. Captions are always on.",
+      "stepsTitle": "The process",
+      "minutes": "~{n} min",
+      "devices": "The behavioral round works on your phone. The challenge and defense need a computer.",
+      "expires": "Your link expires {at}.",
+      "continue": "Continue",
+      "privacy": "What data we keep",
+      "steps": {
+        "behavioral": {
+          "title": "Behavioral voice round",
+          "body": "Questions about your experience. Take your time to answer."
+        },
+        "challenge": {
+          "title": "Technical challenge",
+          "body": "Three user stories in a private repository, with tests you can’t see."
+        },
+        "review": {
+          "title": "Code review",
+          "body": "AI reviews your submission. Nothing for you to do."
+        },
+        "defense": {
+          "title": "Voice defense",
+          "body": "You explain your decisions about your own code."
+        }
+      }
+    },
+    "consent": {
+      "label": "Consent",
+      "title": "Before we record, your permission.",
+      "lede": "Take your time to read it. Nothing is recorded without your consent.",
+      "moreInfo": "Full details in",
+      "privacyLink": "What data we keep",
+      "required": "Tick the box to continue.",
+      "checkbox": "I understand what is recorded and why, and I agree that {organization} uses this data to evaluate my application.",
+      "version": "Consent text version {version}.",
+      "back": "Back",
+      "submit": "I agree, continue",
+      "submitting": "Saving",
+      "what": {
+        "title": "What is recorded",
+        "body": "Your voice in the behavioral and defense rounds, its transcript, the code you submit and the CV you already shared."
+      },
+      "why": {
+        "title": "Why",
+        "body": "Only to evaluate your application at {organization}: the report quotes excerpts as evidence for each score."
+      },
+      "howLong": {
+        "title": "For how long",
+        "body": "The retention period set by {organization}. When it ends, recordings and transcripts are deleted automatically."
+      },
+      "rights": {
+        "title": "Your rights",
+        "body": "You can ask for your recordings, transcripts and CV to be deleted from this same link, and the request is logged."
+      }
+    },
+    "next": {
+      "consented": "Consent recorded",
+      "title": "Next: behavioral round.",
+      "lede": "{persona} will ask you questions by voice. Get this ready:",
+      "checklistTitle": "Before you start",
+      "soon": "Room available soon",
+      "roomSoon": "The voice room, with a microphone check, opens from this same link.",
+      "comeBack": "You can close this page: your link keeps working until it expires.",
+      "checklist": {
+        "quiet": "A quiet place without echo.",
+        "mic": "A microphone or headset; your browser will ask for permission.",
+        "time": "About 15 uninterrupted minutes.",
+        "mobile": "You can do it from your phone."
+      }
+    }
+  },
+  "privacy": {
+    "metaTitle": "What data we keep",
+    "eyebrow": "Candidate privacy",
+    "title": "What data we keep",
+    "lede": "The minimum needed to evaluate your interview, nothing more. Here’s what is stored, why and until when.",
+    "dataTitle": "Data",
+    "principlesTitle": "How we handle it",
+    "contact": "Questions, or want to exercise your rights? Write to the company that invited you: it is responsible for your data in this process.",
+    "columns": {
+      "data": "Data",
+      "why": "Why",
+      "when": "When"
+    },
+    "data": {
+      "voice": {
+        "name": "Voice recording",
+        "why": "To evaluate the behavioral and defense rounds; the report links excerpts as evidence.",
+        "when": "Only after your consent."
+      },
+      "transcript": {
+        "name": "Transcript",
+        "why": "Live captions and evaluation of what you answer.",
+        "when": "During the voice rounds."
+      },
+      "cv": {
+        "name": "CV",
+        "why": "To extract your profile and tailor the questions.",
+        "when": "Uploaded by the company when inviting you."
+      },
+      "code": {
+        "name": "Challenge code",
+        "why": "To run the tests and review quality.",
+        "when": "On every push to the repository."
+      },
+      "evaluation": {
+        "name": "Evaluation",
+        "why": "Scores with their evidence and the verdict for the company.",
+        "when": "After each round."
+      },
+      "technical": {
+        "name": "Technical data",
+        "why": "Security and latency metrics, with no personal data in logs.",
+        "when": "While you use the platform."
+      }
+    },
+    "principles": {
+      "purpose": {
+        "title": "A single purpose",
+        "body": "Your data is only used to evaluate this application. It is not sold or shared with other companies."
+      },
+      "minimal": {
+        "title": "The minimum needed",
+        "body": "We keep nothing the report doesn’t use."
+      },
+      "retention": {
+        "title": "Limited retention",
+        "body": "Each company sets how long data is kept. When that ends, it is deleted automatically."
+      },
+      "access": {
+        "title": "Access through expiring links",
+        "body": "Audio and CVs live in private storage and only open through signed links that expire in {minutes} minutes."
+      },
+      "delete": {
+        "title": "Delete my data",
+        "body": "From your link you can ask for recordings, transcripts and CV to be deleted. The request is logged."
+      },
+      "logs": {
+        "title": "Logs without personal data",
+        "body": "Technical logs don’t keep your name, email, voice or answers."
+      }
     }
   }
 }

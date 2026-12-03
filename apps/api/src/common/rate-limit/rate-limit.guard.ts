@@ -7,16 +7,27 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request, Response } from 'express';
+import { getTenantStore } from '../../db/tenant-context.js';
 import { type RateLimitRule, RateLimiter } from './rate-limiter.js';
 
-/** Políticas por endpoint sensible, por IP. */
+/** Regla con el criterio de conteo: por IP (por defecto) o por empresa autenticada. */
+export interface RateLimitPolicyRule extends RateLimitRule {
+  by?: 'ip' | 'org';
+}
+
+/** Políticas por endpoint sensible. */
 export const RATE_LIMITS = {
   register: { limit: 10, windowSeconds: 60 * 60 },
   login: { limit: 10, windowSeconds: 60 },
   refresh: { limit: 30, windowSeconds: 60 },
   invitationPreview: { limit: 30, windowSeconds: 60 },
   invitationAccept: { limit: 10, windowSeconds: 15 * 60 },
-} as const satisfies Record<string, RateLimitRule>;
+  // F2: canje del magic link del candidato (fuerza bruta de tokens).
+  candidateSession: { limit: 20, windowSeconds: 15 * 60 },
+  // F2: tareas de IA y subidas, por empresa (van después del AuthGuard).
+  jobDraft: { limit: 20, windowSeconds: 60 * 60, by: 'org' },
+  cvUpload: { limit: 60, windowSeconds: 60 * 60, by: 'org' },
+} as const satisfies Record<string, RateLimitPolicyRule>;
 
 /** Bloqueo tras intentos fallidos de login, por cuenta (además del límite por IP). */
 export const LOGIN_FAILURE_RULE: RateLimitRule = { limit: 10, windowSeconds: 15 * 60 };
@@ -46,9 +57,18 @@ export class RateLimitGuard implements CanActivate {
     if (policy === undefined) return true;
     const http = context.switchToHttp();
     const req = http.getRequest<Request>();
-    // req.ip respeta TRUST_PROXY_HOPS: sin proxies de confianza no se cree en X-Forwarded-For.
-    const key = `${policy}:${req.ip ?? 'unknown'}`;
-    const result = await this.limiter.hit(key, RATE_LIMITS[policy]);
+    const rule: RateLimitPolicyRule = RATE_LIMITS[policy];
+    let subject: string;
+    if (rule.by === 'org') {
+      // Solo en rutas autenticadas: la empresa viene del JWT ya verificado por el AuthGuard.
+      const orgId = getTenantStore()?.orgId;
+      if (orgId === undefined) throw new Error('Org rate limit used without an authenticated org');
+      subject = `org:${orgId}`;
+    } else {
+      // req.ip respeta TRUST_PROXY_HOPS: sin proxies de confianza no se cree en X-Forwarded-For.
+      subject = req.ip ?? 'unknown';
+    }
+    const result = await this.limiter.hit(`${policy}:${subject}`, rule);
     if (!result.allowed)
       throw tooManyRequests(http.getResponse<Response>(), result.retryAfterSeconds);
     return true;

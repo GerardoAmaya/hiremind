@@ -5,9 +5,14 @@ import {
   HttpException,
   Logger,
 } from '@nestjs/common';
-import type { ErrorCode, ErrorResponse } from '@hiremind/shared';
+import { AiError } from '@hiremind/ai';
+import {
+  InvalidTransitionError,
+  type HiringErrorCode as ErrorCode,
+  type HiringErrorResponse as ErrorResponse,
+} from '@hiremind/shared';
 import type { Response } from 'express';
-import { ApiError } from './api-error.js';
+import { ApiError, aiUnavailable, conflict, quotaExceeded } from './api-error.js';
 
 const STATUS_CODES: Record<number, ErrorCode> = {
   400: 'bad_request',
@@ -28,6 +33,8 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   not_found: 'Not found',
   conflict: 'Conflict',
   rate_limited: 'Too many requests',
+  quota_exceeded: 'Quota exceeded',
+  ai_unavailable: 'AI is temporarily unavailable',
   internal: 'Internal server error',
 };
 
@@ -39,6 +46,20 @@ function clientErrorStatus(error: unknown): number | undefined {
 }
 
 /**
+ * Errores de dominio que no son HTTP: la IA (cuota de la empresa -> 429; proveedor caído, tope global
+ * o salida inválida -> 503) y la máquina de estados (409). El cliente nunca ve el detalle del proveedor.
+ */
+function translateDomainError(error: unknown): unknown {
+  if (error instanceof AiError) {
+    return error.code === 'quota_exceeded' ? quotaExceeded() : aiUnavailable();
+  }
+  if (error instanceof InvalidTransitionError) {
+    return conflict('The interview is not in a state that allows this action');
+  }
+  return error;
+}
+
+/**
  * Toda respuesta de error sale como {error, message}: sin stack trace ni detalles internos.
  * En el log del servidor solo va el nombre y el stack del error, nunca el cuerpo del request.
  */
@@ -46,8 +67,9 @@ function clientErrorStatus(error: unknown): number | undefined {
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger('Exceptions');
 
-  catch(exception: unknown, host: ArgumentsHost): void {
+  catch(rawException: unknown, host: ArgumentsHost): void {
     const res = host.switchToHttp().getResponse<Response>();
+    const exception = translateDomainError(rawException);
     let status = 500;
     let body: ErrorResponse;
 
@@ -65,7 +87,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       body = { error: 'internal', message: DEFAULT_MESSAGES.internal };
     }
 
-    if (status >= 500) {
+    // Un ApiError 5xx (p. ej. 503 ai_unavailable) es una respuesta controlada: sale tal cual.
+    if (status >= 500 && !(exception instanceof ApiError)) {
       const err = exception instanceof Error ? exception : undefined;
       // El mensaje puede incluir valores de la consulta (PII): se registran solo nombre, código y frames.
       const code = (err as { code?: unknown } | undefined)?.code;

@@ -69,4 +69,36 @@ describe('scopeArgs (Prisma tenant extension)', () => {
       ),
     ).toThrow(TenantViolationError);
   });
+
+  it('lets every org read global personas but only write its own', () => {
+    expect(scopeArgs('Persona', 'findMany', { where: { role: 'DEFENSE' } }, ORG)).toEqual({
+      where: {
+        role: 'DEFENSE',
+        AND: [{ OR: [{ organizationId: null }, { organizationId: ORG }] }],
+      },
+    });
+    // Editar o borrar: solo filas de la empresa (una global nunca coincide).
+    expect(scopeArgs('Persona', 'updateMany', { data: { name: 'x' } }, ORG)).toEqual({
+      data: { name: 'x' },
+      where: { AND: [{ organizationId: ORG }] },
+    });
+    expect(scopeArgs('Persona', 'delete', { where: { id: 'p' } }, ORG)).toEqual({
+      where: { id: 'p', AND: [{ organizationId: ORG }] },
+    });
+    // Crear una persona global (organizationId null) desde la app está prohibido.
+    expect(() =>
+      scopeArgs('Persona', 'create', { data: { organizationId: null, name: 'x' } }, ORG),
+    ).toThrow(TenantViolationError);
+  });
+
+  it('scopes the F2 tables by organizationId', () => {
+    for (const model of ['Job', 'Candidate', 'Interview', 'AiCall']) {
+      expect(scopeArgs(model, 'findMany', {}, ORG)).toEqual({
+        where: { AND: [{ organizationId: ORG }] },
+      });
+      expect(() => scopeArgs(model, 'create', { data: { organizationId: OTHER } }, ORG)).toThrow(
+        TenantViolationError,
+      );
+    }
+  });
 });
