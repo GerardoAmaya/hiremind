@@ -2,7 +2,22 @@ import { Prisma } from '../generated/prisma/client.js';
 import type { TenantStore } from './tenant-context.js';
 
 /** Modelos con columna organizationId: la extensión les inyecta el filtro de empresa. */
-export const TENANT_MODELS: ReadonlySet<string> = new Set(['Membership', 'Invitation', 'AuditLog']);
+export const TENANT_MODELS: ReadonlySet<string> = new Set([
+  'Membership',
+  'Invitation',
+  'AuditLog',
+  'Persona',
+  'Job',
+  'Candidate',
+  'Interview',
+  'AiCall',
+]);
+
+/**
+ * Modelos con filas globales (organizationId NULL) que toda empresa puede LEER. Las escrituras
+ * siguen limitadas a la empresa del contexto: una fila global nunca se modifica desde la app.
+ */
+export const SHARED_READ_MODELS: ReadonlySet<string> = new Set(['Persona']);
 
 /** Error de programación: se intentó tocar datos de empresa sin contexto. Nunca se expone al cliente. */
 export class TenantContextError extends Error {
@@ -39,13 +54,23 @@ const WHERE_OPERATIONS = new Set([
   'upsert',
 ]);
 const CREATE_OPERATIONS = new Set(['create', 'createMany', 'createManyAndReturn']);
+const READ_OPERATIONS = new Set([
+  'findUnique',
+  'findUniqueOrThrow',
+  'findFirst',
+  'findFirstOrThrow',
+  'findMany',
+  'count',
+  'aggregate',
+  'groupBy',
+]);
 
 function isRecord(value: unknown): value is Args {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 // Agrega la condición con AND para no pisar filtros existentes (ni dejar que un filtro ajeno la anule).
-function scopeWhere(where: unknown, key: string, orgId: string): Args {
+function scopeWhere(where: unknown, condition: Args): Args {
   const base = isRecord(where) ? where : {};
   const existing = base.AND;
   const and: unknown[] = Array.isArray(existing)
@@ -53,7 +78,7 @@ function scopeWhere(where: unknown, key: string, orgId: string): Args {
     : existing === undefined
       ? []
       : [existing];
-  return { ...base, AND: [...and, { [key]: orgId }] };
+  return { ...base, AND: [...and, condition] };
 }
 
 function scopeData(data: unknown, key: string, orgId: string, model: string, op: string): Args {
@@ -71,7 +96,11 @@ export function scopeArgs(model: string, operation: string, args: unknown, orgId
   const next: Args = isRecord(args) ? { ...args } : {};
 
   if (WHERE_OPERATIONS.has(operation)) {
-    next.where = scopeWhere(next.where, key, orgId);
+    const condition =
+      SHARED_READ_MODELS.has(model) && READ_OPERATIONS.has(operation)
+        ? { OR: [{ [key]: null }, { [key]: orgId }] }
+        : { [key]: orgId };
+    next.where = scopeWhere(next.where, condition);
   }
   if (operation === 'upsert') {
     next.create = scopeData(next.create, key, orgId, model, operation);

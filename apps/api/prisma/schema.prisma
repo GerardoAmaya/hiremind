@@ -1,4 +1,4 @@
-// Esquema base de HireMind (F1: solo identidad). Las fases siguientes agregan el resto.
+// Esquema de HireMind. F1: identidad. F2: vacantes, personas, candidatos, entrevistas y AiCall.
 // Toda tabla de una empresa lleva organizationId: filtro en la extensión de Prisma + RLS en PostgreSQL.
 
 generator client {
@@ -33,6 +33,11 @@ model Organization {
   invitations   Invitation[]
   auditLogs     AuditLog[]
   refreshTokens RefreshToken[]
+  personas      Persona[]
+  jobs          Job[]
+  candidates    Candidate[]
+  interviews    Interview[]
+  aiCalls       AiCall[]
 }
 
 // Usuario global: puede pertenecer a varias empresas a través de Membership.
@@ -118,4 +123,169 @@ model AuditLog {
   actor        User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([organizationId, createdAt])
+}
+
+// ---------- F2: vacantes y candidatos ----------
+
+enum JobLevel {
+  JUNIOR
+  MID
+  SENIOR
+}
+
+// Tipo de reto de la vacante (la tabla ChallengeTemplate llega en F4).
+enum ChallengeKind {
+  API
+  FULLSTACK
+}
+
+enum JobStatus {
+  DRAFT
+  OPEN
+  CLOSED
+}
+
+enum PersonaRole {
+  BEHAVIORAL
+  DEFENSE
+}
+
+enum ProfileStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+enum InterviewStatus {
+  INVITED
+  CONSENTED
+  BEHAVIORAL
+  CHALLENGE
+  GRADING
+  DEFENSE
+  EVALUATING
+  COMPLETED
+  EXPIRED
+  CANCELLED
+}
+
+// Entrevistador virtual. Global (organizationId null, solo lectura para la app) o propio de la empresa.
+model Persona {
+  id             String      @id @default(uuid(7)) @db.Uuid
+  organizationId String?     @db.Uuid
+  name           String
+  role           PersonaRole
+  language       Locale
+  voice          String
+  personality    String
+  avatarUrl      String?
+  createdAt      DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime    @updatedAt @db.Timestamptz(3)
+
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  behavioralJobs Job[]         @relation("BehavioralPersona")
+  defenseJobs    Job[]         @relation("DefensePersona")
+
+  @@index([organizationId])
+}
+
+model Job {
+  id                  String        @id @default(uuid(7)) @db.Uuid
+  organizationId      String        @db.Uuid
+  title               String
+  description         String
+  level               JobLevel
+  stack               String[]
+  language            Locale
+  template            ChallengeKind
+  challengeMinutes    Int
+  aiAllowed           Boolean
+  // Pesos de las 4 rondas en % (validados con roundWeightsSchema antes de guardarse).
+  weights             Json
+  behavioralPersonaId String        @db.Uuid
+  defensePersonaId    String        @db.Uuid
+  status              JobStatus     @default(DRAFT)
+  createdById         String?       @db.Uuid
+  createdAt           DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime      @updatedAt @db.Timestamptz(3)
+
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  behavioralPersona Persona      @relation("BehavioralPersona", fields: [behavioralPersonaId], references: [id], onDelete: Restrict)
+  defensePersona    Persona      @relation("DefensePersona", fields: [defensePersonaId], references: [id], onDelete: Restrict)
+  interviews        Interview[]
+
+  // Llave compuesta: una entrevista solo puede apuntar a una vacante de su misma empresa.
+  @@unique([organizationId, id])
+  @@index([organizationId, createdAt])
+}
+
+// Candidato de una empresa. El CV vive en R2 con una llave aleatoria; aquí solo su referencia.
+model Candidate {
+  id               String        @id @default(uuid(7)) @db.Uuid
+  organizationId   String        @db.Uuid
+  name             String
+  email            String
+  cvKey            String?
+  cvSizeBytes      Int?
+  profileStatus    ProfileStatus @default(PENDING)
+  // Perfil extraído por IA (validado con candidateProfileSchema) y la versión del prompt que lo generó.
+  profile          Json?
+  profilePromptRef String?
+  createdById      String?       @db.Uuid
+  createdAt        DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime      @updatedAt @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  interviews   Interview[]
+
+  @@unique([organizationId, email])
+  @@unique([organizationId, id])
+  @@index([organizationId, createdAt])
+}
+
+// Entrevista: solo se guarda el SHA-256 del magic link. Toda transición pasa por assertTransition.
+model Interview {
+  id             String          @id @default(uuid(7)) @db.Uuid
+  organizationId String          @db.Uuid
+  jobId          String          @db.Uuid
+  candidateId    String          @db.Uuid
+  status         InterviewStatus @default(INVITED)
+  magicLinkHash  String          @unique
+  linkExpiresAt  DateTime        @db.Timestamptz(3)
+  consentedAt    DateTime?       @db.Timestamptz(3)
+  consentVersion String?
+  createdById    String?         @db.Uuid
+  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  // FK compuestas con organizationId: la base rechaza cruzar empresas aunque la app tuviera un bug.
+  job          Job          @relation(fields: [organizationId, jobId], references: [organizationId, id], onDelete: Restrict)
+  candidate    Candidate    @relation(fields: [organizationId, candidateId], references: [organizationId, id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([candidateId])
+  @@index([jobId])
+}
+
+// Registro de cada llamada de IA (costo, tokens, latencia). Solo de agregar.
+model AiCall {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String?  @db.Uuid
+  task           String
+  provider       String
+  model          String
+  promptRef      String
+  inputTokens    Int
+  outputTokens   Int
+  costUsd        Decimal  @db.Decimal(12, 6)
+  latencyMs      Int
+  success        Boolean
+  errorCode      String?
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([createdAt])
 }
