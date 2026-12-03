@@ -5,12 +5,12 @@
 #
 # Uso:
 #   GCP_ACCOUNT=tu-cuenta@gmail.com BILLING_ACCOUNT=XXXXXX-XXXXXX-XXXXXX ./scripts/gcp-setup.sh
-# Opcionales: PROJECT_ID (hiremind-ai), REGION (us-central1), BUDGET_USD (5)
+# Opcionales: PROJECT_ID (hiremind-gamaya), REGION (us-central1), BUDGET_USD (5)
 set -euo pipefail
 
 : "${GCP_ACCOUNT:?Define GCP_ACCOUNT (cuenta personal de Google)}"
 : "${BILLING_ACCOUNT:?Define BILLING_ACCOUNT}"
-PROJECT_ID="${PROJECT_ID:-hiremind-ai}"
+PROJECT_ID="${PROJECT_ID:-hiremind-gamaya}"
 REGION="${REGION:-us-central1}"
 BUDGET_USD="${BUDGET_USD:-5}"
 GITHUB_REPO="GerardoAmaya/hiremind"
@@ -30,6 +30,10 @@ PROJECT_NUMBER=$(gcloud --account="$GCP_ACCOUNT" projects describe "$PROJECT_ID"
 
 echo "==> Facturación"
 gcloud --account="$GCP_ACCOUNT" billing projects link "$PROJECT_ID" --billing-account="$BILLING_ACCOUNT" >/dev/null
+
+# Toda llamada posterior cobra cuota a ESTE proyecto, no al "quota project" de la config global
+# (que en esta máquina apunta a un proyecto de otra cuenta).
+export CLOUDSDK_BILLING_QUOTA_PROJECT="$PROJECT_ID"
 
 echo "==> APIs"
 g services enable run.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com \
