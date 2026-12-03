@@ -27,7 +27,8 @@ const ENV_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', '.env');
 const state = randomBytes(16).toString('hex');
 
 const manifest = {
-  name: `HireMind Challenges ${ORG}`.slice(0, 34),
+  // Los nombres de Apps son únicos en todo GitHub (máx. 34); se puede editar en la pantalla de GitHub.
+  name: 'HireMind Challenges',
   url: 'https://hiremind-gamaya.vercel.app',
   description: 'Creates private challenge repositories for HireMind candidates and runs hidden tests.',
   public: false,
