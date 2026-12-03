@@ -13,6 +13,7 @@ const validApi = {
   REDIS_URL: 'redis://localhost:6379',
   CORS_ORIGINS: 'http://localhost:3000, https://hiremind.dev',
   JWT_SECRET: 'test-secret-with-at-least-32-characters!!',
+  INTERNAL_API_SECRET: 'internal-secret-with-at-least-32-chars!!',
   WEB_BASE_URL: 'http://localhost:3000/',
   S3_ENDPOINT: 'http://localhost:9100',
   S3_BUCKET: 'hiremind-local',
