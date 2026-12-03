@@ -1,0 +1,61 @@
+# Sandbox de tests ocultos de HireMind. La API lo dispara con workflow_dispatch (GitHub App)
+# pasando la petición del runner en base64url. Nunca se imprime la petición ni los secretos.
+name: run
+
+on:
+  workflow_dispatch:
+    inputs:
+      request:
+        description: Runner request (base64url JSON). Never logged.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  # Un grupo por ejecución: la petición es opaca (no se puede leer su runId sin exponerla) y la API
+  # ya deduplica por runId. Nunca se cancela una corrida en curso.
+  group: run-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: hidden tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Mask request
+        env:
+          REQUEST_B64: ${{ inputs.request }}
+        run: echo "::add-mask::$REQUEST_B64"
+
+      # Token de instalación de la App, limitado a la organización de retos y a solo lectura de
+      # contenido: alcanza para clonar el repo del candidato en el SHA pedido.
+      - name: Mint installation token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-contents: read
+
+      - name: Checkout runner
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Run hidden tests
+        env:
+          REQUEST_B64: ${{ inputs.request }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          HIDDEN_TESTS_KEY: ${{ secrets.HIDDEN_TESTS_KEY }}
+          RUNNER_SHARED_SECRET: ${{ secrets.RUNNER_SHARED_SECRET }}
+        # La petición llega por variable de entorno, nunca interpolada en el script.
+        run: node dist/cli.js run --request-b64 "$REQUEST_B64"

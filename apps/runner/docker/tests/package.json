@@ -1,0 +1,10 @@
+{
+  "name": "hiremind-runner-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Toolchain fijo con el que el runner ejecuta los tests ocultos (nunca el node_modules del candidato).",
+  "type": "module",
+  "dependencies": {
+    "vitest": "5.1.2"
+  }
+}
