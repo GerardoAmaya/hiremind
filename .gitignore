@@ -32,3 +32,5 @@ prisma/*.db
 apps/web/public/vendor/
 apps/web/public/avatars/*.glb
 .playwright-mcp/
+.vercel
+.env*
