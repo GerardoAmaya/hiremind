@@ -35,6 +35,9 @@
   --hm-duration-fast: 120ms;
   --hm-duration-base: 220ms;
 
+  /* Elevación: solo capas flotantes (no hay sombras decorativas) */
+  --hm-shadow-pop: 0 24px 80px -24px rgb(0 0 0 / 0.75);
+
   /* Mapeo shadcn */
   --background: var(--hm-bg);
   --foreground: var(--hm-text);
@@ -73,4 +76,5 @@
   --hm-pass: #13804f;
   --hm-fail: #c43030;
   --ring: #9a6200;
+  --hm-shadow-pop: 0 24px 60px -28px rgb(20 22 26 / 0.35);
 }

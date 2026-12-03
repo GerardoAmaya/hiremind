@@ -19,3 +19,33 @@ export {
   type TerminalStatus,
 } from './components/terminal-log';
 export { TextField, type TextFieldProps } from './components/text-field';
+export { Checkbox, type CheckboxProps } from './components/checkbox';
+export {
+  CommandPalette,
+  filterCommands,
+  useCommandPaletteHotkey,
+  type Command,
+  type CommandPaletteProps,
+} from './components/command-palette';
+export { ConfirmDialog, type ConfirmDialogProps } from './components/confirm-dialog';
+export { DataTable, type DataColumn, type DataTableProps } from './components/data-table';
+export { FileDrop, type FileDropProps } from './components/file-drop';
+export { Kbd } from './components/kbd';
+export { Modal, type ModalProps } from './components/modal';
+export {
+  PipelineStrip,
+  type PipelineLane,
+  type PipelineStripProps,
+} from './components/pipeline-strip';
+export { PageHeader, type PageHeaderProps } from './components/page-header';
+export { SelectField, type SelectFieldProps } from './components/select-field';
+export { StatusChip, type StatusChipProps, type StatusChipTone } from './components/status-chip';
+export { Stepper, type StepperProps, type StepperStep } from './components/stepper';
+export { TextArea, type TextAreaProps } from './components/text-area';
+export {
+  WeightDistribution,
+  distributeCells,
+  type DistributionPart,
+  type DistributionTone,
+  type WeightDistributionProps,
+} from './components/weight-distribution';
