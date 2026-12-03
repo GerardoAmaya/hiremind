@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { BehavioralRoundSummary } from '@hiremind/shared';
 import { buttonVariants, cn, MonoLabel, Skeleton, StatusChip, Tag } from '@hiremind/ui';
 import { candidateApi, type CandidateHome as CandidateHomeData } from '@/lib/api/candidate';
+import { CHALLENGE_PATH, challengeStepOf, type ChallengeStep } from '@/lib/challenge/challenge';
 import {
   BEHAVIORAL_PATH,
   behavioralAction,
@@ -14,7 +15,6 @@ import {
 } from '@/lib/candidate/rounds';
 
 const LATER_ROUNDS = [
-  { id: 'challenge', computer: true },
   { id: 'review', computer: false },
   { id: 'defense', computer: true },
 ] as const;
@@ -68,6 +68,9 @@ export function CandidateHome({
 
   const action = behavioralAction(summary);
   const persona = interview.behavioralPersona.name;
+  const challenge = challengeStepOf(interview.status);
+  // Con la conductual lista y el reto abierto, el titular apunta al reto.
+  const headline = action === 'done' && challenge === 'open' ? 'challenge' : action;
 
   return (
     <div className="space-y-8">
@@ -77,9 +80,9 @@ export function CandidateHome({
           {' // '}
           {interview.jobTitle}
         </MonoLabel>
-        {titleSlot(t(`title.${action}`))}
+        {titleSlot(t(`title.${headline}`))}
         <p className="text-lg text-text-2">
-          {t(`lede.${action}`, { persona, n: summary.reconnectsLeft })}
+          {t(`lede.${headline}`, { persona, n: summary.reconnectsLeft })}
         </p>
       </div>
 
@@ -88,11 +91,12 @@ export function CandidateHome({
           {t('roundsTitle')}
         </h2>
         <ol className="divide-y divide-border border border-border bg-panel">
-          <BehavioralRow action={action} persona={persona} />
+          <BehavioralRow action={action} persona={persona} active={headline !== 'challenge'} />
+          <ChallengeRow step={challenge} active={headline === 'challenge'} />
           {LATER_ROUNDS.map((round, index) => (
             <li key={round.id} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 px-4 py-4">
               <span className="font-mono text-xs text-text-3">
-                {String(index + 2).padStart(2, '0')}
+                {String(index + 3).padStart(2, '0')}
               </span>
               <div className="min-w-0 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -111,7 +115,15 @@ export function CandidateHome({
   );
 }
 
-function BehavioralRow({ action, persona }: { action: BehavioralAction; persona: string }) {
+function BehavioralRow({
+  action,
+  persona,
+  active,
+}: {
+  action: BehavioralAction;
+  persona: string;
+  active: boolean;
+}) {
   const t = useTranslations('candidate.home');
   const chip =
     action === 'done'
@@ -122,8 +134,13 @@ function BehavioralRow({ action, persona }: { action: BehavioralAction; persona:
           ? { tone: 'candidate' as const, label: t('chip.reconnect') }
           : { tone: 'fail' as const, label: t('chip.contact') };
   return (
-    <li className="relative grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 bg-panel-raised px-4 py-5">
-      <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-amber" />
+    <li
+      className={cn(
+        'relative grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 px-4 py-5',
+        active && 'bg-panel-raised',
+      )}
+    >
+      {active ? <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-amber" /> : null}
       <span className="font-mono text-xs text-amber-text">01</span>
       <div className="min-w-0 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -141,6 +158,64 @@ function BehavioralRow({ action, persona }: { action: BehavioralAction; persona:
         ) : action === 'contact' ? (
           <p className="border-l-2 border-fail pl-3 text-sm text-text-2">{t('contactBody')}</p>
         ) : null}
+      </div>
+    </li>
+  );
+}
+
+/** Fila del reto: próxima mientras no termine la conductual, accionable en CHALLENGE, luego entregada. */
+function ChallengeRow({ step, active }: { step: ChallengeStep; active: boolean }) {
+  const t = useTranslations('candidate.home');
+  const chip =
+    step === 'open'
+      ? { tone: 'amber' as const, label: t('chip.challengeOpen') }
+      : step === 'done'
+        ? { tone: 'pass' as const, label: t('chip.challengeDone') }
+        : { tone: 'neutral' as const, label: t('upcoming') };
+  return (
+    <li
+      className={cn(
+        'relative grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 px-4',
+        active ? 'bg-panel-raised py-5' : 'py-4',
+      )}
+    >
+      {active ? <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-amber" /> : null}
+      <span
+        className={cn('font-mono text-xs', step === 'locked' ? 'text-text-3' : 'text-amber-text')}
+      >
+        02
+      </span>
+      <div className="min-w-0 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p
+            className={cn(
+              active ? 'font-condensed text-xl font-medium' : 'font-medium',
+              step === 'locked' && 'text-text-2',
+            )}
+          >
+            {t('rounds.challenge.title')}
+          </p>
+          <StatusChip tone={chip.tone} label={chip.label} />
+        </div>
+        <p className={cn('text-sm', step === 'locked' ? 'text-text-3' : 'text-text-2')}>
+          {t('rounds.challenge.body')}
+        </p>
+        {step === 'locked' ? (
+          <Tag>{t('needsComputer')}</Tag>
+        ) : (
+          <Link
+            href={CHALLENGE_PATH}
+            className={cn(
+              buttonVariants({
+                size: step === 'open' ? 'lg' : 'md',
+                variant: step === 'open' ? 'primary' : 'outline',
+              }),
+              'w-full sm:w-auto',
+            )}
+          >
+            {step === 'open' ? t('challengeCta') : t('challengeView')}
+          </Link>
+        )}
       </div>
     </li>
   );

@@ -26,3 +26,19 @@ updates:
     directory: /apps/voice
     schedule:
       interval: monthly
+  # Runner: plantilla de reto y toolchain de tests ocultos (repos npm fuera del workspace).
+  - package-ecosystem: npm
+    directories: [/apps/runner/templates/api, /apps/runner/docker/tests]
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      runner-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+  - package-ecosystem: docker
+    directories: [/apps/runner/docker/app, /apps/runner/docker/tests]
+    schedule:
+      interval: monthly
