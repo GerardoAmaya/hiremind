@@ -144,13 +144,22 @@ function Captions({
   const listRef = useRef<HTMLOListElement>(null);
   const lastFinal = [...captions].reverse().find((c) => c.final);
 
+  // "Anclado" se decide al hacer scroll (antes de que llegue texto nuevo), no después:
+  // un subtítulo largo o un scroll suave en curso ya no rompen el seguimiento.
+  const pinnedRef = useRef(true);
+  const onScroll = () => {
+    const list = listRef.current;
+    if (!list) return;
+    pinnedRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 48;
+  };
+
   // Sigue el final de la conversación salvo que el candidato haya subido a leer.
   useEffect(() => {
     const list = listRef.current;
-    if (!list) return;
-    const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 120;
-    if (nearBottom) list.scrollTo({ top: list.scrollHeight, behavior: reduce ? 'auto' : 'smooth' });
-  }, [captions, reduce]);
+    if (!list || !pinnedRef.current) return;
+    // Instantáneo: el smooth se pisa con cada parcial y deja la lista a medio camino.
+    list.scrollTop = list.scrollHeight;
+  }, [captions]);
 
   return (
     <div className="border border-border bg-panel">
@@ -160,6 +169,7 @@ function Captions({
       </div>
       <ol
         ref={listRef}
+        onScroll={onScroll}
         tabIndex={0}
         aria-label={t('captions')}
         className="h-56 overflow-y-auto py-2 sm:h-64"
