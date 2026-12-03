@@ -1,6 +1,6 @@
 # Imagen del toolchain de tests ocultos. El runner la construye bajo demanda con un tag local.
 # Nunca usa el node_modules del candidato: vitest viene fijado en package-lock.json.
-FROM node:22.23.5-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+FROM node:26.13.1-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5
 ENV NODE_ENV=production \
   NO_COLOR=1 \
   CI=1 \
