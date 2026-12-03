@@ -1,13 +1,17 @@
+import type { ApiEnv } from '@hiremind/shared';
 import {
   type CanActivate,
   type ExecutionContext,
+  Inject,
   Injectable,
   SetMetadata,
   HttpException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request, Response } from 'express';
+import { API_ENV } from '../../config.js';
 import { getTenantStore } from '../../db/tenant-context.js';
+import { clientIp, clientIpOptions } from '../client-ip.js';
 import { type RateLimitRule, RateLimiter } from './rate-limiter.js';
 
 /** Regla con el criterio de conteo: por IP (por defecto) o por empresa autenticada. */
@@ -54,6 +58,7 @@ export class RateLimitGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly limiter: RateLimiter,
+    @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -72,8 +77,8 @@ export class RateLimitGuard implements CanActivate {
       if (orgId === undefined) throw new Error('Org rate limit used without an authenticated org');
       subject = `org:${orgId}`;
     } else {
-      // req.ip respeta TRUST_PROXY_HOPS: sin proxies de confianza no se cree en X-Forwarded-For.
-      subject = req.ip ?? 'unknown';
+      // Nunca req.ip: clientIp ignora el X-Forwarded-For que manda el cliente (anti suplantación).
+      subject = clientIp(req, clientIpOptions(this.env));
     }
     const result = await this.limiter.hit(`${policy}:${subject}`, rule);
     if (!result.allowed)

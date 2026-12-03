@@ -1,8 +1,19 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { loginRedirectFor } from './lib/auth/redirect';
 import { buildCsp, mediaOrigins } from './lib/csp';
+import { apiRequestHeaders } from './lib/edge-headers';
 
 export function proxy(request: NextRequest) {
+  // /api/* lo reescribe next.config hacia la API: sin HTML ni CSP, solo las cabeceras de borde
+  // (secreto compartido + IP real del cliente) para que la API limite por la IP correcta.
+  if (request.nextUrl.pathname.startsWith('/api/')) {
+    const headers = apiRequestHeaders(request.headers, {
+      secret: process.env.EDGE_PROXY_SECRET,
+      onVercel: process.env.VERCEL === '1',
+    });
+    return NextResponse.next({ request: { headers } });
+  }
+
   // Rutas privadas sin cookie de sesión: directo al login (la autorización real la hace la API).
   const loginUrl = loginRedirectFor(request.nextUrl.pathname, request.nextUrl.search, (name) =>
     request.cookies.has(name),
@@ -32,8 +43,11 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    // /api va aparte y sin las exclusiones de prefetch: toda petición a la API debe pasar por la
+    // limpieza de cabeceras x-hm-* (ver lib/edge-headers.ts).
+    '/api/:path*',
     {
-      // /api queda fuera: lo reescribe next.config hacia la API y no lleva HTML (ni CSP con nonce).
+      // Páginas: login, CSP con nonce. /api va en la entrada de arriba.
       source: '/((?!api/|_next/static|_next/image|favicon.ico|vendor|worklets|avatars).*)',
       missing: [
         { type: 'header', key: 'next-router-prefetch' },

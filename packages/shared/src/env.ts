@@ -44,80 +44,106 @@ const originList = z
   .transform((value) => value.split(',').map((o) => o.trim()))
   .pipe(z.array(z.url({ protocol: /^https?$/ })).min(1));
 
-export const apiEnvSchema = z.object({
-  NODE_ENV: nodeEnv,
-  API_PORT: port.default(4000),
-  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-  // Opcional: los jobs van por Cloud Tasks (F3) y los rate limits viven en memoria.
-  REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
-  CORS_ORIGINS: originList,
-  // Secreto HS256 de los access tokens. Mínimo 32 caracteres (256 bits si es aleatorio).
-  JWT_SECRET: z.string().min(32),
-  // Saltos de proxy de confianza para leer la IP real (X-Forwarded-For). 0 = conexión directa.
-  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+export const apiEnvSchema = z
+  .object({
+    NODE_ENV: nodeEnv,
+    API_PORT: port.default(4000),
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    // Opcional: los jobs van por Cloud Tasks (F3) y los rate limits viven en memoria.
+    REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
+    CORS_ORIGINS: originList,
+    // Secreto HS256 de los access tokens. Mínimo 32 caracteres (256 bits si es aleatorio).
+    JWT_SECRET: z.string().min(32),
+    // Proxy de confianza delante de la API: 0 = conexión directa (local), 1 = Cloud Run (su front
+    // end agrega la IP real al final de X-Forwarded-For). Valores mayores se acotan a 1: la URL de
+    // Cloud Run es pública y un salto más dejaría al cliente elegir su IP con X-Forwarded-For.
+    // El salto de Vercel se verifica con EDGE_PROXY_SECRET, no con X-Forwarded-For.
+    TRUST_PROXY_HOPS: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(5)
+      .default(0)
+      .transform((hops) => Math.min(hops, 1)),
+    // Secreto compartido con el proxy de la web (cabecera x-hm-edge). Solo servidor, mínimo 32
+    // caracteres. Opcional en local y tests; obligatorio en producción (ver el refine de abajo).
+    EDGE_PROXY_SECRET: optionalString(32),
 
-  // Origen de la web para armar los links de los correos (magic link del candidato).
-  WEB_BASE_URL: z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, '')),
+    // Origen de la web para armar los links de los correos (magic link del candidato).
+    WEB_BASE_URL: z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, '')),
 
-  // Almacenamiento S3 compatible: SeaweedFS en local, Cloudflare R2 en producción.
-  S3_ENDPOINT: z.url({ protocol: /^https?$/ }),
-  S3_REGION: z.string().min(1).default('auto'),
-  S3_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, 'must be a valid bucket name'),
-  S3_ACCESS_KEY_ID: z.string().min(1),
-  S3_SECRET_ACCESS_KEY: z.string().min(1),
-  S3_FORCE_PATH_STYLE: booleanFlag.default(false),
-
-  // Correo SMTP: Mailpit en local; en producción un SMTP con capa gratuita.
-  SMTP_HOST: z.string().min(1),
-  SMTP_PORT: z.coerce.number().int().min(1).max(65535),
-  SMTP_USER: optionalString(1),
-  SMTP_PASSWORD: optionalString(1),
-  SMTP_SECURE: booleanFlag.default(false),
-  EMAIL_FROM: z.string().min(3).max(200),
-
-  // Entrada con Google (OpenID Connect). Opcionales: sin ambas, el proveedor queda desactivado.
-  GOOGLE_CLIENT_ID: z.preprocess(
-    blankAsUndefined,
-    z
+    // Almacenamiento S3 compatible: SeaweedFS en local, Cloudflare R2 en producción.
+    S3_ENDPOINT: z.url({ protocol: /^https?$/ }),
+    S3_REGION: z.string().min(1).default('auto'),
+    S3_BUCKET: z
       .string()
-      .regex(/^[\w.-]+\.apps\.googleusercontent\.com$/, 'must be a Google OAuth client id')
-      .optional(),
-  ),
-  GOOGLE_CLIENT_SECRET: optionalString(10),
+      .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, 'must be a valid bucket name'),
+    S3_ACCESS_KEY_ID: z.string().min(1),
+    S3_SECRET_ACCESS_KEY: z.string().min(1),
+    S3_FORCE_PATH_STYLE: booleanFlag.default(false),
 
-  // IA de texto (packages/ai). Las llaves son opcionales: sin ellas las tareas de IA responden 503.
-  GEMINI_API_KEY: optionalString(20),
-  GEMINI_TEXT_MODEL: optionalString(1),
-  ANTHROPIC_API_KEY: optionalString(20),
-  ANTHROPIC_MODEL: optionalString(1),
-  // Tope global de gasto mensual en IA de pago (USD) y cuota diaria de llamadas por empresa.
-  AI_MONTHLY_BUDGET_USD: z.coerce.number().min(0).max(1000).default(5),
-  AI_DAILY_CALLS_PER_ORG: z.coerce.number().int().min(0).max(10_000).default(50),
+    // Correo SMTP: Mailpit en local; en producción un SMTP con capa gratuita.
+    SMTP_HOST: z.string().min(1),
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535),
+    SMTP_USER: optionalString(1),
+    SMTP_PASSWORD: optionalString(1),
+    SMTP_SECURE: booleanFlag.default(false),
+    EMAIL_FROM: z.string().min(3).max(200),
 
-  // F3 · Rutas internas gateway de voz -> API (firma HMAC). Mínimo 32 caracteres.
-  INTERNAL_API_SECRET: z.string().min(32),
-  // Minutos de voz por empresa y día (ronda conductual y defensa).
-  ORG_VOICE_MINUTES_PER_DAY: z.coerce.number().int().min(0).max(1440).default(60),
-  // Cola de jobs: sin CLOUD_TASKS_QUEUE se usa la cola en proceso (local y tests).
-  // Formato: projects/<id>/locations/<región>/queues/<nombre>.
-  CLOUD_TASKS_QUEUE: z.preprocess(
-    blankAsUndefined,
-    z
-      .string()
-      .regex(/^projects\/[\w-]+\/locations\/[\w-]+\/queues\/[\w-]+$/, 'must be a queue path')
-      .optional(),
-  ),
-  // Cuenta de servicio con la que Cloud Tasks firma el token OIDC; la API solo acepta ese email.
-  CLOUD_TASKS_SA_EMAIL: z.preprocess(blankAsUndefined, z.email().optional()),
-  // URL pública de la API (audiencia del token OIDC y destino de las tareas).
-  API_PUBLIC_URL: z.preprocess(
-    blankAsUndefined,
-    z
-      .url({ protocol: /^https?$/ })
-      .transform((value) => value.replace(/\/+$/, ''))
-      .optional(),
-  ),
-});
+    // Entrada con Google (OpenID Connect). Opcionales: sin ambas, el proveedor queda desactivado.
+    GOOGLE_CLIENT_ID: z.preprocess(
+      blankAsUndefined,
+      z
+        .string()
+        .regex(/^[\w.-]+\.apps\.googleusercontent\.com$/, 'must be a Google OAuth client id')
+        .optional(),
+    ),
+    GOOGLE_CLIENT_SECRET: optionalString(10),
+
+    // IA de texto (packages/ai). Las llaves son opcionales: sin ellas las tareas de IA responden 503.
+    GEMINI_API_KEY: optionalString(20),
+    GEMINI_TEXT_MODEL: optionalString(1),
+    ANTHROPIC_API_KEY: optionalString(20),
+    ANTHROPIC_MODEL: optionalString(1),
+    // Tope global de gasto mensual en IA de pago (USD) y cuota diaria de llamadas por empresa.
+    AI_MONTHLY_BUDGET_USD: z.coerce.number().min(0).max(1000).default(5),
+    AI_DAILY_CALLS_PER_ORG: z.coerce.number().int().min(0).max(10_000).default(50),
+
+    // F3 · Rutas internas gateway de voz -> API (firma HMAC). Mínimo 32 caracteres.
+    INTERNAL_API_SECRET: z.string().min(32),
+    // Minutos de voz por empresa y día (ronda conductual y defensa).
+    ORG_VOICE_MINUTES_PER_DAY: z.coerce.number().int().min(0).max(1440).default(60),
+    // Cola de jobs: sin CLOUD_TASKS_QUEUE se usa la cola en proceso (local y tests).
+    // Formato: projects/<id>/locations/<región>/queues/<nombre>.
+    CLOUD_TASKS_QUEUE: z.preprocess(
+      blankAsUndefined,
+      z
+        .string()
+        .regex(/^projects\/[\w-]+\/locations\/[\w-]+\/queues\/[\w-]+$/, 'must be a queue path')
+        .optional(),
+    ),
+    // Cuenta de servicio con la que Cloud Tasks firma el token OIDC; la API solo acepta ese email.
+    CLOUD_TASKS_SA_EMAIL: z.preprocess(blankAsUndefined, z.email().optional()),
+    // URL pública de la API (audiencia del token OIDC y destino de las tareas).
+    API_PUBLIC_URL: z.preprocess(
+      blankAsUndefined,
+      z
+        .url({ protocol: /^https?$/ })
+        .transform((value) => value.replace(/\/+$/, ''))
+        .optional(),
+    ),
+  })
+  .superRefine((env, ctx) => {
+    // Sin el secreto, todo el tráfico del navegador compartiría la IP de salida de Vercel en los
+    // rate limits: en producción la API no arranca sin él.
+    if (env.NODE_ENV === 'production' && env.EDGE_PROXY_SECRET === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['EDGE_PROXY_SECRET'],
+        message: 'is required in production',
+      });
+    }
+  });
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
 
 export const voiceEnvSchema = z.object({
@@ -167,5 +193,8 @@ export type WebPublicEnv = z.infer<typeof webPublicEnvSchema>;
 export const webServerEnvSchema = z.object({
   // Origen de la API. Next reescribe /api/* hacia aquí para que las cookies sean de primera parte.
   API_URL: z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, '')),
+  // Mismo secreto que la API: src/proxy.ts lo manda en x-hm-edge junto con la IP real del
+  // cliente. Sin él, la API cae a la IP del salto de Cloud Run (la de Vercel).
+  EDGE_PROXY_SECRET: optionalString(32),
 });
 export type WebServerEnv = z.infer<typeof webServerEnvSchema>;

@@ -75,6 +75,28 @@ describe('parseEnv', () => {
     );
   });
 
+  it('caps TRUST_PROXY_HOPS at one hop (Cloud Run)', () => {
+    expect(parseEnv(apiEnvSchema, validApi).TRUST_PROXY_HOPS).toBe(0);
+    expect(parseEnv(apiEnvSchema, { ...validApi, TRUST_PROXY_HOPS: '1' }).TRUST_PROXY_HOPS).toBe(1);
+    expect(parseEnv(apiEnvSchema, { ...validApi, TRUST_PROXY_HOPS: '2' }).TRUST_PROXY_HOPS).toBe(1);
+  });
+
+  it('keeps EDGE_PROXY_SECRET optional outside production and requires it in production', () => {
+    expect(parseEnv(apiEnvSchema, validApi).EDGE_PROXY_SECRET).toBeUndefined();
+    expect(() => parseEnv(apiEnvSchema, { ...validApi, EDGE_PROXY_SECRET: 'too-short' })).toThrow(
+      EnvValidationError,
+    );
+    expect(() => parseEnv(apiEnvSchema, { ...validApi, NODE_ENV: 'production' })).toThrow(
+      EnvValidationError,
+    );
+    const prod = parseEnv(apiEnvSchema, {
+      ...validApi,
+      NODE_ENV: 'production',
+      EDGE_PROXY_SECRET: 'edge-secret-with-at-least-32-characters!',
+    });
+    expect(prod.EDGE_PROXY_SECRET).toBe('edge-secret-with-at-least-32-characters!');
+  });
+
   it('lists missing variables by name', () => {
     expect(() => parseEnv(apiEnvSchema, {})).toThrow(EnvValidationError);
     try {
@@ -146,6 +168,14 @@ describe('webServerEnvSchema', () => {
   it('accepts an http(s) API origin and strips trailing slashes', () => {
     expect(parseEnv(webServerEnvSchema, { API_URL: 'http://localhost:4000/' }).API_URL).toBe(
       'http://localhost:4000',
+    );
+  });
+
+  it('accepts an optional edge proxy secret of at least 32 chars', () => {
+    const api = { API_URL: 'http://localhost:4000' };
+    expect(parseEnv(webServerEnvSchema, api).EDGE_PROXY_SECRET).toBeUndefined();
+    expect(() => parseEnv(webServerEnvSchema, { ...api, EDGE_PROXY_SECRET: 'short' })).toThrow(
+      EnvValidationError,
     );
   });
 
