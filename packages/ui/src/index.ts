@@ -55,3 +55,18 @@ export {
   type DistributionTone,
   type WeightDistributionProps,
 } from './components/weight-distribution';
+export { CheckRow, type CheckRowProps, type CheckStatus } from './components/check-row';
+export {
+  ConversationStrip,
+  type ConversationStripProps,
+  type StripMarker,
+  type StripSegment,
+} from './components/conversation-strip';
+export {
+  CountdownClock,
+  formatClock,
+  type CountdownClockProps,
+} from './components/countdown-clock';
+export { LevelOrb, type LevelOrbProps } from './components/level-orb';
+export { ScoreReadout, type ScoreReadoutProps } from './components/score-readout';
+export { SpeakerLine, type Speaker, type SpeakerLineProps } from './components/speaker-line';

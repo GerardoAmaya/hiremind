@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCsp } from './csp';
+import { buildCsp, mediaOrigins, R2_MEDIA_ORIGIN } from './csp';
 
 describe('buildCsp', () => {
   it('is strict in production', () => {
@@ -18,5 +18,23 @@ describe('buildCsp', () => {
     const csp = buildCsp({ nonce: 'abc', isDev: true, connectSrc: [] });
     expect(csp).toContain("'unsafe-eval'");
     expect(csp).not.toContain('upgrade-insecure-requests');
+  });
+
+  it('allows signed recording URLs in media-src', () => {
+    const csp = buildCsp({
+      nonce: 'abc',
+      isDev: false,
+      connectSrc: [],
+      mediaSrc: mediaOrigins(undefined),
+    });
+    expect(csp).toContain(`media-src 'self' blob: ${R2_MEDIA_ORIGIN}`);
+  });
+});
+
+describe('mediaOrigins', () => {
+  it('always includes R2 and keeps only valid http(s) origins', () => {
+    expect(
+      mediaOrigins('http://localhost:9100/bucket, javascript:alert(1), nope,https://cdn.test'),
+    ).toEqual([R2_MEDIA_ORIGIN, 'http://localhost:9100', 'https://cdn.test']);
   });
 });

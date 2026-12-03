@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState, ViewTransition, type ReactNode } from 'react';
-import type { SessionResponse } from '@hiremind/shared';
+import type { Interview, SessionResponse } from '@hiremind/shared';
 import {
   Button,
   cn,
@@ -19,6 +19,7 @@ import {
 } from '@hiremind/ui';
 import { useApiErrorText } from '@/features/auth/use-form';
 import { authApi } from '@/lib/api/auth';
+import { hiringApi } from '@/lib/api/hiring';
 import { isApiError, type ApiErrorCode } from '@/lib/api/errors';
 import { SessionProvider } from './session-context';
 import { EXPIRED_LOGIN } from './use-resource';
@@ -119,6 +120,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
   }, []);
   useCommandPaletteHotkey(togglePalette);
   useGoShortcuts(router.push, !paletteOpen);
+  const interviews = usePaletteInterviews(session.organization.id, paletteOpen);
 
   const logout = useCallback(async () => {
     setLoggingOut(true);
@@ -182,6 +184,16 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
           router.push('/app/interviews/new');
         },
       },
+      ...interviews.map((interview) => ({
+        id: `interview-${interview.id}`,
+        label: t('interviewCommand', { name: interview.candidateName }),
+        group: t('groupInterviews'),
+        hint: interview.jobTitle,
+        keywords: [interview.jobTitle, t('keywords.interviewDetail')],
+        onSelect: () => {
+          router.push(`/app/interviews/${interview.id}`);
+        },
+      })),
       {
         id: 'logout',
         label: t('actions.logout'),
@@ -192,7 +204,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
         },
       },
     ];
-  }, [t, router, logout]);
+  }, [t, router, logout, interviews]);
 
   const navLinks = (variant: 'rail' | 'bar') =>
     NAV.map((item, index) => {
@@ -345,6 +357,28 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
       />
     </div>
   );
+}
+
+/**
+ * Entrevistas para la paleta (abrir el detalle). Se piden la primera vez que se abre la paleta y
+ * se refrescan en cada apertura; un fallo deja la paleta con sus comandos fijos.
+ */
+function usePaletteInterviews(orgId: string, open: boolean): Interview[] {
+  const [items, setItems] = useState<Interview[]>([]);
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    hiringApi
+      .listInterviews(orgId, controller.signal)
+      .then((list) => {
+        setItems(list.slice(0, 30));
+      })
+      .catch(() => undefined);
+    return () => {
+      controller.abort();
+    };
+  }, [orgId, open]);
+  return items;
 }
 
 /**

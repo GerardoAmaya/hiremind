@@ -42,10 +42,10 @@ export default async function HomePage() {
       </HudFrame>
 
       <div className="flex flex-wrap items-center gap-4">
-        <Link href="/lab/voice" className={buttonVariants({ size: 'lg' })}>
-          Probar la voz en vivo
+        <Link href="/login" className={buttonVariants({ size: 'lg' })}>
+          Entrar a la consola
         </Link>
-        <MonoLabel>Prueba de latencia · meta ≤ 1 s</MonoLabel>
+        <MonoLabel>Voz con latencia meta ≤ 1 s</MonoLabel>
       </div>
     </main>
   );

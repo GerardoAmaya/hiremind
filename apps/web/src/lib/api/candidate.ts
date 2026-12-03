@@ -1,9 +1,21 @@
 import {
+  behavioralRoundSummarySchema,
   candidateInterviewSchema,
+  type BehavioralRoundSummary,
   type CandidateInterview,
   type ConsentRequest,
 } from '@hiremind/shared';
 import { apiClient, type ApiClient } from './client';
+
+/**
+ * F3: GET /candidate/interview agrega `behavioral` (resumen de la ronda). El canje y el
+ * consentimiento devuelven el candidateInterview de F2, así que aquí el campo es opcional y la UI
+ * lo deduce o lo vuelve a pedir (ver behavioralSummaryOf).
+ */
+export const candidateHomeSchema = candidateInterviewSchema.extend({
+  behavioral: behavioralRoundSummarySchema.optional(),
+});
+export type CandidateHome = CandidateInterview & { behavioral?: BehavioralRoundSummary };
 
 /**
  * Área del candidato (sin cuenta). La sesión es la cookie hm_cs (httpOnly, Path=/api/v1/candidate):
@@ -12,25 +24,25 @@ import { apiClient, type ApiClient } from './client';
 export function createCandidateApi(client: ApiClient = apiClient) {
   return {
     /** Canjea el token del magic link por la cookie de sesión del candidato. */
-    exchange(token: string, signal?: AbortSignal): Promise<CandidateInterview> {
+    exchange(token: string, signal?: AbortSignal): Promise<CandidateHome> {
       return client.json('/candidate/sessions', {
         body: { token },
-        schema: candidateInterviewSchema,
+        schema: candidateHomeSchema,
         refreshOnUnauthorized: false,
         signal,
       });
     },
-    current(signal?: AbortSignal): Promise<CandidateInterview> {
+    current(signal?: AbortSignal): Promise<CandidateHome> {
       return client.json('/candidate/interview', {
-        schema: candidateInterviewSchema,
+        schema: candidateHomeSchema,
         refreshOnUnauthorized: false,
         signal,
       });
     },
-    consent(body: ConsentRequest): Promise<CandidateInterview> {
+    consent(body: ConsentRequest): Promise<CandidateHome> {
       return client.json('/candidate/consent', {
         body,
-        schema: candidateInterviewSchema,
+        schema: candidateHomeSchema,
         refreshOnUnauthorized: false,
       });
     },

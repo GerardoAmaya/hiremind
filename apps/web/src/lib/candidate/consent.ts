@@ -14,16 +14,14 @@ export const CONSENT_VERSION = '2026-12-v1';
 export type CandidateView =
   | 'welcome'
   | 'consent'
-  | 'ready' // consentido: siguiente paso, ronda conductual
-  | 'inProgress' // ya empezó (BEHAVIORAL en adelante)
+  | 'home' // consentido: lista de rondas con la conductual accionable
   | 'closed'; // COMPLETED, EXPIRED, CANCELLED
 
 /** Pantalla inicial según el estado que devuelve la API (p. ej. al recargar /i). */
 export function initialView(interview: CandidateInterview): CandidateView {
   if (isTerminalStatus(interview.status)) return 'closed';
-  if (interview.status === 'INVITED') return interview.consentRequired ? 'welcome' : 'ready';
-  if (interview.status === 'CONSENTED') return 'ready';
-  return 'inProgress';
+  if (interview.status === 'INVITED') return interview.consentRequired ? 'welcome' : 'home';
+  return 'home';
 }
 
 /** Desde la bienvenida: solo se pasa a consentimiento si sigue pendiente. */
