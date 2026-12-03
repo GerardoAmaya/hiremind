@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-const BASE = process.env.CHALLENGE_BASE_URL ?? 'http://localhost:3000';
+// El runner siempre la define; sin host de respaldo (los tests ocultos no fijan URLs).
+const BASE = process.env.CHALLENGE_BASE_URL;
 const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
 
 async function api(method: string, path: string, body?: unknown) {

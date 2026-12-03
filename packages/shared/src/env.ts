@@ -45,7 +45,7 @@ const originList = z
   .transform((value) => value.split(',').map((o) => o.trim()))
   .pipe(z.array(z.url({ protocol: /^https?$/ })).min(1));
 
-export const apiEnvSchema = z.object({
+const apiEnvObject = z.object({
   NODE_ENV: nodeEnv,
   API_PORT: port.default(4000),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
@@ -185,6 +185,20 @@ export const apiEnvSchema = z.object({
   ),
   // Generaciones de reto por empresa y día UTC (cada una cuesta tokens de Claude).
   ORG_CHALLENGE_GENERATIONS_PER_DAY: z.coerce.number().int().min(0).max(100).default(5),
+  // Origen del reto al generar: `ai` (por defecto) o `fixture` = retos de muestra del runner
+  // (apps/runner/fixtures), deterministas y sin gastar IA, para demos y E2E locales. Solo
+  // fuera de producción: allí la imagen no trae las muestras y la validación lo rechaza.
+  CHALLENGE_GEN_SOURCE: z.preprocess(blankAsUndefined, z.enum(['ai', 'fixture']).optional()),
+});
+
+export const apiEnvSchema = apiEnvObject.superRefine((env, ctx) => {
+  if (env.NODE_ENV === 'production' && env.CHALLENGE_GEN_SOURCE === 'fixture') {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['CHALLENGE_GEN_SOURCE'],
+      message: 'fixture is not allowed in production',
+    });
+  }
 });
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
 

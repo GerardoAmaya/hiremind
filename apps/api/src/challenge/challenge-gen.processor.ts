@@ -8,6 +8,7 @@ import {
   type ApiEnv,
   type ChallengeTemplateKey,
   type GenerateChallengeJob,
+  type GeneratedChallenge,
   type RunnerPurpose,
   type RunnerRequest,
 } from '@hiremind/shared';
@@ -24,6 +25,7 @@ import { API_ENV } from '../config.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { JobQueue } from '../queue/job-queue.js';
 import { StorageService } from '../storage/storage.service.js';
+import { loadSampleChallenge, sampleName } from './challenge-samples.js';
 import { hiddenTestNames, validateGeneratedChallenge } from './challenge-validation.js';
 import { TestRunner } from './runner/test-runner.js';
 
@@ -113,6 +115,14 @@ interface GenerationInput {
     challengeMinutes: number;
     aiAllowed: boolean;
   };
+}
+
+/** Reto listo para validar, con su origen (prompt y modelo, o la muestra del runner). */
+interface Produced {
+  generated: GeneratedChallenge;
+  promptRef: string;
+  provider: string;
+  model: string;
 }
 
 interface DispatchPlan {
@@ -208,42 +218,12 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
     });
     if (input === null) return;
 
-    await this.quota.assertAvailable(job.organizationId);
-    const request = this.requests.challengeGen({
-      language: input.job.language,
-      template: input.template,
-      durationMinutes: input.job.challengeMinutes,
-      aiAllowed: input.job.aiAllowed,
-      job: {
-        title: input.job.title,
-        level: input.job.level,
-        stack: input.job.stack,
-        description: input.job.description,
-      },
-      previousFailure: input.lastFeedback,
-    });
-    let result;
-    try {
-      result = await this.ai.runDetailed(request, { organizationId: job.organizationId });
-    } catch (error) {
-      // Salida inválida tras los reintentos del servicio: cuenta como un intento fallido más.
-      if (error instanceof AiError && error.code === 'invalid_output') {
-        await this.retryOrFail(
-          job,
-          'invalid_output',
-          'The previous answer did not match the JSON schema. Follow it exactly.',
-        );
-        return;
-      }
-      throw error;
-    }
-    // AiService ya validó; se revalida porque aquí se decide qué se guarda.
-    const parsed = generatedChallengeSchema.safeParse(result.data);
-    if (!parsed.success) {
-      await this.retryOrFail(job, 'invalid_output', 'The answer did not match the JSON schema.');
-      return;
-    }
-    const errors = validateGeneratedChallenge(parsed.data);
+    const produced = this.useSamples
+      ? await this.fromSample(input.template)
+      : await this.fromAi(job, input);
+    if (produced === null) return;
+    const { generated, promptRef: usedPromptRef, model, provider } = produced;
+    const errors = validateGeneratedChallenge(generated, input.template);
     if (errors.length > 0) {
       await this.retryOrFail(
         job,
@@ -255,7 +235,6 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
       return;
     }
 
-    const generated = parsed.data;
     const hiddenKey = this.env.HIDDEN_TESTS_KEY;
     if (hiddenKey === undefined) throw new Error('HIDDEN_TESTS_KEY is not configured');
     const keys = challengeArtifactKeys(job.organizationId, job.challengeId, job.generation);
@@ -298,8 +277,8 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
             testsKey: keys.tests,
             referenceKey: keys.reference,
             templateKey: keys.template,
-            promptVersion: request.promptRef,
-            model: `${result.provider}:${result.model}`,
+            promptVersion: usedPromptRef,
+            model: `${provider}:${model}`,
             failureReason: null,
           },
         });
@@ -329,8 +308,8 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
             generation: job.generation,
             attempt: input.attempt,
             tests: names.length,
-            promptRef: request.promptRef,
-            model: result.model,
+            promptRef: usedPromptRef,
+            model,
           },
         });
         return { runs, testsKey: keys.tests };
@@ -338,6 +317,69 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
     );
     if (plan === null) return;
     await this.dispatchRuns(job, input.template, plan);
+  }
+
+  /** ¿Retos de muestra en vez de IA? Solo fuera de producción (el env ya lo exige). */
+  private get useSamples(): boolean {
+    return this.env.CHALLENGE_GEN_SOURCE === 'fixture' && this.env.NODE_ENV !== 'production';
+  }
+
+  /** Muestra validada del runner para la plantilla: determinista, sin cuota ni tokens. */
+  private async fromSample(template: ChallengeTemplateKey): Promise<Produced> {
+    return {
+      generated: await loadSampleChallenge(template),
+      promptRef: `fixture:${sampleName(template)}`,
+      provider: 'fixture',
+      model: sampleName(template),
+    };
+  }
+
+  /** Reto generado por la IA. null = intento fallido ya reencolado o marcado FAILED. */
+  private async fromAi(
+    job: GenerateChallengeJob,
+    input: GenerationInput,
+  ): Promise<Produced | null> {
+    await this.quota.assertAvailable(job.organizationId);
+    const request = this.requests.challengeGen({
+      language: input.job.language,
+      template: input.template,
+      durationMinutes: input.job.challengeMinutes,
+      aiAllowed: input.job.aiAllowed,
+      job: {
+        title: input.job.title,
+        level: input.job.level,
+        stack: input.job.stack,
+        description: input.job.description,
+      },
+      previousFailure: input.lastFeedback,
+    });
+    let result;
+    try {
+      result = await this.ai.runDetailed(request, { organizationId: job.organizationId });
+    } catch (error) {
+      // Salida inválida tras los reintentos del servicio: cuenta como un intento fallido más.
+      if (error instanceof AiError && error.code === 'invalid_output') {
+        await this.retryOrFail(
+          job,
+          'invalid_output',
+          'The previous answer did not match the JSON schema. Follow it exactly.',
+        );
+        return null;
+      }
+      throw error;
+    }
+    // AiService ya validó; se revalida porque aquí se decide qué se guarda.
+    const parsed = generatedChallengeSchema.safeParse(result.data);
+    if (!parsed.success) {
+      await this.retryOrFail(job, 'invalid_output', 'The answer did not match the JSON schema.');
+      return null;
+    }
+    return {
+      generated: parsed.data,
+      promptRef: request.promptRef,
+      provider: result.provider,
+      model: result.model,
+    };
   }
 
   /** Pide las corridas de validación. Si el runner no responde, el reto queda FAILED. */
