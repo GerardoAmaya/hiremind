@@ -17,7 +17,6 @@ import {
   candidateSessionRequestSchema,
   consentRequestSchema,
   type ApiEnv,
-  type CandidateInterview,
   type ConsentRequest,
 } from '@hiremind/shared';
 import type { Request, Response } from 'express';
@@ -29,7 +28,7 @@ import { RateLimit, RateLimitGuard } from '../common/rate-limit/rate-limit.guard
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { API_ENV } from '../config.js';
 import { getTenantStore } from '../db/tenant-context.js';
-import { CandidatePortalService } from './candidate-portal.service.js';
+import { CandidatePortalService, type CandidateInterviewView } from './candidate-portal.service.js';
 
 // La web llega por el rewrite /api/* -> API: la cookie solo viaja a las rutas del candidato.
 export const CANDIDATE_COOKIE_PATH = '/api/v1/candidate';
@@ -77,7 +76,7 @@ export class CandidatePortalController {
     @Body(new ZodValidationPipe(candidateSessionRequestSchema))
     body: z.infer<typeof candidateSessionRequestSchema>,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<CandidateInterview> {
+  ): Promise<CandidateInterviewView> {
     const session = await this.portal.exchange(body.token);
     res.cookie(CANDIDATE_SESSION_COOKIE, session.token, {
       httpOnly: true,
@@ -91,7 +90,7 @@ export class CandidatePortalController {
 
   @Get('interview')
   @UseGuards(CandidateSessionGuard)
-  interview(@CurrentCandidate() claims: CandidateClaims): Promise<CandidateInterview> {
+  interview(@CurrentCandidate() claims: CandidateClaims): Promise<CandidateInterviewView> {
     return this.portal.view(claims);
   }
 
@@ -101,7 +100,7 @@ export class CandidatePortalController {
   consent(
     @CurrentCandidate() claims: CandidateClaims,
     @Body(new ZodValidationPipe(consentRequestSchema)) body: ConsentRequest,
-  ): Promise<CandidateInterview> {
+  ): Promise<CandidateInterviewView> {
     return this.portal.consent(claims, body);
   }
 }

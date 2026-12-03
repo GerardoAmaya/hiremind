@@ -1,16 +1,25 @@
 import { Inject, Injectable, Logger, type Provider } from '@nestjs/common';
 import {
   AiError,
+  buildBehavioralEvalRequest,
   buildCvProfileRequest,
   buildJobDraftRequest,
   createAiService,
   createLlmProviders,
+  routesForProviders,
   type AiCallRecord,
   type AiCallRecorder,
   type AiService,
+  type BehavioralEvalInput,
   type StructuredRequest,
 } from '@hiremind/ai';
-import type { ApiEnv, CandidateProfile, JobDraft, JobDraftRequest } from '@hiremind/shared';
+import type {
+  ApiEnv,
+  BehavioralEvaluation,
+  CandidateProfile,
+  JobDraft,
+  JobDraftRequest,
+} from '@hiremind/shared';
 import { API_ENV } from '../config.js';
 import { DbService } from '../db/db.service.js';
 
@@ -28,6 +37,7 @@ export const AI_CALL_RECORDER = Symbol('AI_CALL_RECORDER');
 export interface AiRequestBuilders {
   cvProfile(input: { pdf: Uint8Array }): StructuredRequest<CandidateProfile>;
   jobDraft(input: JobDraftRequest): StructuredRequest<JobDraft>;
+  behavioralEval(input: BehavioralEvalInput): StructuredRequest<BehavioralEvaluation>;
 }
 
 const notConfigured = (): AiError => new AiError('provider_unavailable', 'AI not configured');
@@ -39,6 +49,7 @@ const notConfigured = (): AiError => new AiError('provider_unavailable', 'AI not
 export function createUnconfiguredAiService(): AiService {
   return {
     run: () => Promise.reject(notConfigured()),
+    runDetailed: () => Promise.reject(notConfigured()),
   };
 }
 
@@ -48,6 +59,9 @@ export function createUnconfiguredAiRequests(): AiRequestBuilders {
       throw notConfigured();
     },
     jobDraft: () => {
+      throw notConfigured();
+    },
+    behavioralEval: () => {
       throw notConfigured();
     },
   };
@@ -112,19 +126,22 @@ export class AiQuotaService {
 }
 
 /**
- * AiService real: Gemini (capa gratuita) por defecto y Claude solo si hay key. Sin key de Gemini
- * o con presupuesto 0, la IA queda apagada de forma controlada (503 ai_unavailable).
+ * AiService real: Gemini (capa gratuita) por defecto y Claude solo si hay key, para las tareas de
+ * alto valor (evaluación conductual, con Gemini de respaldo). Sin key de Gemini o con presupuesto
+ * 0, la IA queda apagada de forma controlada (503 ai_unavailable).
  */
 export function createConfiguredAiService(env: ApiEnv, recorder: AiCallRecorder): AiService {
   if (!env.GEMINI_API_KEY || env.AI_MONTHLY_BUDGET_USD <= 0) return createUnconfiguredAiService();
   const logger = new Logger('AiService');
+  const providers = createLlmProviders({
+    geminiApiKey: env.GEMINI_API_KEY,
+    geminiTextModel: env.GEMINI_TEXT_MODEL,
+    anthropicApiKey: env.ANTHROPIC_API_KEY,
+    anthropicModel: env.ANTHROPIC_MODEL,
+  });
   return createAiService({
-    providers: createLlmProviders({
-      geminiApiKey: env.GEMINI_API_KEY,
-      geminiTextModel: env.GEMINI_TEXT_MODEL,
-      anthropicApiKey: env.ANTHROPIC_API_KEY,
-      anthropicModel: env.ANTHROPIC_MODEL,
-    }),
+    providers,
+    routes: routesForProviders(providers),
     recorder,
     monthlyBudgetUsd: env.AI_MONTHLY_BUDGET_USD,
     logger: {
@@ -138,6 +155,7 @@ export function createConfiguredAiService(env: ApiEnv, recorder: AiCallRecorder)
 export const aiRequestBuilders: AiRequestBuilders = {
   cvProfile: (input) => buildCvProfileRequest(input),
   jobDraft: (input) => buildJobDraftRequest(input),
+  behavioralEval: (input) => buildBehavioralEvalRequest(input),
 };
 
 export interface AiProviderOverrides {

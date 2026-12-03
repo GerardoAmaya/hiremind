@@ -1,13 +1,16 @@
 import {
   AiError,
   type AiCallRecorder,
+  type AiRunResult,
   type AiService,
   type AiTask,
   type StructuredRequest,
 } from '@hiremind/ai';
 import {
+  behavioralEvaluationSchema,
   candidateProfileSchema,
   jobDraftSchema,
+  type BehavioralEvaluation,
   type CandidateProfile,
   type JobDraft,
 } from '@hiremind/shared';
@@ -47,6 +50,13 @@ export class FakeAiService implements AiService {
     request: StructuredRequest<T>,
     context: { organizationId: string | null },
   ): Promise<T> {
+    return (await this.runDetailed(request, context)).data;
+  }
+
+  async runDetailed<T>(
+    request: StructuredRequest<T>,
+    context: { organizationId: string | null },
+  ): Promise<AiRunResult<T>> {
     this.calls.push({ task: request.task, organizationId: context.organizationId });
     const handler = this.handlers.get(request.task)?.shift() ?? this.defaults.get(request.task);
     let errorCode: AiError['code'] | null = null;
@@ -54,7 +64,7 @@ export class FakeAiService implements AiService {
       if (handler === undefined) throw new AiError('provider_unavailable', 'No fake response');
       const parsed = request.schema.safeParse(handler(request));
       if (!parsed.success) throw new AiError('invalid_output', 'Fake output failed validation');
-      return parsed.data;
+      return { data: parsed.data, provider: 'fake', model: 'fake-model' };
     } catch (error) {
       errorCode = error instanceof AiError ? error.code : 'provider_unavailable';
       throw error;
@@ -92,6 +102,13 @@ export const fakeAiRequests: AiRequestBuilders = {
     system: 'test',
     user: input.brief,
     schema: jobDraftSchema,
+  }),
+  behavioralEval: (input): StructuredRequest<BehavioralEvaluation> => ({
+    task: 'behavioral_eval',
+    promptRef: 'test-behavioral-eval@1',
+    system: 'test',
+    user: input.segments.map((s, i) => `[${String(i)}] ${s.speaker}: ${s.text}`).join('\n'),
+    schema: behavioralEvaluationSchema,
   }),
 };
 

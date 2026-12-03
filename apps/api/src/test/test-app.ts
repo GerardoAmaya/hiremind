@@ -12,12 +12,15 @@ import { configureApp } from '../bootstrap.js';
 import { NoopRateLimiter, type RateLimiter } from '../common/rate-limit/rate-limiter.js';
 import { DbService } from '../db/db.service.js';
 import { type EmailService, MemoryEmailService } from '../email/email.service.js';
-import { InMemoryJobQueue } from '../queue/job-queue.js';
+import type { CloudTasksTokenVerifier } from '../queue/cloud-tasks-oidc.js';
+import { InlineJobQueue, type JobQueue } from '../queue/job-queue.js';
 import { MemoryStorageService, type StorageService } from '../storage/storage.service.js';
 import { FakeAiService, fakeAiRequests } from './fake-ai.js';
 import { TEST_DB } from './test-db.js';
 
 export const TEST_ORIGIN = 'http://localhost:3000';
+/** Secreto HMAC del gateway de voz en los tests (solo de prueba). */
+export const TEST_INTERNAL_SECRET = 'test-only-internal-secret-with-32-plus-chars';
 
 export function testEnv(overrides: Partial<ApiEnv> = {}): ApiEnv {
   return {
@@ -41,6 +44,8 @@ export function testEnv(overrides: Partial<ApiEnv> = {}): ApiEnv {
     EMAIL_FROM: 'HireMind <no-reply@hiremind.test>',
     AI_MONTHLY_BUDGET_USD: 5,
     AI_DAILY_CALLS_PER_ORG: 50,
+    INTERNAL_API_SECRET: TEST_INTERNAL_SECRET,
+    ORG_VOICE_MINUTES_PER_DAY: 60,
     ...overrides,
   };
 }
@@ -53,7 +58,8 @@ export interface TestApp {
   /** Dobles en memoria (por defecto) de almacenamiento, correo, cola e IA. */
   storage: StorageService;
   email: MemoryEmailService;
-  queue: InMemoryJobQueue;
+  /** Cola en proceso por defecto; `jobQueue` permite inyectar otra (Cloud Tasks con fetch falso). */
+  queue: InlineJobQueue;
   ai: FakeAiService;
   close(): Promise<void>;
 }
@@ -65,6 +71,8 @@ export interface TestAppOptions {
   email?: EmailService;
   aiRequests?: AiRequestBuilders;
   googleOidc?: GoogleOidcClient;
+  jobQueue?: JobQueue;
+  cloudTasksVerifier?: CloudTasksTokenVerifier;
 }
 
 /** Levanta la API real (mismo pipeline que main.ts) sobre la base de tests. */
@@ -72,7 +80,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   const env = testEnv(options.env);
   const storage = options.storage ?? new MemoryStorageService();
   const memoryEmail = new MemoryEmailService();
-  const queue = new InMemoryJobQueue({ baseDelayMs: 1 });
+  const queue = new InlineJobQueue({ baseDelayMs: 1 });
   const ai = new FakeAiService();
   const moduleRef = await Test.createTestingModule({
     imports: [
@@ -80,10 +88,13 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
         rateLimiter: options.rateLimiter ?? new NoopRateLimiter(),
         storage,
         email: options.email ?? memoryEmail,
-        jobQueue: queue,
+        jobQueue: options.jobQueue ?? queue,
         aiService: ai,
         aiRequests: options.aiRequests ?? fakeAiRequests,
         ...(options.googleOidc === undefined ? {} : { googleOidc: options.googleOidc }),
+        ...(options.cloudTasksVerifier === undefined
+          ? {}
+          : { cloudTasksVerifier: options.cloudTasksVerifier }),
       }),
     ],
   }).compile();

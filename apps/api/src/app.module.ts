@@ -36,7 +36,22 @@ import { InterviewsService } from './interviews/interviews.service.js';
 import { JobsController } from './jobs/jobs.controller.js';
 import { JobsService } from './jobs/jobs.service.js';
 import { PersonasController, PersonasService } from './personas/personas.js';
-import { InMemoryJobQueue, JobQueue } from './queue/job-queue.js';
+import {
+  BehavioralController,
+  CandidateBehavioralController,
+  InternalVoiceController,
+} from './behavioral/behavioral.controller.js';
+import { BehavioralEvalProcessor } from './behavioral/behavioral-eval.processor.js';
+import { BehavioralService } from './behavioral/behavioral.service.js';
+import { VoiceTicketService } from './behavioral/voice-ticket.service.js';
+import { InternalSignatureGuard } from './internal/internal-signature.js';
+import { createJobQueue } from './queue/cloud-tasks.js';
+import {
+  CloudTasksTokenVerifier,
+  GoogleCloudTasksTokenVerifier,
+} from './queue/cloud-tasks-oidc.js';
+import { JobQueue } from './queue/job-queue.js';
+import { CloudTasksGuard, InternalJobsController } from './queue/jobs.controller.js';
 import { S3StorageService, StorageService } from './storage/storage.service.js';
 
 export interface AppModuleOverrides extends AiProviderOverrides {
@@ -48,6 +63,8 @@ export interface AppModuleOverrides extends AiProviderOverrides {
   jobQueue?: JobQueue;
   /** Cliente OIDC de Google: un doble sin red en los tests. */
   googleOidc?: GoogleOidcClient;
+  /** Verificador del token OIDC de Cloud Tasks: un doble sin red en los tests. */
+  cloudTasksVerifier?: CloudTasksTokenVerifier;
 }
 
 @Module({})
@@ -66,6 +83,10 @@ export class AppModule {
         CandidatesController,
         InterviewsController,
         CandidatePortalController,
+        CandidateBehavioralController,
+        InternalVoiceController,
+        BehavioralController,
+        InternalJobsController,
       ],
       providers: [
         { provide: API_ENV, useValue: env },
@@ -91,7 +112,12 @@ export class AppModule {
         overrides.email
           ? { provide: EmailService, useValue: overrides.email }
           : { provide: EmailService, useClass: SmtpEmailService },
-        { provide: JobQueue, useValue: overrides.jobQueue ?? new InMemoryJobQueue() },
+        // Cloud Tasks con CLOUD_TASKS_QUEUE (producción); si no, la cola en el proceso.
+        { provide: JobQueue, useValue: overrides.jobQueue ?? createJobQueue(env) },
+        overrides.cloudTasksVerifier
+          ? { provide: CloudTasksTokenVerifier, useValue: overrides.cloudTasksVerifier }
+          : { provide: CloudTasksTokenVerifier, useClass: GoogleCloudTasksTokenVerifier },
+        CloudTasksGuard,
         ...aiProviders(overrides),
         PersonasService,
         JobsService,
@@ -100,6 +126,10 @@ export class AppModule {
         InterviewsService,
         CandidatePortalService,
         CandidateSessionGuard,
+        VoiceTicketService,
+        InternalSignatureGuard,
+        BehavioralEvalProcessor,
+        BehavioralService,
       ],
     };
   }
