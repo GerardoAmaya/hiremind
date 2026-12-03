@@ -52,6 +52,8 @@ export const voiceEnvSchema = z.object({
   CORS_ORIGINS: originList,
   GEMINI_API_KEY: z.string().min(20),
   GEMINI_LIVE_MODEL: z.string().min(1).default('gemini-3.8-live'),
+  // Silencio (ms) que Gemini espera antes de cerrar el turno del candidato. Vacío = valor del proveedor.
+  GEMINI_VAD_SILENCE_MS: z.coerce.number().int().min(100).max(2000).optional(),
   // Límite de duración de una sesión de voz (protege la cuota gratuita).
   VOICE_MAX_SESSION_SECONDS: z.coerce.number().int().min(30).max(900).default(600),
 });

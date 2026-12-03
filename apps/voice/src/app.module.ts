@@ -17,7 +17,11 @@ export class AppModule {
         { provide: VOICE_ENV, useValue: env },
         {
           provide: VOICE_PROVIDER,
-          useValue: provider ?? new GeminiLiveProvider(env.GEMINI_API_KEY, env.GEMINI_LIVE_MODEL),
+          useValue:
+            provider ??
+            new GeminiLiveProvider(env.GEMINI_API_KEY, env.GEMINI_LIVE_MODEL, {
+              silenceDurationMs: env.GEMINI_VAD_SILENCE_MS,
+            }),
         },
         VoiceServer,
       ],

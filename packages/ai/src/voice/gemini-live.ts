@@ -38,6 +38,11 @@ function isQuotaClose(code: number, reason: string): boolean {
   return code === 1011 && /quota|rate|exhausted|429/i.test(reason);
 }
 
+export interface GeminiLiveTuning {
+  /** Silencio requerido para cerrar el turno: menor = respuesta más rápida, más riesgo de cortar. */
+  readonly silenceDurationMs?: number | undefined;
+}
+
 export class GeminiLiveProvider implements VoiceProvider {
   readonly name = 'gemini-live';
   private readonly client: GoogleGenAI;
@@ -45,8 +50,10 @@ export class GeminiLiveProvider implements VoiceProvider {
   constructor(
     apiKey: string,
     private readonly model: string,
+    private readonly tuning: GeminiLiveTuning = {},
   ) {
-    this.client = new GoogleGenAI({ apiKey });
+    // La Live API solo existe en v1beta/v1alpha; el SDK usa 'v1' por defecto y responde 404.
+    this.client = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: 'v1beta' } });
   }
 
   async connect(
@@ -61,6 +68,13 @@ export class GeminiLiveProvider implements VoiceProvider {
           responseModalities: [Modality.AUDIO],
           systemInstruction: options.systemInstruction,
           inputAudioTranscription: {},
+          ...(this.tuning.silenceDurationMs === undefined
+            ? {}
+            : {
+                realtimeInputConfig: {
+                  automaticActivityDetection: { silenceDurationMs: this.tuning.silenceDurationMs },
+                },
+              }),
           outputAudioTranscription: {},
           speechConfig: {
             languageCode: options.language === 'es' ? 'es-US' : 'en-US',
