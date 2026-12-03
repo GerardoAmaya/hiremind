@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { errorCodeSchema, localeSchema } from './auth.js';
 import { roundStatusSchema, roundTypeSchema } from './behavioral.js';
+import { isTemplateAllowed, jobCategorySchema, SUPPORTED_JOB_CATEGORIES } from './roles.js';
 
 /**
  * Contrato de F2 (vacantes, personas, candidatos, entrevistas, magic link) entre apps/api y apps/web.
@@ -68,7 +69,8 @@ const title = z.string().trim().min(2).max(120);
 // ---------- Vacantes ----------
 
 export const jobLevelSchema = z.enum(['JUNIOR', 'MID', 'SENIOR']);
-export const challengeTemplateSchema = z.enum(['API', 'FULLSTACK']);
+// QA y PRODUCT: F4.5. La combinación categoría/plantilla válida está en roles.ts.
+export const challengeTemplateSchema = z.enum(['API', 'FULLSTACK', 'QA', 'PRODUCT']);
 export const jobStatusSchema = z.enum(['DRAFT', 'OPEN', 'CLOSED']);
 
 /** Pesos de las 4 rondas en %; deben sumar 100. Por defecto 20/30/25/25 (plan). */
@@ -99,6 +101,7 @@ const jobFields = {
   level: jobLevelSchema,
   stack,
   language: localeSchema,
+  category: jobCategorySchema,
   template: challengeTemplateSchema,
   challengeMinutes: z.number().int().min(30).max(180),
   aiAllowed: z.boolean(),
@@ -108,16 +111,27 @@ const jobFields = {
   status: jobStatusSchema,
 };
 
-export const jobInputSchema = z.strictObject({
-  ...jobFields,
-  challengeMinutes: jobFields.challengeMinutes.default(60),
-  aiAllowed: jobFields.aiAllowed.default(false),
-  weights: jobFields.weights.default(DEFAULT_ROUND_WEIGHTS),
-  status: jobFields.status.default('DRAFT'),
-});
+export const jobInputSchema = z
+  .strictObject({
+    ...jobFields,
+    category: jobFields.category.default('ENGINEERING'),
+    challengeMinutes: jobFields.challengeMinutes.default(60),
+    aiAllowed: jobFields.aiAllowed.default(false),
+    weights: jobFields.weights.default(DEFAULT_ROUND_WEIGHTS),
+    status: jobFields.status.default('DRAFT'),
+  })
+  .refine((job) => isTemplateAllowed(job.category, job.template), {
+    path: ['template'],
+    error: 'template not allowed for this category',
+  })
+  .refine((job) => SUPPORTED_JOB_CATEGORIES.includes(job.category), {
+    path: ['category'],
+    error: 'category not available yet',
+  });
 export type JobInput = z.infer<typeof jobInputSchema>;
 
 /**
+ * La API valida categoría/plantilla sobre la vacante YA combinada con el PATCH (isTemplateAllowed).
  * Sin defaults: con `jobInputSchema.partial()` Zod 4 aplica los defaults a los campos ausentes y un
  * PATCH de solo el título reiniciaría duración, pesos, IA permitida y estado.
  */
@@ -131,6 +145,7 @@ export const jobSchema = z.object({
   level: jobLevelSchema,
   stack: z.array(z.string()),
   language: localeSchema,
+  category: jobCategorySchema,
   template: challengeTemplateSchema,
   challengeMinutes: z.number(),
   aiAllowed: z.boolean(),
