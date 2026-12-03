@@ -22,6 +22,30 @@ function definition(
 }
 
 describe('InlineJobQueue', () => {
+  it('schedules jobs with runAt, dedupes them and never blocks drain()', async () => {
+    const queue = new InlineJobQueue({ baseDelayMs: 1 });
+    const handle = vi.fn(() => Promise.resolve());
+    queue.register(definition(handle));
+    const runAt = new Date(Date.now() + 60 * 60_000);
+    await queue.enqueue('test', { id: 'later' }, { runAt, dedupeKey: 'k1' });
+    await queue.enqueue('test', { id: 'later' }, { runAt, dedupeKey: 'k1' });
+    await queue.drain();
+    expect(handle).not.toHaveBeenCalled();
+    expect(queue.scheduledJobs()).toEqual([
+      { key: 'k1', name: 'test', payload: { id: 'later' }, runAt },
+    ]);
+    await queue.fireScheduled('test');
+    expect(handle).toHaveBeenCalledTimes(1);
+    expect(queue.scheduledJobs()).toEqual([]);
+    // Una hora ya pasada corre de inmediato; stop() descarta lo programado.
+    await queue.enqueue('test', { id: 'past' }, { runAt: new Date(Date.now() - 1000) });
+    await queue.drain();
+    expect(handle).toHaveBeenCalledTimes(2);
+    await queue.enqueue('test', { id: 'x' }, { runAt });
+    queue.stop();
+    expect(queue.scheduledJobs()).toEqual([]);
+  });
+
   it('runs a job in the background', async () => {
     const queue = new InlineJobQueue({ baseDelayMs: 1 });
     const handle = vi.fn(() => Promise.resolve());

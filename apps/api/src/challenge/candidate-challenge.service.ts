@@ -1,0 +1,591 @@
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import {
+  assertTransition,
+  closeChallengeJobSchema,
+  contractEndpointSchema,
+  userStorySchema,
+  type CandidateChallenge,
+  type CloseChallengeJob,
+} from '@hiremind/shared';
+import { z } from 'zod';
+import { audit } from '../audit/audit.js';
+import type { CandidateClaims } from '../auth/token.service.js';
+import { loadInterviewForSession } from '../candidate-portal/candidate-portal.service.js';
+import { ApiError, conflict, notFound, unauthorized } from '../common/api-error.js';
+import { DbService, type Tx } from '../db/db.service.js';
+import { JobQueue } from '../queue/job-queue.js';
+import { candidateChallengeStatus, pushCutoff } from './candidate-challenge-state.js';
+import { renderChallengeMarkdown } from './challenge-markdown.js';
+import {
+  candidateRepoName,
+  GitHubError,
+  GitHubGateway,
+  resolveTemplateRepo,
+} from './github/github.gateway.js';
+
+export const CLOSE_CHALLENGE_JOB = 'close_challenge';
+/** Ruta de Cloud Tasks: POST /internal/v1/jobs/close-challenge. */
+export const CLOSE_CHALLENGE_ROUTE = 'close-challenge';
+export const CLOSE_CHALLENGE_ATTEMPTS = 5;
+/** Pushes que se muestran al candidato (los más recientes). */
+const PUSHES_SHOWN = 100;
+
+const storiesSchema = z.array(userStorySchema);
+const contractSchema = z.array(contractEndpointSchema);
+
+const githubUnavailable = () =>
+  new ApiError(503, 'internal', 'GitHub is not available right now, try again in a moment');
+const invalidSession = () => unauthorized('Invalid or expired session');
+
+const repoSelect = {
+  id: true,
+  organizationId: true,
+  interviewId: true,
+  roundId: true,
+  githubUsername: true,
+  repoFullName: true,
+  repoUrl: true,
+  defaultBranch: true,
+  baseSha: true,
+  startedAt: true,
+  deadlineAt: true,
+  writeRevokedAt: true,
+  submittedAt: true,
+  submittedSha: true,
+} as const;
+
+/**
+ * SHA que cuenta como entrega: el del último push a tiempo a la rama por defecto (por hora de
+ * RECEPCIÓN del webhook), sin contar el commit de la App con CHALLENGE.md. null si no hubo.
+ */
+export async function latestOnTimeSha(
+  tx: Tx,
+  repo: { id: string; defaultBranch: string | null; baseSha: string | null },
+): Promise<string | null> {
+  const push = await tx.pushEvent.findFirst({
+    where: {
+      candidateRepoId: repo.id,
+      late: false,
+      ref: `refs/heads/${repo.defaultBranch ?? 'main'}`,
+      ...(repo.baseSha === null ? {} : { sha: { not: repo.baseSha } }),
+    },
+    orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }],
+    select: { sha: true },
+  });
+  return push?.sha ?? null;
+}
+
+/** Bloquea el repo del candidato: webhook, entrega y cierre se serializan aquí. */
+export async function lockCandidateRepo(tx: Tx, repoId: string): Promise<void> {
+  await tx.$queryRaw`SELECT 1 FROM "CandidateRepo" WHERE "id" = ${repoId}::uuid FOR UPDATE`;
+}
+
+/** Vista del candidato. Las HUs y el contrato solo se muestran con el reloj corriendo. */
+async function loadView(tx: Tx, interviewId: string): Promise<CandidateChallenge | null> {
+  const interview = await tx.interview.findUniqueOrThrow({
+    where: { id: interviewId },
+    select: {
+      status: true,
+      job: {
+        select: {
+          language: true,
+          challengeMinutes: true,
+          aiAllowed: true,
+          challenge: {
+            select: {
+              status: true,
+              title: true,
+              businessContext: true,
+              stories: true,
+              contract: true,
+            },
+          },
+        },
+      },
+    },
+  });
+  const challenge = interview.job.challenge;
+  if (challenge === null) return null;
+  const [behavioral, repo] = await Promise.all([
+    tx.round.findUnique({
+      where: { interviewId_type: { interviewId, type: 'BEHAVIORAL' } },
+      select: { status: true },
+    }),
+    tx.candidateRepo.findUnique({ where: { interviewId }, select: repoSelect }),
+  ]);
+  const status = candidateChallengeStatus({
+    challengeStatus: challenge.status,
+    behavioralStatus: behavioral?.status ?? null,
+    interviewStatus: interview.status,
+    repo,
+  });
+  const pushes =
+    repo === null
+      ? []
+      : await tx.pushEvent.findMany({
+          where: { candidateRepoId: repo.id },
+          orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }],
+          take: PUSHES_SHOWN,
+          select: { sha: true, receivedAt: true, late: true, commitCount: true },
+        });
+  const running = status === 'IN_PROGRESS' || status === 'SUBMITTED';
+  const stories = storiesSchema.safeParse(challenge.stories);
+  const contract = contractSchema.safeParse(challenge.contract);
+  return {
+    status,
+    language: interview.job.language,
+    durationMinutes: interview.job.challengeMinutes,
+    aiAllowed: interview.job.aiAllowed,
+    title: status === 'LOCKED' ? null : challenge.title,
+    businessContext: status === 'LOCKED' ? null : challenge.businessContext,
+    stories: running && stories.success ? stories.data : [],
+    contract: running && contract.success ? contract.data : [],
+    githubUsername: repo?.githubUsername ?? null,
+    repoUrl: repo?.startedAt != null ? repo.repoUrl : null,
+    startedAt: repo?.startedAt?.toISOString() ?? null,
+    deadlineAt: repo?.deadlineAt?.toISOString() ?? null,
+    submittedAt: repo?.submittedAt?.toISOString() ?? null,
+    submittedSha: repo?.submittedSha ?? null,
+    pushes: pushes.reverse().map((p) => ({
+      sha: p.sha,
+      receivedAt: p.receivedAt.toISOString(),
+      late: p.late,
+      commitCount: p.commitCount,
+    })),
+  };
+}
+
+interface StartPlan {
+  repoId: string;
+  repoName: string;
+  username: string;
+  templateRepo: string;
+  minutes: number;
+  markdown: Omit<Parameters<typeof renderChallengeMarkdown>[0], 'deadlineAt'>;
+}
+
+/**
+ * Reto del candidato (F4): registro del usuario de GitHub, inicio (repo privado desde la
+ * plantilla + CHALLENGE.md + invitación con push), entrega y cierre al vencer el plazo.
+ * El reloj y el corte anti-trampa usan solo horas del servidor.
+ */
+@Injectable()
+export class CandidateChallengeService implements OnModuleInit {
+  private readonly logger = new Logger('CandidateChallenge');
+
+  constructor(
+    private readonly db: DbService,
+    private readonly github: GitHubGateway,
+    private readonly queue: JobQueue,
+  ) {}
+
+  onModuleInit(): void {
+    this.queue.register<CloseChallengeJob>({
+      name: CLOSE_CHALLENGE_JOB,
+      route: CLOSE_CHALLENGE_ROUTE,
+      schema: closeChallengeJobSchema,
+      attempts: CLOSE_CHALLENGE_ATTEMPTS,
+      handle: (job) => this.close(job),
+      isRetryable: (error) => !(error instanceof GitHubError) || error.retryable,
+      // Sin poder quitar la escritura, la entrega se cierra igual: los pushes posteriores al
+      // plazo ya quedan como tardíos y no cuentan.
+      onFailure: (job) => this.finalize(job, false),
+    });
+  }
+
+  async view(claims: CandidateClaims): Promise<CandidateChallenge> {
+    const result = await this.db.asOrg(claims.orgId, async (tx) => {
+      const interview = await loadInterviewForSession(tx, claims);
+      if (interview === null) throw invalidSession();
+      const view = await loadView(tx, interview.id);
+      const overdue = await tx.candidateRepo.findUnique({
+        where: { interviewId: interview.id },
+        select: { id: true, deadlineAt: true, writeRevokedAt: true },
+      });
+      return { view, overdue };
+    });
+    if (result.view === null) throw notFound('No challenge for this interview yet');
+    // Red de seguridad: si el cierre programado se perdió (reinicio local), se reencola.
+    const { overdue } = result;
+    if (
+      overdue?.deadlineAt != null &&
+      overdue.writeRevokedAt === null &&
+      overdue.deadlineAt < new Date()
+    ) {
+      await this.enqueueClose(claims.orgId, overdue.id).catch(() => undefined);
+    }
+    return result.view;
+  }
+
+  /** Registra (o cambia) el usuario de GitHub. Solo antes de iniciar. */
+  async registerGithub(claims: CandidateClaims, username: string): Promise<CandidateChallenge> {
+    await this.db.asOrg(claims.orgId, async (tx) => {
+      const interview = await loadInterviewForSession(tx, claims);
+      if (interview === null) throw invalidSession();
+      await this.assertNotStarted(tx, interview.id);
+    });
+    let user;
+    try {
+      user = await this.github.getUser(username);
+    } catch {
+      throw githubUnavailable();
+    }
+    if (user === null) {
+      throw new ApiError(422, 'validation_failed', 'That GitHub user does not exist');
+    }
+    const login = user.login;
+    const view = await this.db.asOrg(claims.orgId, async (tx) => {
+      const interview = await loadInterviewForSession(tx, claims);
+      if (interview === null) throw invalidSession();
+      const challengeId = await this.assertNotStarted(tx, interview.id);
+      await tx.round.createMany({
+        data: [{ organizationId: claims.orgId, interviewId: interview.id, type: 'CHALLENGE' }],
+        skipDuplicates: true,
+      });
+      const round = await tx.round.findUniqueOrThrow({
+        where: { interviewId_type: { interviewId: interview.id, type: 'CHALLENGE' } },
+        select: { id: true },
+      });
+      await tx.candidateRepo.createMany({
+        data: [
+          {
+            organizationId: claims.orgId,
+            interviewId: interview.id,
+            roundId: round.id,
+            challengeId,
+            githubUsername: login,
+          },
+        ],
+        skipDuplicates: true,
+      });
+      const updated = await tx.candidateRepo.updateMany({
+        where: { interviewId: interview.id, repoFullName: null, startedAt: null },
+        data: { githubUsername: login },
+      });
+      if (updated.count !== 1) throw conflict('The challenge has already started');
+      await audit(tx, {
+        organizationId: claims.orgId,
+        actorId: null,
+        action: 'challenge.github_registered',
+        targetType: 'Interview',
+        targetId: interview.id,
+      });
+      return loadView(tx, interview.id);
+    });
+    if (view === null) throw notFound('No challenge for this interview yet');
+    return view;
+  }
+
+  /**
+   * Inicio (idempotente): reclama un nombre de repo, crea el repo desde la plantilla, sube
+   * CHALLENGE.md, invita al candidato y solo entonces arranca el reloj. Un inicio a medias se
+   * retoma con el mismo nombre (todas las operaciones de GitHub son idempotentes).
+   */
+  async start(claims: CandidateClaims): Promise<CandidateChallenge> {
+    const plan = await this.db.asOrg(claims.orgId, async (tx): Promise<StartPlan | null> => {
+      const interview = await loadInterviewForSession(tx, claims);
+      if (interview === null) throw invalidSession();
+      const row = await tx.interview.findUniqueOrThrow({
+        where: { id: interview.id },
+        select: {
+          status: true,
+          job: {
+            select: {
+              title: true,
+              language: true,
+              challengeMinutes: true,
+              aiAllowed: true,
+              challenge: {
+                select: {
+                  status: true,
+                  templateSource: true,
+                  title: true,
+                  businessContext: true,
+                  stories: true,
+                  contract: true,
+                },
+              },
+            },
+          },
+        },
+      });
+      const challenge = row.job.challenge;
+      if (challenge === null) throw notFound('No challenge for this interview yet');
+      const repo = await tx.candidateRepo.findUnique({
+        where: { interviewId: interview.id },
+        select: repoSelect,
+      });
+      if (repo?.startedAt != null) return null;
+      if (repo?.githubUsername == null) throw conflict('Register your GitHub user first');
+      await lockCandidateRepo(tx, repo.id);
+      const behavioral = await tx.round.findUnique({
+        where: { interviewId_type: { interviewId: interview.id, type: 'BEHAVIORAL' } },
+        select: { status: true },
+      });
+      const status = candidateChallengeStatus({
+        challengeStatus: challenge.status,
+        behavioralStatus: behavioral?.status ?? null,
+        interviewStatus: row.status,
+        repo,
+      });
+      if (status !== 'READY') throw conflict('The challenge cannot be started yet');
+
+      // Reclamo del nombre (una sola vez): los reintentos usan el mismo repo.
+      let repoName = repo.repoFullName?.split('/')[1];
+      if (repoName === undefined) {
+        repoName = candidateRepoName(row.job.title);
+        await tx.candidateRepo.update({
+          where: { id: repo.id },
+          data: { repoFullName: `${this.github.org}/${repoName}`.toLowerCase() },
+        });
+      }
+      const stories = storiesSchema.safeParse(challenge.stories);
+      const contract = contractSchema.safeParse(challenge.contract);
+      if (!stories.success || !contract.success || challenge.title === null) {
+        throw conflict('The challenge content is not available');
+      }
+      return {
+        repoId: repo.id,
+        repoName,
+        username: repo.githubUsername,
+        templateRepo: resolveTemplateRepo(challenge, this.github.org),
+        minutes: row.job.challengeMinutes,
+        markdown: {
+          language: row.job.language,
+          title: challenge.title,
+          businessContext: challenge.businessContext ?? '',
+          stories: stories.data,
+          contract: contract.data,
+          durationMinutes: row.job.challengeMinutes,
+          aiAllowed: row.job.aiAllowed,
+        },
+      };
+    });
+
+    if (plan !== null) await this.provisionAndStart(claims, plan);
+    return this.view(claims);
+  }
+
+  private async provisionAndStart(claims: CandidateClaims, plan: StartPlan): Promise<void> {
+    let created;
+    let baseSha: string;
+    let startedAt: Date;
+    let deadlineAt: Date;
+    try {
+      created = await this.github.createRepoFromTemplate(plan.templateRepo, plan.repoName, true);
+      startedAt = new Date();
+      deadlineAt = new Date(startedAt.getTime() + plan.minutes * 60_000);
+      baseSha = await this.github.putFile(
+        created.fullName,
+        'CHALLENGE.md',
+        renderChallengeMarkdown({ ...plan.markdown, deadlineAt }),
+        'docs: add CHALLENGE.md',
+      );
+      await this.github.addCollaborator(created.fullName, plan.username, 'push');
+    } catch (error) {
+      this.logger.warn(
+        `Could not provision the candidate repo (${error instanceof Error ? error.name : 'UnknownError'})`,
+      );
+      throw githubUnavailable();
+    }
+
+    const started = await this.db.asOrg(claims.orgId, async (tx) => {
+      await lockCandidateRepo(tx, plan.repoId);
+      const updated = await tx.candidateRepo.updateMany({
+        where: { id: plan.repoId, startedAt: null },
+        data: {
+          startedAt,
+          deadlineAt,
+          repoUrl: created.htmlUrl,
+          defaultBranch: created.defaultBranch,
+          baseSha,
+        },
+      });
+      // Otro inicio concurrente ganó: ya arrancó el reloj.
+      if (updated.count !== 1) return false;
+      const repo = await tx.candidateRepo.findUniqueOrThrow({
+        where: { id: plan.repoId },
+        select: { roundId: true, interviewId: true },
+      });
+      await tx.round.updateMany({
+        where: { id: repo.roundId, status: 'PENDING' },
+        data: { status: 'IN_PROGRESS', startedAt },
+      });
+      assertTransition('BEHAVIORAL', 'CHALLENGE');
+      const moved = await tx.interview.updateMany({
+        where: { id: repo.interviewId, status: 'BEHAVIORAL' },
+        data: { status: 'CHALLENGE' },
+      });
+      if (moved.count !== 1)
+        throw conflict('The interview is not in a state that allows this action');
+      await audit(tx, {
+        organizationId: claims.orgId,
+        actorId: null,
+        action: 'challenge.started',
+        targetType: 'Interview',
+        targetId: repo.interviewId,
+        before: { status: 'BEHAVIORAL' },
+        after: { status: 'CHALLENGE', deadlineAt: deadlineAt.toISOString() },
+      });
+      return true;
+    });
+    if (started) await this.enqueueClose(claims.orgId, plan.repoId, deadlineAt);
+  }
+
+  /** Entrega anticipada: fija el corte ya y cierra (quita escritura y elige el SHA). */
+  async submit(claims: CandidateClaims): Promise<CandidateChallenge> {
+    const repoId = await this.db.asOrg(claims.orgId, async (tx) => {
+      const interview = await loadInterviewForSession(tx, claims);
+      if (interview === null) throw invalidSession();
+      const repo = await tx.candidateRepo.findUnique({
+        where: { interviewId: interview.id },
+        select: { id: true, startedAt: true },
+      });
+      if (repo?.startedAt == null) throw conflict('The challenge has not started');
+      await lockCandidateRepo(tx, repo.id);
+      const updated = await tx.candidateRepo.updateMany({
+        where: { id: repo.id, submittedAt: null, writeRevokedAt: null },
+        data: { submittedAt: new Date() },
+      });
+      if (updated.count === 1) {
+        await audit(tx, {
+          organizationId: claims.orgId,
+          actorId: null,
+          action: 'challenge.submit_requested',
+          targetType: 'Interview',
+          targetId: interview.id,
+        });
+      }
+      return repo.id;
+    });
+    try {
+      await this.close({ organizationId: claims.orgId, candidateRepoId: repoId });
+    } catch {
+      // GitHub caído: el corte ya quedó fijado; el cierre se reintenta en segundo plano.
+      await this.enqueueClose(claims.orgId, repoId).catch(() => undefined);
+    }
+    return this.view(claims);
+  }
+
+  /** Programa (o pide ya) el cierre del reto. Deduplicado por repo y hora. */
+  private enqueueClose(
+    organizationId: string,
+    candidateRepoId: string,
+    runAt?: Date,
+  ): Promise<void> {
+    return this.queue.enqueue(
+      CLOSE_CHALLENGE_JOB,
+      { organizationId, candidateRepoId } satisfies CloseChallengeJob,
+      runAt === undefined
+        ? {}
+        : { runAt, dedupeKey: `close-${candidateRepoId}-${String(runAt.getTime())}` },
+    );
+  }
+
+  /**
+   * Cierre (tarea `close_challenge` al vencer, o entrega anticipada). Idempotente: baja el
+   * permiso a lectura y luego registra la entrega con el último SHA a tiempo.
+   */
+  async close(job: CloseChallengeJob): Promise<void> {
+    const repo = await this.db.asOrg(job.organizationId, (tx) =>
+      tx.candidateRepo.findUnique({ where: { id: job.candidateRepoId }, select: repoSelect }),
+    );
+    if (repo?.startedAt == null || repo.deadlineAt === null) return;
+    const now = new Date();
+    // Llegó antes de hora (reloj de la cola) y sin entrega anticipada: se reprograma.
+    if (repo.submittedAt === null && repo.deadlineAt.getTime() - now.getTime() > 5_000) {
+      await this.enqueueClose(job.organizationId, repo.id, repo.deadlineAt);
+      return;
+    }
+    if (
+      repo.writeRevokedAt === null &&
+      repo.repoFullName !== null &&
+      repo.githubUsername !== null
+    ) {
+      await this.github.setCollaboratorPermission(repo.repoFullName, repo.githubUsername, 'pull');
+    }
+    await this.finalize(job, true);
+  }
+
+  /** Registra la entrega (una sola vez) y mueve la ronda y la entrevista. */
+  private async finalize(job: CloseChallengeJob, revoked: boolean): Promise<void> {
+    await this.db.asOrg(job.organizationId, async (tx) => {
+      const exists = await tx.candidateRepo.findUnique({
+        where: { id: job.candidateRepoId },
+        select: { id: true },
+      });
+      if (exists === null) return;
+      await lockCandidateRepo(tx, job.candidateRepoId);
+      const repo = await tx.candidateRepo.findUniqueOrThrow({
+        where: { id: job.candidateRepoId },
+        select: repoSelect,
+      });
+      if (repo.startedAt === null) return;
+      const now = new Date();
+      const round = await tx.round.findUniqueOrThrow({
+        where: { id: repo.roundId },
+        select: { status: true },
+      });
+      const alreadyClosed = round.status !== 'PENDING' && round.status !== 'IN_PROGRESS';
+      if (alreadyClosed && (repo.writeRevokedAt !== null || !revoked)) return;
+
+      const submittedSha = await latestOnTimeSha(tx, repo);
+      await tx.candidateRepo.update({
+        where: { id: repo.id },
+        data: {
+          ...(revoked && repo.writeRevokedAt === null ? { writeRevokedAt: now } : {}),
+          submittedAt: repo.submittedAt ?? now,
+          submittedSha,
+        },
+      });
+      if (alreadyClosed) return;
+      await tx.round.update({
+        where: { id: repo.roundId },
+        data: { status: 'COMPLETED', endedAt: now },
+      });
+      const interview = await tx.interview.findUniqueOrThrow({
+        where: { id: repo.interviewId },
+        select: { status: true },
+      });
+      if (interview.status === 'CHALLENGE') {
+        assertTransition('CHALLENGE', 'GRADING');
+        await tx.interview.updateMany({
+          where: { id: repo.interviewId, status: 'CHALLENGE' },
+          data: { status: 'GRADING' },
+        });
+      }
+      await audit(tx, {
+        organizationId: job.organizationId,
+        actorId: null,
+        action: 'challenge.submitted',
+        targetType: 'Interview',
+        targetId: repo.interviewId,
+        before: { status: interview.status },
+        after: {
+          status: interview.status === 'CHALLENGE' ? 'GRADING' : interview.status,
+          submittedSha,
+          writeRevoked: revoked,
+          cutoff:
+            pushCutoff({ ...repo, submittedAt: repo.submittedAt ?? now })?.toISOString() ?? null,
+        },
+      });
+    });
+  }
+
+  /** Reto de la vacante y que el candidato no haya iniciado. Devuelve el id del reto. */
+  private async assertNotStarted(tx: Tx, interviewId: string): Promise<string> {
+    const row = await tx.interview.findUniqueOrThrow({
+      where: { id: interviewId },
+      select: { job: { select: { challenge: { select: { id: true } } } } },
+    });
+    if (row.job.challenge === null) throw notFound('No challenge for this interview yet');
+    const repo = await tx.candidateRepo.findUnique({
+      where: { interviewId },
+      select: { startedAt: true, repoFullName: true },
+    });
+    if (repo?.startedAt != null || repo?.repoFullName != null) {
+      throw conflict('The challenge has already started');
+    }
+    return row.job.challenge.id;
+  }
+}

@@ -73,7 +73,7 @@ export class CloudTasksJobQueue extends JobQueue implements OnModuleDestroy {
     const definition = this.definitions.get(name);
     if (definition === undefined) throw new Error(`Unknown job ${name}`);
     if (definition.route === undefined) {
-      await this.inline.enqueue(name, payload);
+      await this.inline.enqueue(name, payload, options);
       return;
     }
     const taskId = options.dedupeKey;
@@ -81,6 +81,7 @@ export class CloudTasksJobQueue extends JobQueue implements OnModuleDestroy {
     const body = {
       task: {
         ...(taskId === undefined ? {} : { name: `${this.config.queue}/tasks/${taskId}` }),
+        ...(options.runAt === undefined ? {} : { scheduleTime: options.runAt.toISOString() }),
         dispatchDeadline: DISPATCH_DEADLINE,
         httpRequest: {
           httpMethod: 'POST',

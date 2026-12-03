@@ -9,9 +9,11 @@ import {
 import {
   behavioralEvaluationSchema,
   candidateProfileSchema,
+  generatedChallengeSchema,
   jobDraftSchema,
   type BehavioralEvaluation,
   type CandidateProfile,
+  type GeneratedChallenge,
   type JobDraft,
 } from '@hiremind/shared';
 import type { AiRequestBuilders } from '../ai/ai.providers.js';
@@ -109,6 +111,14 @@ export const fakeAiRequests: AiRequestBuilders = {
     system: 'test',
     user: input.segments.map((s, i) => `[${String(i)}] ${s.speaker}: ${s.text}`).join('\n'),
     schema: behavioralEvaluationSchema,
+  }),
+  challengeGen: (input): StructuredRequest<GeneratedChallenge> => ({
+    task: 'challenge_gen',
+    promptRef: 'test-challenge-gen@1',
+    system: 'test',
+    // El diagnóstico del intento anterior viaja en el mensaje (los tests lo inspeccionan).
+    user: `${input.job.title}\n${input.previousFailure ?? ''}`,
+    schema: generatedChallengeSchema,
   }),
 };
 

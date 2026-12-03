@@ -117,8 +117,84 @@ export const apiEnvSchema = z.object({
       .transform((value) => value.replace(/\/+$/, ''))
       .optional(),
   ),
+
+  // F4 · Motor de retos. Todo lo de GitHub es opcional: sin la App configurada se usa un doble en
+  // memoria fuera de producción, y en producción el inicio del reto responde 503.
+  GITHUB_APP_ID: z.preprocess(
+    blankAsUndefined,
+    z
+      .string()
+      .regex(/^\d{1,12}$/)
+      .optional(),
+  ),
+  // Llave privada PEM de la GitHub App, en base64 (una sola línea en el .env / Secret Manager).
+  GITHUB_APP_PRIVATE_KEY: z.preprocess(
+    blankAsUndefined,
+    z
+      .string()
+      .regex(/^[A-Za-z0-9+/=\s]{100,20000}$/, 'must be a base64-encoded PEM')
+      .optional(),
+  ),
+  GITHUB_APP_INSTALLATION_ID: z.preprocess(
+    blankAsUndefined,
+    z
+      .string()
+      .regex(/^\d{1,15}$/)
+      .optional(),
+  ),
+  // Organización de GitHub donde viven las plantillas y los repos de los candidatos.
+  GITHUB_ORG: z.preprocess(
+    blankAsUndefined,
+    z
+      .string()
+      .regex(/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/, 'must be a GitHub org')
+      .optional(),
+  ),
+  // Secreto del webhook (X-Hub-Signature-256). Sin él, el webhook rechaza todo.
+  GITHUB_WEBHOOK_SECRET: optionalString(20),
+  // Repo (owner/name) con el workflow run.yml del runner de tests ocultos.
+  GITHUB_RUNNER_REPO: z.preprocess(
+    blankAsUndefined,
+    z
+      .string()
+      .regex(/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/, 'must be owner/repo')
+      .optional(),
+  ),
+  // Dónde corren los tests ocultos. Sin valor: `fake` en test, `local` en desarrollo y `github`
+  // en producción (ver resolveRunnerMode).
+  RUNNER_MODE: z.preprocess(blankAsUndefined, z.enum(['local', 'github', 'fake']).optional()),
+  // Firma HMAC de los resultados del runner (runner -> API). Mínimo 32 caracteres.
+  RUNNER_SHARED_SECRET: optionalString(32),
+  // Llave AES-256-GCM de los tests ocultos: 32 bytes en base64 (la misma en el runner).
+  HIDDEN_TESTS_KEY: z.preprocess(
+    blankAsUndefined,
+    z
+      .string()
+      // 32 bytes en base64 estándar = 43 caracteres + un '=' de relleno.
+      .regex(/^[A-Za-z0-9+/]{43}=$/, 'must be 32 bytes in base64')
+      .optional(),
+  ),
+  // Modo local: ruta del CLI del runner (node <ruta> run, solicitud por stdin).
+  RUNNER_LOCAL_COMMAND: z.preprocess(
+    blankAsUndefined,
+    z
+      .string()
+      .regex(/^[\w./ -]{1,500}\.(?:c|m)?js$/, 'must be a path to a .js file')
+      .optional(),
+  ),
+  // Generaciones de reto por empresa y día UTC (cada una cuesta tokens de Claude).
+  ORG_CHALLENGE_GENERATIONS_PER_DAY: z.coerce.number().int().min(0).max(100).default(5),
 });
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
+
+export type RunnerMode = 'local' | 'github' | 'fake';
+
+/** Modo del runner: el explícito, o el por defecto del entorno. */
+export function resolveRunnerMode(env: Pick<ApiEnv, 'NODE_ENV' | 'RUNNER_MODE'>): RunnerMode {
+  if (env.RUNNER_MODE !== undefined) return env.RUNNER_MODE;
+  if (env.NODE_ENV === 'test') return 'fake';
+  return env.NODE_ENV === 'production' ? 'github' : 'local';
+}
 
 export const voiceEnvSchema = z.object({
   NODE_ENV: nodeEnv,

@@ -3,7 +3,13 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import express, { type Request } from 'express';
 import helmet from 'helmet';
-import { isInternalPath, noStore, originCheck, tenantContext } from './common/middleware.js';
+import {
+  isInternalPath,
+  isWebhookPath,
+  noStore,
+  originCheck,
+  tenantContext,
+} from './common/middleware.js';
 import type { RawBodyRequest } from './internal/internal-signature.js';
 
 /**
@@ -12,6 +18,23 @@ import type { RawBodyRequest } from './internal/internal-signature.js';
  */
 export const INTERNAL_VOICE_PATH = '/internal/v1/voice';
 export const INTERNAL_VOICE_BODY_LIMIT = '2mb';
+/** F4: resultados del runner (hasta 200 tests + cola de logs) y webhook de GitHub (pushes). */
+export const INTERNAL_RUNNER_PATH = '/internal/v1/runner';
+export const INTERNAL_RUNNER_BODY_LIMIT = '256kb';
+export const GITHUB_WEBHOOK_PATH = '/v1/webhooks/github';
+export const GITHUB_WEBHOOK_BODY_LIMIT = '1mb';
+
+/** Parser JSON que guarda el cuerpo crudo para verificar la firma HMAC byte a byte. */
+function rawJson(limit: string) {
+  return express.json({
+    limit,
+    // Cualquier content-type: GitHub puede enviar application/json y el runner también.
+    type: () => true,
+    verify: (req, _res, buf) => {
+      (req as RawBodyRequest).rawBody = Buffer.from(buf);
+    },
+  });
+}
 
 /** Pipeline HTTP común a main.ts y a los tests e2e: lo que se prueba es lo que se despliega. */
 export function configureApp(app: NestExpressApplication, env: ApiEnv): void {
@@ -24,7 +47,7 @@ export function configureApp(app: NestExpressApplication, env: ApiEnv): void {
   app.enableCors((req: Request, callback) => {
     callback(
       null,
-      isInternalPath(req.originalUrl)
+      isInternalPath(req.originalUrl) || isWebhookPath(req.originalUrl)
         ? { origin: false }
         : { origin: env.CORS_ORIGINS, credentials: true },
     );
@@ -43,6 +66,8 @@ export function configureApp(app: NestExpressApplication, env: ApiEnv): void {
       },
     }),
   );
+  app.use(INTERNAL_RUNNER_PATH, rawJson(INTERNAL_RUNNER_BODY_LIMIT));
+  app.use(GITHUB_WEBHOOK_PATH, rawJson(GITHUB_WEBHOOK_BODY_LIMIT));
   app.useBodyParser('json', { limit: '32kb' });
   app.enableShutdownHooks();
 }

@@ -6,7 +6,7 @@ import type { z } from 'zod';
  */
 
 /** Tareas con IA. Cada una tiene un proveedor por defecto y un prompt versionado. */
-export type AiTask = 'cv_profile' | 'job_draft' | 'behavioral_eval';
+export type AiTask = 'cv_profile' | 'job_draft' | 'behavioral_eval' | 'challenge_gen';
 
 export type LlmProviderId = 'gemini' | 'anthropic' | 'fake';
 
