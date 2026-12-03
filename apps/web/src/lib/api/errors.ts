@@ -1,7 +1,17 @@
-import { errorResponseSchema, type ErrorCode } from '@hiremind/shared';
+import { z } from 'zod';
+import { errorCodeSchema, type ErrorCode } from '@hiremind/shared';
 
-/** Códigos que ve la UI: los del contrato más dos fallos del lado del cliente. */
-export type ApiErrorCode = ErrorCode | 'network' | 'invalid_response';
+/**
+ * Códigos que ve la UI: los del contrato, `quota_exceeded` (429 de IA por cuota o presupuesto,
+ * citado en hiring.ts aunque aún no está en errorCodeSchema) y dos fallos del lado del cliente.
+ */
+export type ApiErrorCode = ErrorCode | 'quota_exceeded' | 'network' | 'invalid_response';
+
+// Lista blanca: solo estos códigos llegan a la UI; cualquier otro se deduce del estado HTTP.
+const errorBodySchema = z.object({
+  error: z.union([errorCodeSchema, z.literal('quota_exceeded')]),
+  message: z.string(),
+});
 
 /** Error tipado de la API. Nunca lleva tokens ni el cuerpo crudo de la respuesta. */
 export class ApiError extends Error {
@@ -38,7 +48,7 @@ export async function toApiError(response: Response): Promise<ApiError> {
   } catch {
     // Cuerpo vacío o no JSON: usamos el código derivado del estado.
   }
-  const parsed = errorResponseSchema.safeParse(body);
+  const parsed = errorBodySchema.safeParse(body);
   if (parsed.success) {
     return new ApiError(parsed.data.error, response.status, parsed.data.message);
   }

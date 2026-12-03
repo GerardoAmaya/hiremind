@@ -28,7 +28,19 @@ const nextConfig: NextConfig = {
     },
   },
   headers() {
-    return Promise.resolve([{ source: '/(.*)', headers: securityHeaders }]);
+    // Área del candidato: el magic link lleva un token en la URL. Sin Referer, fuera de buscadores
+    // y sin caché compartida. Van después de las comunes: con la misma clave, la última gana.
+    const candidateHeaders = [
+      { key: 'Referrer-Policy', value: 'no-referrer' },
+      { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+      { key: 'Cache-Control', value: 'no-store' },
+    ];
+    return Promise.resolve([
+      { source: '/(.*)', headers: securityHeaders },
+      { source: '/i', headers: candidateHeaders },
+      { source: '/i/:path*', headers: candidateHeaders },
+      { source: '/privacy', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
+    ]);
   },
   // Mismo origen: el navegador llama a /api/v1/... y Next lo reenvía a la API.
   // Así las cookies httpOnly de sesión son de primera parte (SameSite=Lax) aunque la API viva aparte.

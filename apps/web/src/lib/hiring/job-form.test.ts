@@ -1,0 +1,94 @@
+import type { Persona } from '@hiremind/shared';
+import { describe, expect, it } from 'vitest';
+import {
+  applyDraft,
+  buildJobInput,
+  emptyJobForm,
+  keepMatchingPersonas,
+  parseStack,
+  personasFor,
+  validateJobStep,
+} from './job-form';
+
+const persona = (id: string, role: Persona['role'], language: Persona['language']): Persona => ({
+  id,
+  name: id,
+  role,
+  language,
+  voice: 'Kore',
+  personality: 'calm',
+  avatarUrl: null,
+  global: true,
+});
+
+const P = {
+  bEs: persona('00000000-0000-4000-8000-000000000001', 'BEHAVIORAL', 'es'),
+  bEn: persona('00000000-0000-4000-8000-000000000002', 'BEHAVIORAL', 'en'),
+  dEs: persona('00000000-0000-4000-8000-000000000003', 'DEFENSE', 'es'),
+};
+const personas = [P.bEs, P.bEn, P.dEs];
+
+describe('job form', () => {
+  it('parses the stack text into a clean, de-duplicated list', () => {
+    expect(parseStack(' React, node ,react,\nPostgres,, ')).toEqual(['React', 'node', 'Postgres']);
+    expect(parseStack('')).toEqual([]);
+  });
+
+  it('applies an AI draft without touching weights or personas', () => {
+    const form = { ...emptyJobForm('es'), behavioralPersonaId: P.bEs.id };
+    const next = applyDraft(form, {
+      title: 'Backend',
+      description: 'Build APIs for payments with NestJS.',
+      level: 'SENIOR',
+      stack: ['NestJS', 'Postgres'],
+      template: 'FULLSTACK',
+    });
+    expect(next).toMatchObject({
+      title: 'Backend',
+      level: 'SENIOR',
+      stackText: 'NestJS, Postgres',
+      template: 'FULLSTACK',
+      behavioralPersonaId: P.bEs.id,
+      weights: form.weights,
+    });
+  });
+
+  it('filters personas by role and language and drops mismatches on language change', () => {
+    expect(personasFor(personas, 'BEHAVIORAL', 'es')).toEqual([P.bEs]);
+    const form = {
+      ...emptyJobForm('es'),
+      behavioralPersonaId: P.bEs.id,
+      defensePersonaId: P.dEs.id,
+    };
+    const switched = keepMatchingPersonas({ ...form, language: 'en' }, personas);
+    expect(switched.behavioralPersonaId).toBe('');
+    expect(switched.defensePersonaId).toBe('');
+    expect(keepMatchingPersonas(form, personas)).toEqual(form);
+  });
+
+  it('validates each step only with its own fields', () => {
+    const form = emptyJobForm('es');
+    const step0 = validateJobStep(form, 0);
+    expect(step0.ok).toBe(false);
+    if (!step0.ok) {
+      expect(Object.keys(step0.errors).sort()).toEqual(['description', 'stack', 'title']);
+    }
+    // El paso 3 (reto) es válido con los valores por defecto.
+    expect(validateJobStep(form, 2).ok).toBe(true);
+  });
+
+  it('builds the final POST body with the chosen status', () => {
+    const form = {
+      ...emptyJobForm('en'),
+      title: 'Frontend engineer',
+      description: 'Own the design system and the web app.',
+      stackText: 'React, TypeScript',
+      behavioralPersonaId: P.bEn.id,
+      defensePersonaId: P.dEs.id,
+    };
+    const parsed = buildJobInput(form, 'OPEN');
+    expect(parsed.success).toBe(true);
+    expect(parsed.data).toMatchObject({ status: 'OPEN', stack: ['React', 'TypeScript'] });
+    expect(buildJobInput({ ...form, defensePersonaId: '' }, 'DRAFT').success).toBe(false);
+  });
+});
