@@ -1,0 +1,165 @@
+{
+  "title": "Team reading list",
+  "businessContext": "A small engineering team wants a shared reading list for technical books. Anyone can add a book, mark it as read when they finish it, filter the list by status and see quick reading stats. The app runs as a single page served by the same Node process that exposes a small JSON API. Data can live in memory.",
+  "stories": [
+    {
+      "key": "HU-1",
+      "title": "Add books to the reading list",
+      "narrative": "As a team member I want to add a book with its title and author so that the team can see what is on the reading list. The page has a form with inputs labelled \"Title\" and \"Author\" and a button \"Add book\". Books appear in a list with the accessible name \"Reading list\", one list item per book showing its title and author.",
+      "difficulty": "EASY",
+      "criteria": [
+        {
+          "key": "AC-1",
+          "given": "the reading list page is open",
+          "when": "I fill \"Title\" and \"Author\" and press \"Add book\"",
+          "then": "a new item with the title and author appears in the \"Reading list\" list and the form is cleared"
+        },
+        {
+          "key": "AC-2",
+          "given": "the API is running",
+          "when": "a client sends POST /api/books with a non-empty title and author",
+          "then": "it answers 201 with the book (id, title, author, status \"to-read\") and GET /api/books includes it"
+        },
+        {
+          "key": "AC-3",
+          "given": "the API is running",
+          "when": "a client sends POST /api/books with an empty or missing title",
+          "then": "it answers 400 with a JSON body that has an \"error\" message"
+        }
+      ]
+    },
+    {
+      "key": "HU-2",
+      "title": "Mark books as read and filter",
+      "narrative": "As a team member I want to mark a book as read and filter the list so that I can focus on what is left. Each list item has a checkbox labelled \"Mark <title> as read\" and an element with data-testid \"book-status\" showing \"To read\" or \"Read\". A select labelled \"Show\" has the options \"All\", \"To read\" and \"Read\".",
+      "difficulty": "MEDIUM",
+      "criteria": [
+        {
+          "key": "AC-1",
+          "given": "a book is on the list",
+          "when": "I check \"Mark <title> as read\"",
+          "then": "its status shows \"Read\" and it stays after reloading the page"
+        },
+        {
+          "key": "AC-2",
+          "given": "one book is read and another is not",
+          "when": "I choose \"Read\" or \"To read\" in \"Show\"",
+          "then": "only the books with that status are listed"
+        },
+        {
+          "key": "AC-3",
+          "given": "the API is running",
+          "when": "a client sends PATCH /api/books/{id} with an unknown id or an invalid status",
+          "then": "it answers 404 for the unknown id and 400 for the invalid status"
+        }
+      ]
+    },
+    {
+      "key": "HU-3",
+      "title": "Reading stats and removing books",
+      "narrative": "As a team lead I want to see how much of the list has been read and remove books we no longer care about. The page shows counters with data-testid \"stats-total\", \"stats-read\" and \"stats-to-read\", each containing only the number. Each list item has a button labelled \"Delete <title>\".",
+      "difficulty": "OPEN",
+      "criteria": [
+        {
+          "key": "AC-1",
+          "given": "books with different statuses exist",
+          "when": "a client calls GET /api/stats",
+          "then": "it answers 200 with total, read and toRead counts that match GET /api/books"
+        },
+        {
+          "key": "AC-2",
+          "given": "a book is on the list",
+          "when": "I press \"Delete <title>\"",
+          "then": "the book disappears from the list and \"stats-total\" decreases by one without reloading"
+        },
+        {
+          "key": "AC-3",
+          "given": "the API is running",
+          "when": "a client sends DELETE /api/books/{id}",
+          "then": "it answers 204 for an existing book, the book is gone from GET /api/books, and 404 for an unknown id"
+        }
+      ]
+    }
+  ],
+  "contract": [
+    {
+      "method": "GET",
+      "path": "/api/books",
+      "summary": "List all books, oldest first. Optional query status=read|to-read filters by status.",
+      "storyKeys": ["HU-1", "HU-2"],
+      "responses": [
+        {
+          "status": 200,
+          "description": "Array of books",
+          "example": "[{\"id\":\"b1\",\"title\":\"Refactoring\",\"author\":\"Martin Fowler\",\"status\":\"to-read\"}]"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/books",
+      "summary": "Add a book. Title and author are required, trimmed, 1 to 200 characters.",
+      "storyKeys": ["HU-1"],
+      "requestExample": "{\"title\":\"Refactoring\",\"author\":\"Martin Fowler\"}",
+      "responses": [
+        {
+          "status": 201,
+          "description": "Created book with status to-read",
+          "example": "{\"id\":\"b1\",\"title\":\"Refactoring\",\"author\":\"Martin Fowler\",\"status\":\"to-read\"}"
+        },
+        {
+          "status": 400,
+          "description": "Invalid body",
+          "example": "{\"error\":\"title is required\"}"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/books/{id}",
+      "summary": "Change the status of a book.",
+      "storyKeys": ["HU-2"],
+      "requestExample": "{\"status\":\"read\"}",
+      "responses": [
+        { "status": 200, "description": "Updated book" },
+        {
+          "status": 400,
+          "description": "status is not read or to-read",
+          "example": "{\"error\":\"invalid status\"}"
+        },
+        {
+          "status": 404,
+          "description": "Unknown book",
+          "example": "{\"error\":\"book not found\"}"
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/books/{id}",
+      "summary": "Remove a book.",
+      "storyKeys": ["HU-3"],
+      "responses": [
+        { "status": 204, "description": "Deleted" },
+        {
+          "status": 404,
+          "description": "Unknown book",
+          "example": "{\"error\":\"book not found\"}"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stats",
+      "summary": "Reading stats over all books.",
+      "storyKeys": ["HU-3"],
+      "responses": [
+        {
+          "status": 200,
+          "description": "Counts",
+          "example": "{\"total\":3,\"read\":1,\"toRead\":2}"
+        }
+      ]
+    }
+  ]
+}
