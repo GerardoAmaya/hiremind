@@ -6,20 +6,28 @@ import {
   runnerResultSchema,
   type GeneratedChallenge,
   type GeneratedFile,
+  type GeneratedQaChallenge,
   type RunnerRequest,
   type RunnerResult,
+  type RunnerVariant,
 } from '@hiremind/shared';
 import { encodeBundle, encryptHiddenTests, verifyBodySignature } from '@hiremind/shared/node';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SIGNATURE_HEADER } from './callback.js';
 import { Docker } from './docker.js';
-import { loadSampleChallenge, loadSampleFullstackChallenge } from './fixture.js';
+import {
+  loadSampleChallenge,
+  loadSampleFullstackChallenge,
+  loadSampleQaChallenge,
+  qaVariants,
+} from './fixture.js';
 import { childEnv, parseEnv } from './request.js';
 import { runAndReport } from './run.js';
 
 /**
- * Integración de punta a punta con Docker real contra los retos de muestra (API y FULLSTACK):
- * referencia -> todo pasa; plantilla vacía -> todo test de HU falla; app rota -> start_failed.
+ * Integración de punta a punta con Docker real contra los retos de muestra (API, FULLSTACK y QA):
+ * referencia -> todo pasa; plantilla vacía -> todo test de HU falla; app rota -> start_failed;
+ * QA (VALIDATE_QA) -> referencia pasa, cada variante de una falla tiene al menos un fallo.
  * Los paquetes y el callback los sirve un servidor HTTP local (como R2 y la API).
  */
 
@@ -45,12 +53,14 @@ describe.skipIf(!dockerAvailable)('runner with Docker (sample fixtures)', () => 
   let base = '';
   let challenge: GeneratedChallenge;
   let fullstack: GeneratedChallenge;
+  let qa: GeneratedQaChallenge;
   const blobs = new Map<string, Buffer>();
   const callbacks = new Map<string, Received>();
 
   beforeAll(async () => {
     challenge = await loadSampleChallenge(RUNNER_HOME);
     fullstack = await loadSampleFullstackChallenge(RUNNER_HOME);
+    qa = await loadSampleQaChallenge(RUNNER_HOME);
     server = createServer((req, res) => {
       const url = new URL(req.url ?? '/', 'http://localhost');
       if (req.method === 'GET' && url.pathname.startsWith('/blob/')) {
@@ -83,10 +93,19 @@ describe.skipIf(!dockerAvailable)('runner with Docker (sample fixtures)', () => 
 
   async function run(
     workspaceFiles: readonly GeneratedFile[],
-    opts: { encryptFor?: string; template?: RunnerRequest['template'] } = {},
+    opts: {
+      encryptFor?: string;
+      template?: RunnerRequest['template'];
+      variants?: RunnerVariant[];
+    } = {},
   ): Promise<{ result: RunnerResult; exitCode: number; received: RunnerResult }> {
     const template = opts.template ?? 'API';
-    const hiddenTests = template === 'FULLSTACK' ? fullstack.hiddenTests : challenge.hiddenTests;
+    const hiddenTests =
+      template === 'FULLSTACK'
+        ? fullstack.hiddenTests
+        : template === 'QA'
+          ? qa.referenceTests
+          : challenge.hiddenTests;
     const t0 = Date.now();
     const runId = randomUUID();
     const challengeId = randomUUID();
@@ -100,12 +119,13 @@ describe.skipIf(!dockerAvailable)('runner with Docker (sample fixtures)', () => 
     const request: RunnerRequest = {
       runId,
       challengeId,
-      purpose: 'VALIDATE_REFERENCE',
+      purpose: template === 'QA' ? 'VALIDATE_QA' : 'VALIDATE_REFERENCE',
       template,
       workspace: { kind: 'bundle', url: `${base}/blob/${runId}-bundle?X-Amz-Signature=abc` },
       hiddenTestsUrl: `${base}/blob/${runId}-tests?X-Amz-Signature=def`,
       callbackUrl: `${base}/callback/${runId}`,
     };
+    if (opts.variants) request.variants = opts.variants;
     const { result, exitCode } = await runAndReport(request, env, process.env, {
       runnerHome: RUNNER_HOME,
       healthTimeoutMs: 30_000,
@@ -127,6 +147,49 @@ describe.skipIf(!dockerAvailable)('runner with Docker (sample fixtures)', () => 
     expect(result.logTail).not.toContain('X-Amz-Signature=abc');
     return { result, exitCode, received };
   }
+
+  it('QA VALIDATE_QA: reference passes, every bug is caught, ALL_BUGS starts, a bad variant errors', async () => {
+    const variants: RunnerVariant[] = [
+      ...qaVariants(qa),
+      // Variante cuyo find no existe en la referencia: error sin arrancar nada.
+      {
+        key: 'BUG-99',
+        replacements: [{ path: 'src/pricing.ts', find: 'this text is not there', replace: '' }],
+      },
+    ];
+    const { result, exitCode } = await run(qa.referenceApp, { template: 'QA', variants });
+    if (result.outcome !== 'completed') console.warn(result.logTail);
+    expect(result.outcome).toBe('completed');
+    expect(exitCode).toBe(0);
+    expect(result.tests.length).toBe(18);
+    expect(result.tests.filter((t) => t.status !== 'passed')).toEqual([]);
+
+    console.warn(result.logTail.slice(result.logTail.lastIndexOf('== variants ==')));
+    const byKey = new Map((result.variants ?? []).map((v) => [v.key, v]));
+    expect([...byKey.keys()]).toEqual(variants.map((v) => v.key));
+    for (const bug of qa.bugs) {
+      const v = byKey.get(bug.key);
+      expect(v?.outcome, bug.key).toBe('completed');
+      const failed = (v?.tests ?? []).filter((t) => t.status === 'failed');
+      expect(failed.length, `${bug.key} is caught`).toBeGreaterThanOrEqual(1);
+      // Al menos uno de los tests que la detectan es del criterio al que apunta la falla.
+      expect(
+        failed.some((t) => t.storyKey === bug.storyKey && t.criterionKey === bug.criterionKey),
+        `${bug.key} caught by ${bug.storyKey} ${bug.criterionKey}`,
+      ).toBe(true);
+    }
+    const all = byKey.get('ALL_BUGS');
+    expect(all?.outcome).toBe('completed');
+    expect(all?.tests.length).toBe(18);
+    expect(byKey.get('BUG-99')).toEqual({
+      key: 'BUG-99',
+      outcome: 'error',
+      errorCode: 'internal',
+      tests: [],
+    });
+    expect(result.logTail).toContain('BUG-99: error (internal): find_not_found: src/pricing.ts');
+    expect(result.logTail).not.toContain('this text is not there');
+  });
 
   it('reference solution: every hidden test passes', async () => {
     const { result, exitCode } = await run(challenge.referenceSolution);

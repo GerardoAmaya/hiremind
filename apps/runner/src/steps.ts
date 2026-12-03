@@ -30,6 +30,11 @@ export interface StepContext {
   appImage: string;
   /** uid:gid del host: lo que escribe npm (node_modules, dist) se puede borrar después. */
   hostUser: string;
+  /**
+   * node_modules de la instalación única, montado en solo lectura sobre `/app/node_modules`
+   * (variantes de QA: su workspace es una copia sin dependencias y nunca se instala dos veces).
+   */
+  nodeModules?: string;
 }
 
 /**
@@ -87,6 +92,7 @@ export function appArgs(ctx: StepContext, name: string, network: string): string
     ...sandboxFlags(),
     '-v',
     `${ctx.workspace}:${WORKSPACE_MOUNT}:ro`,
+    ...(ctx.nodeModules ? ['-v', `${ctx.nodeModules}:${WORKSPACE_MOUNT}/node_modules:ro`] : []),
     '-w',
     WORKSPACE_MOUNT,
     '-e',
