@@ -59,27 +59,43 @@ export async function challengeSummary(
 ): Promise<CandidateChallengeSummary | null> {
   const interview = await tx.interview.findUniqueOrThrow({
     where: { id: interviewId },
-    select: { status: true, job: { select: { challenge: { select: { status: true } } } } },
+    select: {
+      status: true,
+      job: { select: { challenge: { select: { status: true, type: true, template: true } } } },
+    },
   });
   const challenge = interview.job.challenge;
   if (challenge === null) return null;
-  const [behavioral, repo] = await Promise.all([
+  // CODE: el estado sale del repo; DELIVERABLE (F4.5): del entregable en la plataforma.
+  const [behavioral, repo, deliverable] = await Promise.all([
     tx.round.findUnique({
       where: { interviewId_type: { interviewId, type: 'BEHAVIORAL' } },
       select: { status: true },
     }),
-    tx.candidateRepo.findUnique({
-      where: { interviewId },
-      select: { startedAt: true, deadlineAt: true, submittedAt: true, writeRevokedAt: true },
-    }),
+    challenge.type === 'CODE'
+      ? tx.candidateRepo.findUnique({
+          where: { interviewId },
+          select: { startedAt: true, deadlineAt: true, submittedAt: true, writeRevokedAt: true },
+        })
+      : null,
+    challenge.type === 'DELIVERABLE'
+      ? tx.deliverable.findUnique({
+          where: { interviewId },
+          select: { startedAt: true, deadlineAt: true, submittedAt: true },
+        })
+      : null,
   ]);
+  const state: CandidateRepoState | null =
+    deliverable === null ? repo : { ...deliverable, writeRevokedAt: null };
   return {
     status: candidateChallengeStatus({
       challengeStatus: challenge.status,
       behavioralStatus: behavioral?.status ?? null,
       interviewStatus: interview.status,
-      repo,
+      repo: state,
     }),
-    deadlineAt: repo?.deadlineAt?.toISOString() ?? null,
+    deadlineAt: state?.deadlineAt?.toISOString() ?? null,
+    challengeType: challenge.type,
+    template: challenge.template,
   };
 }

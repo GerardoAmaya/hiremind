@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  assertBranch,
   assertRepoFullName,
   assertRepoName,
   assertRepoPath,
@@ -16,6 +17,13 @@ export type FakeGitHubCall =
   | { op: 'getUser'; username: string }
   | { op: 'createRepoFromTemplate'; templateRepo: string; name: string; isPrivate: boolean }
   | { op: 'putFile'; repo: string; path: string; content: string; message: string }
+  | {
+      op: 'commitFiles';
+      repo: string;
+      branch: string;
+      files: { path: string; content: string }[];
+      message: string;
+    }
   | { op: 'addCollaborator'; repo: string; username: string; permission: 'push' }
   | { op: 'setCollaboratorPermission'; repo: string; username: string; permission: 'pull' }
   | { op: 'dispatchWorkflow'; repo: string; workflow: string; inputs: Record<string, string> };
@@ -82,6 +90,28 @@ export class FakeGitHubGateway extends GitHubGateway {
     return Promise.resolve(createHash('sha1').update(`${repo}:${path}:${content}`).digest('hex'));
   }
 
+  commitFiles(
+    repo: string,
+    branch: string,
+    files: readonly { path: string; content: string }[],
+    message: string,
+  ): Promise<string> {
+    assertRepoFullName(repo);
+    assertBranch(branch);
+    for (const file of files) assertRepoPath(file.path);
+    this.calls.push({
+      op: 'commitFiles',
+      repo,
+      branch,
+      files: files.map((f) => ({ ...f })),
+      message,
+    });
+    this.maybeFail('commitFiles');
+    const hash = createHash('sha1').update(`${repo}:${branch}`);
+    for (const file of files) hash.update(`${file.path}:${file.content}`);
+    return Promise.resolve(hash.digest('hex'));
+  }
+
   addCollaborator(repo: string, username: string, permission: 'push'): Promise<void> {
     assertRepoFullName(repo);
     assertUsername(username);
@@ -135,6 +165,9 @@ export class UnconfiguredGitHubGateway extends GitHubGateway {
     return this.fail();
   }
   putFile(): Promise<string> {
+    return this.fail();
+  }
+  commitFiles(): Promise<string> {
     return this.fail();
   }
   addCollaborator(): Promise<void> {

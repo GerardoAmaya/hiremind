@@ -12,7 +12,12 @@ import {
 } from '../test/test-app.js';
 import { TEST_DB, withPg } from '../test/test-db.js';
 import { hiddenTestNames } from './challenge-validation.js';
-import { loadSampleChallenge } from './challenge-samples.js';
+import {
+  loadSampleChallenge,
+  loadSampleProductCase,
+  loadSampleQaChallenge,
+} from './challenge-samples.js';
+import { lastQaRequest, qaRunnerResult } from '../test/roles-fixtures.js';
 
 describe('challenge generation from runner samples (CHALLENGE_GEN_SOURCE=fixture, e2e)', () => {
   let t: TestApp;
@@ -89,4 +94,59 @@ describe('challenge generation from runner samples (CHALLENGE_GEN_SOURCE=fixture
       expect((await getChallenge(owner, orgId, job.id)).status).toBe('READY_FOR_REVIEW');
     });
   }
+
+  it('QA (F4.5): uses the runner sample-qa without calling the AI and validates it with VALIDATE_QA', async () => {
+    const sample = await loadSampleQaChallenge();
+    const job = await createJob(owner, orgId, {
+      title: 'Sample QA',
+      category: 'QA',
+      template: 'QA',
+    });
+    const res = await owner.post(`/v1/orgs/${orgId}/jobs/${job.id}/challenge/generate`);
+    expect(res.status).toBe(202);
+    const { id } = (await res.json()) as { id: string };
+    await t.queue.drain();
+    const validating = await getChallenge(owner, orgId, job.id);
+    expect(validating).toMatchObject({
+      status: 'VALIDATING',
+      template: 'QA',
+      title: sample.title,
+      promptVersion: 'fixture:sample-qa',
+    });
+    expect(t.ai.calls.filter((c) => c.task === 'challenge_gen_qa')).toHaveLength(0);
+    const request = lastQaRequest(t, id);
+    expect(request.variants?.map((v) => v.key)).toEqual([
+      ...sample.bugs.map((b) => b.key),
+      'ALL_BUGS',
+    ]);
+    const posted = await postRunnerResult(
+      t.baseUrl,
+      request.runId,
+      qaRunnerResult(request, sample),
+    );
+    expect(posted.status).toBe(202);
+    expect((await getChallenge(owner, orgId, job.id)).status).toBe('READY_FOR_REVIEW');
+  });
+
+  it('PRODUCT (F4.5): uses the Spanish sample case without calling the AI', async () => {
+    const sample = await loadSampleProductCase();
+    // La muestra es fija: su idioma no se compara con el de la vacante.
+    const job = await createJob(owner, orgId, {
+      title: 'Sample PO',
+      category: 'PRODUCT',
+      template: 'PRODUCT',
+      language: 'en',
+    });
+    const res = await owner.post(`/v1/orgs/${orgId}/jobs/${job.id}/challenge/generate`);
+    expect(res.status).toBe(202);
+    await t.queue.drain();
+    const ready = await getChallenge(owner, orgId, job.id);
+    expect(ready).toMatchObject({
+      status: 'READY_FOR_REVIEW',
+      type: 'DELIVERABLE',
+      title: sample.title,
+      promptVersion: 'fixture:sample-product',
+    });
+    expect(t.ai.calls.filter((c) => c.task === 'challenge_gen_product')).toHaveLength(0);
+  });
 });

@@ -43,6 +43,8 @@ export const RATE_LIMITS = {
   challengeGenerate: { limit: 10, windowSeconds: 60 * 60, by: 'org' },
   candidateGithub: { limit: 10, windowSeconds: 15 * 60 },
   candidateChallengeStart: { limit: 20, windowSeconds: 15 * 60 },
+  // F4.5: autoguardado del entregable (cada pocos segundos durante hasta 3 horas).
+  candidateDeliverableDraft: { limit: 300, windowSeconds: 15 * 60 },
   runnerCallback: { limit: 600, windowSeconds: 60 },
   githubWebhook: { limit: 600, windowSeconds: 60 },
 } as const satisfies Record<string, RateLimitPolicyRule>;

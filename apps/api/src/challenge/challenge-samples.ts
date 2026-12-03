@@ -2,9 +2,15 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import {
   generatedChallengeSchema,
+  generatedProductCaseSchema,
+  generatedQaChallengeSchema,
+  seededBugSchema,
   type ChallengeTemplateKey,
   type GeneratedChallenge,
+  type GeneratedProductCase,
+  type GeneratedQaChallenge,
 } from '@hiremind/shared';
+import { z } from 'zod';
 
 /**
  * Retos de muestra del runner (apps/runner/fixtures/sample-api y sample-fullstack), ya validados
@@ -16,6 +22,10 @@ import {
 const SAMPLE_DIRS: Readonly<Record<ChallengeTemplateKey, string>> = {
   API: 'sample-api',
   FULLSTACK: 'sample-fullstack',
+  // F4.5: muestra QA del runner (app de referencia + fallas + tests de referencia).
+  QA: 'sample-qa',
+  // F4.5: el caso PRODUCT no usa el runner; vive en apps/api/src/challenge/fixtures.
+  PRODUCT: 'sample-product',
 };
 
 /** Nombre de la muestra; queda en Challenge.promptVersion como `fixture:<nombre>`. */
@@ -25,6 +35,12 @@ export function sampleName(template: ChallengeTemplateKey): string {
 
 // src/challenge (o dist/challenge) -> apps/runner/fixtures
 const FIXTURES_ROOT = resolve(import.meta.dirname, '../../../runner/fixtures');
+
+// src/challenge (o dist/challenge) -> src/challenge/fixtures (el JSON no se compila: se lee de src).
+const PRODUCT_SAMPLE = resolve(
+  import.meta.dirname,
+  '../../src/challenge/fixtures/sample-product.json',
+);
 
 async function listFiles(root: string, dir = root): Promise<string[]> {
   const out: string[] = [];
@@ -54,4 +70,23 @@ export async function loadSampleChallenge(
     hiddenTests: await readTree(join(dir, 'hidden-tests')),
     referenceSolution: await readTree(join(dir, 'reference')),
   });
+}
+
+/** Muestra QA del runner (apps/runner/fixtures/sample-qa) con la forma que genera la IA. */
+export async function loadSampleQaChallenge(): Promise<GeneratedQaChallenge> {
+  const dir = join(FIXTURES_ROOT, SAMPLE_DIRS.QA);
+  const meta: unknown = JSON.parse(await readFile(join(dir, 'challenge.json'), 'utf8'));
+  const bugs: unknown = JSON.parse(await readFile(join(dir, 'bugs.json'), 'utf8'));
+  return generatedQaChallengeSchema.parse({
+    ...(meta as object),
+    bugs: z.array(seededBugSchema).parse(bugs),
+    referenceApp: await readTree(join(dir, 'reference')),
+    referenceTests: await readTree(join(dir, 'reference-tests')),
+  });
+}
+
+/** Caso PRODUCT de muestra (cadena de cafeterías con pre-pedidos móviles), en español. */
+export async function loadSampleProductCase(): Promise<GeneratedProductCase> {
+  const raw: unknown = JSON.parse(await readFile(PRODUCT_SAMPLE, 'utf8'));
+  return generatedProductCaseSchema.parse(raw);
 }

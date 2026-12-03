@@ -5,13 +5,22 @@ import {
   challengeTemplateSourceSchema,
   generateChallengeJobSchema,
   generatedChallengeSchema,
+  generatedProductCaseSchema,
+  generatedQaChallengeSchema,
   type ApiEnv,
   type ChallengeTemplateKey,
   type GenerateChallengeJob,
   type GeneratedChallenge,
+  type GeneratedFile,
+  type GeneratedProductCase,
+  type GeneratedQaChallenge,
   type RunnerPurpose,
   type RunnerRequest,
+  type RunnerVariant,
+  type SeededBug,
 } from '@hiremind/shared';
+import type { StructuredRequest } from '@hiremind/ai';
+import type { z } from 'zod';
 import { encodeBundle, encryptHiddenTests } from '@hiremind/shared/node';
 import {
   AI_REQUESTS,
@@ -25,8 +34,20 @@ import { API_ENV } from '../config.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { JobQueue } from '../queue/job-queue.js';
 import { StorageService } from '../storage/storage.service.js';
-import { loadSampleChallenge, sampleName } from './challenge-samples.js';
-import { hiddenTestNames, validateGeneratedChallenge } from './challenge-validation.js';
+import {
+  loadSampleChallenge,
+  loadSampleProductCase,
+  loadSampleQaChallenge,
+  sampleName,
+} from './challenge-samples.js';
+import {
+  type CodeTemplateKey,
+  hiddenTestNames,
+  isCodeTemplate,
+  validateGeneratedChallenge,
+} from './challenge-validation.js';
+import { validateGeneratedProductCase } from './product-case.js';
+import { applyBugs, qaBugViews, qaVariants, validateGeneratedQaChallenge } from './qa-challenge.js';
 import { TestRunner } from './runner/test-runner.js';
 
 export const GENERATE_CHALLENGE_JOB = 'generate_challenge';
@@ -48,6 +69,8 @@ export function challengeArtifactKeys(orgId: string, challengeId: string, genera
     tests: `${base}/hidden-tests.enc`,
     reference: `${base}/reference.bundle`,
     template: `${base}/template.bundle`,
+    // QA (F4.5): fallas sembradas cifradas (son la respuesta, como los tests).
+    bugs: `${base}/bugs.enc`,
   };
 }
 
@@ -102,8 +125,8 @@ export async function nextAttemptOrFail(
   return null;
 }
 
-interface GenerationInput {
-  template: ChallengeTemplateKey;
+interface GenerationInput<T extends ChallengeTemplateKey = ChallengeTemplateKey> {
+  template: T;
   attempt: number;
   lastFeedback: string | null;
   job: {
@@ -117,17 +140,29 @@ interface GenerationInput {
   };
 }
 
-/** Reto listo para validar, con su origen (prompt y modelo, o la muestra del runner). */
-interface Produced {
-  generated: GeneratedChallenge;
+/** Contenido listo para validar, con su origen (prompt y modelo, o la muestra). */
+interface Produced<T = GeneratedChallenge> {
+  generated: T;
   promptRef: string;
   provider: string;
   model: string;
 }
 
 interface DispatchPlan {
-  runs: { id: string; purpose: RunnerPurpose; bundleKey: string }[];
+  runs: { id: string; purpose: RunnerPurpose; bundleKey: string; variants?: RunnerVariant[] }[];
   testsKey: string;
+}
+
+/** Diagnóstico de reglas semánticas rotas, para regenerar. */
+function semanticFeedback(errors: readonly string[]): string {
+  return ['The previous attempt broke these rules:', ...errors.slice(0, 40).map((e) => `- ${e}`)]
+    .join('\n')
+    .slice(0, 6000);
+}
+
+/** Fallas cifradas: un archivo por falla (cada uno cabe en el tope de un archivo del paquete). */
+function bugFiles(bugs: readonly SeededBug[]): GeneratedFile[] {
+  return bugs.map((bug) => ({ path: `${bug.key}.json`, content: JSON.stringify(bug) }));
 }
 
 /**
@@ -217,7 +252,18 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
       } satisfies GenerationInput;
     });
     if (input === null) return;
+    const { template } = input;
+    if (template === 'QA') return this.processQa(job, { ...input, template });
+    if (template === 'PRODUCT') return this.processProduct(job, { ...input, template });
+    if (!isCodeTemplate(template)) throw new Error('Unsupported challenge template');
+    await this.processCode(job, { ...input, template });
+  }
 
+  /** API y FULLSTACK (F4): tests ocultos + solución, validados contra referencia y plantilla. */
+  private async processCode(
+    job: GenerateChallengeJob,
+    input: GenerationInput<CodeTemplateKey>,
+  ): Promise<void> {
     const produced = this.useSamples
       ? await this.fromSample(input.template)
       : await this.fromAi(job, input);
@@ -225,13 +271,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
     const { generated, promptRef: usedPromptRef, model, provider } = produced;
     const errors = validateGeneratedChallenge(generated, input.template);
     if (errors.length > 0) {
-      await this.retryOrFail(
-        job,
-        'semantic_validation_failed',
-        ['The previous attempt broke these rules:', ...errors.slice(0, 40).map((e) => `- ${e}`)]
-          .join('\n')
-          .slice(0, 6000),
-      );
+      await this.retryOrFail(job, 'semantic_validation_failed', semanticFeedback(errors));
       return;
     }
 
@@ -324,35 +364,223 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
     return this.env.CHALLENGE_GEN_SOURCE === 'fixture' && this.env.NODE_ENV !== 'production';
   }
 
-  /** Muestra validada del runner para la plantilla: determinista, sin cuota ni tokens. */
-  private async fromSample(template: ChallengeTemplateKey): Promise<Produced> {
-    return {
-      generated: await loadSampleChallenge(template),
-      promptRef: `fixture:${sampleName(template)}`,
-      provider: 'fixture',
-      model: sampleName(template),
-    };
+  /**
+   * QA (F4.5): app de referencia + fallas + tests de referencia. Se guardan en R2 los tests y las
+   * fallas cifrados, la referencia y la app con TODAS las fallas (la del candidato), y se pide UNA
+   * corrida VALIDATE_QA con cada falla sola y todas juntas como variantes.
+   */
+  private async processQa(job: GenerateChallengeJob, input: GenerationInput<'QA'>): Promise<void> {
+    const produced: Produced<GeneratedQaChallenge> | null = this.useSamples
+      ? {
+          generated: await loadSampleQaChallenge(),
+          promptRef: `fixture:${sampleName('QA')}`,
+          provider: 'fixture',
+          model: sampleName('QA'),
+        }
+      : await this.runAi(
+          job,
+          this.requests.qaChallengeGen({
+            language: input.job.language,
+            durationMinutes: input.job.challengeMinutes,
+            aiAllowed: input.job.aiAllowed,
+            job: this.jobBrief(input),
+            previousFailure: input.lastFeedback,
+          }),
+          generatedQaChallengeSchema,
+        );
+    if (produced === null) return;
+    const { generated, promptRef: usedPromptRef, model, provider } = produced;
+    const errors = validateGeneratedQaChallenge(generated);
+    if (errors.length > 0) {
+      await this.retryOrFail(job, 'semantic_validation_failed', semanticFeedback(errors));
+      return;
+    }
+
+    const hiddenKey = this.env.HIDDEN_TESTS_KEY;
+    if (hiddenKey === undefined) throw new Error('HIDDEN_TESTS_KEY is not configured');
+    const keys = challengeArtifactKeys(job.organizationId, job.challengeId, job.generation);
+    // Primero R2 (llaves nuevas por generación, nada se pisa) y luego la base.
+    await this.storage.put({
+      key: keys.tests,
+      body: Buffer.from(encryptHiddenTests(generated.referenceTests, hiddenKey, job.challengeId)),
+      contentType: 'text/plain',
+    });
+    await this.storage.put({
+      key: keys.bugs,
+      body: Buffer.from(encryptHiddenTests(bugFiles(generated.bugs), hiddenKey, job.challengeId)),
+      contentType: 'text/plain',
+    });
+    await this.storage.put({
+      key: keys.reference,
+      body: encodeBundle(generated.referenceApp),
+      contentType: 'application/gzip',
+    });
+    await this.storage.put({
+      key: keys.template,
+      body: encodeBundle(applyBugs(generated.referenceApp, generated.bugs)),
+      contentType: 'application/gzip',
+    });
+
+    const plan = await this.db.asOrg(
+      job.organizationId,
+      async (tx): Promise<DispatchPlan | null> => {
+        await lockChallenge(tx, job.challengeId);
+        const current = await tx.challenge.findUnique({
+          where: { id: job.challengeId },
+          select: { status: true, generation: true },
+        });
+        if (current?.generation !== job.generation || current.status !== 'GENERATING') return null;
+        const names = hiddenTestNames(generated.referenceTests);
+        await tx.challenge.update({
+          where: { id: job.challengeId },
+          data: {
+            status: 'VALIDATING',
+            title: generated.title,
+            businessContext: generated.businessContext,
+            stories: generated.stories,
+            contract: generated.contract,
+            hiddenTestNames: names.map((n) => ({ ...n })),
+            qaBugs: qaBugViews(generated.bugs),
+            testsKey: keys.tests,
+            referenceKey: keys.reference,
+            templateKey: keys.template,
+            bugsKey: keys.bugs,
+            promptVersion: usedPromptRef,
+            model: `${provider}:${model}`,
+            failureReason: null,
+          },
+        });
+        const run = await tx.challengeRun.create({
+          data: {
+            organizationId: job.organizationId,
+            challengeId: job.challengeId,
+            purpose: 'VALIDATE_QA',
+            generation: job.generation,
+          },
+          select: { id: true },
+        });
+        await audit(tx, {
+          organizationId: job.organizationId,
+          actorId: null,
+          action: 'challenge.generated',
+          targetType: 'Challenge',
+          targetId: job.challengeId,
+          after: {
+            generation: job.generation,
+            attempt: input.attempt,
+            tests: names.length,
+            bugs: generated.bugs.length,
+            promptRef: usedPromptRef,
+            model,
+          },
+        });
+        return {
+          runs: [
+            {
+              id: run.id,
+              purpose: 'VALIDATE_QA',
+              bundleKey: keys.reference,
+              variants: qaVariants(generated.bugs),
+            },
+          ],
+          testsKey: keys.tests,
+        };
+      },
+    );
+    if (plan === null) return;
+    await this.dispatchRuns(job, 'QA', plan);
   }
 
-  /** Reto generado por la IA. null = intento fallido ya reencolado o marcado FAILED. */
-  private async fromAi(
+  /**
+   * PRODUCT (F4.5): caso de negocio validado solo con reglas semánticas (sin runner). El caso se
+   * guarda en la base y el reto pasa directo a READY_FOR_REVIEW.
+   */
+  private async processProduct(
     job: GenerateChallengeJob,
-    input: GenerationInput,
-  ): Promise<Produced | null> {
-    await this.quota.assertAvailable(job.organizationId);
-    const request = this.requests.challengeGen({
-      language: input.job.language,
-      template: input.template,
-      durationMinutes: input.job.challengeMinutes,
-      aiAllowed: input.job.aiAllowed,
-      job: {
-        title: input.job.title,
-        level: input.job.level,
-        stack: input.job.stack,
-        description: input.job.description,
-      },
-      previousFailure: input.lastFeedback,
+    input: GenerationInput<'PRODUCT'>,
+  ): Promise<void> {
+    const produced: Produced<GeneratedProductCase> | null = this.useSamples
+      ? {
+          generated: await loadSampleProductCase(),
+          promptRef: `fixture:${sampleName('PRODUCT')}`,
+          provider: 'fixture',
+          model: sampleName('PRODUCT'),
+        }
+      : await this.runAi(
+          job,
+          this.requests.productCaseGen({
+            language: input.job.language,
+            durationMinutes: input.job.challengeMinutes,
+            job: this.jobBrief(input),
+            previousFailure: input.lastFeedback,
+          }),
+          generatedProductCaseSchema,
+        );
+    if (produced === null) return;
+    const { generated, promptRef: usedPromptRef, model, provider } = produced;
+    // La muestra es fija (en español): su idioma no se compara con el de la vacante.
+    const errors = validateGeneratedProductCase(
+      generated,
+      this.useSamples ? null : input.job.language,
+    );
+    if (errors.length > 0) {
+      await this.retryOrFail(job, 'semantic_validation_failed', semanticFeedback(errors));
+      return;
+    }
+    await this.db.asOrg(job.organizationId, async (tx) => {
+      await lockChallenge(tx, job.challengeId);
+      const current = await tx.challenge.findUnique({
+        where: { id: job.challengeId },
+        select: { status: true, generation: true },
+      });
+      if (current?.generation !== job.generation || current.status !== 'GENERATING') return;
+      await tx.challenge.update({
+        where: { id: job.challengeId },
+        data: {
+          status: 'READY_FOR_REVIEW',
+          title: generated.title,
+          businessContext: generated.businessContext,
+          productCase: generated,
+          promptVersion: usedPromptRef,
+          model: `${provider}:${model}`,
+          failureReason: null,
+          lastFeedback: null,
+        },
+      });
+      const after = {
+        generation: job.generation,
+        attempt: input.attempt,
+        promptRef: usedPromptRef,
+        model,
+      };
+      for (const action of ['challenge.generated', 'challenge.validated']) {
+        await audit(tx, {
+          organizationId: job.organizationId,
+          actorId: null,
+          action,
+          targetType: 'Challenge',
+          targetId: job.challengeId,
+          after,
+        });
+      }
     });
+  }
+
+  /** Datos de la vacante que recibe el prompt (la descripción se trata como dato no confiable). */
+  private jobBrief(input: GenerationInput): GenerationInput['job'] {
+    return input.job;
+  }
+
+  /**
+   * Llama a la IA y revalida con el esquema. null = intento fallido (salida inválida) ya
+   * reencolado o marcado FAILED.
+   */
+  private async runAi<T>(
+    job: GenerateChallengeJob,
+    request: StructuredRequest<T>,
+    schema: z.ZodType<T>,
+  ): Promise<Produced<T> | null> {
+    await this.quota.assertAvailable(job.organizationId);
     let result;
     try {
       result = await this.ai.runDetailed(request, { organizationId: job.organizationId });
@@ -369,7 +597,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
       throw error;
     }
     // AiService ya validó; se revalida porque aquí se decide qué se guarda.
-    const parsed = generatedChallengeSchema.safeParse(result.data);
+    const parsed = schema.safeParse(result.data);
     if (!parsed.success) {
       await this.retryOrFail(job, 'invalid_output', 'The answer did not match the JSON schema.');
       return null;
@@ -380,6 +608,35 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
       provider: result.provider,
       model: result.model,
     };
+  }
+
+  /** Muestra validada del runner para la plantilla: determinista, sin cuota ni tokens. */
+  private async fromSample(template: CodeTemplateKey): Promise<Produced> {
+    return {
+      generated: await loadSampleChallenge(template),
+      promptRef: `fixture:${sampleName(template)}`,
+      provider: 'fixture',
+      model: sampleName(template),
+    };
+  }
+
+  /** Reto de código generado por la IA. null = intento fallido ya reencolado o marcado FAILED. */
+  private fromAi(
+    job: GenerateChallengeJob,
+    input: GenerationInput<CodeTemplateKey>,
+  ): Promise<Produced | null> {
+    return this.runAi(
+      job,
+      this.requests.challengeGen({
+        language: input.job.language,
+        template: input.template,
+        durationMinutes: input.job.challengeMinutes,
+        aiAllowed: input.job.aiAllowed,
+        job: this.jobBrief(input),
+        previousFailure: input.lastFeedback,
+      }),
+      generatedChallengeSchema,
+    );
   }
 
   /** Pide las corridas de validación. Si el runner no responde, el reto queda FAILED. */
@@ -402,6 +659,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
           },
           hiddenTestsUrl,
           callbackUrl: `${this.callbackBase()}/internal/v1/runner/runs/${run.id}/result`,
+          ...(run.variants === undefined ? {} : { variants: run.variants }),
         };
         await this.runner.dispatch(request);
       }

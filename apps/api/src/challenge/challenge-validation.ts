@@ -23,7 +23,7 @@ const DIFFICULTIES = ['EASY', 'MEDIUM', 'OPEN'] as const;
  * API corre vitest con fetch global contra CHALLENGE_BASE_URL; FULLSTACK corre Playwright con
  * `baseURL` ya configurado, así que sus tests solo usan rutas relativas.
  */
-interface TemplateRules {
+export interface TemplateRules {
   /** Nombre del archivo (el runner acepta el prefijo `hidden-tests/` y lo quita). */
   testFile: RegExp;
   testFileHint: string;
@@ -107,7 +107,14 @@ function checkFullstackContract(challenge: GeneratedChallenge, errors: string[])
   }
 }
 
-const TEMPLATE_RULES: Readonly<Record<ChallengeTemplateKey, TemplateRules>> = {
+/** Plantillas de código con tests ocultos y solución de referencia (F4). */
+export type CodeTemplateKey = Extract<ChallengeTemplateKey, 'API' | 'FULLSTACK'>;
+
+export function isCodeTemplate(template: ChallengeTemplateKey): template is CodeTemplateKey {
+  return template === 'API' || template === 'FULLSTACK';
+}
+
+export const TEMPLATE_RULES: Readonly<Record<CodeTemplateKey, TemplateRules>> = {
   API: {
     testFile: /^(?:hidden-tests\/)?[a-z0-9][a-z0-9_-]{0,60}\.test\.ts$/,
     testFileHint: 'hu-1.test.ts (flat, lowercase, vitest)',
@@ -190,26 +197,18 @@ function checkHiddenTestFile(file: GeneratedFile, rules: TemplateRules, errors: 
   }
 }
 
-/**
- * Verificaciones semánticas de un reto generado, después de Zod: convenciones de nombres,
- * cobertura de cada criterio, rutas seguras, imports permitidos y tamaños, según la plantilla
- * (vitest para API, Playwright para FULLSTACK). Devuelve la lista de errores (vacía si es
- * válido); el texto vuelve a la IA como contexto para regenerar.
- */
-export function validateGeneratedChallenge(
-  challenge: GeneratedChallenge,
-  template: ChallengeTemplateKey,
-): string[] {
-  const rules = TEMPLATE_RULES[template];
-  const errors: string[] = [];
-
-  // Historias: HU-1..HU-3 en orden, dificultad escalonada y criterios únicos.
+/** HUs y contrato: claves HU-1..HU-3 en orden, criterios únicos y contrato sin rutas repetidas. */
+export function checkSpec(
+  spec: Pick<GeneratedChallenge, 'stories' | 'contract'>,
+  errors: string[],
+  options: { difficulty: boolean } = { difficulty: true },
+): Map<string, Set<string>> {
   const criteria = new Map<string, Set<string>>();
-  challenge.stories.forEach((story, index) => {
+  spec.stories.forEach((story, index) => {
     const expectedKey = `HU-${String(index + 1)}`;
     if (story.key !== expectedKey)
       errors.push(`story ${String(index + 1)} must have key ${expectedKey}`);
-    if (story.difficulty !== DIFFICULTIES[index]) {
+    if (options.difficulty && story.difficulty !== DIFFICULTIES[index]) {
       errors.push(`${story.key} must have difficulty ${DIFFICULTIES[index] ?? 'OPEN'}`);
     }
     const keys = new Set<string>();
@@ -222,7 +221,7 @@ export function validateGeneratedChallenge(
 
   // Contrato: cada endpoint apunta a historias existentes y no se repite.
   const endpoints = new Set<string>();
-  for (const endpoint of challenge.contract) {
+  for (const endpoint of spec.contract) {
     const id = `${endpoint.method} ${endpoint.path}`;
     if (endpoints.has(id)) errors.push(`contract repeats ${id}`);
     endpoints.add(id);
@@ -230,26 +229,37 @@ export function validateGeneratedChallenge(
       if (!criteria.has(key)) errors.push(`contract ${id} references missing story ${key}`);
     }
   }
-  rules.checkContract?.(challenge, errors);
+  return criteria;
+}
 
-  // Tests ocultos: archivo por archivo, y luego cobertura.
+/**
+ * Tests ocultos (o de referencia en QA): archivo por archivo con las reglas de la plantilla, sin
+ * nombres duplicados y con al menos un test por criterio de cada HU.
+ */
+export function checkHiddenTests(
+  files: readonly GeneratedFile[],
+  rules: TemplateRules,
+  criteria: ReadonlyMap<string, ReadonlySet<string>>,
+  errors: string[],
+  label = 'hidden test',
+): void {
   const testPaths = new Set<string>();
-  for (const file of challenge.hiddenTests) {
+  for (const file of files) {
     // El runner quita el prefijo hidden-tests/: dos rutas que terminan igual chocarían.
     const flat = file.path.replace(/^hidden-tests\//, '');
-    if (testPaths.has(flat)) errors.push(`hidden test ${file.path} is duplicated`);
+    if (testPaths.has(flat)) errors.push(`${label} ${file.path} is duplicated`);
     testPaths.add(flat);
     checkHiddenTestFile(file, rules, errors);
   }
-  const names = hiddenTestNames(challenge.hiddenTests);
+  const names = hiddenTestNames(files);
   const seen = new Set<string>();
   const covered = new Set<string>();
   for (const test of names) {
-    if (seen.has(test.name)) errors.push(`hidden test name "${test.name}" is duplicated`);
+    if (seen.has(test.name)) errors.push(`${label} name "${test.name}" is duplicated`);
     seen.add(test.name);
     if (criteria.get(test.storyKey)?.has(test.criterionKey) !== true) {
       errors.push(
-        `hidden test "${test.name}" points to missing ${test.storyKey}/${test.criterionKey}`,
+        `${label} "${test.name}" points to missing ${test.storyKey}/${test.criterionKey}`,
       );
     }
     covered.add(`${test.storyKey}/${test.criterionKey}`);
@@ -257,36 +267,72 @@ export function validateGeneratedChallenge(
   for (const [storyKey, keys] of criteria) {
     for (const criterionKey of keys) {
       if (!covered.has(`${storyKey}/${criterionKey}`)) {
-        errors.push(`${storyKey}/${criterionKey} has no hidden test`);
+        errors.push(`${storyKey}/${criterionKey} has no ${label}`);
       }
     }
   }
   if (names.length > HIDDEN_TESTS_MAX) {
-    errors.push(`too many hidden tests (${String(names.length)} > ${String(HIDDEN_TESTS_MAX)})`);
+    errors.push(`too many ${label}s (${String(names.length)} > ${String(HIDDEN_TESTS_MAX)})`);
   }
+}
 
-  // Solución de referencia: solo bajo src/ (las carpetas que la plantilla espera), sin duplicados.
+/** Archivos que se superponen a la plantilla: ruta permitida y sin duplicados. */
+export function checkReferenceFiles(
+  files: readonly GeneratedFile[],
+  rules: TemplateRules,
+  errors: string[],
+): void {
   const refPaths = new Set<string>();
-  for (const file of challenge.referenceSolution) {
+  for (const file of files) {
     if (!rules.referenceFile.test(file.path)) {
       errors.push(`reference file ${file.path} must be ${rules.referenceHint}`);
     }
     if (refPaths.has(file.path)) errors.push(`reference file ${file.path} is duplicated`);
     refPaths.add(file.path);
   }
+}
 
-  // Tamaños en bytes (el esquema cuenta caracteres).
-  for (const file of [...challenge.hiddenTests, ...challenge.referenceSolution]) {
-    if (byteLength(file.content) > GENERATED_FILE_MAX_BYTES)
-      errors.push(`${file.path} is too large`);
+/** Tamaños en bytes (el esquema cuenta caracteres): por archivo y por paquete. */
+export function checkSizes(
+  groups: readonly (readonly [label: string, files: readonly GeneratedFile[]])[],
+  errors: string[],
+): void {
+  for (const [, files] of groups) {
+    for (const file of files) {
+      if (byteLength(file.content) > GENERATED_FILE_MAX_BYTES) {
+        errors.push(`${file.path} is too large`);
+      }
+    }
   }
-  for (const [label, files] of [
-    ['hidden tests', challenge.hiddenTests],
-    ['reference solution', challenge.referenceSolution],
-  ] as const) {
+  for (const [label, files] of groups) {
     const total = byteLength(JSON.stringify({ v: 1, files }));
     if (total > GENERATED_BUNDLE_MAX_BYTES) errors.push(`${label} bundle is too large`);
   }
+}
 
+/**
+ * Verificaciones semánticas de un reto generado, después de Zod: convenciones de nombres,
+ * cobertura de cada criterio, rutas seguras, imports permitidos y tamaños, según la plantilla
+ * (vitest para API, Playwright para FULLSTACK). Devuelve la lista de errores (vacía si es
+ * válido); el texto vuelve a la IA como contexto para regenerar.
+ */
+export function validateGeneratedChallenge(
+  challenge: GeneratedChallenge,
+  template: CodeTemplateKey,
+): string[] {
+  const rules = TEMPLATE_RULES[template];
+  const errors: string[] = [];
+  const criteria = checkSpec(challenge, errors);
+  rules.checkContract?.(challenge, errors);
+  checkHiddenTests(challenge.hiddenTests, rules, criteria, errors);
+  // Solución de referencia: solo bajo src/ (las carpetas que la plantilla espera), sin duplicados.
+  checkReferenceFiles(challenge.referenceSolution, rules, errors);
+  checkSizes(
+    [
+      ['hidden tests', challenge.hiddenTests],
+      ['reference solution', challenge.referenceSolution],
+    ],
+    errors,
+  );
   return errors;
 }

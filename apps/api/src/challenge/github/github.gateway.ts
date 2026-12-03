@@ -56,6 +56,11 @@ export function assertRepoPath(value: string): void {
   if (!REPO_PATH.test(value) || value.length > 200) throw new GitHubError('invalid_path', false);
 }
 
+/** Rama de git: segmentos simples, sin `..` (la usa la API de Git Data en la ruta del ref). */
+export function assertBranch(value: string): void {
+  if (!REPO_PATH.test(value) || value.length > 100) throw new GitHubError('invalid_branch', false);
+}
+
 export function assertWorkflowFile(value: string): void {
   if (!WORKFLOW_FILE.test(value)) throw new GitHubError('invalid_workflow', false);
 }
@@ -86,6 +91,16 @@ export abstract class GitHubGateway {
   ): Promise<CreatedRepo>;
   /** Crea o reemplaza un archivo con un commit. Devuelve el SHA del commit. */
   abstract putFile(repo: string, path: string, content: string, message: string): Promise<string>;
+  /**
+   * Crea o reemplaza varios archivos en UN solo commit sobre la rama dada (F4.5: la app QA con sus
+   * fallas + CHALLENGE.md). Devuelve el SHA del commit.
+   */
+  abstract commitFiles(
+    repo: string,
+    branch: string,
+    files: readonly { path: string; content: string }[],
+    message: string,
+  ): Promise<string>;
   /** Invita (o actualiza) a un colaborador con permiso push. */
   abstract addCollaborator(repo: string, username: string, permission: 'push'): Promise<void>;
   /** Baja el permiso a solo lectura y cancela invitaciones pendientes con escritura. */
@@ -102,10 +117,15 @@ export abstract class GitHubGateway {
   ): Promise<void>;
 }
 
+/** Plantillas con repo en GitHub (PRODUCT es un entregable dentro de la plataforma). */
+export type RepoTemplateKey = Exclude<ChallengeTemplateKey, 'PRODUCT'>;
+
 /** Repos plantilla de la organización de retos, por plantilla curada. */
-export const BUILTIN_TEMPLATE_REPOS: Record<ChallengeTemplateKey, string> = {
+export const BUILTIN_TEMPLATE_REPOS: Record<RepoTemplateKey, string> = {
   API: 'template-api',
   FULLSTACK: 'template-fullstack',
+  // F4.5: app Fastify con arnés de tests vacío (apps/runner/templates/qa).
+  QA: 'template-qa',
 };
 
 /**
@@ -115,6 +135,7 @@ export const BUILTIN_TEMPLATE_REPOS: Record<ChallengeTemplateKey, string> = {
 export function resolveTemplateRepo(challenge: { templateSource: unknown }, org: string): string {
   // Hoy la unión solo tiene `builtin`; al sumar `org_repo` aquí se agrega su rama (fullName + ref).
   const source = challengeTemplateSourceSchema.parse(challenge.templateSource);
+  if (source.key === 'PRODUCT') throw new GitHubError('no_template_repo', false);
   return `${org}/${BUILTIN_TEMPLATE_REPOS[source.key]}`;
 }
 

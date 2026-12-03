@@ -90,7 +90,12 @@ describe('candidate challenge flow (e2e)', () => {
       const view = await json<{ challenge: unknown }>(
         await fixture.candidate.get('/v1/candidate/interview'),
       );
-      expect(view.challenge).toEqual({ status: 'READY', deadlineAt: null });
+      expect(view.challenge).toEqual({
+        status: 'READY',
+        deadlineAt: null,
+        challengeType: 'CODE',
+        template: 'API',
+      });
     });
 
     it('LOCKED while the behavioral round is pending: start answers 409', async () => {

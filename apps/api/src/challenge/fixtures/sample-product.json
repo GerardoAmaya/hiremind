@@ -1,0 +1,180 @@
+{
+  "title": "Pre-pedidos móviles para Café Altura",
+  "businessContext": "Café Altura es una cadena ficticia de 18 cafeterías en tres ciudades. Entre las 7:00 y las 9:30 de la mañana se forman filas de hasta 15 minutos y muchos clientes se van sin comprar. La dirección quiere lanzar pre-pedidos desde la app móvil que ya existe (hoy solo sirve para acumular puntos de lealtad) para que el cliente pida y pague antes de llegar y recoja en una barra exclusiva. El lanzamiento piloto debe salir en 10 semanas en 4 tiendas de la ciudad principal, antes de la temporada alta de diciembre. El equipo de producto recibió decenas de ideas de tiendas, marketing, finanzas y clientes, y nadie ha decidido qué entra en el piloto.",
+  "stakeholder": {
+    "name": "Mariana Robles",
+    "role": "Directora de operaciones de tiendas",
+    "goals": [
+      "Reducir la fila de la mañana sin contratar más baristas",
+      "Que el piloto salga antes de diciembre",
+      "No afectar la experiencia de quien pide en mostrador"
+    ],
+    "personality": "Directa y apurada. Conoce cada tienda y desconfía de lo que no se puede medir. Si una propuesta no explica cómo baja la fila, la cuestiona de inmediato, y suele empujar sus propias ideas como si fueran obligatorias."
+  },
+  "customerNotes": [
+    {
+      "who": "Cliente frecuente, tienda Centro",
+      "quote": "Si pudiera pedir mi latte desde el metro y solo pasar a recogerlo, vendría todos los días en lugar de tres."
+    },
+    {
+      "who": "Barista, tienda Reforma",
+      "quote": "En la hora pico ya no damos abasto; si además llegan pedidos de la app sin aviso, se nos va a juntar todo en la barra."
+    },
+    {
+      "who": "Ticket de soporte",
+      "quote": "La app me pide iniciar sesión cada vez y nunca recuerda mi tarjeta, así que prefiero pagar en caja."
+    },
+    {
+      "who": "Clienta, tienda Norte",
+      "quote": "Lo que quiero es que mi bebida esté lista cuando llego, no recibir más cupones."
+    },
+    {
+      "who": "Gerente de tienda Centro",
+      "quote": "Necesitamos saber a qué hora llegará el cliente; un pedido que espera veinte minutos se enfría y lo tenemos que rehacer."
+    }
+  ],
+  "metrics": [
+    {
+      "name": "Espera promedio en hora pico",
+      "value": "11 min",
+      "note": "Máximo observado: 15 minutos"
+    },
+    {
+      "name": "Clientes que abandonan la fila",
+      "value": "18 %",
+      "note": "Medido en 4 tiendas durante 2 semanas"
+    },
+    {
+      "name": "Usuarios activos de la app",
+      "value": "42 000 al mes",
+      "note": "Solo el 9 % la abre más de una vez por semana"
+    },
+    { "name": "Ticket promedio", "value": "$78 MXN" },
+    {
+      "name": "Pedidos rehechos por llegar tarde",
+      "value": "6 %",
+      "note": "Estimación de los gerentes, sin registro formal"
+    }
+  ],
+  "messyBacklog": [
+    { "id": "B-1", "text": "Pedir y pagar desde la app antes de llegar", "source": "Dirección" },
+    {
+      "id": "B-2",
+      "text": "Elegir la hora aproximada de recogida",
+      "source": "Gerentes de tienda"
+    },
+    {
+      "id": "B-3",
+      "text": "Programa de referidos con descuento para amigos",
+      "source": "Marketing"
+    },
+    {
+      "id": "B-4",
+      "text": "Guardar la tarjeta y no pedir inicio de sesión cada vez",
+      "source": "Soporte"
+    },
+    {
+      "id": "B-5",
+      "text": "Pantalla en barra con la cola de pedidos de la app",
+      "source": "Baristas"
+    },
+    { "id": "B-6", "text": "Rediseño completo de la app con modo oscuro", "source": "Diseño" },
+    { "id": "B-7", "text": "Notificación cuando la bebida está lista", "source": "Clientes" },
+    {
+      "id": "B-8",
+      "text": "Personalizar la bebida (leche, tamaño, extra de café)",
+      "source": "Clientes"
+    },
+    { "id": "B-9", "text": "Pagar con puntos de lealtad", "source": "Marketing" },
+    {
+      "id": "B-10",
+      "text": "Pedir desde la app y que te lo lleven a la oficina",
+      "source": "Dirección"
+    },
+    {
+      "id": "B-11",
+      "text": "Pausar los pre-pedidos de una tienda cuando la barra está saturada",
+      "source": "Gerentes de tienda"
+    },
+    {
+      "id": "B-12",
+      "text": "Migrar el backend de pagos a un nuevo proveedor",
+      "source": "Finanzas"
+    },
+    {
+      "id": "B-13",
+      "text": "Pedir y pagar antes de llegar (repetido de otra reunión)",
+      "source": "Ventas"
+    },
+    {
+      "id": "B-14",
+      "text": "Reporte diario de pedidos de la app por tienda",
+      "source": "Mariana Robles"
+    }
+  ],
+  "constraints": [
+    "El piloto sale en 10 semanas, en 4 tiendas de la ciudad principal.",
+    "Un equipo de 2 desarrolladores móviles, 1 de backend y 1 diseñadora a medio tiempo.",
+    "El proveedor de pagos actual no se puede cambiar antes de enero por contrato.",
+    "No se contratará personal adicional en tiendas para el piloto."
+  ],
+  "task": "Mariana necesita que propongas qué entra en el piloto. Entrega un backlog priorizado de historias de usuario (la primera es la más importante), cada una con criterios de aceptación en formato Dado/Cuando/Entonces y las referencias a los ítems del backlog original (B-n) que cubre. Define el MVP del piloto, explica por qué priorizaste así, lista lo que queda fuera del alcance, los riesgos que ves y las preguntas que le harías a Mariana antes de comprometer la fecha.",
+  "rubric": [
+    {
+      "key": "R-1",
+      "title": "Problema y MVP",
+      "description": "Identifica que el objetivo es bajar la fila de la mañana y define un MVP mínimo que lo ataca dentro de las restricciones.",
+      "weight": 30,
+      "levels": [
+        "No identifica el problema central o el MVP incluye casi todo el backlog.",
+        "Menciona la fila, pero el MVP mezcla funciones que no la reducen.",
+        "MVP enfocado en pedir, pagar y recoger, con alguna pieza que sobra o falta.",
+        "MVP mínimo y coherente con el problema, la fecha y el equipo, con criterio explícito de éxito."
+      ]
+    },
+    {
+      "key": "R-2",
+      "title": "Calidad de las historias",
+      "description": "Historias independientes, con valor para un usuario concreto y criterios de aceptación verificables.",
+      "weight": 25,
+      "levels": [
+        "Las historias son tareas técnicas o no tienen criterios.",
+        "Historias con formato correcto pero criterios vagos o no verificables.",
+        "Historias claras con criterios verificables en la mayoría de los casos.",
+        "Historias pequeñas, con valor y criterios que cubren casos borde como tienda saturada o pago fallido."
+      ]
+    },
+    {
+      "key": "R-3",
+      "title": "Priorización y recortes",
+      "description": "Justifica el orden con valor, riesgo y esfuerzo; detecta duplicados y deja fuera lo que no aporta al piloto.",
+      "weight": 25,
+      "levels": [
+        "Sin justificación o el orden contradice el objetivo.",
+        "Justificación genérica; no detecta duplicados ni pide recortes.",
+        "Orden razonable, detecta duplicados y recorta la mayoría de lo accesorio.",
+        "Priorización explícita y defendible, con recortes argumentados frente a las ideas del stakeholder."
+      ]
+    },
+    {
+      "key": "R-4",
+      "title": "Riesgos y preguntas",
+      "description": "Anticipa riesgos operativos y de negocio y formula preguntas que cambian decisiones.",
+      "weight": 20,
+      "levels": [
+        "No menciona riesgos ni preguntas.",
+        "Riesgos genéricos y preguntas que no cambian ninguna decisión.",
+        "Riesgos relevantes como la saturación de la barra o los pagos, con alguna pregunta útil.",
+        "Riesgos priorizados con mitigación y preguntas que condicionan el alcance o la fecha."
+      ]
+    }
+  ],
+  "expectedInsights": [
+    "El objetivo medible es reducir la espera y el abandono en la hora pico, no aumentar el uso general de la app.",
+    "El núcleo del piloto es pedir y pagar por adelantado (B-1, duplicado en B-13) con hora de recogida (B-2) y la cola visible en barra (B-5).",
+    "La fricción de pago (B-4) bloquea la adopción: sin tarjeta guardada los clientes vuelven a la caja.",
+    "Hace falta poder pausar los pre-pedidos de una tienda saturada (B-11) para no empeorar la operación de los baristas.",
+    "El rediseño (B-6), la entrega a oficinas (B-10), los referidos (B-3) y la migración de pagos (B-12) quedan fuera del piloto por fecha, equipo o contrato.",
+    "El reporte por tienda (B-14) o una métrica equivalente es necesario para saber si el piloto funcionó."
+  ]
+}
