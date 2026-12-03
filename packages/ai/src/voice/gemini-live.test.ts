@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapLiveMessage } from './gemini-live.js';
+import { buildLiveConnectConfig, mapLiveMessage } from './gemini-live.js';
 
 describe('mapLiveMessage', () => {
   it('returns no events for messages without server content', () => {
@@ -22,8 +22,8 @@ describe('mapLiveMessage', () => {
     });
     expect(events).toEqual([
       { type: 'audio', pcm24k: pcm },
-      { type: 'transcript', speaker: 'candidate', text: 'hola' },
-      { type: 'transcript', speaker: 'interviewer', text: 'buenos días' },
+      { type: 'transcript', speaker: 'candidate', text: 'hola', finished: false },
+      { type: 'transcript', speaker: 'interviewer', text: 'buenos días', finished: false },
       { type: 'turn_complete' },
     ]);
   });
@@ -40,5 +40,62 @@ describe('mapLiveMessage', () => {
       },
     });
     expect(events).toEqual([]);
+  });
+});
+
+describe('mapLiveMessage · F3', () => {
+  it('maps tool calls (name and id, no args)', () => {
+    const events = mapLiveMessage({
+      toolCall: { functionCalls: [{ id: 'c1', name: 'end_interview', args: { x: 1 } }, {}] },
+    });
+    expect(events).toEqual([{ type: 'tool_call', id: 'c1', name: 'end_interview' }]);
+  });
+
+  it('propagates the finished flag of transcription chunks', () => {
+    const events = mapLiveMessage({
+      serverContent: { outputTranscription: { text: 'adiós', finished: true } },
+    });
+    expect(events).toEqual([
+      { type: 'transcript', speaker: 'interviewer', text: 'adiós', finished: true },
+    ]);
+  });
+});
+
+describe('buildLiveConnectConfig', () => {
+  const base = { language: 'es', systemInstruction: 'prompt' } as const;
+
+  it('enables both transcriptions by default and declares no tools', () => {
+    const config = buildLiveConnectConfig(base);
+    expect(config.inputAudioTranscription).toEqual({});
+    expect(config.outputAudioTranscription).toEqual({});
+    expect(config.tools).toBeUndefined();
+    expect(config.systemInstruction).toBe('prompt');
+    expect(config.speechConfig?.languageCode).toBe('es-US');
+    expect(config.realtimeInputConfig).toBeUndefined();
+  });
+
+  it('declares function tools without parameters, voice and VAD tuning', () => {
+    const config = buildLiveConnectConfig(
+      {
+        ...base,
+        language: 'en',
+        voiceName: 'Kore',
+        tools: [{ name: 'end_interview', description: 'Ends the interview' }],
+        transcription: { input: false },
+      },
+      { silenceDurationMs: 500 },
+    );
+    expect(config.tools).toEqual([
+      { functionDeclarations: [{ name: 'end_interview', description: 'Ends the interview' }] },
+    ]);
+    expect(config.inputAudioTranscription).toBeUndefined();
+    expect(config.outputAudioTranscription).toEqual({});
+    expect(config.speechConfig).toEqual({
+      languageCode: 'en-US',
+      voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } },
+    });
+    expect(config.realtimeInputConfig).toEqual({
+      automaticActivityDetection: { silenceDurationMs: 500 },
+    });
   });
 });

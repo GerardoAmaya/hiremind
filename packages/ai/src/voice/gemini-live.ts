@@ -1,4 +1,10 @@
-import { GoogleGenAI, Modality, type LiveServerMessage, type Session } from '@google/genai';
+import {
+  GoogleGenAI,
+  Modality,
+  type LiveConnectConfig,
+  type LiveServerMessage,
+  type Session,
+} from '@google/genai';
 import { VOICE_INPUT_SAMPLE_RATE } from '@hiremind/shared';
 import type {
   VoiceEvent,
@@ -10,10 +16,17 @@ import type {
 const INPUT_MIME = `audio/pcm;rate=${VOICE_INPUT_SAMPLE_RATE}`;
 
 /** Traduce un mensaje de Gemini Live a eventos normalizados. Función pura: fácil de probar. */
-export function mapLiveMessage(message: Pick<LiveServerMessage, 'serverContent'>): VoiceEvent[] {
-  const content = message.serverContent;
-  if (!content) return [];
+export function mapLiveMessage(
+  message: Pick<LiveServerMessage, 'serverContent' | 'toolCall'>,
+): VoiceEvent[] {
   const events: VoiceEvent[] = [];
+  // Llamadas a funciones: solo nombre e id; los argumentos no se usan (ninguna tool los declara).
+  for (const call of message.toolCall?.functionCalls ?? []) {
+    if (call.name) events.push({ type: 'tool_call', id: call.id ?? '', name: call.name });
+  }
+
+  const content = message.serverContent;
+  if (!content) return events;
 
   if (content.interrupted) events.push({ type: 'interrupted' });
 
@@ -24,10 +37,24 @@ export function mapLiveMessage(message: Pick<LiveServerMessage, 'serverContent'>
     }
   }
 
-  const inputText = content.inputTranscription?.text;
-  if (inputText) events.push({ type: 'transcript', speaker: 'candidate', text: inputText });
-  const outputText = content.outputTranscription?.text;
-  if (outputText) events.push({ type: 'transcript', speaker: 'interviewer', text: outputText });
+  const input = content.inputTranscription;
+  if (input?.text) {
+    events.push({
+      type: 'transcript',
+      speaker: 'candidate',
+      text: input.text,
+      finished: input.finished === true,
+    });
+  }
+  const output = content.outputTranscription;
+  if (output?.text) {
+    events.push({
+      type: 'transcript',
+      speaker: 'interviewer',
+      text: output.text,
+      finished: output.finished === true,
+    });
+  }
 
   if (content.turnComplete) events.push({ type: 'turn_complete' });
   return events;
@@ -43,13 +70,54 @@ export interface GeminiLiveTuning {
   readonly silenceDurationMs?: number | undefined;
 }
 
+/** Configuración de la sesión Live. Función pura: se prueba sin red. */
+export function buildLiveConnectConfig(
+  options: VoiceSessionOptions,
+  tuning: GeminiLiveTuning = {},
+): LiveConnectConfig {
+  const tools = options.tools ?? [];
+  const transcribeInput = options.transcription?.input ?? true;
+  const transcribeOutput = options.transcription?.output ?? true;
+  return {
+    responseModalities: [Modality.AUDIO],
+    systemInstruction: options.systemInstruction,
+    ...(transcribeInput ? { inputAudioTranscription: {} } : {}),
+    ...(transcribeOutput ? { outputAudioTranscription: {} } : {}),
+    ...(tools.length > 0
+      ? {
+          tools: [
+            {
+              functionDeclarations: tools.map((t) => ({
+                name: t.name,
+                description: t.description,
+              })),
+            },
+          ],
+        }
+      : {}),
+    ...(tuning.silenceDurationMs === undefined
+      ? {}
+      : {
+          realtimeInputConfig: {
+            automaticActivityDetection: { silenceDurationMs: tuning.silenceDurationMs },
+          },
+        }),
+    speechConfig: {
+      languageCode: options.language === 'es' ? 'es-US' : 'en-US',
+      ...(options.voiceName
+        ? { voiceConfig: { prebuiltVoiceConfig: { voiceName: options.voiceName } } }
+        : {}),
+    },
+  };
+}
+
 export class GeminiLiveProvider implements VoiceProvider {
-  readonly name = 'gemini-live';
+  readonly name = 'gemini-live' as const;
   private readonly client: GoogleGenAI;
 
   constructor(
     apiKey: string,
-    private readonly model: string,
+    readonly model: string,
     private readonly tuning: GeminiLiveTuning = {},
   ) {
     // La Live API solo existe en v1beta/v1alpha; el SDK usa 'v1' por defecto y responde 404.
@@ -64,25 +132,7 @@ export class GeminiLiveProvider implements VoiceProvider {
     try {
       session = await this.client.live.connect({
         model: this.model,
-        config: {
-          responseModalities: [Modality.AUDIO],
-          systemInstruction: options.systemInstruction,
-          inputAudioTranscription: {},
-          ...(this.tuning.silenceDurationMs === undefined
-            ? {}
-            : {
-                realtimeInputConfig: {
-                  automaticActivityDetection: { silenceDurationMs: this.tuning.silenceDurationMs },
-                },
-              }),
-          outputAudioTranscription: {},
-          speechConfig: {
-            languageCode: options.language === 'es' ? 'es-US' : 'en-US',
-            ...(options.voiceName
-              ? { voiceConfig: { prebuiltVoiceConfig: { voiceName: options.voiceName } } }
-              : {}),
-          },
-        },
+        config: buildLiveConnectConfig(options, this.tuning),
         callbacks: {
           onmessage: (message) => {
             for (const event of mapLiveMessage(message)) onEvent(event);
@@ -113,6 +163,15 @@ export class GeminiLiveProvider implements VoiceProvider {
       },
       endAudio() {
         session.sendRealtimeInput({ audioStreamEnd: true });
+      },
+      sendText(text, { respond }) {
+        session.sendClientContent({
+          turns: [{ role: 'user', parts: [{ text }] }],
+          turnComplete: respond,
+        });
+      },
+      sendToolResponse(id, name, response) {
+        session.sendToolResponse({ functionResponses: [{ id, name, response: { ...response } }] });
       },
       close() {
         session.close();

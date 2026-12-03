@@ -1,18 +1,41 @@
 import type { Language, Speaker } from '@hiremind/shared';
 
+/** Proveedores de voz soportados (coincide con `provider` del reporte de cierre). */
+export type VoiceProviderName = 'gemini-live' | 'cascade';
+
 /** Eventos normalizados que cualquier proveedor de voz debe emitir. */
 export type VoiceEvent =
   | { readonly type: 'audio'; readonly pcm24k: Buffer }
-  | { readonly type: 'transcript'; readonly speaker: Speaker; readonly text: string }
+  /**
+   * Fragmento de transcripción (un trozo, no el texto acumulado). `finished` lo marca el proveedor
+   * cuando sabe que la transcripción de ese audio terminó; el gateway arma los turnos.
+   */
+  | {
+      readonly type: 'transcript';
+      readonly speaker: Speaker;
+      readonly text: string;
+      readonly finished: boolean;
+    }
+  /** El modelo pide ejecutar una función declarada en `tools` (sin argumentos por ahora). */
+  | { readonly type: 'tool_call'; readonly id: string; readonly name: string }
   | { readonly type: 'interrupted' }
   | { readonly type: 'turn_complete' }
   | { readonly type: 'closed'; readonly reason: string }
   | { readonly type: 'error'; readonly kind: 'quota_exceeded' | 'provider_unavailable' };
 
+/** Función que el modelo puede llamar. Sin parámetros: basta el nombre y la descripción. */
+export interface VoiceToolDeclaration {
+  readonly name: string;
+  readonly description: string;
+}
+
 export interface VoiceSessionOptions {
   readonly language: Language;
   readonly systemInstruction: string;
   readonly voiceName?: string;
+  readonly tools?: readonly VoiceToolDeclaration[];
+  /** Transcripción del audio de entrada y de salida. Por defecto ambas activas. */
+  readonly transcription?: { readonly input?: boolean; readonly output?: boolean };
 }
 
 /** Sesión de voz a voz en curso (patrón Strategy: Gemini Live o cascada). */
@@ -21,11 +44,20 @@ export interface VoiceSession {
   sendAudio(pcm16k: Buffer): void;
   /** El micrófono se apagó. */
   endAudio(): void;
+  /**
+   * Turno de texto del cliente, invisible para el candidato (notas del sistema: arranque, cierre).
+   * Con `respond: true` el modelo responde de inmediato; si no, queda como contexto.
+   */
+  sendText(text: string, options: { readonly respond: boolean }): void;
+  /** Respuesta a un `tool_call` (mismo `id` y `name`). */
+  sendToolResponse(id: string, name: string, response: Readonly<Record<string, unknown>>): void;
   close(): void;
 }
 
 export interface VoiceProvider {
-  readonly name: string;
+  readonly name: VoiceProviderName;
+  /** Modelo concreto, para trazabilidad en el reporte de la sesión. */
+  readonly model: string;
   connect(
     options: VoiceSessionOptions,
     onEvent: (event: VoiceEvent) => void,
