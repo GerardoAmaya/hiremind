@@ -1,6 +1,6 @@
 # Imagen de producción del gateway de voz. Se construye desde la raíz del monorepo:
 #   docker build -f apps/voice/Dockerfile .
-FROM node:22-slim AS build
+FROM node:25-slim AS build
 WORKDIR /repo
 RUN corepack enable
 COPY . .
@@ -9,7 +9,7 @@ RUN pnpm turbo run build --filter=@hiremind/voice
 # Empaqueta voice con solo sus dependencias de producción (paquetes del workspace incluidos).
 RUN pnpm --filter @hiremind/voice deploy --prod --legacy /out
 
-FROM node:22-slim AS runtime
+FROM node:25-slim AS runtime
 ENV NODE_ENV=production
 # ffmpeg codifica la grabación de la ronda (PCM -> Ogg Opus). Se instala como root, antes de USER.
 RUN apt-get update \
