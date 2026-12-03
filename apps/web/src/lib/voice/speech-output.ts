@@ -83,10 +83,9 @@ export class TalkingHeadOutput implements SpeechOutput {
   private playing = false;
   private streaming = false;
 
-  private constructor(
-    private readonly head: import('@met4citizen/talkinghead').TalkingHead,
-    private readonly analyser: AnalyserNode,
-  ) {}
+  private analyser: AnalyserNode | null = null;
+
+  private constructor(private readonly head: import('@met4citizen/talkinghead').TalkingHead) {}
 
   static async create(container: HTMLElement, avatarUrl: string): Promise<TalkingHeadOutput> {
     const [{ TalkingHead }, { HeadAudio }] = await Promise.all([
@@ -106,6 +105,12 @@ export class TalkingHeadOutput implements SpeechOutput {
     });
     await head.showAvatar({ url: avatarUrl, body: 'F', avatarMood: 'neutral', lipsyncLang: 'en' });
 
+    const output = new TalkingHeadOutput(head);
+    // Importante: streamStart a 24 kHz RECREA el AudioContext y sus nodos (initAudioGraph) si la
+    // tasa difiere de la del navegador. Todo lo que se conecte al grafo va DESPUÉS de esto;
+    // antes, HeadAudio quedaba colgado del grafo viejo y la boca nunca se movía.
+    await output.ensureStream();
+
     // Lip sync desde el audio: funciona igual en español e inglés.
     await head.audioCtx.audioWorklet.addModule('/vendor/headaudio/headworklet.min.mjs');
     const headaudio = new HeadAudio(head.audioCtx, {
@@ -119,9 +124,9 @@ export class TalkingHeadOutput implements SpeechOutput {
     };
     head.opt.update = headaudio.update.bind(headaudio);
 
-    const analyser = head.audioCtx.createAnalyser();
-    head.audioStreamGainNode.connect(analyser);
-    return new TalkingHeadOutput(head, analyser);
+    output.analyser = head.audioCtx.createAnalyser();
+    head.audioStreamGainNode.connect(output.analyser);
+    return output;
   }
 
   async start(): Promise<void> {
@@ -162,6 +167,7 @@ export class TalkingHeadOutput implements SpeechOutput {
   }
 
   level(): number {
+    if (!this.analyser) return 0;
     const buf = new Float32Array(this.analyser.fftSize);
     this.analyser.getFloatTimeDomainData(buf);
     let sum = 0;
