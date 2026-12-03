@@ -28,7 +28,8 @@
     "internal": "Something failed on our side. Please try again.",
     "network": "Can't reach the server. Check your connection.",
     "invalid_response": "The server sent something unexpected. Please try again.",
-    "quota_exceeded": "Your organization’s AI quota for this period is used up."
+    "quota_exceeded": "Your organization’s AI quota for this period is used up.",
+    "ai_unavailable": "AI is unavailable right now. Please try again in a few minutes."
   },
   "shell": {
     "panelLabel": "Identity system status",

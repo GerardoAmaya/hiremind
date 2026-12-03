@@ -28,7 +28,8 @@
     "internal": "Algo falló de nuestro lado. Inténtalo de nuevo.",
     "network": "Sin conexión con el servidor. Revisa tu red.",
     "invalid_response": "El servidor respondió algo inesperado. Inténtalo de nuevo.",
-    "quota_exceeded": "Se agotó la cuota de IA de tu organización para este periodo."
+    "quota_exceeded": "Se agotó la cuota de IA de tu organización para este periodo.",
+    "ai_unavailable": "La IA no está disponible en este momento. Inténtalo en unos minutos."
   },
   "shell": {
     "panelLabel": "Estado del sistema de identidad",

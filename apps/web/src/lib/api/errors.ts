@@ -1,15 +1,16 @@
 import { z } from 'zod';
-import { errorCodeSchema, type ErrorCode } from '@hiremind/shared';
+import { aiErrorCodeSchema, errorCodeSchema, type ErrorCode } from '@hiremind/shared';
 
 /**
- * Códigos que ve la UI: los del contrato, `quota_exceeded` (429 de IA por cuota o presupuesto,
- * citado en hiring.ts aunque aún no está en errorCodeSchema) y dos fallos del lado del cliente.
+ * Códigos que ve la UI: los del contrato de auth, los de IA de F2 (`quota_exceeded` 429 y
+ * `ai_unavailable` 503, ver aiErrorCodeSchema) y dos fallos del lado del cliente.
  */
-export type ApiErrorCode = ErrorCode | 'quota_exceeded' | 'network' | 'invalid_response';
+export type ApiErrorCode =
+  ErrorCode | 'quota_exceeded' | 'ai_unavailable' | 'network' | 'invalid_response';
 
 // Lista blanca: solo estos códigos llegan a la UI; cualquier otro se deduce del estado HTTP.
 const errorBodySchema = z.object({
-  error: z.union([errorCodeSchema, z.literal('quota_exceeded')]),
+  error: z.union([errorCodeSchema, aiErrorCodeSchema]),
   message: z.string(),
 });
 
