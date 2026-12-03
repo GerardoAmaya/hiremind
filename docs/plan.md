@@ -147,6 +147,18 @@ La IA genera las HUs y los tests; el repo sale de plantillas curadas. Ningún re
 - Los tests ocultos se copian solo al ejecutar. Cada resultado se mapea a su HU y criterio: completa, parcial o fallida.
 - Los minutos gratuitos de Actions en repos privados son limitados: verificarlos al implementar.
 
+**Tipos de reto (motor extensible).** El motor no asume que todo reto es código. Cada reto tiene un `kind` y un calificador intercambiable detrás de una interfaz común (`prepare`, `deliver`, `grade`), así sumar un puesto nuevo es una plantilla más, no otra arquitectura.
+
+| Tipo | Qué entrega el candidato | Cómo se califica | Puestos |
+| --- | --- | --- | --- |
+| `CODE` | Repo con la solución | Tests ocultos (este capítulo) | Backend, frontend, fullstack |
+| `CASE` | Hallazgos o respuestas sobre un caso con errores sembrados | Clave de respuestas oculta, cifrada como los tests, más análisis con IA y evidencia | QA, auditoría, contaduría, analista de datos |
+| `DELIVERABLE` | Documento de criterio (HUs, priorización, plan) | Rúbrica con IA que cita el texto del candidato (regla anti-alucinación) | Product owner, recursos humanos |
+
+- La ronda conductual y la defensa por voz sobre lo entregado aplican a todos los tipos.
+- Las categorías de puesto son plantillas (`RoleTemplate`): el reclutador elige "QA Senior", la IA genera el caso, la clave oculta y la rúbrica, y el reclutador revisa antes de publicar. Igual que con el código, nada se publica sin validar: la clave debe ser coherente con los errores sembrados.
+- Archivos de entrega (XLSX, PDF, DOCX) validados por tipo y tamaño, leídos en el servidor sin ejecutar macros, guardados en R2 con URLs firmadas.
+
 ## Code review, defensa y veredicto
 
 Cada puntaje y cada comentario de la IA cita su evidencia (archivo y línea, minuto del audio o test); sin evidencia no hay puntaje.
@@ -184,7 +196,8 @@ Prisma sobre PostgreSQL. Toda tabla de una empresa lleva `organizationId`, con f
 | Identidad | Membership | usuario, organización, rol (OWNER, RECRUITER) |
 | Identidad | RefreshToken | hash del token, familia (detección de reuso), expiración, revocado |
 | Identidad | Invitation, AuditLog | invitaciones; quién hizo qué con antes y después |
-| Vacantes | Job | título, descripción, nivel, stack, idioma, pesos, duración, IA permitida, plantilla |
+| Vacantes | Job | título, descripción, categoría de puesto, nivel, stack, idioma, pesos, duración, IA permitida, plantilla |
+| Vacantes | RoleTemplate | categoría (ENGINEERING, QA, PRODUCT, AUDIT, ACCOUNTING, HR), tipo de reto por defecto, rúbrica base (global) |
 | Vacantes | Persona | GLB, voz, personalidad, idioma; global o propia de la empresa |
 | Entrevista | Candidate | datos, CV en R2, perfil extraído por IA |
 | Entrevista | Interview | vacante, candidato, hash del magic link, expiración, consentimiento, estado |
@@ -193,7 +206,8 @@ Prisma sobre PostgreSQL. Toda tabla de una empresa lleva `organizationId`, con f
 | Voz | TranscriptSegment | quién habla, texto, inicio y fin en ms, idioma |
 | Voz | Recording | clave en R2, duración, fecha de borrado |
 | Reto | ChallengeTemplate | stack, repo base, versión (global) |
-| Reto | Challenge, UserStory | uno por vacante; HUs con orden, criterios y dificultad |
+| Reto | Challenge, UserStory | uno por vacante, `kind` (CODE, CASE, DELIVERABLE); HUs con orden, criterios y dificultad |
+| Reto | AnswerKey | clave cifrada en R2 para retos CASE, fecha de validación |
 | Reto | HiddenTestSuite | suite cifrada en R2, solución de referencia, fecha de validación |
 | Reto | CandidateRepo | repo, inicio, deadline, escritura revocada |
 | Reto | PushEvent | SHA y hora de recepción (fuente anti-trampa) |
@@ -288,10 +302,13 @@ Nueve fases en orden; cada una termina en algo demostrable y con tests. Lo más 
    - Listo cuando: un reclutador crea una vacante e invita a un candidato que entra por magic link.
    - **F2.5 · Entrada con Google.** OpenID Connect con Google (código + PKCE, `state` y `nonce` en cookie firmada de 10 min, id_token verificado contra las JWKS de Google, solo correos verificados). Vincula por `sub`; si el correo ya existe y está verificado, vincula la cuenta; si es nuevo, pide nombre de la empresa antes de crearla. Aceptar invitaciones también con Google. La contraseña sigue disponible.
      - Listo cuando: un reclutador entra con Google en producción y los tests cubren state/nonce inválidos, correo sin verificar y vinculación.
-4. **F3 · Ronda conductual.** Gateway de voz, consentimiento, prueba de micrófono, avatar con lip sync y subtítulos, transcripción, grabación en servidor, métricas de latencia y evaluador STAR asíncrono con BullMQ.
+4. **F3 · Ronda conductual.** Gateway de voz, consentimiento, prueba de micrófono, avatar con lip sync y subtítulos, transcripción, grabación en servidor, métricas de latencia y evaluador STAR asíncrono con Cloud Tasks (BullMQ no encaja con Cloud Run escalando a cero ni con la cuota de Upstash).
    - Listo cuando: una ronda completa queda grabada, transcrita y evaluada.
 5. **F4 · Motor de retos.** Plantillas API y fullstack, generación de HUs y contrato, tests ocultos validados con la solución de referencia en GitHub Actions, GitHub App (repo privado, invitación, temporizador, webhook de push, quitar escritura).
+   - El motor se diseña con `kind` y calificador intercambiable desde el inicio, aunque F4 solo implementa `CODE`.
    - Listo cuando: un reto generado pasa la validación y un candidato puede trabajarlo y entregar.
+   - **F4.5 · Puestos más allá del código.** `RoleTemplate` y categoría de puesto en la vacante. Primero QA (app con fallas sembradas; sus tests se califican por cuántas fallas detectan, reutilizando el runner) y product owner (`DELIVERABLE`: HUs con criterios y priorización justificada, defendidas por voz ante un stakeholder). Después auditoría y contaduría (`CASE`: Excel con irregularidades sembradas y clave oculta) y recursos humanos (caso escrito más role-play por voz).
+     - Listo cuando: una vacante de QA y una de product owner completan el flujo de punta a punta con su reto y su calificación.
 6. **F5 · Calificación.** Ejecución de tests sobre la entrega, resultados por criterio, análisis estático, code review con IA y regla anti-alucinación, publicación opcional en el PR.
    - Listo cuando: una entrega produce resultados de tests y comentarios verificados.
 7. **F6 · Defensa.** Banco de preguntas, sala con avatar y editor Monaco, herramienta para resaltar líneas en vivo, evaluación posterior.
