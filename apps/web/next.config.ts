@@ -2,8 +2,12 @@ import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 import { parseEnv, webServerEnvSchema } from '@hiremind/shared';
 
-// Falla al compilar si falta API_URL: las reescrituras se fijan en el build.
-const serverEnv = parseEnv(webServerEnvSchema, { API_URL: process.env.API_URL });
+// Falla al compilar si falta API_URL (las reescrituras se fijan en el build) o si
+// EDGE_PROXY_SECRET es demasiado corto. El secreto lo lee src/proxy.ts en cada petición.
+const serverEnv = parseEnv(webServerEnvSchema, {
+  API_URL: process.env.API_URL,
+  EDGE_PROXY_SECRET: process.env.EDGE_PROXY_SECRET,
+});
 
 // Cabeceras de seguridad comunes. La CSP con nonce se arma por petición en src/proxy.ts.
 const securityHeaders = [

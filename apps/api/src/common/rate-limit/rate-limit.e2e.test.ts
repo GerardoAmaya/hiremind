@@ -4,6 +4,7 @@ import {
   HttpClient,
   registerOrg,
   STRONG_PASSWORD,
+  TEST_ORIGIN,
   type TestApp,
   uniqueEmail,
 } from '../../test/test-app.js';
@@ -60,6 +61,62 @@ describe('rate limiting (e2e)', () => {
     } finally {
       await locked.close();
     }
+  });
+
+  describe('client IP behind Cloud Run and the web proxy', () => {
+    const EDGE_SECRET = 'test-only-edge-proxy-secret-with-32-chars';
+    let proxied: TestApp;
+
+    beforeAll(async () => {
+      proxied = await createTestApp({
+        rateLimiter: new InMemoryRateLimiter(),
+        env: { TRUST_PROXY_HOPS: 1, EDGE_PROXY_SECRET: EDGE_SECRET },
+      });
+    });
+
+    afterAll(async () => {
+      await proxied.close();
+    });
+
+    const login = (headers: Record<string, string>) =>
+      fetch(`${proxied.baseUrl}/v1/auth/login`, {
+        method: 'POST',
+        headers: { origin: TEST_ORIGIN, 'content-type': 'application/json', ...headers },
+        body: JSON.stringify({ email: uniqueEmail('xff'), password: 'wrong password 123' }),
+      });
+
+    it('does not let a spoofed X-Forwarded-For change the rate-limit key', async () => {
+      // La última entrada la pone Cloud Run (aquí, simulada); las anteriores las inventa el cliente.
+      const statuses: number[] = [];
+      for (let i = 0; i <= RATE_LIMITS.login.limit; i += 1) {
+        const res = await login({ 'x-forwarded-for': `10.0.0.${i}, 203.0.113.50` });
+        statuses.push(res.status);
+      }
+      expect(statuses.at(-1)).toBe(429);
+    });
+
+    it('keys on the forwarded client IP only with a valid edge secret', async () => {
+      // Misma IP de salida de Vercel, clientes distintos: cada uno tiene su propio cupo.
+      for (let i = 0; i <= RATE_LIMITS.login.limit; i += 1) {
+        const res = await login({
+          'x-hm-edge': EDGE_SECRET,
+          'x-hm-client-ip': `198.51.100.${i}`,
+          'x-forwarded-for': '76.76.21.9',
+        });
+        expect(res.status).toBe(401);
+      }
+      // Con un secreto falso la cabecera se ignora y todos comparten la IP de Vercel.
+      const statuses: number[] = [];
+      for (let i = 0; i <= RATE_LIMITS.login.limit; i += 1) {
+        const res = await login({
+          'x-hm-edge': 'not-the-secret',
+          'x-hm-client-ip': `192.0.2.${i}`,
+          'x-forwarded-for': '76.76.21.10',
+        });
+        statuses.push(res.status);
+      }
+      expect(statuses.at(-1)).toBe(429);
+    });
   });
 });
 
