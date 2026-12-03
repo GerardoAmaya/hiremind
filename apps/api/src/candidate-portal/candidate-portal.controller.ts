@@ -1,0 +1,107 @@
+import {
+  Body,
+  type CanActivate,
+  Controller,
+  createParamDecorator,
+  type ExecutionContext,
+  Get,
+  HttpCode,
+  Inject,
+  Injectable,
+  Post,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  CANDIDATE_SESSION_COOKIE,
+  candidateSessionRequestSchema,
+  consentRequestSchema,
+  type ApiEnv,
+  type CandidateInterview,
+  type ConsentRequest,
+} from '@hiremind/shared';
+import type { Request, Response } from 'express';
+import type { z } from 'zod';
+import { readCookie } from '../auth/cookies.js';
+import { type CandidateClaims, TokenService } from '../auth/token.service.js';
+import { unauthorized } from '../common/api-error.js';
+import { RateLimit, RateLimitGuard } from '../common/rate-limit/rate-limit.guard.js';
+import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
+import { API_ENV } from '../config.js';
+import { getTenantStore } from '../db/tenant-context.js';
+import { CandidatePortalService } from './candidate-portal.service.js';
+
+// La web llega por el rewrite /api/* -> API: la cookie solo viaja a las rutas del candidato.
+export const CANDIDATE_COOKIE_PATH = '/api/v1/candidate';
+
+/**
+ * Verifica la cookie hm_cs (JWT con audiencia de candidato) y fija el contexto de empresa de esa
+ * única entrevista. La validez contra la base (link vigente, estado) la revisa el servicio.
+ */
+@Injectable()
+export class CandidateSessionGuard implements CanActivate {
+  constructor(private readonly tokens: TokenService) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const req = context.switchToHttp().getRequest<Request>();
+    const token = readCookie(req.cookies, CANDIDATE_SESSION_COOKIE);
+    if (token === undefined) throw unauthorized();
+    const claims = await this.tokens.verifyCandidate(token);
+    if (claims === null) throw unauthorized('Invalid or expired session');
+    const store = getTenantStore();
+    if (store === undefined) throw new Error('Tenant context middleware is not installed');
+    store.orgId = claims.orgId;
+    store.candidate = { interviewId: claims.interviewId, linkHashPrefix: claims.linkHashPrefix };
+    return true;
+  }
+}
+
+export const CurrentCandidate = createParamDecorator((): CandidateClaims => {
+  const store = getTenantStore();
+  if (store?.orgId === undefined || store.candidate === undefined) throw unauthorized();
+  return { orgId: store.orgId, ...store.candidate };
+});
+
+@Controller('v1/candidate')
+export class CandidatePortalController {
+  constructor(
+    private readonly portal: CandidatePortalService,
+    @Inject(API_ENV) private readonly env: ApiEnv,
+  ) {}
+
+  @Post('sessions')
+  @HttpCode(200)
+  @UseGuards(RateLimitGuard)
+  @RateLimit('candidateSession')
+  async createSession(
+    @Body(new ZodValidationPipe(candidateSessionRequestSchema))
+    body: z.infer<typeof candidateSessionRequestSchema>,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<CandidateInterview> {
+    const session = await this.portal.exchange(body.token);
+    res.cookie(CANDIDATE_SESSION_COOKIE, session.token, {
+      httpOnly: true,
+      secure: this.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: CANDIDATE_COOKIE_PATH,
+      expires: session.expiresAt,
+    });
+    return session.view;
+  }
+
+  @Get('interview')
+  @UseGuards(CandidateSessionGuard)
+  interview(@CurrentCandidate() claims: CandidateClaims): Promise<CandidateInterview> {
+    return this.portal.view(claims);
+  }
+
+  @Post('consent')
+  @HttpCode(200)
+  @UseGuards(CandidateSessionGuard)
+  consent(
+    @CurrentCandidate() claims: CandidateClaims,
+    @Body(new ZodValidationPipe(consentRequestSchema)) body: ConsentRequest,
+  ): Promise<CandidateInterview> {
+    return this.portal.consent(claims, body);
+  }
+}

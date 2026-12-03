@@ -32,6 +32,12 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
+      # Mailpit para la prueba de integración de correo SMTP (nunca envía a internet).
+      mailpit:
+        image: axllent/mailpit:latest
+        ports:
+          - 1026:1025
+          - 8026:8025
     env:
       # Valores públicos de ejemplo para compilar la web; ningún secreto en CI.
       API_URL: http://localhost:4000
@@ -40,6 +46,10 @@ jobs:
       # Credenciales desechables del contenedor de CI. Los tests recrean y migran hiremind_test.
       TEST_MIGRATION_DATABASE_URL: postgresql://hiremind:hiremind@localhost:5434/hiremind_test
       TEST_DATABASE_URL: postgresql://hiremind_app:hiremind_app@localhost:5434/hiremind_test
+      # Pruebas de integración contra S3 (SeaweedFS) y SMTP (Mailpit) reales; el resto usa dobles.
+      TEST_S3_ENDPOINT: http://localhost:9100
+      TEST_SMTP_PORT: 1026
+      TEST_MAILPIT_URL: http://localhost:8026
       TURBO_TELEMETRY_DISABLED: 1
       NEXT_TELEMETRY_DISABLED: 1
     steps:
@@ -50,6 +60,16 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # SeaweedFS necesita argumentos de arranque, que los service containers no admiten.
+      - name: Start SeaweedFS (S3)
+        run: |
+          docker run -d --name s3 -p 9100:8333 chrislusf/seaweedfs:latest \
+            server -dir=/data -s3 -s3.port=8333 -master.volumeSizeLimitMB=128
+          for i in $(seq 1 30); do
+            curl -s -o /dev/null http://localhost:9100 && exit 0
+            sleep 2
+          done
+          echo "SeaweedFS did not start" && exit 1
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck

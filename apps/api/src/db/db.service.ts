@@ -87,6 +87,49 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Transacción con solo la empresa en contexto (sin usuario): trabajos en segundo plano y la
+   * sesión del candidato. El orgId debe venir de un dato ya verificado (fila propia, JWT firmado).
+   */
+  async asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    if (!UUID.test(orgId)) throw new TenantContextError('*', 'transaction');
+    return tenantStorage.run({ orgId }, () =>
+      this.client.$transaction(async (tx) => {
+        await applyContext(tx, { orgId });
+        return fn(tx);
+      }),
+    );
+  }
+
+  /** Registro de llamadas de IA sin empresa (tareas globales). RLS solo deja insertar filas sin empresa. */
+  async withoutOrg<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return tenantStorage.run({ crossTenant: true }, () =>
+      this.client.$transaction(async (tx) => {
+        await applyContext(tx, {});
+        return fn(tx);
+      }),
+    );
+  }
+
+  /**
+   * Gasto global de IA desde `since` (tope mensual de la app). Única consulta que suma AiCall de
+   * todas las empresas: activa la bandera `app.ai_budget_scan` solo en esta transacción y devuelve
+   * un agregado, nunca filas.
+   */
+  async aiCostSince(since: Date): Promise<number> {
+    return tenantStorage.run({ crossTenant: true }, () =>
+      this.client.$transaction(async (tx) => {
+        await applyContext(tx, {});
+        await tx.$executeRaw`SELECT set_config('app.ai_budget_scan', 'on', true)`;
+        const result = await tx.aiCall.aggregate({
+          _sum: { costUsd: true },
+          where: { createdAt: { gte: since } },
+        });
+        return Number(result._sum.costUsd ?? 0);
+      }),
+    );
+  }
+
+  /**
    * Transacción para flujos de autenticación que empiezan sin contexto (registro, login, refresh,
    * invitaciones). El filtro de la extensión no aplica; RLS sí, y solo ve lo que permita el
    * contexto que el flujo va fijando con `ctx.set` a medida que verifica cada dato.

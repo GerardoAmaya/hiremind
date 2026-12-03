@@ -4,6 +4,8 @@ import {
   canTransition,
   InvalidTransitionError,
   jobInputSchema,
+  hiringErrorResponseSchema,
+  jobPatchSchema,
   roundWeightsSchema,
 } from './hiring.js';
 
@@ -63,5 +65,25 @@ describe('job contract', () => {
     expect(job.weights).toEqual({ behavioral: 20, tests: 30, review: 25, defense: 25 });
     expect(job.challengeMinutes).toBe(60);
     expect(job.status).toBe('DRAFT');
+  });
+});
+
+describe('jobPatchSchema', () => {
+  it('no aplica defaults: un PATCH parcial no pisa otros campos', () => {
+    expect(jobPatchSchema.parse({ title: 'Backend dev' })).toEqual({ title: 'Backend dev' });
+  });
+
+  it('rechaza campos desconocidos', () => {
+    expect(jobPatchSchema.safeParse({ organizationId: crypto.randomUUID() }).success).toBe(false);
+  });
+});
+
+describe('hiringErrorResponseSchema', () => {
+  it('acepta los códigos de auth y los de IA de F2', () => {
+    const ok = (error: string) => hiringErrorResponseSchema.safeParse({ error, message: 'x' });
+    expect(ok('forbidden').success).toBe(true);
+    expect(ok('quota_exceeded').success).toBe(true);
+    expect(ok('ai_unavailable').success).toBe(true);
+    expect(ok('nope').success).toBe(false);
   });
 });

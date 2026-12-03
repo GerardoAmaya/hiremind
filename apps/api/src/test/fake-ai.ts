@@ -1,0 +1,121 @@
+import {
+  AiError,
+  type AiCallRecorder,
+  type AiService,
+  type AiTask,
+  type StructuredRequest,
+} from '@hiremind/ai';
+import {
+  candidateProfileSchema,
+  jobDraftSchema,
+  type CandidateProfile,
+  type JobDraft,
+} from '@hiremind/shared';
+import type { AiRequestBuilders } from '../ai/ai.providers.js';
+
+/** Respuesta programada: un valor (se valida con el esquema) o un error controlado. */
+export type FakeAiResponse = unknown;
+type Handler = (request: StructuredRequest<unknown>) => FakeAiResponse;
+
+/**
+ * Doble de AiService para tests: sin red, valida la salida con el esquema de la petición y
+ * registra cada llamada en AiCall como el servicio real.
+ */
+export class FakeAiService implements AiService {
+  recorder: AiCallRecorder | undefined;
+  readonly calls: { task: AiTask; organizationId: string | null }[] = [];
+  private readonly handlers = new Map<AiTask, Handler[]>();
+  private readonly defaults = new Map<AiTask, Handler>();
+
+  /** Respuesta fija para todas las llamadas de la tarea. */
+  respond(task: AiTask, handler: Handler): void {
+    this.defaults.set(task, handler);
+  }
+
+  /** Respuestas en orden para las próximas llamadas (luego vuelve a la fija). */
+  queue(task: AiTask, ...handlers: Handler[]): void {
+    this.handlers.set(task, [...(this.handlers.get(task) ?? []), ...handlers]);
+  }
+
+  reset(): void {
+    this.handlers.clear();
+    this.defaults.clear();
+    this.calls.length = 0;
+  }
+
+  async run<T>(
+    request: StructuredRequest<T>,
+    context: { organizationId: string | null },
+  ): Promise<T> {
+    this.calls.push({ task: request.task, organizationId: context.organizationId });
+    const handler = this.handlers.get(request.task)?.shift() ?? this.defaults.get(request.task);
+    let errorCode: AiError['code'] | null = null;
+    try {
+      if (handler === undefined) throw new AiError('provider_unavailable', 'No fake response');
+      const parsed = request.schema.safeParse(handler(request));
+      if (!parsed.success) throw new AiError('invalid_output', 'Fake output failed validation');
+      return parsed.data;
+    } catch (error) {
+      errorCode = error instanceof AiError ? error.code : 'provider_unavailable';
+      throw error;
+    } finally {
+      await this.recorder?.record({
+        organizationId: context.organizationId,
+        task: request.task,
+        provider: 'fake',
+        model: 'fake-model',
+        promptRef: request.promptRef,
+        inputTokens: 100,
+        outputTokens: 50,
+        costUsd: 0.001,
+        latencyMs: 5,
+        success: errorCode === null,
+        errorCode,
+      });
+    }
+  }
+}
+
+/** Constructores de prueba: sin prompts reales (esos viven en packages/ai/prompts). */
+export const fakeAiRequests: AiRequestBuilders = {
+  cvProfile: ({ pdf }): StructuredRequest<CandidateProfile> => ({
+    task: 'cv_profile',
+    promptRef: 'test-cv-profile@1',
+    system: 'test',
+    user: 'test',
+    document: { mimeType: 'application/pdf', data: pdf },
+    schema: candidateProfileSchema,
+  }),
+  jobDraft: (input): StructuredRequest<JobDraft> => ({
+    task: 'job_draft',
+    promptRef: 'test-job-draft@1',
+    system: 'test',
+    user: input.brief,
+    schema: jobDraftSchema,
+  }),
+};
+
+export const SAMPLE_PROFILE: CandidateProfile = {
+  headline: 'Backend developer',
+  yearsOfExperience: 4,
+  seniority: 'MID',
+  skills: ['TypeScript', 'PostgreSQL'],
+  languages: ['es', 'en'],
+  experience: [{ company: 'Ficticia S.A.', role: 'Developer', years: 4, highlights: ['APIs'] }],
+  summary: 'Fictional profile for tests.',
+};
+
+export const SAMPLE_DRAFT: JobDraft = {
+  title: 'Backend Engineer',
+  description: 'Build and maintain REST APIs with NestJS and PostgreSQL.',
+  level: 'MID',
+  stack: ['TypeScript', 'NestJS'],
+  template: 'API',
+};
+
+/** PDF mínimo válido (magic bytes %PDF-). */
+export function tinyPdf(text = 'CV'): Uint8Array {
+  return new TextEncoder().encode(
+    `%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n% ${text}\ntrailer<</Root 1 0 R>>\n%%EOF\n`,
+  );
+}

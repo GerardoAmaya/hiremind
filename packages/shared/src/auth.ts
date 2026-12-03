@@ -85,7 +85,7 @@ export const invitationResponseSchema = z.object({
   email: z.string(),
   role: roleSchema,
   expiresAt: z.iso.datetime(),
-  // Solo fuera de producción, hasta que existan los correos (F2): permite probar el flujo en local.
+  // Solo fuera de producción (el token viaja por correo): permite probar el flujo sin abrir Mailpit.
   devOnlyToken: z.string().optional(),
 });
 export type InvitationResponse = z.infer<typeof invitationResponseSchema>;
