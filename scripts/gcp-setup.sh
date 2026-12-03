@@ -28,12 +28,16 @@ if ! gcloud --account="$GCP_ACCOUNT" projects describe "$PROJECT_ID" >/dev/null 
 fi
 PROJECT_NUMBER=$(gcloud --account="$GCP_ACCOUNT" projects describe "$PROJECT_ID" --format='value(projectNumber)')
 
-echo "==> Facturación"
-gcloud --account="$GCP_ACCOUNT" billing projects link "$PROJECT_ID" --billing-account="$BILLING_ACCOUNT" >/dev/null
-
 # Toda llamada posterior cobra cuota a ESTE proyecto, no al "quota project" de la config global
 # (que en esta máquina apunta a un proyecto de otra cuenta).
 export CLOUDSDK_BILLING_QUOTA_PROJECT="$PROJECT_ID"
+g services enable cloudbilling.googleapis.com serviceusage.googleapis.com
+
+echo "==> Facturación"
+# Solo vincula si aún no lo está: re-vincular consume la cuota de proyectos de la cuenta de pago.
+if [ "$(g billing projects describe "$PROJECT_ID" --format='value(billingEnabled)')" != "True" ]; then
+  gcloud --account="$GCP_ACCOUNT" billing projects link "$PROJECT_ID" --billing-account="$BILLING_ACCOUNT" >/dev/null
+fi
 
 echo "==> APIs"
 g services enable run.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com \
