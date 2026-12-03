@@ -1,0 +1,36 @@
+'use client';
+
+import { useLocale, useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
+import { useTransition } from 'react';
+import type { Locale } from '@hiremind/shared';
+import { SegmentedControl } from '@hiremind/ui';
+import { LOCALE_COOKIE, LOCALES } from '@/i18n/locale';
+
+/** Cambia el idioma guardando la preferencia en una cookie (no sensible) y re-renderizando. */
+export function LocaleSwitch() {
+  const locale = useLocale();
+  const t = useTranslations('common');
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+
+  const change = (next: Locale) => {
+    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${LOCALE_COOKIE}=${next}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+    startTransition(() => router.refresh());
+  };
+
+  return (
+    <SegmentedControl
+      name="locale"
+      legend={t('language')}
+      hideLegend
+      size="sm"
+      value={locale}
+      onChange={change}
+      disabled={pending}
+      options={LOCALES.map((value) => ({ value, label: t(`languages.${value}`) }))}
+      className="w-32"
+    />
+  );
+}

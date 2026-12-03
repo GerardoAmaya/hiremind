@@ -1,0 +1,46 @@
+import { errorResponseSchema, type ErrorCode } from '@hiremind/shared';
+
+/** Códigos que ve la UI: los del contrato más dos fallos del lado del cliente. */
+export type ApiErrorCode = ErrorCode | 'network' | 'invalid_response';
+
+/** Error tipado de la API. Nunca lleva tokens ni el cuerpo crudo de la respuesta. */
+export class ApiError extends Error {
+  constructor(
+    public readonly code: ApiErrorCode,
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+export function isApiError(value: unknown): value is ApiError {
+  return value instanceof ApiError;
+}
+
+// Si la API (o un proxy intermedio) responde sin el formato del contrato, deducimos el código del estado.
+function codeFromStatus(status: number): ErrorCode {
+  if (status === 400 || status === 422) return 'bad_request';
+  if (status === 401) return 'unauthorized';
+  if (status === 403) return 'forbidden';
+  if (status === 404) return 'not_found';
+  if (status === 409) return 'conflict';
+  if (status === 429) return 'rate_limited';
+  return 'internal';
+}
+
+/** Convierte una respuesta no-2xx en ApiError validando el cuerpo con el esquema del contrato. */
+export async function toApiError(response: Response): Promise<ApiError> {
+  let body: unknown = null;
+  try {
+    body = await response.json();
+  } catch {
+    // Cuerpo vacío o no JSON: usamos el código derivado del estado.
+  }
+  const parsed = errorResponseSchema.safeParse(body);
+  if (parsed.success) {
+    return new ApiError(parsed.data.error, response.status, parsed.data.message);
+  }
+  return new ApiError(codeFromStatus(response.status), response.status, response.statusText);
+}

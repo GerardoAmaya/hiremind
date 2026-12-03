@@ -1,0 +1,139 @@
+{
+  "common": {
+    "brand": "HireMind // Mission Control",
+    "language": "Language",
+    "languages": {
+      "es": "ES",
+      "en": "EN"
+    },
+    "showPassword": "Show password",
+    "skipToForm": "Skip to form"
+  },
+  "field": {
+    "required": "This field is required.",
+    "invalidEmail": "Enter a valid email, e.g. ana@company.com.",
+    "tooShort": "At least {min} characters.",
+    "tooLong": "At most {max} characters.",
+    "invalid": "Check this value."
+  },
+  "apiError": {
+    "bad_request": "Check the form data.",
+    "invalid_credentials": "Wrong email or password.",
+    "unauthorized": "Your session expired. Sign in again.",
+    "forbidden": "Your role does not allow this action.",
+    "not_found": "We couldn't find what you're looking for.",
+    "conflict": "An account or invitation with that email already exists.",
+    "rate_limited": "Too many attempts. Wait a moment and try again.",
+    "internal": "Something failed on our side. Please try again.",
+    "network": "Can't reach the server. Check your connection.",
+    "invalid_response": "The server sent something unexpected. Please try again."
+  },
+  "shell": {
+    "panelLabel": "Identity system status",
+    "logLabel": "Identity service boot log",
+    "clock": "UTC time",
+    "nominal": "All systems nominal",
+    "build": "Build F1 · Identity",
+    "prompt": "awaiting operator credentials",
+    "log": {
+      "tls": "first-party cookies · httpOnly · SameSite",
+      "auth": "argon2id · refresh rotation with reuse detection",
+      "rls": "per-organization isolation (RLS)",
+      "rbac": "roles OWNER · RECRUITER",
+      "csp": "strict CSP with per-request nonce"
+    },
+    "telemetry": {
+      "access": "Access token",
+      "refresh": "Rotating refresh",
+      "isolation": "Isolation",
+      "minutes": "{value} min",
+      "days": "{value} d"
+    }
+  },
+  "login": {
+    "metaTitle": "Sign in",
+    "step": "01 // Access",
+    "headline": "Back to the control room.",
+    "lede": "Your openings, your candidates and every report with its evidence, right where you left them.",
+    "title": "Sign in",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Verifying",
+    "resuming": "Looking for an active session",
+    "expired": "Your session expired. Sign in again to continue.",
+    "noAccount": "Company not here yet?",
+    "toRegister": "Create organization"
+  },
+  "register": {
+    "metaTitle": "Create organization",
+    "step": "01 // New organization",
+    "headline": "Set up your interview hub.",
+    "lede": "You create the organization and become its OWNER. Then you invite your team.",
+    "title": "Create organization",
+    "organizationName": "Organization",
+    "organizationHint": "The name your candidates will see.",
+    "name": "Your name",
+    "email": "Work email",
+    "password": "Password",
+    "passwordHint": "12 characters or more. A long phrase beats odd symbols.",
+    "submit": "Create and enter",
+    "submitting": "Creating",
+    "hasAccount": "Already have an account?",
+    "toLogin": "Sign in"
+  },
+  "invite": {
+    "metaTitle": "Invitation",
+    "step": "01 // Invitation",
+    "headline": "Your team is waiting.",
+    "headlineOrg": "{organization} is waiting for you.",
+    "lede": "Create your access to join. The email and role were set by whoever invited you.",
+    "title": "Accept invitation",
+    "loading": "Validating invitation",
+    "organization": "Organization",
+    "email": "Email",
+    "role": "Role",
+    "name": "Your name",
+    "password": "Password",
+    "passwordHint": "12 characters or more.",
+    "submit": "Accept and enter",
+    "submitting": "Joining",
+    "invalidTitle": "Invalid invitation",
+    "invalid": "This link doesn't exist, was already used or expired. Ask your team for a new one.",
+    "toLogin": "Go to sign in"
+  },
+  "roles": {
+    "OWNER": "Owner",
+    "RECRUITER": "Recruiter",
+    "ownerDetail": "Manages the organization and team",
+    "recruiterDetail": "Manages openings and candidates"
+  },
+  "app": {
+    "metaTitle": "Dashboard",
+    "loading": "Loading session",
+    "sessionLabel": "Session",
+    "operator": "Operator",
+    "organization": "Organization",
+    "role": "Role",
+    "slug": "Slug",
+    "logout": "Sign out",
+    "loggingOut": "Signing out",
+    "greeting": "Hi, {name}.",
+    "summary": "You're inside {organization}. Openings and interviews arrive in the next phase.",
+    "nextUp": "Next module",
+    "nextUpBody": "F2 · Openings and candidates",
+    "loadError": "We couldn't load your session.",
+    "retry": "Retry",
+    "invite": {
+      "title": "Invite your team",
+      "lede": "They get a link to create their access inside your organization.",
+      "email": "Email",
+      "role": "Role",
+      "submit": "Send invitation",
+      "submitting": "Sending",
+      "sent": "Invitation created for {email} as {role}. Expires {expiresAt}.",
+      "ownerOnly": "Only the OWNER can invite.",
+      "devLink": "Test link (local only):"
+    }
+  }
+}

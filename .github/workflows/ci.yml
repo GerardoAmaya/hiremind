@@ -17,10 +17,29 @@ jobs:
     name: Lint · Typecheck · Test · Build · Audit
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # PostgreSQL efímero para los tests de integración (aislamiento entre empresas, RLS, auth).
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: hiremind
+          POSTGRES_PASSWORD: hiremind
+          POSTGRES_DB: hiremind
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U hiremind -d hiremind"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     env:
       # Valores públicos de ejemplo para compilar la web; ningún secreto en CI.
+      API_URL: http://localhost:4000
       NEXT_PUBLIC_API_URL: http://localhost:4000
       NEXT_PUBLIC_VOICE_WS_URL: ws://localhost:4001
+      # Credenciales desechables del contenedor de CI. Los tests recrean y migran hiremind_test.
+      TEST_MIGRATION_DATABASE_URL: postgresql://hiremind:hiremind@localhost:5434/hiremind_test
+      TEST_DATABASE_URL: postgresql://hiremind_app:hiremind_app@localhost:5434/hiremind_test
       TURBO_TELEMETRY_DISABLED: 1
       NEXT_TELEMETRY_DISABLED: 1
     steps:
@@ -34,6 +53,7 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
+      # El globalSetup de apps/api aplica las migraciones (prisma migrate deploy) antes de los tests.
       - run: pnpm test
       - run: pnpm build
       # Un hallazgo alto o crítico bloquea el merge.

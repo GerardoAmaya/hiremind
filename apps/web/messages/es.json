@@ -1,0 +1,139 @@
+{
+  "common": {
+    "brand": "HireMind // Mission Control",
+    "language": "Idioma",
+    "languages": {
+      "es": "ES",
+      "en": "EN"
+    },
+    "showPassword": "Mostrar contraseña",
+    "skipToForm": "Saltar al formulario"
+  },
+  "field": {
+    "required": "Este campo es obligatorio.",
+    "invalidEmail": "Escribe un correo válido, por ejemplo ana@empresa.com.",
+    "tooShort": "Mínimo {min} caracteres.",
+    "tooLong": "Máximo {max} caracteres.",
+    "invalid": "Revisa este valor."
+  },
+  "apiError": {
+    "bad_request": "Revisa los datos del formulario.",
+    "invalid_credentials": "Correo o contraseña incorrectos.",
+    "unauthorized": "Tu sesión expiró. Vuelve a entrar.",
+    "forbidden": "Tu rol no permite esta acción.",
+    "not_found": "No encontramos lo que buscas.",
+    "conflict": "Ya existe una cuenta o invitación con ese correo.",
+    "rate_limited": "Demasiados intentos. Espera un momento y vuelve a probar.",
+    "internal": "Algo falló de nuestro lado. Inténtalo de nuevo.",
+    "network": "Sin conexión con el servidor. Revisa tu red.",
+    "invalid_response": "El servidor respondió algo inesperado. Inténtalo de nuevo."
+  },
+  "shell": {
+    "panelLabel": "Estado del sistema de identidad",
+    "logLabel": "Registro de arranque del servicio de identidad",
+    "clock": "Hora UTC",
+    "nominal": "Sistemas nominales",
+    "build": "Build F1 · Identidad",
+    "prompt": "esperando credenciales del operador",
+    "log": {
+      "tls": "cookies de primera parte · httpOnly · SameSite",
+      "auth": "argon2id · rotación de refresh con detección de reuso",
+      "rls": "aislamiento por organización (RLS)",
+      "rbac": "roles OWNER · RECRUITER",
+      "csp": "CSP estricta con nonce por petición"
+    },
+    "telemetry": {
+      "access": "Token de acceso",
+      "refresh": "Refresh rotado",
+      "isolation": "Aislamiento",
+      "minutes": "{value} min",
+      "days": "{value} d"
+    }
+  },
+  "login": {
+    "metaTitle": "Entrar",
+    "step": "01 // Acceso",
+    "headline": "Vuelve a la sala de control.",
+    "lede": "Tus vacantes, tus candidatos y cada informe con su evidencia, donde los dejaste.",
+    "title": "Entrar",
+    "email": "Correo",
+    "password": "Contraseña",
+    "submit": "Entrar",
+    "submitting": "Verificando",
+    "resuming": "Buscando una sesión activa",
+    "expired": "Tu sesión expiró. Entra de nuevo para continuar.",
+    "noAccount": "¿Tu empresa aún no está?",
+    "toRegister": "Crear organización"
+  },
+  "register": {
+    "metaTitle": "Crear organización",
+    "step": "01 // Alta de organización",
+    "headline": "Monta tu centro de entrevistas.",
+    "lede": "Creas la organización y quedas como OWNER. Después invitas a tu equipo.",
+    "title": "Crear organización",
+    "organizationName": "Organización",
+    "organizationHint": "El nombre que verán tus candidatos.",
+    "name": "Tu nombre",
+    "email": "Correo de trabajo",
+    "password": "Contraseña",
+    "passwordHint": "12 caracteres o más. Una frase larga es más segura que símbolos raros.",
+    "submit": "Crear y entrar",
+    "submitting": "Creando",
+    "hasAccount": "¿Ya tienes cuenta?",
+    "toLogin": "Entrar"
+  },
+  "invite": {
+    "metaTitle": "Invitación",
+    "step": "01 // Invitación",
+    "headline": "Te esperan en el equipo.",
+    "headlineOrg": "Te esperan en {organization}.",
+    "lede": "Crea tu acceso para unirte. El correo y el rol los fijó quien te invitó.",
+    "title": "Aceptar invitación",
+    "loading": "Validando invitación",
+    "organization": "Organización",
+    "email": "Correo",
+    "role": "Rol",
+    "name": "Tu nombre",
+    "password": "Contraseña",
+    "passwordHint": "12 caracteres o más.",
+    "submit": "Aceptar y entrar",
+    "submitting": "Uniéndote",
+    "invalidTitle": "Invitación no válida",
+    "invalid": "El enlace no existe, ya se usó o expiró. Pide una invitación nueva a tu equipo.",
+    "toLogin": "Ir a entrar"
+  },
+  "roles": {
+    "OWNER": "Owner",
+    "RECRUITER": "Recruiter",
+    "ownerDetail": "Administra la organización y el equipo",
+    "recruiterDetail": "Gestiona vacantes y candidatos"
+  },
+  "app": {
+    "metaTitle": "Panel",
+    "loading": "Cargando sesión",
+    "sessionLabel": "Sesión",
+    "operator": "Operador",
+    "organization": "Organización",
+    "role": "Rol",
+    "slug": "Identificador",
+    "logout": "Salir",
+    "loggingOut": "Saliendo",
+    "greeting": "Hola, {name}.",
+    "summary": "Estás dentro de {organization}. Las vacantes y entrevistas llegan en la próxima fase.",
+    "nextUp": "Siguiente módulo",
+    "nextUpBody": "F2 · Vacantes y candidatos",
+    "loadError": "No pudimos cargar tu sesión.",
+    "retry": "Reintentar",
+    "invite": {
+      "title": "Invitar al equipo",
+      "lede": "La persona recibe un enlace para crear su acceso dentro de tu organización.",
+      "email": "Correo",
+      "role": "Rol",
+      "submit": "Enviar invitación",
+      "submitting": "Enviando",
+      "sent": "Invitación creada para {email} como {role}. Vence el {expiresAt}.",
+      "ownerOnly": "Solo el OWNER puede invitar.",
+      "devLink": "Enlace de prueba (solo local):"
+    }
+  }
+}

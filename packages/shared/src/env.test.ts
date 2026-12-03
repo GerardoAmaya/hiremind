@@ -5,12 +5,14 @@ import {
   parseEnv,
   voiceEnvSchema,
   webPublicEnvSchema,
+  webServerEnvSchema,
 } from './env.js';
 
 const validApi = {
   DATABASE_URL: 'postgresql://hiremind:hiremind@localhost:5432/hiremind',
   REDIS_URL: 'redis://localhost:6379',
   CORS_ORIGINS: 'http://localhost:3000, https://hiremind.dev',
+  JWT_SECRET: 'test-secret-with-at-least-32-characters!!',
 };
 
 describe('parseEnv', () => {
@@ -49,6 +51,16 @@ describe('parseEnv', () => {
     ).toThrow(EnvValidationError);
   });
 
+  it('rejects a short JWT secret without echoing it', () => {
+    try {
+      parseEnv(apiEnvSchema, { ...validApi, JWT_SECRET: 'too-short-secret' });
+      expect.unreachable();
+    } catch (error) {
+      expect((error as Error).message).toContain('JWT_SECRET');
+      expect((error as Error).message).not.toContain('too-short-secret');
+    }
+  });
+
   it('rejects a non-postgres database url', () => {
     expect(() =>
       parseEnv(apiEnvSchema, { ...validApi, DATABASE_URL: 'mysql://localhost/db' }),
@@ -73,5 +85,20 @@ describe('webPublicEnvSchema', () => {
         NEXT_PUBLIC_AVATAR_URL: 'https://evil.example/x.glb',
       }),
     ).toThrow(EnvValidationError);
+  });
+});
+
+describe('webServerEnvSchema', () => {
+  it('accepts an http(s) API origin and strips trailing slashes', () => {
+    expect(parseEnv(webServerEnvSchema, { API_URL: 'http://localhost:4000/' }).API_URL).toBe(
+      'http://localhost:4000',
+    );
+  });
+
+  it('rejects a missing or non-http API origin', () => {
+    expect(() => parseEnv(webServerEnvSchema, {})).toThrow(EnvValidationError);
+    expect(() => parseEnv(webServerEnvSchema, { API_URL: 'file:///etc/passwd' })).toThrow(
+      EnvValidationError,
+    );
   });
 });

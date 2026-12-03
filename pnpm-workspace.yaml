@@ -6,5 +6,12 @@ allowBuilds:
   unrs-resolver: false
   '@swc/core': false
   protobufjs: false
+  '@parcel/watcher': false
+  argon2: true
+  prisma: true
+  '@prisma/engines': true
 minimumReleaseAgeExclude:
   - prettier@3.10.2
+# effect <3.22.1 tiene una vulnerabilidad alta (GHSA-7589-6fvf-x4pw); @prisma/config 7.10.1 fija 3.20.0.
+overrides:
+  '@prisma/config>effect': 3.22.5
