@@ -4,10 +4,11 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
+      "env": ["API_URL"]
     },
     "lint": { "dependsOn": ["^build"] },
-    "typecheck": { "dependsOn": ["^build"] },
+    "typecheck": { "dependsOn": ["^build"], "passThroughEnv": ["API_URL"] },
     "test": { "dependsOn": ["^build"], "outputs": ["coverage/**"] },
     "dev": { "dependsOn": ["^build"], "cache": false, "persistent": true }
   }
