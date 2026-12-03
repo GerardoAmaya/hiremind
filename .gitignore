@@ -34,3 +34,6 @@ apps/web/public/avatars/*.glb
 .playwright-mcp/
 .vercel
 .env*
+
+# Cliente de Prisma generado
+apps/api/src/generated/
