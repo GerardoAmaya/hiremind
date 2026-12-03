@@ -14,10 +14,10 @@ import { WebSocketServer } from 'ws';
 import { VOICE_ENV } from '../config.js';
 import { clientIp, ConnectionRateLimiter, isAllowedOrigin } from './connection-guard.js';
 import { VoiceConnectionHandler } from './connection-handler.js';
-import { VOICE_PROVIDER } from './voice-provider.token.js';
-import type { VoiceProvider } from '@hiremind/ai';
+import { VOICE_DEPS, type VoiceGatewayDeps } from './voice-provider.token.js';
 
 export const VOICE_WS_PATH = '/v1/voice';
+const SHUTDOWN_GRACE_MS = 8_000;
 
 /** Monta el WebSocket de voz sobre el servidor HTTP de Nest. */
 @Injectable()
@@ -29,11 +29,12 @@ export class VoiceServer implements OnApplicationBootstrap, OnApplicationShutdow
     perMessageDeflate: false,
   });
   private readonly limiter = new ConnectionRateLimiter(2, 10);
+  private readonly handlers = new Set<VoiceConnectionHandler>();
 
   constructor(
     private readonly adapterHost: HttpAdapterHost,
     @Inject(VOICE_ENV) private readonly env: VoiceEnv,
-    @Inject(VOICE_PROVIDER) private readonly provider: VoiceProvider,
+    @Inject(VOICE_DEPS) private readonly deps: VoiceGatewayDeps,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -43,9 +44,25 @@ export class VoiceServer implements OnApplicationBootstrap, OnApplicationShutdow
     });
   }
 
-  onApplicationShutdown(): void {
+  /**
+   * Al apagar (Cloud Run da ~10 s tras SIGTERM) se cierran las sesiones como `disconnected`
+   * y se espera un poco a que suban la grabación y se reporten.
+   */
+  async onApplicationShutdown(): Promise<void> {
+    const pending = [...this.handlers].map((handler) => {
+      handler.onSocketClosed();
+      return handler.done;
+    });
     for (const client of this.wss.clients) client.close(1001, 'server_shutdown');
     this.wss.close();
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([
+      Promise.allSettled(pending),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, SHUTDOWN_GRACE_MS);
+      }),
+    ]);
+    clearTimeout(timer);
   }
 
   private handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
@@ -67,16 +84,17 @@ export class VoiceServer implements OnApplicationBootstrap, OnApplicationShutdow
     this.wss.handleUpgrade(req, socket, head, (ws) => {
       const handler = new VoiceConnectionHandler(
         ws,
-        this.provider,
-        { maxSessionMs: this.env.VOICE_MAX_SESSION_SECONDS * 1000 },
-        this.logger,
+        { ...this.deps, logger: this.logger },
+        { maxSessionSeconds: this.env.VOICE_MAX_SESSION_SECONDS },
       );
+      this.handlers.add(handler);
       ws.on('message', (data: Buffer, isBinary: boolean) => {
         void handler.onMessage(data, isBinary);
       });
       ws.on('close', () => {
         this.limiter.release(ip);
         handler.onSocketClosed();
+        void handler.done.finally(() => this.handlers.delete(handler));
       });
       ws.on('error', () => {
         // ws cierra la conexión (p. ej. payload > maxPayload); el evento close libera recursos.
