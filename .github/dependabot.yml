@@ -8,11 +8,21 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Los tipos siguen la versión del runtime (Node 22).
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+      # typescript-eslint y Nest CLI aún no soportan TypeScript 7.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      # eslint-config-next fija ESLint 9 en apps/web.
+      - dependency-name: eslint
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
   - package-ecosystem: docker
-    directory: /
+    directory: /apps/voice
     schedule:
       interval: monthly

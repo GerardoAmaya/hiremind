@@ -34,3 +34,6 @@ apps/web/public/avatars/*.glb
 .playwright-mcp/
 .vercel
 .env*
+
+# Worktrees de agentes
+.claude/worktrees/
