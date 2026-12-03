@@ -145,21 +145,28 @@ const httpMethod = z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 /** Contrato público: lo único que el candidato debe respetar; el diseño interno es libre. */
 export const contractEndpointSchema = z.object({
   method: httpMethod,
-  path: z.string().regex(/^\/[A-Za-z0-9/_:{}-]*$/).max(120),
+  path: z
+    .string()
+    .regex(/^\/[A-Za-z0-9/_:{}-]*$/)
+    .max(120),
   summary: z.string().min(3).max(200),
   storyKeys: z.array(z.string().regex(/^HU-[1-3]$/)).min(1),
   requestExample: z.string().max(2000).optional(),
   responses: z
-    .array(z.object({ status: z.number().int().min(100).max(599), description: z.string().max(300), example: z.string().max(2000).optional() }))
+    .array(
+      z.object({
+        status: z.number().int().min(100).max(599),
+        description: z.string().max(300),
+        example: z.string().max(2000).optional(),
+      }),
+    )
     .min(1)
     .max(8),
 });
 export type ContractEndpoint = z.infer<typeof contractEndpointSchema>;
 
 /** Ruta relativa segura: sin `..`, sin absolutas, solo caracteres comunes. */
-export const generatedPathSchema = z
-  .string()
-  .regex(/^(?!.*\.\.)(?!\/)[A-Za-z0-9._/-]{1,160}$/);
+export const generatedPathSchema = z.string().regex(/^(?!.*\.\.)(?!\/)[A-Za-z0-9._/-]{1,160}$/);
 
 export const generatedFileSchema = z.object({
   path: generatedPathSchema,
@@ -192,23 +199,33 @@ export type RunnerPurpose = z.infer<typeof runnerPurposeSchema>;
  * firmando con RUNNER_SHARED_SECRET. Nunca recibe secretos en los inputs.
  */
 export const runnerRequestSchema = z.object({
-  runId: z.string().uuid(),
+  runId: z.uuid(),
   purpose: runnerPurposeSchema,
   template: challengeTemplateKeySchema,
   workspace: z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('bundle'), url: z.string().url() }),
-    z.object({ kind: z.literal('repo'), fullName: z.string().regex(/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/), sha: z.string().regex(/^[0-9a-f]{40}$/) }),
+    z.object({ kind: z.literal('bundle'), url: z.url() }),
+    z.object({
+      kind: z.literal('repo'),
+      fullName: z.string().regex(/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/),
+      sha: z.string().regex(/^[0-9a-f]{40}$/),
+    }),
   ]),
-  hiddenTestsUrl: z.string().url(),
-  callbackUrl: z.string().url(),
+  hiddenTestsUrl: z.url(),
+  callbackUrl: z.url(),
 });
 export type RunnerRequest = z.infer<typeof runnerRequestSchema>;
 
 export const testCaseStatusSchema = z.enum(['passed', 'failed', 'skipped']);
 
 export const testCaseResultSchema = z.object({
-  storyKey: z.string().regex(/^HU-[1-3]$/).nullable(),
-  criterionKey: z.string().regex(/^AC-\d{1,2}$/).nullable(),
+  storyKey: z
+    .string()
+    .regex(/^HU-[1-3]$/)
+    .nullable(),
+  criterionKey: z
+    .string()
+    .regex(/^AC-\d{1,2}$/)
+    .nullable(),
   name: z.string().max(300),
   status: testCaseStatusSchema,
   durationMs: z.number().int().nonnegative(),
@@ -218,10 +235,12 @@ export const testCaseResultSchema = z.object({
 export type TestCaseResult = z.infer<typeof testCaseResultSchema>;
 
 export const runnerResultSchema = z.object({
-  runId: z.string().uuid(),
+  runId: z.uuid(),
   /** completed: los tests corrieron (pasen o no). error: falló instalar, arrancar o el tiempo. */
   outcome: z.enum(['completed', 'error']),
-  errorCode: z.enum(['install_failed', 'start_failed', 'timeout', 'tests_unreadable', 'internal']).optional(),
+  errorCode: z
+    .enum(['install_failed', 'start_failed', 'timeout', 'tests_unreadable', 'internal'])
+    .optional(),
   tests: z.array(testCaseResultSchema).max(200),
   durationMs: z.number().int().nonnegative(),
   logTail: z.string().max(RUNNER_LOG_TAIL_MAX_CHARS),
@@ -233,16 +252,16 @@ export type RunnerResult = z.infer<typeof runnerResultSchema>;
 // ---------------------------------------------------------------------------------------------
 
 export const generateChallengeJobSchema = z.object({
-  organizationId: z.string().uuid(),
-  challengeId: z.string().uuid(),
+  organizationId: z.uuid(),
+  challengeId: z.uuid(),
   /** Número de generación (para deduplicar tareas y descartar resultados viejos). */
   generation: z.number().int().positive(),
 });
 export type GenerateChallengeJob = z.infer<typeof generateChallengeJobSchema>;
 
 export const closeChallengeJobSchema = z.object({
-  organizationId: z.string().uuid(),
-  candidateRepoId: z.string().uuid(),
+  organizationId: z.uuid(),
+  candidateRepoId: z.uuid(),
 });
 export type CloseChallengeJob = z.infer<typeof closeChallengeJobSchema>;
 
@@ -258,13 +277,13 @@ export const validationRunSummarySchema = z.object({
   /** ¿Cumplió lo esperado? (referencia: todo pasa; plantilla: todo test de HU falla). */
   ok: z.boolean().nullable(),
   logTail: z.string(),
-  finishedAt: z.string().datetime().nullable(),
+  finishedAt: z.iso.datetime().nullable(),
 });
 
 /** Vista del reclutador. Nunca incluye el código de los tests ni de la solución de referencia. */
 export const challengeDetailSchema = z.object({
-  id: z.string().uuid(),
-  jobId: z.string().uuid(),
+  id: z.uuid(),
+  jobId: z.uuid(),
   type: challengeTypeSchema,
   template: challengeTemplateKeySchema,
   status: challengeStatusSchema,
@@ -274,12 +293,14 @@ export const challengeDetailSchema = z.object({
   stories: z.array(userStorySchema),
   contract: z.array(contractEndpointSchema),
   /** Nombres de los tests ocultos por HU y criterio (sin código). */
-  hiddenTestNames: z.array(z.object({ storyKey: z.string(), criterionKey: z.string(), name: z.string() })),
+  hiddenTestNames: z.array(
+    z.object({ storyKey: z.string(), criterionKey: z.string(), name: z.string() }),
+  ),
   validation: z.array(validationRunSummarySchema),
   failureReason: z.string().nullable(),
   promptVersion: z.string().nullable(),
-  publishedAt: z.string().datetime().nullable(),
-  updatedAt: z.string().datetime(),
+  publishedAt: z.iso.datetime().nullable(),
+  updatedAt: z.iso.datetime(),
 });
 export type ChallengeDetail = z.infer<typeof challengeDetailSchema>;
 
@@ -287,7 +308,7 @@ export const githubUsernameRequestSchema = z.object({ username: githubUsernameSc
 
 export const pushEventViewSchema = z.object({
   sha: z.string(),
-  receivedAt: z.string().datetime(),
+  receivedAt: z.iso.datetime(),
   late: z.boolean(),
   commitCount: z.number().int().nonnegative(),
 });
@@ -310,10 +331,10 @@ export const candidateChallengeSchema = z.object({
   stories: z.array(userStorySchema),
   contract: z.array(contractEndpointSchema),
   githubUsername: z.string().nullable(),
-  repoUrl: z.string().url().nullable(),
-  startedAt: z.string().datetime().nullable(),
-  deadlineAt: z.string().datetime().nullable(),
-  submittedAt: z.string().datetime().nullable(),
+  repoUrl: z.url().nullable(),
+  startedAt: z.iso.datetime().nullable(),
+  deadlineAt: z.iso.datetime().nullable(),
+  submittedAt: z.iso.datetime().nullable(),
   /** SHA que cuenta como entrega (último push a tiempo). */
   submittedSha: z.string().nullable(),
   pushes: z.array(pushEventViewSchema),
