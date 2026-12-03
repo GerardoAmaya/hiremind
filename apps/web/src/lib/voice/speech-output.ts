@@ -1,0 +1,183 @@
+import { VOICE_OUTPUT_SAMPLE_RATE } from '@hiremind/shared';
+import { int16ToFloat32 } from './pcm';
+
+/** Salida de voz del entrevistador: avatar 3D o reproductor de audio 2D (fallback). */
+export interface SpeechOutput {
+  readonly kind: 'avatar' | 'audio';
+  /** Llamar tras un gesto del usuario (política de autoplay). */
+  start(): Promise<void>;
+  push(pcm24k: ArrayBuffer): void;
+  /** El candidato interrumpió: callar de inmediato. */
+  interrupt(): void;
+  /** Fin del turno: ya no llega más audio. */
+  endTurn(): void;
+  isPlaying(): boolean;
+  /** Nivel de audio [0, 1] para visualizaciones. */
+  level(): number;
+  dispose(): void;
+}
+
+/** Reproductor PCM con Web Audio: encola bloques sin huecos. */
+export class PcmPlayer implements SpeechOutput {
+  readonly kind = 'audio' as const;
+  private readonly ctx = new AudioContext();
+  private readonly analyser = this.ctx.createAnalyser();
+  private readonly sources = new Set<AudioBufferSourceNode>();
+  private readonly levelBuf = new Float32Array(512);
+  private nextTime = 0;
+
+  constructor() {
+    this.analyser.fftSize = 512;
+    this.analyser.connect(this.ctx.destination);
+  }
+
+  async start(): Promise<void> {
+    await this.ctx.resume();
+  }
+
+  push(pcm24k: ArrayBuffer): void {
+    const samples = int16ToFloat32(pcm24k);
+    if (samples.length === 0) return;
+    const buffer = this.ctx.createBuffer(1, samples.length, VOICE_OUTPUT_SAMPLE_RATE);
+    buffer.copyToChannel(samples, 0);
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(this.analyser);
+    const startAt = Math.max(this.ctx.currentTime + 0.01, this.nextTime);
+    source.start(startAt);
+    this.nextTime = startAt + buffer.duration;
+    this.sources.add(source);
+    source.onended = () => this.sources.delete(source);
+  }
+
+  interrupt(): void {
+    for (const source of this.sources) source.stop();
+    this.sources.clear();
+    this.nextTime = 0;
+  }
+
+  endTurn(): void {
+    // Nada que hacer: lo encolado termina de sonar solo.
+  }
+
+  isPlaying(): boolean {
+    return this.sources.size > 0;
+  }
+
+  level(): number {
+    this.analyser.getFloatTimeDomainData(this.levelBuf);
+    let sum = 0;
+    for (const v of this.levelBuf) sum += v * v;
+    return Math.min(1, Math.sqrt(sum / this.levelBuf.length) * 4);
+  }
+
+  dispose(): void {
+    this.interrupt();
+    void this.ctx.close();
+  }
+}
+
+/** Avatar 3D (TalkingHead) con lip sync guiado por el audio (HeadAudio). */
+export class TalkingHeadOutput implements SpeechOutput {
+  readonly kind = 'avatar' as const;
+  private playing = false;
+  private streaming = false;
+
+  private constructor(
+    private readonly head: import('@met4citizen/talkinghead').TalkingHead,
+    private readonly analyser: AnalyserNode,
+  ) {}
+
+  static async create(container: HTMLElement, avatarUrl: string): Promise<TalkingHeadOutput> {
+    const [{ TalkingHead }, { HeadAudio }] = await Promise.all([
+      import('@met4citizen/talkinghead'),
+      import('@met4citizen/headaudio/modules/headaudio.mjs'),
+    ]);
+    const head = new TalkingHead(container, {
+      ttsEndpoint: null,
+      lipsyncModules: [],
+      cameraView: 'upper',
+      cameraRotateEnable: false,
+      avatarMood: 'neutral',
+      lightDirectColor: 0xffd9a0,
+    });
+    await head.showAvatar({ url: avatarUrl, body: 'F', avatarMood: 'neutral', lipsyncLang: 'en' });
+
+    // Lip sync desde el audio: funciona igual en español e inglés.
+    await head.audioCtx.audioWorklet.addModule('/vendor/headaudio/headworklet.min.mjs');
+    const headaudio = new HeadAudio(head.audioCtx, {
+      parameterData: { vadGateActiveDb: -40, vadGateInactiveDb: -60 },
+    });
+    await headaudio.loadModel('/vendor/headaudio/model-en-mixed.bin');
+    head.audioStreamGainNode.connect(headaudio);
+    headaudio.onvalue = (key, value) => {
+      const target = head.mtAvatar[key];
+      if (target) Object.assign(target, { newvalue: value, needsUpdate: true });
+    };
+    head.opt.update = headaudio.update.bind(headaudio);
+
+    const analyser = head.audioCtx.createAnalyser();
+    head.audioStreamGainNode.connect(analyser);
+    return new TalkingHeadOutput(head, analyser);
+  }
+
+  async start(): Promise<void> {
+    await this.head.audioCtx.resume();
+    await this.ensureStream();
+  }
+
+  private async ensureStream(): Promise<void> {
+    if (this.streaming) return;
+    this.streaming = true;
+    await this.head.streamStart(
+      { sampleRate: VOICE_OUTPUT_SAMPLE_RATE, lipsyncType: 'visemes', waitForAudioChunks: true },
+      () => {
+        this.playing = true;
+      },
+      () => {
+        this.playing = false;
+      },
+    );
+  }
+
+  push(pcm24k: ArrayBuffer): void {
+    this.playing = true;
+    this.head.streamAudio({ audio: pcm24k });
+  }
+
+  interrupt(): void {
+    this.head.streamInterrupt();
+    this.playing = false;
+  }
+
+  endTurn(): void {
+    this.head.streamNotifyEnd();
+  }
+
+  isPlaying(): boolean {
+    return this.playing;
+  }
+
+  level(): number {
+    const buf = new Float32Array(this.analyser.fftSize);
+    this.analyser.getFloatTimeDomainData(buf);
+    let sum = 0;
+    for (const v of buf) sum += v * v;
+    return Math.min(1, Math.sqrt(sum / buf.length) * 4);
+  }
+
+  dispose(): void {
+    this.head.streamStop();
+    this.head.stop();
+    this.head.dispose();
+  }
+}
+
+export function supportsWebGL(): boolean {
+  try {
+    const canvas = document.createElement('canvas');
+    return Boolean(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
