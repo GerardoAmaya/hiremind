@@ -4,6 +4,7 @@ import {
   AiError,
   type AiCallRecorder,
   type AiErrorCode,
+  type AiRunResult,
   type AiService,
   type AiTask,
   type LlmProvider,
@@ -45,6 +46,7 @@ export interface AiServiceOptions {
 export const DEFAULT_AI_ROUTES: Readonly<Record<AiTask, AiRoute>> = {
   cv_profile: { provider: 'gemini' },
   job_draft: { provider: 'gemini' },
+  behavioral_eval: { provider: 'gemini' },
 };
 
 export const DEFAULT_AI_TIMEOUT_MS = 30_000;
@@ -73,7 +75,7 @@ function aiError(code: AiErrorCode): AiError {
   return new AiError(code, ERROR_MESSAGE[code]);
 }
 
-type Attempt<T> = { ok: true; data: T } | { ok: false; kind: ProviderErrorKind };
+type Attempt<T> = { ok: true; data: T; model: string } | { ok: false; kind: ProviderErrorKind };
 
 class DefaultAiService implements AiService {
   private readonly routes: Readonly<Record<AiTask, AiRoute>>;
@@ -108,6 +110,13 @@ class DefaultAiService implements AiService {
     request: StructuredRequest<T>,
     context: { organizationId: string | null },
   ): Promise<T> {
+    return (await this.runDetailed(request, context)).data;
+  }
+
+  async runDetailed<T>(
+    request: StructuredRequest<T>,
+    context: { organizationId: string | null },
+  ): Promise<AiRunResult<T>> {
     const route = this.routes[request.task];
     const candidates = [route.provider];
     if (route.fallback !== undefined && route.fallback !== route.provider) {
@@ -147,11 +156,11 @@ class DefaultAiService implements AiService {
     provider: LlmProvider,
     request: StructuredRequest<T>,
     context: { organizationId: string | null },
-  ): Promise<T> {
+  ): Promise<AiRunResult<T>> {
     for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
       await this.checkBudget();
       const result = await this.callOnce(provider, request, context);
-      if (result.ok) return result.data;
+      if (result.ok) return { data: result.data, provider: provider.id, model: result.model };
       switch (result.kind) {
         case 'invalid_output':
           continue;
@@ -193,10 +202,13 @@ class DefaultAiService implements AiService {
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Garantiza el timeout aunque el proveedor ignore la señal.
     const timeout = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => {
-        controller.abort();
-        reject(new ProviderError('timeout'));
-      }, this.timeoutMs);
+      timer = setTimeout(
+        () => {
+          controller.abort();
+          reject(new ProviderError('timeout'));
+        },
+        Math.max(this.timeoutMs, request.timeoutMs ?? 0),
+      );
     });
     const started = this.now();
     try {
@@ -212,7 +224,7 @@ class DefaultAiService implements AiService {
         errorCode: success ? null : 'invalid_output',
       });
       return parsed.success
-        ? { ok: true, data: parsed.data }
+        ? { ok: true, data: parsed.data, model: result.model }
         : { ok: false, kind: 'invalid_output' };
     } catch (error) {
       const providerError =

@@ -5,13 +5,22 @@ import { tenantStorage } from '../db/tenant-context.js';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
+ * Rutas servidor a servidor (F3): gateway de voz (firma HMAC) y Cloud Tasks (token OIDC). No usan
+ * cookies ni las llama un navegador, así que no pasan por la defensa CSRF ni exponen CORS.
+ */
+export function isInternalPath(url: string): boolean {
+  // Sin segmentos "..": una ruta interna nunca puede apuntar a otra pública.
+  return url.startsWith('/internal/') && !/\.\.|%2e/i.test(url);
+}
+
+/**
  * Defensa CSRF adicional a SameSite: toda petición que cambia estado debe traer un Origin propio.
  * Los navegadores siempre envían Origin en POST/PUT/PATCH/DELETE; si falta, se rechaza.
  */
 export function originCheck(allowed: readonly string[]) {
   const origins = new Set(allowed);
   return (req: Request, res: Response, next: NextFunction): void => {
-    if (SAFE_METHODS.has(req.method)) {
+    if (SAFE_METHODS.has(req.method) || isInternalPath(req.originalUrl)) {
       next();
       return;
     }

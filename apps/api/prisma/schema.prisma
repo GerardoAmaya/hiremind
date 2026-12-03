@@ -1,4 +1,5 @@
 // Esquema de HireMind. F1: identidad. F2: vacantes, personas, candidatos, entrevistas y AiCall.
+// F3: rondas, sesiones de voz, transcripción, grabaciones y evaluaciones.
 // Toda tabla de una empresa lleva organizationId: filtro en la extensión de Prisma + RLS en PostgreSQL.
 
 generator client {
@@ -43,6 +44,11 @@ model Organization {
   candidates    Candidate[]
   interviews    Interview[]
   aiCalls       AiCall[]
+  rounds        Round[]
+  voiceSessions VoiceSession[]
+  segments      TranscriptSegment[]
+  recordings    Recording[]
+  evaluations   Evaluation[]
 }
 
 // Usuario global: puede pertenecer a varias empresas a través de Membership.
@@ -288,9 +294,168 @@ model Interview {
   job          Job          @relation(fields: [organizationId, jobId], references: [organizationId, id], onDelete: Restrict)
   candidate    Candidate    @relation(fields: [organizationId, candidateId], references: [organizationId, id], onDelete: Cascade)
 
+  rounds Round[]
+
+  // Llave compuesta: una ronda solo puede apuntar a una entrevista de su misma empresa (F3).
+  @@unique([organizationId, id])
   @@index([organizationId, createdAt])
   @@index([candidateId])
   @@index([jobId])
+}
+
+// ---------- F3: rondas, voz y evaluaciones ----------
+
+enum RoundType {
+  BEHAVIORAL
+  CHALLENGE
+  DEFENSE
+}
+
+// PENDING -> IN_PROGRESS -> COMPLETED -> EVALUATING -> EVALUATED; EVALUATING -> FAILED (reencolable).
+enum RoundStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  EVALUATING
+  EVALUATED
+  FAILED
+}
+
+enum VoiceSessionStatus {
+  ISSUED
+  ACTIVE
+  ENDED
+}
+
+enum VoiceEndReason {
+  completed
+  candidate_finished
+  time_limit
+  disconnected
+  provider_error
+}
+
+// Una ronda por tipo y entrevista. durationMs suma las sesiones de voz terminadas.
+model Round {
+  id             String      @id @default(uuid(7)) @db.Uuid
+  organizationId String      @db.Uuid
+  interviewId    String      @db.Uuid
+  type           RoundType
+  status         RoundStatus @default(PENDING)
+  startedAt      DateTime?   @db.Timestamptz(3)
+  endedAt        DateTime?   @db.Timestamptz(3)
+  durationMs     Int         @default(0)
+  // 0 a 100 (behavioralScore); null mientras no haya evaluación o sin evidencia.
+  score          Float?
+  // Generación de la evaluación: nombre determinista de la tarea de Cloud Tasks (deduplicación).
+  evalGeneration Int         @default(0)
+  createdAt      DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime    @updatedAt @db.Timestamptz(3)
+
+  organization  Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  interview     Interview           @relation(fields: [organizationId, interviewId], references: [organizationId, id], onDelete: Cascade)
+  voiceSessions VoiceSession[]
+  segments      TranscriptSegment[]
+  recordings    Recording[]
+  evaluation    Evaluation?
+
+  @@unique([interviewId, type])
+  @@unique([organizationId, id])
+  @@index([organizationId, createdAt])
+}
+
+// Sesión de voz (una conexión al gateway). El ticket es un JWT de un solo uso: solo su SHA-256.
+model VoiceSession {
+  id               String             @id @default(uuid(7)) @db.Uuid
+  organizationId   String             @db.Uuid
+  roundId          String             @db.Uuid
+  ticketHash       String             @unique
+  status           VoiceSessionStatus @default(ISSUED)
+  provider         String?
+  model            String?
+  endReason        VoiceEndReason?
+  durationMs       Int                @default(0)
+  latencyP50Ms     Int?
+  latencyP95Ms     Int?
+  latencySamples   Int                @default(0)
+  // Suma de la duración de las sesiones anteriores de la ronda: los segmentos se guardan
+  // con tiempos relativos a la RONDA (inicio de la sesión + este desfase).
+  timelineOffsetMs Int                @default(0)
+  issuedAt         DateTime           @default(now()) @db.Timestamptz(3)
+  redeemedAt       DateTime?          @db.Timestamptz(3)
+  endedAt          DateTime?          @db.Timestamptz(3)
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  round        Round               @relation(fields: [organizationId, roundId], references: [organizationId, id], onDelete: Cascade)
+  segments     TranscriptSegment[]
+  recording    Recording?
+
+  @@unique([organizationId, id])
+  @@index([roundId])
+  @@index([organizationId, endedAt])
+}
+
+// Segmento de la transcripción. seq ordena toda la ronda; startMs/endMs son relativos a la ronda.
+model TranscriptSegment {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @db.Uuid
+  roundId        String   @db.Uuid
+  voiceSessionId String   @db.Uuid
+  seq            Int
+  speaker        String
+  text           String
+  startMs        Int
+  endMs          Int
+  language       Locale
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  round        Round        @relation(fields: [organizationId, roundId], references: [organizationId, id], onDelete: Cascade)
+  voiceSession VoiceSession @relation(fields: [organizationId, voiceSessionId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([roundId, seq])
+  @@index([voiceSessionId])
+}
+
+// Grabación de una sesión en R2 (Ogg Opus). La llave nunca sale hacia el cliente: solo URLs firmadas.
+model Recording {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @db.Uuid
+  roundId        String    @db.Uuid
+  voiceSessionId String    @unique @db.Uuid
+  key            String
+  mimeType       String
+  durationMs     Int
+  bytes          Int
+  // Retención (job de F7).
+  deleteAfter    DateTime? @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  round        Round        @relation(fields: [organizationId, roundId], references: [organizationId, id], onDelete: Cascade)
+  voiceSession VoiceSession @relation(fields: [organizationId, voiceSessionId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, voiceSessionId])
+  @@index([roundId])
+}
+
+// Evaluación de una ronda (validada con Zod y verificada contra la transcripción). Inmutable.
+model Evaluation {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  organizationId    String   @db.Uuid
+  roundId           String   @unique @db.Uuid
+  result            Json
+  provider          String
+  model             String
+  promptRef         String
+  discardedEvidence Int      @default(0)
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  round        Round        @relation(fields: [organizationId, roundId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, roundId])
+  @@index([organizationId, createdAt])
 }
 
 // Registro de cada llamada de IA (costo, tokens, latencia). Solo de agregar.

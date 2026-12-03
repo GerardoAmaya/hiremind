@@ -105,7 +105,10 @@ export class AnthropicProvider implements LlmProvider {
           // El system prompt es estático por versión: se cachea (prefijo estable).
           system: [{ type: 'text', text: request.system, cache_control: { type: 'ephemeral' } }],
           messages: [{ role: 'user', content }],
-          output_config: { effort: this.effort, format: betaZodOutputFormat(request.schema) },
+          output_config: {
+            effort: request.reasoning ?? this.effort,
+            format: betaZodOutputFormat(request.schema),
+          },
           ...(this.serverFallbacks
             ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }
             : {}),

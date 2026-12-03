@@ -15,6 +15,8 @@ export interface DbContext {
   lookupEmail?: string | undefined;
   /** `sub` de un id_token ya verificado (F2.5): búsqueda exacta de su OAuthIdentity. */
   lookupSubject?: string | undefined;
+  /** Id exacto de una fila (F3: sesión de voz que cierra el gateway), antes de saber su empresa. */
+  lookupId?: string | undefined;
 }
 
 export interface DbContextHandle {
@@ -46,12 +48,16 @@ async function applyContext(tx: Tx, ctx: DbContext): Promise<void> {
   if (ctx.lookupSubject !== undefined && !SUBJECT.test(ctx.lookupSubject)) {
     throw new Error('Invalid lookup subject in context');
   }
+  if (ctx.lookupId !== undefined && !UUID.test(ctx.lookupId)) {
+    throw new Error('Invalid lookup id in context');
+  }
   await tx.$executeRaw`SELECT
     set_config('app.current_org', ${ctx.orgId ?? ''}, true),
     set_config('app.current_user', ${ctx.userId ?? ''}, true),
     set_config('app.lookup_hash', ${ctx.lookupHash ?? ''}, true),
     set_config('app.lookup_email', ${ctx.lookupEmail ?? ''}, true),
-    set_config('app.lookup_subject', ${ctx.lookupSubject ?? ''}, true)`;
+    set_config('app.lookup_subject', ${ctx.lookupSubject ?? ''}, true),
+    set_config('app.lookup_id', ${ctx.lookupId ?? ''}, true)`;
 }
 
 @Injectable()
