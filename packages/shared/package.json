@@ -23,7 +23,7 @@
     "@hiremind/config": "workspace:*",
     "@types/node": "^22.20.7",
     "eslint": "^10.16.0",
-    "typescript": "~6.0.2",
+    "typescript": "~7.0.2",
     "vitest": "^5.1.2"
   }
 }
