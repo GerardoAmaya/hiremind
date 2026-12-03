@@ -9,7 +9,8 @@ describe('buildCsp', () => {
     expect(csp).not.toContain('unsafe-inline');
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
-    expect(csp).toContain("connect-src 'self' wss://voice.hiremind.dev");
+    expect(csp).toContain("connect-src 'self' blob: wss://voice.hiremind.dev");
+    expect(csp).toContain("'wasm-unsafe-eval'");
     expect(csp).toContain('upgrade-insecure-requests');
   });
 
