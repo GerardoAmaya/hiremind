@@ -32,16 +32,16 @@ export function createLlmProviders(
 /**
  * Rutas por tarea según los proveedores disponibles. La evaluación conductual (texto de alto valor)
  * va a Claude cuando hay key, con Gemini de respaldo ante 429/cuota agotada; sin key, a Gemini.
- * Las tareas simples (CV, borrador de vacante) siguen en Gemini gratis.
+ * La generación de retos (F4) sigue la misma ruta. Las tareas simples (CV, borrador de vacante) siguen en Gemini gratis.
  */
 export function routesForProviders(
   providers: Partial<Record<LlmProviderId, LlmProvider>>,
 ): Partial<Record<AiTask, AiRoute>> {
   if (providers.anthropic === undefined) return {};
-  return {
-    behavioral_eval:
-      providers.gemini === undefined
-        ? { provider: 'anthropic' }
-        : { provider: 'anthropic', fallback: 'gemini' },
-  };
+  const claude: AiRoute =
+    providers.gemini === undefined
+      ? { provider: 'anthropic' }
+      : { provider: 'anthropic', fallback: 'gemini' };
+  // F4: la generación de retos (HUs, tests ocultos y solución) también es texto de alto valor.
+  return { behavioral_eval: claude, challenge_gen: claude };
 }

@@ -15,12 +15,18 @@ import { type EmailService, MemoryEmailService } from '../email/email.service.js
 import type { CloudTasksTokenVerifier } from '../queue/cloud-tasks-oidc.js';
 import { InlineJobQueue, type JobQueue } from '../queue/job-queue.js';
 import { MemoryStorageService, type StorageService } from '../storage/storage.service.js';
+import { FakeGitHubGateway } from '../challenge/github/fake-github.gateway.js';
+import { FakeRunner } from '../challenge/runner/test-runner.js';
 import { FakeAiService, fakeAiRequests } from './fake-ai.js';
 import { TEST_DB } from './test-db.js';
 
 export const TEST_ORIGIN = 'http://localhost:3000';
 /** Secreto HMAC del gateway de voz en los tests (solo de prueba). */
 export const TEST_INTERNAL_SECRET = 'test-only-internal-secret-with-32-plus-chars';
+/** F4: secretos solo de prueba (runner, webhook y llave de los tests ocultos). */
+export const TEST_RUNNER_SECRET = 'test-only-runner-secret-with-32-plus-chars';
+export const TEST_WEBHOOK_SECRET = 'test-only-github-webhook-secret';
+export const TEST_HIDDEN_TESTS_KEY = Buffer.alloc(32, 11).toString('base64');
 
 export function testEnv(overrides: Partial<ApiEnv> = {}): ApiEnv {
   return {
@@ -46,6 +52,11 @@ export function testEnv(overrides: Partial<ApiEnv> = {}): ApiEnv {
     AI_DAILY_CALLS_PER_ORG: 50,
     INTERNAL_API_SECRET: TEST_INTERNAL_SECRET,
     ORG_VOICE_MINUTES_PER_DAY: 60,
+    RUNNER_MODE: 'fake',
+    RUNNER_SHARED_SECRET: TEST_RUNNER_SECRET,
+    GITHUB_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET,
+    HIDDEN_TESTS_KEY: TEST_HIDDEN_TESTS_KEY,
+    ORG_CHALLENGE_GENERATIONS_PER_DAY: 50,
     ...overrides,
   };
 }
@@ -61,6 +72,8 @@ export interface TestApp {
   /** Cola en proceso por defecto; `jobQueue` permite inyectar otra (Cloud Tasks con fetch falso). */
   queue: InlineJobQueue;
   ai: FakeAiService;
+  github: FakeGitHubGateway;
+  runner: FakeRunner;
   close(): Promise<void>;
 }
 
@@ -82,6 +95,8 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   const memoryEmail = new MemoryEmailService();
   const queue = new InlineJobQueue({ baseDelayMs: 1 });
   const ai = new FakeAiService();
+  const github = new FakeGitHubGateway();
+  const runner = new FakeRunner();
   const moduleRef = await Test.createTestingModule({
     imports: [
       AppModule.register(env, {
@@ -91,6 +106,8 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
         jobQueue: options.jobQueue ?? queue,
         aiService: ai,
         aiRequests: options.aiRequests ?? fakeAiRequests,
+        github,
+        testRunner: runner,
         ...(options.googleOidc === undefined ? {} : { googleOidc: options.googleOidc }),
         ...(options.cloudTasksVerifier === undefined
           ? {}
@@ -116,6 +133,8 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     email: memoryEmail,
     queue,
     ai,
+    github,
+    runner,
     close: async () => {
       await queue.drain();
       await app.close();

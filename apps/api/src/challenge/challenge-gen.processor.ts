@@ -1,0 +1,431 @@
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { AiError, type AiService } from '@hiremind/ai';
+import {
+  CHALLENGE_MAX_GENERATION_ATTEMPTS,
+  challengeTemplateSourceSchema,
+  generateChallengeJobSchema,
+  generatedChallengeSchema,
+  type ApiEnv,
+  type ChallengeTemplateKey,
+  type GenerateChallengeJob,
+  type RunnerPurpose,
+  type RunnerRequest,
+} from '@hiremind/shared';
+import { encodeBundle, encryptHiddenTests } from '@hiremind/shared/node';
+import {
+  AI_REQUESTS,
+  AI_SERVICE,
+  AiQuotaService,
+  type AiRequestBuilders,
+} from '../ai/ai.providers.js';
+import { audit } from '../audit/audit.js';
+import { isRetryableAiFailure } from '../candidates/cv-profile.processor.js';
+import { API_ENV } from '../config.js';
+import { DbService, type Tx } from '../db/db.service.js';
+import { JobQueue } from '../queue/job-queue.js';
+import { StorageService } from '../storage/storage.service.js';
+import { hiddenTestNames, validateGeneratedChallenge } from './challenge-validation.js';
+import { TestRunner } from './runner/test-runner.js';
+
+export const GENERATE_CHALLENGE_JOB = 'generate_challenge';
+/** Ruta de Cloud Tasks: POST /internal/v1/jobs/generate-challenge. */
+export const GENERATE_CHALLENGE_ROUTE = 'generate-challenge';
+export const GENERATE_CHALLENGE_ATTEMPTS = 3;
+/** Vida de las URLs firmadas que recibe el runner (instalación + tests caben de sobra). */
+export const RUNNER_URL_TTL_SECONDS = 15 * 60;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Llaves de R2 de una generación: las arma el servidor solo con ids. */
+export function challengeArtifactKeys(orgId: string, challengeId: string, generation: number) {
+  if (!UUID.test(orgId) || !UUID.test(challengeId) || !Number.isInteger(generation)) {
+    throw new Error('Invalid ids for challenge artifact keys');
+  }
+  const base = `orgs/${orgId}/challenges/${challengeId}/g${String(generation)}`;
+  return {
+    tests: `${base}/hidden-tests.enc`,
+    reference: `${base}/reference.bundle`,
+    template: `${base}/template.bundle`,
+  };
+}
+
+/** Bloquea la fila del reto: generación, callbacks del runner y reintentos se serializan aquí. */
+export async function lockChallenge(tx: Tx, challengeId: string): Promise<void> {
+  await tx.$queryRaw`SELECT 1 FROM "Challenge" WHERE "id" = ${challengeId}::uuid FOR UPDATE`;
+}
+
+/**
+ * Siguiente intento tras un fallo (validación semántica o del runner), dentro de la transacción
+ * del llamador y con el reto bloqueado. Devuelve la generación a encolar, o null si quedó FAILED.
+ */
+export async function nextAttemptOrFail(
+  tx: Tx,
+  challenge: { id: string; organizationId: string; attempt: number; generation: number },
+  reason: string,
+  feedback: string,
+): Promise<number | null> {
+  if (challenge.attempt < CHALLENGE_MAX_GENERATION_ATTEMPTS) {
+    const updated = await tx.challenge.update({
+      where: { id: challenge.id },
+      data: {
+        status: 'GENERATING',
+        attempt: { increment: 1 },
+        generation: { increment: 1 },
+        lastFeedback: feedback,
+      },
+      select: { generation: true, attempt: true },
+    });
+    await audit(tx, {
+      organizationId: challenge.organizationId,
+      actorId: null,
+      action: 'challenge.regenerating',
+      targetType: 'Challenge',
+      targetId: challenge.id,
+      after: { reason, attempt: updated.attempt, generation: updated.generation },
+    });
+    return updated.generation;
+  }
+  await tx.challenge.update({
+    where: { id: challenge.id },
+    data: { status: 'FAILED', failureReason: reason, lastFeedback: feedback },
+  });
+  await audit(tx, {
+    organizationId: challenge.organizationId,
+    actorId: null,
+    action: 'challenge.failed',
+    targetType: 'Challenge',
+    targetId: challenge.id,
+    after: { reason, attempt: challenge.attempt },
+  });
+  return null;
+}
+
+interface GenerationInput {
+  template: ChallengeTemplateKey;
+  attempt: number;
+  lastFeedback: string | null;
+  job: {
+    title: string;
+    level: 'JUNIOR' | 'MID' | 'SENIOR';
+    stack: string[];
+    description: string;
+    language: 'es' | 'en';
+    challengeMinutes: number;
+    aiAllowed: boolean;
+  };
+}
+
+interface DispatchPlan {
+  runs: { id: string; purpose: RunnerPurpose; bundleKey: string }[];
+  testsKey: string;
+}
+
+/**
+ * Generación de un reto (tarea `generate_challenge`): Claude (Gemini de respaldo) produce el reto,
+ * se valida con Zod y con reglas semánticas, se guardan los tests cifrados y la solución en R2 y
+ * se piden dos corridas al runner (referencia y plantilla vacía). Cada fallo regenera con el error
+ * como contexto hasta CHALLENGE_MAX_GENERATION_ATTEMPTS; luego FAILED.
+ */
+@Injectable()
+export class ChallengeGenerationProcessor implements OnModuleInit {
+  private readonly logger = new Logger('ChallengeGeneration');
+
+  constructor(
+    private readonly db: DbService,
+    private readonly queue: JobQueue,
+    private readonly quota: AiQuotaService,
+    private readonly storage: StorageService,
+    private readonly runner: TestRunner,
+    @Inject(AI_SERVICE) private readonly ai: AiService,
+    @Inject(AI_REQUESTS) private readonly requests: AiRequestBuilders,
+    @Inject(API_ENV) private readonly env: ApiEnv,
+  ) {}
+
+  onModuleInit(): void {
+    this.queue.register<GenerateChallengeJob>({
+      name: GENERATE_CHALLENGE_JOB,
+      route: GENERATE_CHALLENGE_ROUTE,
+      schema: generateChallengeJobSchema,
+      attempts: GENERATE_CHALLENGE_ATTEMPTS,
+      handle: (job) => this.process(job),
+      isRetryable: isRetryableAiFailure,
+      onFailure: (job, error) => this.markFailed(job, error),
+    });
+  }
+
+  /** ¿Están la llave de los tests, el secreto del runner y el runner? */
+  get ready(): boolean {
+    return (
+      this.env.HIDDEN_TESTS_KEY !== undefined &&
+      this.env.RUNNER_SHARED_SECRET !== undefined &&
+      this.runner.configured
+    );
+  }
+
+  /** La generación hace el nombre de la tarea determinista (deduplica en Cloud Tasks). */
+  enqueue(organizationId: string, challengeId: string, generation: number): Promise<void> {
+    return this.queue.enqueue(
+      GENERATE_CHALLENGE_JOB,
+      { organizationId, challengeId, generation } satisfies GenerateChallengeJob,
+      { dedupeKey: `chgen-${challengeId}-${String(generation)}` },
+    );
+  }
+
+  async process(job: GenerateChallengeJob): Promise<void> {
+    const input = await this.db.asOrg(job.organizationId, async (tx) => {
+      const row = await tx.challenge.findUnique({
+        where: { id: job.challengeId },
+        select: {
+          status: true,
+          generation: true,
+          attempt: true,
+          templateSource: true,
+          lastFeedback: true,
+          job: {
+            select: {
+              title: true,
+              level: true,
+              stack: true,
+              description: true,
+              language: true,
+              challengeMinutes: true,
+              aiAllowed: true,
+            },
+          },
+        },
+      });
+      // Borrado, reencolado viejo o ya resuelto: nada que hacer.
+      if (row === null || row.generation !== job.generation || row.status !== 'GENERATING') {
+        return null;
+      }
+      const source = challengeTemplateSourceSchema.parse(row.templateSource);
+      return {
+        template: source.key,
+        attempt: row.attempt,
+        lastFeedback: row.lastFeedback,
+        job: row.job,
+      } satisfies GenerationInput;
+    });
+    if (input === null) return;
+
+    await this.quota.assertAvailable(job.organizationId);
+    const request = this.requests.challengeGen({
+      language: input.job.language,
+      template: input.template,
+      durationMinutes: input.job.challengeMinutes,
+      aiAllowed: input.job.aiAllowed,
+      job: {
+        title: input.job.title,
+        level: input.job.level,
+        stack: input.job.stack,
+        description: input.job.description,
+      },
+      previousFailure: input.lastFeedback,
+    });
+    let result;
+    try {
+      result = await this.ai.runDetailed(request, { organizationId: job.organizationId });
+    } catch (error) {
+      // Salida inválida tras los reintentos del servicio: cuenta como un intento fallido más.
+      if (error instanceof AiError && error.code === 'invalid_output') {
+        await this.retryOrFail(
+          job,
+          'invalid_output',
+          'The previous answer did not match the JSON schema. Follow it exactly.',
+        );
+        return;
+      }
+      throw error;
+    }
+    // AiService ya validó; se revalida porque aquí se decide qué se guarda.
+    const parsed = generatedChallengeSchema.safeParse(result.data);
+    if (!parsed.success) {
+      await this.retryOrFail(job, 'invalid_output', 'The answer did not match the JSON schema.');
+      return;
+    }
+    const errors = validateGeneratedChallenge(parsed.data);
+    if (errors.length > 0) {
+      await this.retryOrFail(
+        job,
+        'semantic_validation_failed',
+        ['The previous attempt broke these rules:', ...errors.slice(0, 40).map((e) => `- ${e}`)]
+          .join('\n')
+          .slice(0, 6000),
+      );
+      return;
+    }
+
+    const generated = parsed.data;
+    const hiddenKey = this.env.HIDDEN_TESTS_KEY;
+    if (hiddenKey === undefined) throw new Error('HIDDEN_TESTS_KEY is not configured');
+    const keys = challengeArtifactKeys(job.organizationId, job.challengeId, job.generation);
+    // Primero R2 (llaves nuevas por generación, nada se pisa) y luego la base.
+    await this.storage.put({
+      key: keys.tests,
+      body: Buffer.from(encryptHiddenTests(generated.hiddenTests, hiddenKey, job.challengeId)),
+      contentType: 'text/plain',
+    });
+    await this.storage.put({
+      key: keys.reference,
+      body: encodeBundle(generated.referenceSolution),
+      contentType: 'application/gzip',
+    });
+    await this.storage.put({
+      key: keys.template,
+      body: encodeBundle([]),
+      contentType: 'application/gzip',
+    });
+
+    const plan = await this.db.asOrg(
+      job.organizationId,
+      async (tx): Promise<DispatchPlan | null> => {
+        await lockChallenge(tx, job.challengeId);
+        const current = await tx.challenge.findUnique({
+          where: { id: job.challengeId },
+          select: { status: true, generation: true },
+        });
+        if (current?.generation !== job.generation || current.status !== 'GENERATING') return null;
+        const names = hiddenTestNames(generated.hiddenTests);
+        await tx.challenge.update({
+          where: { id: job.challengeId },
+          data: {
+            status: 'VALIDATING',
+            title: generated.title,
+            businessContext: generated.businessContext,
+            stories: generated.stories,
+            contract: generated.contract,
+            hiddenTestNames: names.map((n) => ({ ...n })),
+            testsKey: keys.tests,
+            referenceKey: keys.reference,
+            templateKey: keys.template,
+            promptVersion: request.promptRef,
+            model: `${result.provider}:${result.model}`,
+            failureReason: null,
+          },
+        });
+        const runs = [];
+        for (const [purpose, bundleKey] of [
+          ['VALIDATE_REFERENCE', keys.reference],
+          ['VALIDATE_TEMPLATE', keys.template],
+        ] as const) {
+          const run = await tx.challengeRun.create({
+            data: {
+              organizationId: job.organizationId,
+              challengeId: job.challengeId,
+              purpose,
+              generation: job.generation,
+            },
+            select: { id: true },
+          });
+          runs.push({ id: run.id, purpose, bundleKey });
+        }
+        await audit(tx, {
+          organizationId: job.organizationId,
+          actorId: null,
+          action: 'challenge.generated',
+          targetType: 'Challenge',
+          targetId: job.challengeId,
+          after: {
+            generation: job.generation,
+            attempt: input.attempt,
+            tests: names.length,
+            promptRef: request.promptRef,
+            model: result.model,
+          },
+        });
+        return { runs, testsKey: keys.tests };
+      },
+    );
+    if (plan === null) return;
+    await this.dispatchRuns(job, input.template, plan);
+  }
+
+  /** Pide las corridas de validación. Si el runner no responde, el reto queda FAILED. */
+  private async dispatchRuns(
+    job: GenerateChallengeJob,
+    template: ChallengeTemplateKey,
+    plan: DispatchPlan,
+  ): Promise<void> {
+    try {
+      const hiddenTestsUrl = await this.storage.signedGetUrl(plan.testsKey, RUNNER_URL_TTL_SECONDS);
+      for (const run of plan.runs) {
+        const request: RunnerRequest = {
+          runId: run.id,
+          challengeId: job.challengeId,
+          purpose: run.purpose,
+          template,
+          workspace: {
+            kind: 'bundle',
+            url: await this.storage.signedGetUrl(run.bundleKey, RUNNER_URL_TTL_SECONDS),
+          },
+          hiddenTestsUrl,
+          callbackUrl: `${this.callbackBase()}/internal/v1/runner/runs/${run.id}/result`,
+        };
+        await this.runner.dispatch(request);
+      }
+    } catch (error) {
+      this.logger.error(
+        `Could not dispatch validation runs (${error instanceof Error ? error.name : 'UnknownError'})`,
+      );
+      await this.db.asOrg(job.organizationId, async (tx) => {
+        await lockChallenge(tx, job.challengeId);
+        const updated = await tx.challenge.updateMany({
+          where: { id: job.challengeId, generation: job.generation, status: 'VALIDATING' },
+          data: { status: 'FAILED', failureReason: 'runner_unavailable' },
+        });
+        if (updated.count === 1) {
+          await audit(tx, {
+            organizationId: job.organizationId,
+            actorId: null,
+            action: 'challenge.failed',
+            targetType: 'Challenge',
+            targetId: job.challengeId,
+            after: { reason: 'runner_unavailable' },
+          });
+        }
+      });
+    }
+  }
+
+  /** URL a la que el runner devuelve el resultado (la API pública, o localhost en desarrollo). */
+  private callbackBase(): string {
+    return this.env.API_PUBLIC_URL ?? `http://localhost:${String(this.env.API_PORT)}`;
+  }
+
+  /** Fallo de un intento de esta generación: regenera con el diagnóstico o queda FAILED. */
+  async retryOrFail(job: GenerateChallengeJob, reason: string, feedback: string): Promise<void> {
+    const next = await this.db.asOrg(job.organizationId, async (tx) => {
+      await lockChallenge(tx, job.challengeId);
+      const challenge = await tx.challenge.findUnique({
+        where: { id: job.challengeId },
+        select: { id: true, organizationId: true, status: true, attempt: true, generation: true },
+      });
+      if (challenge?.generation !== job.generation || challenge.status !== 'GENERATING') {
+        return null;
+      }
+      return nextAttemptOrFail(tx, challenge, reason, feedback);
+    });
+    if (next !== null) await this.enqueue(job.organizationId, job.challengeId, next);
+  }
+
+  /** Sin más reintentos (cuota, tope, proveedor caído): FAILED con el código controlado. */
+  private async markFailed(job: GenerateChallengeJob, error: unknown): Promise<void> {
+    const reason = error instanceof AiError ? error.code : 'internal_error';
+    await this.db.asOrg(job.organizationId, async (tx) => {
+      await lockChallenge(tx, job.challengeId);
+      const updated = await tx.challenge.updateMany({
+        where: { id: job.challengeId, generation: job.generation, status: 'GENERATING' },
+        data: { status: 'FAILED', failureReason: reason },
+      });
+      if (updated.count === 0) return;
+      await audit(tx, {
+        organizationId: job.organizationId,
+        actorId: null,
+        action: 'challenge.failed',
+        targetType: 'Challenge',
+        targetId: job.challengeId,
+        after: { reason },
+      });
+    });
+  }
+}

@@ -86,6 +86,24 @@ describe('CloudTasksJobQueue', () => {
     expect(create?.init.signal).toBeInstanceOf(AbortSignal);
   });
 
+  it('sends runAt as the task scheduleTime (F4: close the challenge at the deadline)', async () => {
+    const { fn, calls } = fakeFetch();
+    const queue = new CloudTasksJobQueue({
+      queue: QUEUE,
+      serviceAccountEmail: SA,
+      publicUrl: PUBLIC_URL,
+      fetch: fn,
+    });
+    queue.register(definition('close-demo'));
+    const runAt = new Date('2030-01-01T10:00:00.000Z');
+    await queue.enqueue('demo', { id: 'r1' }, { dedupeKey: 'close-r1', runAt });
+    const body = JSON.parse(calls[1]?.init.body as string) as { task: { scheduleTime?: string } };
+    expect(body.task.scheduleTime).toBe('2030-01-01T10:00:00.000Z');
+    await queue.enqueue('demo', { id: 'r2' });
+    const plain = JSON.parse(calls[2]?.init.body as string) as { task: { scheduleTime?: string } };
+    expect(plain.task.scheduleTime).toBeUndefined();
+  });
+
   it('caches the access token and treats 409 (duplicate task) as success', async () => {
     const { fn, calls } = fakeFetch(409);
     const queue = new CloudTasksJobQueue({

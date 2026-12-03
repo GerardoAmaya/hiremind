@@ -17,6 +17,8 @@ export interface DbContext {
   lookupSubject?: string | undefined;
   /** Id exacto de una fila (F3: sesión de voz que cierra el gateway), antes de saber su empresa. */
   lookupId?: string | undefined;
+  /** owner/name exacto (minúsculas) de un repo de candidato (F4: webhook de GitHub ya verificado). */
+  lookupRepo?: string | undefined;
 }
 
 export interface DbContextHandle {
@@ -27,6 +29,7 @@ export interface DbContextHandle {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HEX_HASH = /^[0-9a-f]{64}$/;
 const SUBJECT = /^[A-Za-z0-9._-]{1,255}$/;
+const REPO_FULL_NAME = /^[a-z0-9-]{1,39}\/[a-z0-9._-]{1,100}$/;
 
 export function createPrismaClient(url: string) {
   const adapter = new PrismaPg({ connectionString: url });
@@ -51,13 +54,17 @@ async function applyContext(tx: Tx, ctx: DbContext): Promise<void> {
   if (ctx.lookupId !== undefined && !UUID.test(ctx.lookupId)) {
     throw new Error('Invalid lookup id in context');
   }
+  if (ctx.lookupRepo !== undefined && !REPO_FULL_NAME.test(ctx.lookupRepo)) {
+    throw new Error('Invalid lookup repo in context');
+  }
   await tx.$executeRaw`SELECT
     set_config('app.current_org', ${ctx.orgId ?? ''}, true),
     set_config('app.current_user', ${ctx.userId ?? ''}, true),
     set_config('app.lookup_hash', ${ctx.lookupHash ?? ''}, true),
     set_config('app.lookup_email', ${ctx.lookupEmail ?? ''}, true),
     set_config('app.lookup_subject', ${ctx.lookupSubject ?? ''}, true),
-    set_config('app.lookup_id', ${ctx.lookupId ?? ''}, true)`;
+    set_config('app.lookup_id', ${ctx.lookupId ?? ''}, true),
+    set_config('app.lookup_repo', ${ctx.lookupRepo ?? ''}, true)`;
 }
 
 @Injectable()

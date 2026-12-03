@@ -295,12 +295,14 @@ describe('routesForProviders', () => {
   const gemini = new FakeProvider({ id: 'gemini', script: [{ data: {} }] });
   const anthropic = new FakeProvider({ id: 'anthropic', script: [{ data: {} }] });
 
-  it('sends the behavioral evaluation to Claude with Gemini as fallback when both exist', () => {
+  it('sends the behavioral evaluation and challenge generation to Claude with Gemini as fallback', () => {
     expect(routesForProviders({ gemini, anthropic })).toEqual({
       behavioral_eval: { provider: 'anthropic', fallback: 'gemini' },
+      challenge_gen: { provider: 'anthropic', fallback: 'gemini' },
     });
     expect(routesForProviders({ anthropic })).toEqual({
       behavioral_eval: { provider: 'anthropic' },
+      challenge_gen: { provider: 'anthropic' },
     });
   });
 

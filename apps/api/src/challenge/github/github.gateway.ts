@@ -1,0 +1,136 @@
+import { randomBytes } from 'node:crypto';
+import {
+  challengeTemplateSourceSchema,
+  githubUsernameSchema,
+  type ChallengeTemplateKey,
+} from '@hiremind/shared';
+
+/** Repo de GitHub `owner/name` (validado antes de armar cualquier URL). */
+export const REPO_FULL_NAME = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
+const REPO_NAME = /^[A-Za-z0-9._-]{1,100}$/;
+/** Ruta de archivo dentro de un repo: segmentos simples, sin `..`. */
+const REPO_PATH = /^(?!.*\.\.)[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/;
+const WORKFLOW_FILE = /^[A-Za-z0-9._-]{1,100}\.ya?ml$/;
+
+export interface GitHubUser {
+  login: string;
+  id: number;
+}
+
+export interface CreatedRepo {
+  /** owner/name tal como lo devuelve GitHub. */
+  fullName: string;
+  htmlUrl: string;
+  defaultBranch: string;
+}
+
+/** Fallo controlado de GitHub. Nunca lleva el cuerpo de la respuesta (puede traer datos internos). */
+export class GitHubError extends Error {
+  constructor(
+    readonly reason: string,
+    /** true si reintentar tiene sentido (5xx, red, límite de tasa). */
+    readonly retryable: boolean,
+  ) {
+    super(`GitHub request failed: ${reason}`);
+    this.name = 'GitHubError';
+  }
+}
+
+/** GitHub App sin configurar en producción: el motor responde 503 en vez de usar un doble. */
+export class GitHubUnavailableError extends GitHubError {
+  constructor() {
+    super('not_configured', false);
+    this.name = 'GitHubUnavailableError';
+  }
+}
+
+export function assertRepoFullName(value: string): void {
+  if (!REPO_FULL_NAME.test(value)) throw new GitHubError('invalid_repo', false);
+}
+
+export function assertRepoName(value: string): void {
+  if (!REPO_NAME.test(value)) throw new GitHubError('invalid_repo_name', false);
+}
+
+export function assertRepoPath(value: string): void {
+  if (!REPO_PATH.test(value) || value.length > 200) throw new GitHubError('invalid_path', false);
+}
+
+export function assertWorkflowFile(value: string): void {
+  if (!WORKFLOW_FILE.test(value)) throw new GitHubError('invalid_workflow', false);
+}
+
+export function assertUsername(value: string): void {
+  if (!githubUsernameSchema.safeParse(value).success) {
+    throw new GitHubError('invalid_username', false);
+  }
+}
+
+/**
+ * Operaciones de la GitHub App que usa el motor de retos. Implementaciones: HTTP real (App con
+ * JWT RS256 y token de instalación) y un doble en memoria para tests y desarrollo sin App.
+ */
+export abstract class GitHubGateway {
+  /** Organización donde viven las plantillas y los repos de los candidatos. */
+  abstract readonly org: string;
+  /** true si es la App real (los runners de GitHub Actions solo funcionan con ella). */
+  abstract readonly isReal: boolean;
+
+  /** Usuario público de GitHub, o null si no existe. */
+  abstract getUser(username: string): Promise<GitHubUser | null>;
+  /** Crea un repo (privado por defecto) desde un repo plantilla. Idempotente si ya existe. */
+  abstract createRepoFromTemplate(
+    templateRepo: string,
+    name: string,
+    isPrivate?: boolean,
+  ): Promise<CreatedRepo>;
+  /** Crea o reemplaza un archivo con un commit. Devuelve el SHA del commit. */
+  abstract putFile(repo: string, path: string, content: string, message: string): Promise<string>;
+  /** Invita (o actualiza) a un colaborador con permiso push. */
+  abstract addCollaborator(repo: string, username: string, permission: 'push'): Promise<void>;
+  /** Baja el permiso a solo lectura y cancela invitaciones pendientes con escritura. */
+  abstract setCollaboratorPermission(
+    repo: string,
+    username: string,
+    permission: 'pull',
+  ): Promise<void>;
+  /** Dispara un workflow_dispatch en la rama por defecto del repo. */
+  abstract dispatchWorkflow(
+    repo: string,
+    workflow: string,
+    inputs: Record<string, string>,
+  ): Promise<void>;
+}
+
+/** Repos plantilla de la organización de retos, por plantilla curada. */
+export const BUILTIN_TEMPLATE_REPOS: Record<ChallengeTemplateKey, string> = {
+  API: 'template-api',
+  FULLSTACK: 'template-fullstack',
+};
+
+/**
+ * Único punto que decide de qué repo sale el del candidato. Hoy solo plantillas curadas
+ * (`builtin`); el origen `org_repo` (repo base propio de la empresa) se agregará aquí.
+ */
+export function resolveTemplateRepo(challenge: { templateSource: unknown }, org: string): string {
+  // Hoy la unión solo tiene `builtin`; al sumar `org_repo` aquí se agrega su rama (fullName + ref).
+  const source = challengeTemplateSourceSchema.parse(challenge.templateSource);
+  return `${org}/${BUILTIN_TEMPLATE_REPOS[source.key]}`;
+}
+
+/**
+ * Nombre del repo del candidato: `ch-<slug corto de la vacante>-<aleatorio>`. Nunca lleva datos
+ * del candidato (nombre, correo ni usuario de GitHub).
+ */
+export function candidateRepoName(jobTitle: string): string {
+  const slug = jobTitle
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 24)
+    .replace(/-+$/g, '');
+  const random = randomBytes(5).toString('hex');
+  return `ch-${slug.length > 0 ? `${slug}-` : ''}${random}`;
+}

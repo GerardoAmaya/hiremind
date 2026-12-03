@@ -1,0 +1,375 @@
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import {
+  contractEndpointSchema,
+  userStorySchema,
+  type ApiEnv,
+  type ChallengeDetail,
+  type ChallengeTemplateSource,
+  type RunnerResult,
+} from '@hiremind/shared';
+import { z } from 'zod';
+import { AiQuotaService } from '../ai/ai.providers.js';
+import { audit } from '../audit/audit.js';
+import type { AuthContext } from '../auth/guards.js';
+import { ApiError, badRequest, conflict, notFound } from '../common/api-error.js';
+import { API_ENV } from '../config.js';
+import { DbService, type Tx } from '../db/db.service.js';
+import { startOfUtcDay } from '../behavioral/round-state.js';
+import {
+  ChallengeGenerationProcessor,
+  lockChallenge,
+  nextAttemptOrFail,
+} from './challenge-gen.processor.js';
+import { evaluateRun, runFeedback } from './challenge-runs.js';
+import type { HiddenTestName } from './challenge-validation.js';
+import { TestRunner } from './runner/test-runner.js';
+
+const hiddenTestNamesSchema = z.array(
+  z.object({ storyKey: z.string(), criterionKey: z.string(), name: z.string() }),
+);
+const storiesSchema = z.array(userStorySchema);
+const contractSchema = z.array(contractEndpointSchema);
+
+export const challengeGenerationQuotaExceeded = () =>
+  new ApiError(429, 'quota_exceeded', 'Daily challenge generations reached for this organization');
+export const challengeEngineUnavailable = () =>
+  new ApiError(503, 'internal', 'The challenge engine is not available, try again later');
+
+/** Acción de auditoría que cuenta para la cuota diaria de generaciones. */
+const GENERATION_REQUESTED = 'challenge.generation_requested';
+
+const challengeSelect = {
+  id: true,
+  jobId: true,
+  type: true,
+  template: true,
+  status: true,
+  attempt: true,
+  generation: true,
+  title: true,
+  businessContext: true,
+  stories: true,
+  contract: true,
+  hiddenTestNames: true,
+  failureReason: true,
+  promptVersion: true,
+  publishedAt: true,
+  updatedAt: true,
+} as const;
+
+/** Vista del reclutador. Las llaves de R2, el código de los tests y la solución nunca salen. */
+async function loadDetail(tx: Tx, jobId: string): Promise<ChallengeDetail | null> {
+  const challenge = await tx.challenge.findUnique({ where: { jobId }, select: challengeSelect });
+  if (challenge === null) return null;
+  const runs = await tx.challengeRun.findMany({
+    where: {
+      challengeId: challenge.id,
+      generation: challenge.generation,
+      purpose: { in: ['VALIDATE_REFERENCE', 'VALIDATE_TEMPLATE'] },
+    },
+    orderBy: { purpose: 'asc' },
+    select: {
+      purpose: true,
+      outcome: true,
+      passed: true,
+      failed: true,
+      ok: true,
+      logTail: true,
+      finishedAt: true,
+    },
+  });
+  const stories = storiesSchema.safeParse(challenge.stories);
+  const contract = contractSchema.safeParse(challenge.contract);
+  const names = hiddenTestNamesSchema.safeParse(challenge.hiddenTestNames);
+  return {
+    id: challenge.id,
+    jobId: challenge.jobId,
+    type: challenge.type,
+    template: challenge.template,
+    status: challenge.status,
+    attempt: challenge.attempt,
+    title: challenge.title,
+    businessContext: challenge.businessContext,
+    stories: stories.success ? stories.data : [],
+    contract: contract.success ? contract.data : [],
+    hiddenTestNames: names.success ? names.data : [],
+    validation: runs.map((run) => ({
+      purpose: run.purpose,
+      outcome:
+        run.outcome === 'PENDING' ? 'pending' : run.outcome === 'COMPLETED' ? 'completed' : 'error',
+      passed: run.passed,
+      failed: run.failed,
+      ok: run.ok,
+      logTail: run.logTail,
+      finishedAt: run.finishedAt?.toISOString() ?? null,
+    })),
+    failureReason: challenge.failureReason,
+    promptVersion: challenge.promptVersion,
+    publishedAt: challenge.publishedAt?.toISOString() ?? null,
+    updatedAt: challenge.updatedAt.toISOString(),
+  };
+}
+
+/**
+ * Motor de retos del lado del reclutador (F4) y recepción de resultados del runner. Toda
+ * consulta del reclutador corre con el contexto de su empresa (extensión + RLS).
+ */
+@Injectable()
+export class ChallengeService implements OnModuleInit {
+  constructor(
+    private readonly db: DbService,
+    private readonly generator: ChallengeGenerationProcessor,
+    private readonly quota: AiQuotaService,
+    private readonly runner: TestRunner,
+    @Inject(API_ENV) private readonly env: ApiEnv,
+  ) {}
+
+  onModuleInit(): void {
+    this.runner.onUndeliverable((runId, reason) => this.markRunUndeliverable(runId, reason));
+  }
+
+  /**
+   * El runner rechazó la solicitud o no pudo entregar el resultado (salida 2/3 del CLI): nadie
+   * va a llamar al callback, así que la API registra la corrida como error ella misma.
+   */
+  async markRunUndeliverable(runId: string, reason: string): Promise<void> {
+    await this.applyRunnerResult(runId, {
+      runId,
+      outcome: 'error',
+      errorCode: 'internal',
+      tests: [],
+      durationMs: 0,
+      logTail: `The test runner could not report this run (${reason}).`,
+    });
+  }
+
+  async detail(jobId: string): Promise<ChallengeDetail> {
+    const detail = await this.db.tenant((tx) => loadDetail(tx, jobId));
+    if (detail === null) throw notFound('Challenge not found');
+    return detail;
+  }
+
+  /**
+   * Pide una generación (nueva o regeneración antes de publicar). 409 si hay una en curso o ya
+   * está publicado; 429 si la empresa agotó sus generaciones del día o su cuota de IA.
+   */
+  async generate(auth: AuthContext, jobId: string): Promise<ChallengeDetail> {
+    if (!this.generator.ready) throw challengeEngineUnavailable();
+    await this.quota.assertAvailable(auth.orgId);
+    const now = new Date();
+    const result = await this.db.tenant(async (tx) => {
+      const job = await tx.job.findUnique({ where: { id: jobId }, select: { template: true } });
+      if (job === null) throw notFound('Job not found');
+      const used = await tx.auditLog.count({
+        where: { action: GENERATION_REQUESTED, createdAt: { gte: startOfUtcDay(now) } },
+      });
+      if (used >= this.env.ORG_CHALLENGE_GENERATIONS_PER_DAY) {
+        throw challengeGenerationQuotaExceeded();
+      }
+      const existing = await tx.challenge.findUnique({
+        where: { jobId },
+        select: { id: true, status: true },
+      });
+      if (existing !== null) {
+        await lockChallenge(tx, existing.id);
+        const locked = await tx.challenge.findUniqueOrThrow({
+          where: { id: existing.id },
+          select: { status: true },
+        });
+        if (locked.status === 'GENERATING' || locked.status === 'VALIDATING') {
+          throw conflict('A generation is already in progress');
+        }
+        if (locked.status === 'PUBLISHED') throw conflict('The challenge is already published');
+      }
+      const templateSource: ChallengeTemplateSource = { kind: 'builtin', key: job.template };
+      // Una regeneración limpia el contenido anterior: nada viejo se confunde con lo nuevo.
+      const reset = {
+        status: 'GENERATING' as const,
+        attempt: 1,
+        template: job.template,
+        templateSource,
+        title: null,
+        businessContext: null,
+        stories: [],
+        contract: [],
+        hiddenTestNames: [],
+        testsKey: null,
+        referenceKey: null,
+        templateKey: null,
+        failureReason: null,
+        lastFeedback: null,
+      };
+      const challenge =
+        existing === null
+          ? await tx.challenge.create({
+              data: { organizationId: auth.orgId, jobId, generation: 1, ...reset },
+              select: { id: true, generation: true },
+            })
+          : await tx.challenge.update({
+              where: { id: existing.id },
+              data: { ...reset, generation: { increment: 1 } },
+              select: { id: true, generation: true },
+            });
+      await audit(tx, {
+        organizationId: auth.orgId,
+        actorId: auth.userId,
+        action: GENERATION_REQUESTED,
+        targetType: 'Challenge',
+        targetId: challenge.id,
+        after: { jobId, generation: challenge.generation },
+      });
+      const detail = await loadDetail(tx, jobId);
+      if (detail === null) throw notFound('Challenge not found');
+      return { detail, challenge };
+    });
+    try {
+      await this.generator.enqueue(auth.orgId, result.challenge.id, result.challenge.generation);
+    } catch {
+      await this.db.tenant((tx) =>
+        tx.challenge.updateMany({
+          where: { id: result.challenge.id, generation: result.challenge.generation },
+          data: { status: 'FAILED', failureReason: 'enqueue_failed' },
+        }),
+      );
+      throw challengeEngineUnavailable();
+    }
+    return result.detail;
+  }
+
+  /** READY_FOR_REVIEW -> PUBLISHED (decisión del reclutador). */
+  async publish(auth: AuthContext, jobId: string): Promise<ChallengeDetail> {
+    return this.db.tenant(async (tx) => {
+      const challenge = await tx.challenge.findUnique({
+        where: { jobId },
+        select: { id: true, status: true },
+      });
+      if (challenge === null) throw notFound('Challenge not found');
+      const updated = await tx.challenge.updateMany({
+        where: { id: challenge.id, status: 'READY_FOR_REVIEW' },
+        data: { status: 'PUBLISHED', publishedAt: new Date() },
+      });
+      if (updated.count !== 1) throw conflict('Only a challenge ready for review can be published');
+      await audit(tx, {
+        organizationId: auth.orgId,
+        actorId: auth.userId,
+        action: 'challenge.published',
+        targetType: 'Challenge',
+        targetId: challenge.id,
+        before: { status: 'READY_FOR_REVIEW' },
+        after: { status: 'PUBLISHED' },
+      });
+      const detail = await loadDetail(tx, jobId);
+      if (detail === null) throw notFound('Challenge not found');
+      return detail;
+    });
+  }
+
+  /**
+   * Resultado firmado del runner (idempotente). Guarda la corrida y, si es de la generación
+   * vigente y ya llegaron ambas validaciones, decide: READY_FOR_REVIEW, regenerar o FAILED.
+   * Los resultados de generaciones viejas se guardan pero no cambian el estado del reto.
+   */
+  async applyRunnerResult(runId: string, result: RunnerResult): Promise<void> {
+    if (result.runId !== runId) throw badRequest('Run id mismatch');
+    const organizationId = await this.db.authFlow(async (tx, ctx) => {
+      // RLS: sin empresa en contexto, solo la corrida con ese id exacto.
+      await ctx.set({ lookupId: runId });
+      const row = await tx.challengeRun.findUnique({
+        where: { id: runId },
+        select: { organizationId: true },
+      });
+      return row?.organizationId ?? null;
+    });
+    if (organizationId === null) throw notFound('Run not found');
+
+    const regenerate = await this.db.asOrg(organizationId, async (tx) => {
+      const run = await tx.challengeRun.findUniqueOrThrow({
+        where: { id: runId },
+        select: { challengeId: true },
+      });
+      await lockChallenge(tx, run.challengeId);
+      const locked = await tx.challengeRun.findUniqueOrThrow({
+        where: { id: runId },
+        select: { purpose: true, generation: true, outcome: true },
+      });
+      // Reintento del runner o entrega duplicada: ya se procesó.
+      if (locked.outcome !== 'PENDING') return null;
+      const challenge = await tx.challenge.findUniqueOrThrow({
+        where: { id: run.challengeId },
+        select: {
+          id: true,
+          organizationId: true,
+          status: true,
+          attempt: true,
+          generation: true,
+          hiddenTestNames: true,
+        },
+      });
+      const names = hiddenTestNamesSchema.safeParse(challenge.hiddenTestNames);
+      const expected: HiddenTestName[] = names.success ? names.data : [];
+      const evaluation = evaluateRun(locked.purpose, result, expected);
+      await tx.challengeRun.update({
+        where: { id: runId },
+        data: {
+          outcome: result.outcome === 'completed' ? 'COMPLETED' : 'ERROR',
+          errorCode: result.errorCode ?? null,
+          passed: evaluation.passed,
+          failed: evaluation.failed,
+          ok: evaluation.ok,
+          results: { tests: result.tests, problems: evaluation.problems },
+          logTail: result.logTail,
+          durationMs: result.durationMs,
+          finishedAt: new Date(),
+        },
+      });
+      if (locked.purpose === 'GRADE') return null;
+      if (locked.generation !== challenge.generation || challenge.status !== 'VALIDATING') {
+        return null;
+      }
+
+      const runs = await tx.challengeRun.findMany({
+        where: {
+          challengeId: challenge.id,
+          generation: challenge.generation,
+          purpose: { in: ['VALIDATE_REFERENCE', 'VALIDATE_TEMPLATE'] },
+        },
+        select: { purpose: true, outcome: true, ok: true, results: true, logTail: true },
+      });
+      if (runs.length < 2 || runs.some((r) => r.outcome === 'PENDING')) return null;
+      if (runs.every((r) => r.ok === true)) {
+        await tx.challenge.update({
+          where: { id: challenge.id },
+          data: { status: 'READY_FOR_REVIEW', failureReason: null, lastFeedback: null },
+        });
+        await audit(tx, {
+          organizationId,
+          actorId: null,
+          action: 'challenge.validated',
+          targetType: 'Challenge',
+          targetId: challenge.id,
+          after: { generation: challenge.generation, attempt: challenge.attempt },
+        });
+        return null;
+      }
+      const feedback = runFeedback(
+        runs.map((r) => ({
+          purpose: r.purpose,
+          problems: problemsOf(r.results),
+          logTail: r.ok === true ? '' : r.logTail,
+        })),
+      );
+      const next = await nextAttemptOrFail(tx, challenge, 'validation_failed', feedback);
+      return next === null ? null : { challengeId: challenge.id, generation: next };
+    });
+    if (regenerate !== null) {
+      await this.generator.enqueue(organizationId, regenerate.challengeId, regenerate.generation);
+    }
+  }
+}
+
+const storedResultsSchema = z.object({ problems: z.array(z.string()) });
+
+function problemsOf(results: unknown): string[] {
+  const parsed = storedResultsSchema.safeParse(results);
+  return parsed.success ? parsed.data.problems : [];
+}

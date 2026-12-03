@@ -71,6 +71,8 @@ describe('candidate magic link and session (e2e)', () => {
       linkExpiresAt: view.linkExpiresAt,
       // F3: estado de la ronda conductual (aún no existe).
       behavioral: { status: 'PENDING', reconnectsLeft: 2 },
+      // F4: la vacante aún no tiene reto.
+      challenge: null,
     });
     // Nada interno: ni pesos, ni perfil, ni email, ni ids de otras entidades.
     const raw = JSON.stringify(view);

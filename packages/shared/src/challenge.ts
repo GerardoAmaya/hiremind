@@ -104,6 +104,16 @@ export const challengeTemplateKeySchema = z.enum(['API', 'FULLSTACK']);
 export type ChallengeTemplateKey = z.infer<typeof challengeTemplateKeySchema>;
 
 /**
+ * Origen del repo base del reto. Hoy solo `builtin` (plantillas curadas de la organización de
+ * retos: template-api, template-fullstack). Queda abierto para `{ kind: 'org_repo', fullName, ref }`
+ * cuando una empresa pueda usar su propio repo base (fase futura, sin implementar).
+ */
+export const challengeTemplateSourceSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('builtin'), key: challengeTemplateKeySchema }).strict(),
+]);
+export type ChallengeTemplateSource = z.infer<typeof challengeTemplateSourceSchema>;
+
+/**
  * Estado del reto de una vacante:
  * GENERATING -> VALIDATING -> READY_FOR_REVIEW -> PUBLISHED
  * GENERATING | VALIDATING -> FAILED (se puede regenerar)
@@ -342,3 +352,10 @@ export const candidateChallengeSchema = z.object({
   pushes: z.array(pushEventViewSchema),
 });
 export type CandidateChallenge = z.infer<typeof candidateChallengeSchema>;
+
+/** Resumen del reto dentro de GET /v1/candidate/interview (null si la vacante no tiene reto). */
+export const candidateChallengeSummarySchema = z.object({
+  status: candidateChallengeStatusSchema,
+  deadlineAt: z.iso.datetime().nullable(),
+});
+export type CandidateChallengeSummary = z.infer<typeof candidateChallengeSummarySchema>;
