@@ -2,11 +2,15 @@ import { generatedChallengeSchema, type GeneratedChallenge } from '@hiremind/sha
 import { describe, expect, it } from 'vitest';
 import { sampleGeneratedChallenge } from '../test/challenge-fixtures.js';
 import { evaluateRun, runFeedback } from './challenge-runs.js';
+import { loadSampleChallenge } from './challenge-samples.js';
 import {
   extractTestNames,
   hiddenTestNames,
   validateGeneratedChallenge,
 } from './challenge-validation.js';
+
+const validateApi = (challenge: GeneratedChallenge): string[] =>
+  validateGeneratedChallenge(challenge, 'API');
 
 function withTests(content: string, path = 'hu-1.test.ts'): GeneratedChallenge {
   const base = sampleGeneratedChallenge();
@@ -24,15 +28,15 @@ describe('generated challenge semantic validation', () => {
   it('accepts the sample challenge and maps every test to its story and criterion', () => {
     const challenge = sampleGeneratedChallenge();
     expect(generatedChallengeSchema.parse(challenge)).toEqual(challenge);
-    expect(validateGeneratedChallenge(challenge)).toEqual([]);
+    expect(validateApi(challenge)).toEqual([]);
     expect(
       hiddenTestNames(challenge.hiddenTests).map((t) => `${t.storyKey}/${t.criterionKey}`),
     ).toEqual(['HU-1/AC-1', 'HU-1/AC-2', 'HU-2/AC-1', 'HU-3/AC-1']);
-    expect(validateGeneratedChallenge(withTests(VALID_HU1))).toEqual([]);
+    expect(validateApi(withTests(VALID_HU1))).toEqual([]);
   });
 
   it('rejects test names that break the [HU-n][AC-m] convention', () => {
-    const errors = validateGeneratedChallenge(
+    const errors = validateApi(
       withTests(VALID_HU1.replace("'[HU-1][AC-2] ok'", "'creates a task'")),
     );
     expect(errors.join('\n')).toContain('must start with [HU-n][AC-m]');
@@ -40,11 +44,11 @@ describe('generated challenge semantic validation', () => {
   });
 
   it('rejects dynamic test names and interpolation', () => {
-    const dynamic = validateGeneratedChallenge(
+    const dynamic = validateApi(
       withTests(`${VALID_HU1}const n = 'x';\nit(n, async () => { await fetch(B); });\n`),
     );
     expect(dynamic.join('\n')).toContain('plain string literal');
-    const interpolated = validateGeneratedChallenge(
+    const interpolated = validateApi(
       withTests(
         `${VALID_HU1}it(\`[HU-1][AC-1] \${'x'} again\`, async () => { await fetch(B); });\n`,
       ),
@@ -64,7 +68,7 @@ describe('generated challenge semantic validation', () => {
         },
       ],
     };
-    const errors = validateGeneratedChallenge(noHu3).join('\n');
+    const errors = validateApi(noHu3).join('\n');
     expect(errors).toContain('HU-3/AC-1 has no hidden test');
     expect(errors).toContain('points to missing HU-2/AC-7');
   });
@@ -85,13 +89,13 @@ describe('generated challenge semantic validation', () => {
       [`${VALID_HU1}await fetch('https://evil.example/x');\n`, 'must not hardcode URLs'],
       [`${VALID_HU1}it.only('[HU-1][AC-1] x', () => {});\n`, '.only/.skip'],
     ] as const) {
-      expect(validateGeneratedChallenge(withTests(code)).join('\n')).toContain(message);
+      expect(validateApi(withTests(code)).join('\n')).toContain(message);
     }
   });
 
   it('requires the base URL from CHALLENGE_BASE_URL and global fetch', () => {
     const noBase = `import { it } from 'vitest';\nit('[HU-1][AC-1] a', () => {});\nit('[HU-1][AC-2] b', () => {});\n`;
-    const errors = validateGeneratedChallenge(withTests(noBase)).join('\n');
+    const errors = validateApi(withTests(noBase)).join('\n');
     expect(errors).toContain('process.env.CHALLENGE_BASE_URL');
     expect(errors).toContain('global fetch');
   });
@@ -107,11 +111,11 @@ describe('generated challenge semantic validation', () => {
       const challenge = { ...base, referenceSolution: [{ path, content: 'x' }] };
       // `..` y rutas absolutas ya los corta Zod; lo demás, la regla semántica.
       const zod = generatedChallengeSchema.safeParse(challenge);
-      const errors = zod.success ? validateGeneratedChallenge(challenge) : ['zod'];
+      const errors = zod.success ? validateApi(challenge) : ['zod'];
       expect(errors.length).toBeGreaterThan(0);
     }
     const nested = withTests(VALID_HU1, 'nested/hu-1.test.ts');
-    expect(validateGeneratedChallenge(nested).join('\n')).toContain('flat');
+    expect(validateApi(nested).join('\n')).toContain('flat');
   });
 
   it('checks story order, difficulty and the contract story keys', () => {
@@ -126,22 +130,155 @@ describe('generated challenge semantic validation', () => {
       stories: [s1, { ...s2, difficulty: 'OPEN' as const }, s3],
       contract: [{ ...endpoint, storyKeys: ['HU-1'] }],
     };
-    expect(validateGeneratedChallenge(swapped).join('\n')).toContain(
-      'HU-2 must have difficulty MEDIUM',
-    );
+    expect(validateApi(swapped).join('\n')).toContain('HU-2 must have difficulty MEDIUM');
   });
 
   it('enforces byte size limits', () => {
     const big = 'x'.repeat(40_000) + 'ñ'.repeat(20_000);
     const base = sampleGeneratedChallenge();
     const challenge = { ...base, referenceSolution: [{ path: 'src/big.ts', content: big }] };
-    expect(validateGeneratedChallenge(challenge).join('\n')).toContain('src/big.ts is too large');
+    expect(validateApi(challenge).join('\n')).toContain('src/big.ts is too large');
   });
 
   it('extracts literal names with escaped quotes', () => {
     expect(extractTestNames(`it('[HU-1][AC-1] it\\'s fine', () => {}); x.test('no');`)).toEqual([
       "[HU-1][AC-1] it's fine",
     ]);
+  });
+});
+
+describe('validation against the runner sample challenges (validated end to end in Docker)', () => {
+  it('accepts the sample-api fixture as an API challenge', async () => {
+    const challenge = await loadSampleChallenge('API');
+    expect(validateGeneratedChallenge(challenge, 'API')).toEqual([]);
+    const names = hiddenTestNames(challenge.hiddenTests);
+    const criteria = challenge.stories.flatMap((s) => s.criteria.map((c) => `${s.key}/${c.key}`));
+    expect(new Set(names.map((n) => `${n.storyKey}/${n.criterionKey}`))).toEqual(new Set(criteria));
+  });
+
+  it('accepts the sample-fullstack fixture as a FULLSTACK challenge', async () => {
+    const challenge = await loadSampleChallenge('FULLSTACK');
+    expect(validateGeneratedChallenge(challenge, 'FULLSTACK')).toEqual([]);
+    expect(hiddenTestNames(challenge.hiddenTests).length).toBeGreaterThanOrEqual(
+      challenge.stories.reduce((n, s) => n + s.criteria.length, 0),
+    );
+  });
+
+  it('rejects each fixture under the other template', async () => {
+    const api = validateGeneratedChallenge(await loadSampleChallenge('API'), 'FULLSTACK').join(
+      '\n',
+    );
+    expect(api).toContain('hu-1.spec.ts');
+    expect(api).toContain('forbidden import "vitest"');
+    expect(api).toContain('must live under /api/');
+    const fullstack = validateGeneratedChallenge(await loadSampleChallenge('FULLSTACK'), 'API');
+    expect(fullstack.join('\n')).toContain('hu-1.test.ts');
+    expect(fullstack.join('\n')).toContain('forbidden import "@playwright/test"');
+    expect(fullstack.join('\n')).toContain('src/web/App.tsx must be a .ts or .json file');
+  });
+});
+
+describe('FULLSTACK (Playwright) semantic validation', () => {
+  const PW_HEADER = `import { expect, test, type APIRequestContext } from '@playwright/test';\n`;
+  const PW_VALID = `${PW_HEADER}
+test('[HU-1][AC-1] adds a task from the form', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Title', { exact: true }).fill('a');
+  await page.getByRole('button', { name: 'Add task' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'a' })).toHaveCount(1);
+});
+test('[HU-1][AC-2] rejects an empty title', async ({ request }) => {
+  const res = await request.post('/api/tasks', { data: {} });
+  expect(res.status()).toBe(400);
+});
+`;
+  const HU23 = `${PW_HEADER}
+test('[HU-2][AC-1] lists', async ({ request }) => {
+  expect((await request.get('/api/tasks')).status()).toBe(200);
+});
+test('[HU-3][AC-1] filters', async ({ request }) => {
+  expect((await request.get('/api/tasks?status=done')).status()).toBe(200);
+});
+`;
+
+  function fullstack(hu1: string, path = 'hu-1.spec.ts'): GeneratedChallenge {
+    const base = sampleGeneratedChallenge();
+    return {
+      ...base,
+      contract: base.contract.map((e) => ({ ...e, path: `/api${e.path}` })),
+      hiddenTests: [
+        { path, content: hu1 },
+        { path: 'hidden-tests/hu-2-3.spec.ts', content: HU23 },
+      ],
+      referenceSolution: [
+        { path: 'src/server/routes.ts', content: 'export const x = 1;\n' },
+        { path: 'src/web/App.tsx', content: 'export function App() { return null; }\n' },
+        { path: 'src/web/styles.css', content: 'body { margin: 0; }\n' },
+      ],
+    };
+  }
+
+  const validate = (challenge: GeneratedChallenge): string =>
+    validateGeneratedChallenge(challenge, 'FULLSTACK').join('\n');
+
+  it('accepts top-level Playwright tests with relative paths and maps their names', () => {
+    expect(validate(fullstack(PW_VALID))).toBe('');
+    expect(
+      hiddenTestNames(fullstack(PW_VALID).hiddenTests).map((t) => t.name.slice(0, 12)),
+    ).toEqual(['[HU-1][AC-1]', '[HU-1][AC-2]', '[HU-2][AC-1]', '[HU-3][AC-1]']);
+  });
+
+  it('rejects the Playwright anti-patterns from the runner docs', () => {
+    const cases: [string, string][] = [
+      [`${PW_VALID}import fs from 'node:fs';\n`, 'forbidden import "node:fs"'],
+      [`import { it } from 'vitest';\n${PW_VALID}`, 'forbidden import "vitest"'],
+      [
+        PW_VALID.replace("page.goto('/')", "page.goto('http://challenge-app:3000/')"),
+        'relative paths only',
+      ],
+      [PW_VALID.replace("page.goto('/')", "page.goto('//evil.example/')"), 'relative paths only'],
+      [
+        PW_VALID.replace("request.post('/api/tasks'", 'request.post(process.env.X + "/api/tasks"'),
+        'process.env is not allowed',
+      ],
+      [`${PW_VALID}const c = page.getByRole('checkbox'); await c.check();\n`, 'click() + expect'],
+      [`${PW_VALID}await page.waitForTimeout(1000);\n`, 'waitForTimeout'],
+      [
+        `${PW_HEADER}test.describe('HU-1', () => {\n  test('[HU-1][AC-1] a', async () => {});\n  test('[HU-1][AC-2] b', async () => {});\n});\n`,
+        'test.describe',
+      ],
+      [`${PW_VALID}test.only('[HU-1][AC-1] again', async () => {});\n`, 'test.describe/.only'],
+      [`${PW_VALID}test.skip('[HU-1][AC-1] again', async () => {});\n`, 'test.describe/.only'],
+      [`${PW_VALID}test.beforeAll(async () => {});\n`, 'hooks are not allowed'],
+      [
+        `${PW_VALID}function wrap() {\n  test('[HU-1][AC-1] nested', async () => {});\n}\n`,
+        'top level',
+      ],
+      [PW_VALID.replace("'[HU-1][AC-2] rejects an empty title'", "'rejects'"), 'HU-1/AC-2 has no'],
+      [`${PW_VALID}const n = 'x';\ntest(n, async () => {});\n`, 'plain string literal'],
+      [`${PW_VALID}eval('1');\n`, 'eval/Function'],
+    ];
+    for (const [code, message] of cases) {
+      expect(validate(fullstack(code)), message).toContain(message);
+    }
+    expect(validate(fullstack(PW_VALID, 'hu-1.test.ts'))).toContain('hu-1.spec.ts');
+    expect(validate(fullstack(PW_VALID, 'e2e/hu-1.spec.ts'))).toContain('hu-1.spec.ts');
+  });
+
+  it('requires reference files under src/server or src/web and contract paths under /api/', () => {
+    const base = fullstack(PW_VALID);
+    for (const path of ['src/server.ts', 'src/routes/tasks.ts', 'package.json', 'src/web/x.sh']) {
+      expect(validate({ ...base, referenceSolution: [{ path, content: 'x' }] })).toContain(
+        `reference file ${path} must be`,
+      );
+    }
+    const outside = { ...base, contract: sampleGeneratedChallenge().contract };
+    expect(validate(outside)).toContain('POST /tasks must live under /api/');
+    const big = {
+      ...base,
+      referenceSolution: [{ path: 'src/web/App.tsx', content: 'ñ'.repeat(40_000) }],
+    };
+    expect(validate(big)).toContain('src/web/App.tsx is too large');
   });
 });
 

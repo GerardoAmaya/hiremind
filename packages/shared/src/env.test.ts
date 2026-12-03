@@ -58,6 +58,23 @@ describe('F4 challenge engine env', () => {
     expect(resolveRunnerMode({ NODE_ENV: 'production', RUNNER_MODE: undefined })).toBe('github');
     expect(resolveRunnerMode({ NODE_ENV: 'production', RUNNER_MODE: 'fake' })).toBe('fake');
   });
+
+  it('allows the fixture challenge source only outside production', () => {
+    expect(parseEnv(apiEnvSchema, validApi).CHALLENGE_GEN_SOURCE).toBeUndefined();
+    expect(
+      parseEnv(apiEnvSchema, { ...validApi, CHALLENGE_GEN_SOURCE: 'fixture' }).CHALLENGE_GEN_SOURCE,
+    ).toBe('fixture');
+    expect(() =>
+      parseEnv(apiEnvSchema, {
+        ...validApi,
+        NODE_ENV: 'production',
+        CHALLENGE_GEN_SOURCE: 'fixture',
+      }),
+    ).toThrow(/CHALLENGE_GEN_SOURCE/);
+    expect(() => parseEnv(apiEnvSchema, { ...validApi, CHALLENGE_GEN_SOURCE: 'other' })).toThrow(
+      EnvValidationError,
+    );
+  });
 });
 
 describe('parseEnv', () => {

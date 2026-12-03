@@ -11,7 +11,9 @@ import { localeSchema } from './auth.js';
  * 1. El reclutador pide generar el reto de una vacante. La API encola `generate-challenge`.
  * 2. El job llama a Claude con la plantilla de la vacante (Job.template: API | FULLSTACK) y
  *    obtiene, validado con Zod: contexto de negocio, 3 HUs con criterios Gherkin, contrato público,
- *    tests ocultos (vitest, caja negra por HTTP) y una solución de referencia.
+ *    tests ocultos y una solución de referencia. Los tests ocultos dependen de la plantilla:
+ *    API usa vitest (caja negra por HTTP con fetch); FULLSTACK usa Playwright (`*.spec.ts`, caja
+ *    negra por la UI y el contrato HTTP; ver apps/runner/docs/fullstack.md).
  * 3. La API guarda los tests cifrados (AES-256-GCM, HIDDEN_TESTS_KEY) y la solución en R2 y pide
  *    dos corridas al runner: contra la referencia (todo debe pasar) y contra la plantilla vacía
  *    (todo test de HU debe fallar). Si algo no cuadra, regenera con el error como contexto
@@ -77,7 +79,8 @@ export const GENERATED_BUNDLE_MAX_BYTES = 512 * 1024;
 export const RUNNER_LOG_TAIL_MAX_CHARS = 8000;
 
 /**
- * Convención de nombres de los tests ocultos: cada `it()` empieza con `[HU-n][AC-m]`.
+ * Convención de nombres de los tests ocultos: cada `it()` (vitest) o `test()` (Playwright)
+ * empieza con `[HU-n][AC-m]`.
  * Así cada resultado se mapea a su historia y criterio sin parsear código.
  */
 export const HIDDEN_TEST_NAME_PATTERN = /^\[HU-(\d)\]\[AC-(\d{1,2})\]\s+\S/;
@@ -189,7 +192,10 @@ export const generatedChallengeSchema = z.object({
   businessContext: z.string().min(40).max(2000),
   stories: z.array(userStorySchema).length(CHALLENGE_STORY_COUNT),
   contract: z.array(contractEndpointSchema).min(1).max(20),
-  /** Archivos de tests ocultos (vitest); se ubican bajo `hidden-tests/` en el sandbox. */
+  /**
+   * Archivos de tests ocultos: vitest (`*.test.ts`) para API, Playwright (`*.spec.ts`) para
+   * FULLSTACK. El runner los ubica en su propio directorio, fuera del workspace del candidato.
+   */
   hiddenTests: z.array(generatedFileSchema).min(1).max(6),
   /** Archivos que, sobre la plantilla, forman la solución de referencia (solo bajo `src/`). */
   referenceSolution: z.array(generatedFileSchema).min(1).max(30),
