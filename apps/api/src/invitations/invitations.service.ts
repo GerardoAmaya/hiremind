@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type {
   AcceptInvitationRequest,
+  ApiEnv,
   CreateInvitationRequest,
   InvitationPreview,
   InvitationResponse,
+  Locale,
 } from '@hiremind/shared';
 import { audit } from '../audit/audit.js';
 import { isUniqueViolation } from '../auth/auth.service.js';
@@ -13,13 +15,16 @@ import { PasswordService } from '../auth/password.service.js';
 import { type IssuedSession, SessionService } from '../auth/session.service.js';
 import { generateOpaqueToken, hashToken, opaqueTokenSchema } from '../auth/token.service.js';
 import { conflict, invalidCredentials, notFound } from '../common/api-error.js';
+import { API_ENV } from '../config.js';
 import { DbService } from '../db/db.service.js';
+import { EmailService } from '../email/email.service.js';
+import { teamInvitationEmail } from '../email/templates.js';
 
 export const INVITATION_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 export interface CreatedInvitation {
   invitation: InvitationResponse;
-  /** Token en claro: solo existe en memoria para entregarlo (por correo desde F2). */
+  /** Token en claro: solo existe en memoria para entregarlo por correo (y en dev, en la respuesta). */
   token: string;
 }
 
@@ -27,10 +32,14 @@ const invitationNotFound = () => notFound('Invitation not found or expired');
 
 @Injectable()
 export class InvitationsService {
+  private readonly logger = new Logger('Invitations');
+
   constructor(
     private readonly db: DbService,
     private readonly passwords: PasswordService,
     private readonly sessions: SessionService,
+    private readonly email: EmailService,
+    @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
   /** Solo OWNER (lo exige el guard). La empresa sale del contexto verificado, nunca del cliente. */
@@ -38,7 +47,7 @@ export class InvitationsService {
     const token = generateOpaqueToken();
     const expiresAt = new Date(Date.now() + INVITATION_TTL_SECONDS * 1000);
 
-    const invitation = await this.db.tenant(async (tx) => {
+    const { invitation, organizationName, language } = await this.db.tenant(async (tx) => {
       const member = await tx.membership.findFirst({
         where: { user: { email: input.email } },
         select: { id: true },
@@ -66,8 +75,35 @@ export class InvitationsService {
         targetId: created.id,
         after: { email: created.email, role: created.role },
       });
-      return created;
+      const organization = await tx.organization.findUniqueOrThrow({
+        where: { id: auth.orgId },
+        select: { name: true },
+      });
+      const inviter = await tx.user.findUnique({
+        where: { id: auth.userId },
+        select: { locale: true },
+      });
+      const locale: Locale = inviter?.locale ?? 'es';
+      return { invitation: created, organizationName: organization.name, language: locale };
     });
+
+    // Después de confirmar: si el SMTP falla, el OWNER puede volver a invitar (reemplaza la anterior).
+    try {
+      await this.email.send(
+        teamInvitationEmail({
+          to: invitation.email,
+          language,
+          organizationName,
+          role: invitation.role,
+          link: `${this.env.WEB_BASE_URL}/invite/${token}`,
+          expiresAt,
+        }),
+      );
+    } catch (error) {
+      this.logger.error(
+        `Invitation email failed (${error instanceof Error ? error.name : 'UnknownError'})`,
+      );
+    }
 
     return {
       invitation: { ...invitation, expiresAt: invitation.expiresAt.toISOString() },
