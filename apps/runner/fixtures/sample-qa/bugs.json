@@ -1,0 +1,77 @@
+[
+  {
+    "key": "BUG-1",
+    "title": "Percentage above the 90% cap is accepted",
+    "description": "POST /coupons only checks that percentOff is an integer of at least 1; the upper bound of 90 was dropped, so a coupon with percentOff 150 is created (201) and later produces negative totals.",
+    "storyKey": "HU-1",
+    "criterionKey": "AC-2",
+    "severity": "HIGH",
+    "replacements": [
+      {
+        "path": "src/routes/coupons.ts",
+        "find": "return isInteger(value) && value >= 1 && value <= MAX_PERCENT_OFF;",
+        "replace": "return isInteger(value) && value >= 1;"
+      }
+    ]
+  },
+  {
+    "key": "BUG-2",
+    "title": "Coupon lookup is case-sensitive",
+    "description": "Codes are stored in upper case but the lookup no longer normalizes the requested code, so GET /coupons/save10 answers 404 for a coupon created as SAVE10 (quotes and redemptions with a lower-case code fail the same way).",
+    "storyKey": "HU-1",
+    "criterionKey": "AC-4",
+    "severity": "MEDIUM",
+    "replacements": [
+      {
+        "path": "src/coupons/store.ts",
+        "find": "return this.coupons.get(normalizeCode(code));",
+        "replace": "return this.coupons.get(code);"
+      }
+    ]
+  },
+  {
+    "key": "BUG-3",
+    "title": "Minimum subtotal excludes the boundary",
+    "description": "The minimum is compared with > instead of >=, so a cart whose subtotal is exactly the coupon's minSubtotalCents is rejected with 422 minimum_not_met instead of getting the discount.",
+    "storyKey": "HU-2",
+    "criterionKey": "AC-3",
+    "severity": "MEDIUM",
+    "replacements": [
+      {
+        "path": "src/pricing.ts",
+        "find": "return subtotalCents >= minSubtotalCents;",
+        "replace": "return subtotalCents > minSubtotalCents;"
+      }
+    ]
+  },
+  {
+    "key": "BUG-4",
+    "title": "Discount is truncated instead of rounded half up",
+    "description": "The discount uses Math.floor, so fractional cents are always dropped: 15% of 1999 gives 299 instead of 300 and the total is one cent too high.",
+    "storyKey": "HU-2",
+    "criterionKey": "AC-2",
+    "severity": "LOW",
+    "replacements": [
+      {
+        "path": "src/pricing.ts",
+        "find": "return Math.round((subtotalCents * percentOff) / 100);",
+        "replace": "return Math.floor((subtotalCents * percentOff) / 100);"
+      }
+    ]
+  },
+  {
+    "key": "BUG-5",
+    "title": "Exhausted coupon answers 400 instead of 409",
+    "description": "Redeeming a coupon with no uses left returns 400 with coupon_exhausted; the contract says 409, so clients treat it as a malformed request instead of a conflict.",
+    "storyKey": "HU-3",
+    "criterionKey": "AC-2",
+    "severity": "MEDIUM",
+    "replacements": [
+      {
+        "path": "src/routes/coupons.ts",
+        "find": "if (coupon.usesLeft <= 0) return reply.code(409).send({ error: 'coupon_exhausted' });",
+        "replace": "if (coupon.usesLeft <= 0) return reply.code(400).send({ error: 'coupon_exhausted' });"
+      }
+    ]
+  }
+]

@@ -1,0 +1,199 @@
+{
+  "title": "Checkout coupon service",
+  "businessContext": "An online bookstore is launching seasonal promotions. Marketing creates percentage coupons with a minimum cart value, a usage limit and an expiry date; the checkout asks this service for a price quote before payment and redeems the coupon once the order is placed. A wrong discount costs money on every order and a coupon that can be used beyond its limit is a direct loss, so the service must be tested before the campaign starts.",
+  "stories": [
+    {
+      "key": "HU-1",
+      "title": "Create and look up coupons",
+      "narrative": "As a marketing manager, I want to create coupons and look them up by code so that promotions are configured exactly as agreed.",
+      "difficulty": "EASY",
+      "criteria": [
+        {
+          "key": "AC-1",
+          "given": "the service is running",
+          "when": "I POST /coupons with a code of 3-20 letters or digits, an integer percentOff from 1 to 90, an integer maxUses of at least 1, an optional integer minSubtotalCents of at least 0 (default 0) and an ISO expiresAt",
+          "then": "I get 201 with the coupon: code in upper case, percentOff, minSubtotalCents, maxUses, usesLeft equal to maxUses, expiresAt and createdAt"
+        },
+        {
+          "key": "AC-2",
+          "given": "the service is running",
+          "when": "I POST /coupons with an invalid code, a percentOff below 1, above 90 or not an integer, a maxUses below 1, a negative minSubtotalCents or an expiresAt that is not an ISO date-time",
+          "then": "I get 400 with {\"error\":\"validation_failed\"} and no coupon is created"
+        },
+        {
+          "key": "AC-3",
+          "given": "a coupon SAVE10 exists",
+          "when": "I POST /coupons with the code save10 (any letter case)",
+          "then": "I get 409 with {\"error\":\"coupon_exists\"}"
+        },
+        {
+          "key": "AC-4",
+          "given": "a coupon SAVE10 exists",
+          "when": "I GET /coupons/save10 or /coupons/SAVE10, or a code that does not exist",
+          "then": "codes are case-insensitive: I get 200 with the coupon, or 404 with {\"error\":\"coupon_not_found\"} for an unknown code"
+        }
+      ]
+    },
+    {
+      "key": "HU-2",
+      "title": "Quote a cart with a coupon",
+      "narrative": "As the checkout, I want a price quote for a cart, with or without a coupon, so that the customer sees the exact amount before paying.",
+      "difficulty": "MEDIUM",
+      "criteria": [
+        {
+          "key": "AC-1",
+          "given": "a cart with 1-50 lines, each with a sku, an integer unitPriceCents of at least 0 and an integer quantity from 1 to 99",
+          "when": "I POST /quotes without couponCode",
+          "then": "I get 200 with subtotalCents = sum of unitPriceCents x quantity, discountCents 0, totalCents = subtotalCents and couponCode null"
+        },
+        {
+          "key": "AC-2",
+          "given": "a valid, unexpired coupon whose minimum is met",
+          "when": "I POST /quotes with its couponCode (any letter case)",
+          "then": "I get 200 with discountCents = subtotalCents x percentOff / 100 rounded half up to whole cents, totalCents = subtotalCents - discountCents and the coupon code in upper case; quoting does not use up the coupon"
+        },
+        {
+          "key": "AC-3",
+          "given": "a coupon with minSubtotalCents",
+          "when": "I quote a cart whose subtotal is exactly the minimum, or below it",
+          "then": "a subtotal equal to the minimum gets the discount; below the minimum I get 422 with {\"error\":\"minimum_not_met\"}"
+        },
+        {
+          "key": "AC-4",
+          "given": "the service is running",
+          "when": "I quote with an unknown coupon code or with an expired coupon",
+          "then": "I get 404 with {\"error\":\"coupon_not_found\"} or 422 with {\"error\":\"coupon_expired\"}"
+        },
+        {
+          "key": "AC-5",
+          "given": "the service is running",
+          "when": "I POST /quotes with no items, a quantity of 0 or above 99, or a negative unitPriceCents",
+          "then": "I get 400 with {\"error\":\"validation_failed\"}"
+        }
+      ]
+    },
+    {
+      "key": "HU-3",
+      "title": "Redeem a coupon",
+      "narrative": "As the checkout, I want to redeem a coupon when an order is placed so that it cannot be used more times than allowed.",
+      "difficulty": "OPEN",
+      "criteria": [
+        {
+          "key": "AC-1",
+          "given": "a valid coupon with uses left",
+          "when": "I POST /coupons/:code/redeem",
+          "then": "I get 200 with {code, usesLeft} where usesLeft went down by one, and GET /coupons/:code shows the same usesLeft"
+        },
+        {
+          "key": "AC-2",
+          "given": "a coupon with no uses left",
+          "when": "I POST /coupons/:code/redeem",
+          "then": "I get 409 with {\"error\":\"coupon_exhausted\"} and usesLeft stays at 0"
+        },
+        {
+          "key": "AC-3",
+          "given": "an expired coupon or a code that does not exist",
+          "when": "I POST /coupons/:code/redeem",
+          "then": "I get 422 with {\"error\":\"coupon_expired\"} (usesLeft unchanged) or 404 with {\"error\":\"coupon_not_found\"}"
+        }
+      ]
+    }
+  ],
+  "contract": [
+    {
+      "method": "POST",
+      "path": "/coupons",
+      "summary": "Create a coupon",
+      "storyKeys": ["HU-1"],
+      "requestExample": "{\"code\":\"spring25\",\"percentOff\":25,\"minSubtotalCents\":5000,\"maxUses\":100,\"expiresAt\":\"2030-04-30T23:59:59.000Z\"}",
+      "responses": [
+        {
+          "status": 201,
+          "description": "Coupon created",
+          "example": "{\"code\":\"SPRING25\",\"percentOff\":25,\"minSubtotalCents\":5000,\"maxUses\":100,\"usesLeft\":100,\"expiresAt\":\"2030-04-30T23:59:59.000Z\",\"createdAt\":\"2026-03-01T10:00:00.000Z\"}"
+        },
+        {
+          "status": 400,
+          "description": "Invalid input",
+          "example": "{\"error\":\"validation_failed\",\"message\":\"...\"}"
+        },
+        {
+          "status": 409,
+          "description": "A coupon with that code (any case) exists",
+          "example": "{\"error\":\"coupon_exists\"}"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/coupons/{code}",
+      "summary": "Get a coupon by code (case-insensitive)",
+      "storyKeys": ["HU-1", "HU-3"],
+      "responses": [
+        { "status": 200, "description": "The coupon (same shape as on creation)" },
+        {
+          "status": 404,
+          "description": "Unknown code",
+          "example": "{\"error\":\"coupon_not_found\"}"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/quotes",
+      "summary": "Price a cart, optionally with a coupon (does not redeem it)",
+      "storyKeys": ["HU-2"],
+      "requestExample": "{\"items\":[{\"sku\":\"BOOK-1\",\"unitPriceCents\":1999,\"quantity\":1}],\"couponCode\":\"spring25\"}",
+      "responses": [
+        {
+          "status": 200,
+          "description": "Quote",
+          "example": "{\"subtotalCents\":1999,\"discountCents\":500,\"totalCents\":1499,\"couponCode\":\"SPRING25\"}"
+        },
+        {
+          "status": 400,
+          "description": "Invalid cart",
+          "example": "{\"error\":\"validation_failed\",\"message\":\"...\"}"
+        },
+        {
+          "status": 404,
+          "description": "Unknown coupon",
+          "example": "{\"error\":\"coupon_not_found\"}"
+        },
+        {
+          "status": 422,
+          "description": "Coupon expired or minimum not met",
+          "example": "{\"error\":\"minimum_not_met\"}"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/coupons/{code}/redeem",
+      "summary": "Use one redemption of a coupon",
+      "storyKeys": ["HU-3"],
+      "responses": [
+        {
+          "status": 200,
+          "description": "Redeemed",
+          "example": "{\"code\":\"SPRING25\",\"usesLeft\":99}"
+        },
+        {
+          "status": 404,
+          "description": "Unknown coupon",
+          "example": "{\"error\":\"coupon_not_found\"}"
+        },
+        {
+          "status": 409,
+          "description": "No uses left",
+          "example": "{\"error\":\"coupon_exhausted\"}"
+        },
+        {
+          "status": 422,
+          "description": "Coupon expired",
+          "example": "{\"error\":\"coupon_expired\"}"
+        }
+      ]
+    }
+  ]
+}
