@@ -179,7 +179,8 @@ Prisma sobre PostgreSQL. Toda tabla de una empresa lleva `organizationId`, con f
 | Grupo | Entidad | Campos clave |
 | --- | --- | --- |
 | Identidad | Organization | nombre, slug, días de retención, feedback al candidato, publicar en PR, instalación de GitHub App |
-| Identidad | User | email, hash Argon2, nombre, idioma |
+| Identidad | User | email, hash Argon2 (opcional si entra con Google), nombre, idioma, admin de plataforma |
+| Identidad | OAuthIdentity | proveedor (GOOGLE), subject estable del proveedor, usuario |
 | Identidad | Membership | usuario, organización, rol (OWNER, RECRUITER) |
 | Identidad | RefreshToken | hash del token, familia (detección de reuso), expiración, revocado |
 | Identidad | Invitation, AuditLog | invitaciones; quién hizo qué con antes y después |
@@ -285,6 +286,8 @@ Nueve fases en orden; cada una termina en algo demostrable y con tests. Lo más 
    - Listo cuando: los tests de aislamiento prueban que la empresa A nunca lee ni escribe datos de la B.
 3. **F2 · Vacantes y candidatos.** Asistente de vacante, personas, candidatos con CV en R2 y perfil extraído por IA, `packages/ai` con proveedores intercambiables y registro AiCall, máquina de estados de Interview, magic link y correos.
    - Listo cuando: un reclutador crea una vacante e invita a un candidato que entra por magic link.
+   - **F2.5 · Entrada con Google.** OpenID Connect con Google (código + PKCE, `state` y `nonce` en cookie firmada de 10 min, id_token verificado contra las JWKS de Google, solo correos verificados). Vincula por `sub`; si el correo ya existe y está verificado, vincula la cuenta; si es nuevo, pide nombre de la empresa antes de crearla. Aceptar invitaciones también con Google. La contraseña sigue disponible.
+     - Listo cuando: un reclutador entra con Google en producción y los tests cubren state/nonce inválidos, correo sin verificar y vinculación.
 4. **F3 · Ronda conductual.** Gateway de voz, consentimiento, prueba de micrófono, avatar con lip sync y subtítulos, transcripción, grabación en servidor, métricas de latencia y evaluador STAR asíncrono con BullMQ.
    - Listo cuando: una ronda completa queda grabada, transcrita y evaluada.
 5. **F4 · Motor de retos.** Plantillas API y fullstack, generación de HUs y contrato, tests ocultos validados con la solución de referencia en GitHub Actions, GitHub App (repo privado, invitación, temporizador, webhook de push, quitar escritura).
@@ -295,7 +298,7 @@ Nueve fases en orden; cada una termina en algo demostrable y con tests. Lo más 
    - Listo cuando: el avatar pregunta sobre el código real y resalta las líneas mientras habla.
 8. **F7 · Informe y cierre.** Puntaje ponderado, veredicto, ajustes manuales con historial, informe resumido al candidato, exportar PDF, job de retención, cascada de voz de respaldo, i18n completo.
    - Listo cuando: el flujo completo, de la invitación al informe, funciona en español e inglés.
-9. **F8 · Pulido de portafolio.** Landing con modo demo (empresa precargada con datos de ejemplo), Sentry, panel de latencias y costo de IA, tests E2E con Playwright, hardening de seguridad (rate limiting, headers, pasada de pentest), README con diagrama de arquitectura, video demo y despliegue.
+9. **F8 · Pulido de portafolio.** Landing con modo demo (empresa precargada con datos de ejemplo), Sentry, panel de super admin de la plataforma en `/admin` (empresas, uso y gasto de IA por empresa, cuotas, suspender empresa, bitácora; rol `isPlatformAdmin` asignado solo por script, rol de base de datos propio con políticas explícitas en vez de saltarse RLS, todo en AuditLog y sin suplantar usuarios) con latencias y costo de IA, tests E2E con Playwright, hardening de seguridad (rate limiting, headers, pasada de pentest), README con diagrama de arquitectura, video demo y despliegue.
    - Listo cuando: cualquier persona prueba el demo en 2 minutos desde la landing.
 
 ## Convenciones para Claude Code
