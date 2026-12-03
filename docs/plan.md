@@ -166,6 +166,8 @@ La IA genera las HUs y los tests; el repo sale de plantillas curadas. Ningún re
 
 - La ronda conductual y la defensa por voz sobre lo entregado aplican a todos los tipos.
 - Las categorías de puesto son plantillas (`RoleTemplate`): el reclutador elige "QA Senior", la IA genera el caso, la clave oculta y la rúbrica, y el reclutador revisa antes de publicar. Igual que con el código, nada se publica sin validar: la clave debe ser coherente con los errores sembrados.
+- Auditoría (`CASE`), basado en el trabajo real de risk consulting e auditoría interna: narrativa de un proceso (P2P, O2C, R2R, inventarios o ITGC), su matriz de riesgos y controles (RCM) y un Excel de transacciones con desviaciones sembradas (factura sin orden de compra, pago duplicado, aprobación fuera de política, segregación de funciones rota). El candidato prueba diseño y efectividad operativa (TOD/TOE) sobre una muestra y redacta hallazgos con condición, criterio, causa, efecto y recomendación, calificando el riesgo. Las desviaciones se califican con clave oculta; la redacción con rúbrica de IA citando el texto. En la defensa por voz, el avatar actúa como dueño del control o CFO.
+- Contaduría (`CASE`): conciliaciones, asientos de ajuste y notas bajo NIIF sobre datos con errores sembrados; misma mecánica de clave oculta más rúbrica.
 - Archivos de entrega (XLSX, PDF, DOCX) validados por tipo y tamaño, leídos en el servidor sin ejecutar macros, guardados en R2 con URLs firmadas.
 
 ## Code review, defensa y veredicto
