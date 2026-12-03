@@ -169,7 +169,18 @@ La IA genera las HUs y los tests; el repo sale de plantillas curadas. Ningún re
 - Auditoría (`CASE`), basado en el trabajo real de risk consulting e auditoría interna: narrativa de un proceso (P2P, O2C, R2R, inventarios o ITGC), su matriz de riesgos y controles (RCM) y un Excel de transacciones con desviaciones sembradas (factura sin orden de compra, pago duplicado, aprobación fuera de política, segregación de funciones rota). El candidato prueba diseño y efectividad operativa (TOD/TOE) sobre una muestra y redacta hallazgos con condición, criterio, causa, efecto y recomendación, calificando el riesgo. Las desviaciones se califican con clave oculta; la redacción con rúbrica de IA citando el texto. En la defensa por voz, el avatar actúa como dueño del control o CFO.
 - Contaduría (`CASE`): conciliaciones, asientos de ajuste y notas bajo NIIF sobre datos con errores sembrados; misma mecánica de clave oculta más rúbrica. Auditoría y contaduría son categorías separadas (registrar y cerrar no es lo mismo que evaluar controles y evidencia), pero comparten el motor `CASE` y aparecen juntas en la familia "Finanzas y control" del selector.
 - Recursos humanos (`DELIVERABLE` más role-play por voz): un caso de personas (solicitud de un gerente, perfiles en conflicto, datos de rotación y clima) donde el candidato entrega perfil del puesto, scorecard de entrevista con criterios observables y un plan de acción justificado. La defensa por voz es un role-play: el avatar hace de gerente o colaborador en una conversación difícil (feedback, negociación de oferta, caso disciplinario). Rúbrica con IA que cita el texto, más señales de sesgo y cumplimiento laboral.
-- Archivos de entrega (XLSX, PDF, DOCX) validados por tipo y tamaño, leídos en el servidor sin ejecutar macros, guardados en R2 con URLs firmadas.
+- Mecánica de los `CASE` de finanzas (la prueba técnica es en Excel):
+  1. El candidato descarga un `.xlsx` generado para su caso, con datos realistas y errores sembrados.
+  2. Lo trabaja en su propio Excel (tablas dinámicas, BUSCARX, filtros).
+  3. Entrega respuestas estructuradas en la plataforma (tabla de hallazgos o de asientos con ID de transacción, cuenta y monto), calificadas de forma determinista contra la clave oculta, con tolerancia en montos.
+  4. Sube su Excel de trabajo como evidencia. El servidor lo lee sin ejecutar macros y extrae señales de método: fórmulas frente a valores pegados, trazabilidad, tablas dinámicas.
+  5. La parte redactada (nota NIIF, hallazgos 5C) se califica con rúbrica de IA que cita el texto.
+  6. La defensa por voz es con el avatar como CFO o dueño del control.
+- Ejemplo de contaduría: conciliación bancaria de unas 300 líneas con 6 diferencias sembradas, asientos de ajuste (cuenta y monto), tabla de depreciación o provisiones y una nota NIIF.
+- Ejemplo de auditoría: proceso P2P con RCM y unas 500 facturas; muestra justificada, prueba de controles, desviaciones sembradas y hallazgos calificados por riesgo.
+- Power BI queda fuera: no se puede calificar en el servidor y Desktop solo corre en Windows. Si se abren plazas de analista de datos o BI, el entregable será modelo y medidas DAX como texto más capturas, calificados con rúbrica.
+- Cada reto de ejemplo (fixture) trae una solución de candidato lista para subir, para probar el flujo completo de punta a punta sin gastar IA.
+- Archivos de entrega: solo `.xlsx` (nunca `.xlsm`), PDF y DOCX, validados por tipo, tamaño y estructura del zip (anti zip bomb), leídos en el servidor sin ejecutar macros, guardados en R2 con URLs firmadas.
 
 ## Code review, defensa y veredicto
 
