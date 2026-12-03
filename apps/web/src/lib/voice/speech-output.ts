@@ -1,4 +1,4 @@
-import { VOICE_OUTPUT_SAMPLE_RATE } from '@hiremind/shared';
+import { VOICE_OUTPUT_SAMPLE_RATE, type InterviewerState } from '@hiremind/shared';
 import { int16ToFloat32 } from './pcm';
 
 /** Salida de voz del entrevistador: avatar 3D o reproductor de audio 2D (fallback). */
@@ -12,6 +12,8 @@ export interface SpeechOutput {
   /** Fin del turno: ya no llega más audio. */
   endTurn(): void;
   isPlaying(): boolean;
+  /** Estado del entrevistador (mensaje `state`): anima el avatar si lo hay. */
+  cue(state: InterviewerState): void;
   /** Nivel de audio [0, 1] para visualizaciones. */
   level(): number;
   dispose(): void;
@@ -64,6 +66,10 @@ export class PcmPlayer implements SpeechOutput {
     return this.sources.size > 0;
   }
 
+  cue(): void {
+    // Sin avatar: el estado lo pinta la UI (anillo 2D y etiqueta).
+  }
+
   level(): number {
     this.analyser.getFloatTimeDomainData(this.levelBuf);
     let sum = 0;
@@ -85,9 +91,16 @@ export class TalkingHeadOutput implements SpeechOutput {
 
   private analyser: AnalyserNode | null = null;
 
-  private constructor(private readonly head: import('@met4citizen/talkinghead').TalkingHead) {}
+  private constructor(
+    private readonly head: import('@met4citizen/talkinghead').TalkingHead,
+    private readonly reducedMotion: boolean,
+  ) {}
 
-  static async create(container: HTMLElement, avatarUrl: string): Promise<TalkingHeadOutput> {
+  static async create(
+    container: HTMLElement,
+    avatarUrl: string,
+    options: { reducedMotion?: boolean } = {},
+  ): Promise<TalkingHeadOutput> {
     const [{ TalkingHead }, { HeadAudio }] = await Promise.all([
       import('@met4citizen/talkinghead'),
       import('@met4citizen/headaudio/modules/headaudio.mjs'),
@@ -105,7 +118,7 @@ export class TalkingHeadOutput implements SpeechOutput {
     });
     await head.showAvatar({ url: avatarUrl, body: 'F', avatarMood: 'neutral', lipsyncLang: 'en' });
 
-    const output = new TalkingHeadOutput(head);
+    const output = new TalkingHeadOutput(head, options.reducedMotion ?? false);
     // Importante: streamStart a 24 kHz RECREA el AudioContext y sus nodos (initAudioGraph) si la
     // tasa difiere de la del navegador. Todo lo que se conecte al grafo va DESPUÉS de esto;
     // antes, HeadAudio quedaba colgado del grafo viejo y la boca nunca se movía.
@@ -164,6 +177,21 @@ export class TalkingHeadOutput implements SpeechOutput {
 
   isPlaying(): boolean {
     return this.playing;
+  }
+
+  /**
+   * Escuchando: contacto visual y un asentimiento breve. Pensando: desvía la mirada.
+   * Hablando: lo anima el propio lip sync. Con movimiento reducido no hay gestos de cabeza.
+   */
+  cue(state: InterviewerState): void {
+    if (state === 'listening') {
+      this.head.makeEyeContact(1500);
+      if (!this.reducedMotion) this.head.playGesture('yes', 1.2);
+    } else if (state === 'thinking') {
+      if (!this.reducedMotion) this.head.lookAhead(1200);
+    } else {
+      this.head.lookAtCamera(400);
+    }
   }
 
   level(): number {

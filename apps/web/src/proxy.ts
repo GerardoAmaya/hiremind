@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { loginRedirectFor } from './lib/auth/redirect';
-import { buildCsp } from './lib/csp';
+import { buildCsp, mediaOrigins } from './lib/csp';
 
 export function proxy(request: NextRequest) {
   // Rutas privadas sin cookie de sesión: directo al login (la autorización real la hace la API).
@@ -18,6 +18,7 @@ export function proxy(request: NextRequest) {
     connectSrc: [process.env.NEXT_PUBLIC_API_URL, process.env.NEXT_PUBLIC_VOICE_WS_URL].filter(
       (url): url is string => Boolean(url),
     ),
+    mediaSrc: mediaOrigins(process.env.MEDIA_SRC_ORIGINS),
   });
 
   const requestHeaders = new Headers(request.headers);

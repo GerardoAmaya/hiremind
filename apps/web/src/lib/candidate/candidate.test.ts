@@ -24,12 +24,12 @@ describe('consent flow', () => {
 
   it('skips consent once given', () => {
     const consented = { ...interview, status: 'CONSENTED' as const, consentRequired: false };
-    expect(initialView(consented)).toBe('ready');
-    expect(nextFromWelcome(consented)).toBe('ready');
+    expect(initialView(consented)).toBe('home');
+    expect(nextFromWelcome(consented)).toBe('home');
   });
 
   it('treats later and terminal statuses separately', () => {
-    expect(initialView({ ...interview, status: 'CHALLENGE' })).toBe('inProgress');
+    expect(initialView({ ...interview, status: 'CHALLENGE' })).toBe('home');
     expect(initialView({ ...interview, status: 'CANCELLED' })).toBe('closed');
     expect(initialView({ ...interview, status: 'EXPIRED' })).toBe('closed');
   });

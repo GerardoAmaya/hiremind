@@ -29,7 +29,7 @@ pnpm --filter @hiremind/api db:setup   # migraciones + login del rol hiremind_ap
 pnpm dev                      # web :3000 · api :4000 · voice :4001
 ```
 
-Prueba de voz: abre `http://localhost:3000/lab/voice`. Para el avatar 3D, exporta un modelo de Avaturn (GLB con blendshapes ARKit y visemas) a `apps/web/public/avatars/lucia.glb` y define `NEXT_PUBLIC_AVATAR_URL=/avatars/lucia.glb`; sin modelo se usa el modo 2D.
+Ronda de voz: entra al link de un candidato (`/i/...`) y abre la ronda conductual (`/i/behavioral`). Para el avatar 3D, exporta un modelo de Avaturn (GLB con blendshapes ARKit y visemas) a `apps/web/public/avatars/lucia.glb` y define `NEXT_PUBLIC_AVATAR_URL=/avatars/lucia.glb`; sin modelo se usa el modo 2D.
 
 ## Calidad
 
