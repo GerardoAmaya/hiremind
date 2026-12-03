@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+allowBuilds:
+  sharp: false
+  unrs-resolver: false
+  '@swc/core': false
+  protobufjs: false
+minimumReleaseAgeExclude:
+  - prettier@3.10.2

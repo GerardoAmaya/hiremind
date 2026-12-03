@@ -1,0 +1,75 @@
+// Tipos mínimos para las librerías de avatar (no traen declaraciones). Solo lo que usamos.
+declare module '@met4citizen/talkinghead' {
+  export interface TalkingHeadOptions {
+    ttsEndpoint?: string | null;
+    lipsyncModules?: string[];
+    lipsyncLang?: string;
+    cameraView?: 'full' | 'mid' | 'upper' | 'head';
+    cameraRotateEnable?: boolean;
+    avatarMood?: string;
+    modelFPS?: number;
+    modelPixelRatio?: number;
+    lightAmbientIntensity?: number;
+    lightDirectColor?: number;
+    lightDirectIntensity?: number;
+    update?: ((dt: number) => void) | null;
+  }
+
+  export interface AvatarConfig {
+    url: string;
+    body?: 'M' | 'F';
+    avatarMood?: string;
+    lipsyncLang?: string;
+  }
+
+  export interface MorphTarget {
+    newvalue: number;
+    needsUpdate: boolean;
+  }
+
+  export class TalkingHead {
+    constructor(node: HTMLElement, opt?: TalkingHeadOptions);
+    opt: TalkingHeadOptions;
+    audioCtx: AudioContext;
+    audioStreamGainNode: GainNode;
+    mtAvatar: Record<string, MorphTarget>;
+    isSpeaking: boolean;
+    showAvatar(
+      avatar: AvatarConfig,
+      onprogress?: ((ev: ProgressEvent) => void) | null,
+    ): Promise<void>;
+    streamStart(
+      opt?: {
+        sampleRate?: number;
+        lipsyncType?: 'visemes' | 'words' | 'blendshapes';
+        waitForAudioChunks?: boolean;
+        gain?: number;
+      },
+      onAudioStart?: (() => void) | null,
+      onAudioEnd?: (() => void) | null,
+    ): Promise<void>;
+    streamAudio(r: { audio: ArrayBuffer | Int16Array }): void;
+    streamNotifyEnd(): void;
+    streamInterrupt(): void;
+    streamStop(): void;
+    lookAtCamera(t: number): void;
+    speakWithHands(): void;
+    start(): void;
+    stop(): void;
+    dispose(): void;
+  }
+}
+
+declare module '@met4citizen/headaudio/modules/headaudio.mjs' {
+  export class HeadAudio extends AudioWorkletNode {
+    constructor(
+      ctx: BaseAudioContext,
+      opt?: { visemeMinMs?: number; parameterData?: Record<string, number> },
+    );
+    loadModel(url: string): Promise<void>;
+    update(dt: number): void;
+    onvalue: ((key: string, value: number) => void) | null;
+    onstarted: (() => void) | null;
+    onended: (() => void) | null;
+  }
+}

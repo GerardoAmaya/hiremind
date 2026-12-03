@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/coverage
+.git
+.env
+.env.*
+!.env.example
+.vercel
+.playwright-mcp
+apps/web/public/avatars
+apps/web/public/vendor
