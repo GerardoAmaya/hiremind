@@ -12,6 +12,8 @@ const ACTION_TONE: Record<PlatformAuditEntry['action'], NonNullable<TagProps['to
   'platform.org.suspended': 'fail',
   'platform.org.unsuspended': 'pass',
   'platform.org.quotas_updated': 'candidate',
+  'platform.user.suspended': 'fail',
+  'platform.user.reactivated': 'pass',
   'org.ai_budget.warning': 'amber',
   'org.ai_budget.exceeded': 'fail',
   'org.interview_quota.exceeded': 'amber',
@@ -40,6 +42,33 @@ function show(value: AuditValue | undefined, none: string): string {
   return value === undefined || value === null ? none : String(value);
 }
 
+/** Sobre qué se actuó: la empresa o, en Personas, la cuenta (con enlace a su detalle). */
+function AuditTarget({ entry }: { entry: PlatformAuditEntry }) {
+  const t = useTranslations('admin.audit');
+  if (entry.organization) {
+    return (
+      <Link
+        href={`/admin/orgs/${encodeURIComponent(entry.organization.id)}`}
+        className="hover:text-amber-text"
+      >
+        {entry.organization.name}
+      </Link>
+    );
+  }
+  if (entry.targetUser) {
+    return (
+      <Link
+        href={`/admin/users/${encodeURIComponent(entry.targetUser.id)}`}
+        className="block hover:text-amber-text"
+      >
+        <span className="block">{entry.targetUser.name}</span>
+        <span className="block font-mono text-xs text-text-3">{entry.targetUser.email}</span>
+      </Link>
+    );
+  }
+  return <span className="font-mono text-xs text-text-3">{t('none')}</span>;
+}
+
 /** Lista de entradas de la bitácora de la plataforma (tabla densa). */
 export function AuditEntries({
   entries,
@@ -62,7 +91,7 @@ export function AuditEntries({
       aria-label={t('tableCaption')}
       tabIndex={0}
       data-tour={tour}
-      className="overflow-x-auto border border-border bg-panel"
+      className="relative overflow-x-auto border border-border bg-panel"
     >
       <table className="w-full border-collapse text-left text-sm">
         <caption className="sr-only">{t('tableCaption')}</caption>
@@ -109,12 +138,7 @@ export function AuditEntries({
                   </td>
                   {showOrg ? (
                     <td className="px-4 py-3">
-                      <Link
-                        href={`/admin/orgs/${encodeURIComponent(entry.organization.id)}`}
-                        className="hover:text-amber-text"
-                      >
-                        {entry.organization.name}
-                      </Link>
+                      <AuditTarget entry={entry} />
                     </td>
                   ) : null}
                   <td className="px-4 py-3 text-sm">

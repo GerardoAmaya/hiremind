@@ -80,5 +80,16 @@ test.describe('accessibility smoke (axe)', () => {
       page.getByRole('heading', { level: 1, name: msg('es', 'admin.orgs.title') }),
     ).toBeVisible();
     expect(await seriousViolations(page), 'admin orgs').toEqual([]);
+
+    await page.goto('/admin/users');
+    await expect(
+      page.getByRole('heading', { level: 1, name: msg('es', 'admin.users.title') }),
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Alba Accesible' })).toBeVisible();
+    expect(await seriousViolations(page), 'admin users').toEqual([]);
+
+    await page.getByRole('link', { name: 'Alba Accesible' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Alba Accesible' })).toBeVisible();
+    expect(await seriousViolations(page), 'admin user detail').toEqual([]);
   });
 });

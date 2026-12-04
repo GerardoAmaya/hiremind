@@ -14,6 +14,8 @@ import {
   platformOrgListQuerySchema,
   platformQuotaUpdateRequestSchema,
   platformSuspendRequestSchema,
+  platformUserListQuerySchema,
+  platformUserSuspendRequestSchema,
   type PlatformAuditList,
   type PlatformAuditQuery,
   type PlatformOrgDetail,
@@ -22,6 +24,10 @@ import {
   type PlatformOverview,
   type PlatformQuotaUpdateRequest,
   type PlatformSuspendRequest,
+  type PlatformUserDetail,
+  type PlatformUserList,
+  type PlatformUserListQuery,
+  type PlatformUserSuspendRequest,
 } from '@hiremind/shared';
 import { AllowSuspendedOrg, AuthGuard, type AuthContext, CurrentAuth } from '../auth/guards.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit/rate-limit.guard.js';
@@ -29,6 +35,7 @@ import { UuidParamPipe } from '../common/uuid-param.pipe.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { PlatformAdminGuard } from './platform-admin.guard.js';
 import { PlatformAdminService } from './platform-admin.service.js';
+import { PlatformUsersService } from './platform-users.service.js';
 
 /**
  * Panel de super admin (F8). Orden de guards: sesión válida -> re-verificación de isPlatformAdmin
@@ -38,7 +45,10 @@ import { PlatformAdminService } from './platform-admin.service.js';
 @UseGuards(AuthGuard, PlatformAdminGuard, RateLimitGuard)
 @AllowSuspendedOrg()
 export class PlatformAdminController {
-  constructor(private readonly admin: PlatformAdminService) {}
+  constructor(
+    private readonly admin: PlatformAdminService,
+    private readonly users: PlatformUsersService,
+  ) {}
 
   @Get('overview')
   @RateLimit('platformAdmin')
@@ -98,5 +108,43 @@ export class PlatformAdminController {
     @Query(new ZodValidationPipe(platformAuditQuerySchema)) query: PlatformAuditQuery,
   ): Promise<PlatformAuditList> {
     return this.admin.audit(query);
+  }
+
+  // ---------- Personas ----------
+
+  @Get('users')
+  @RateLimit('platformAdmin')
+  listUsers(
+    @Query(new ZodValidationPipe(platformUserListQuerySchema)) query: PlatformUserListQuery,
+  ): Promise<PlatformUserList> {
+    return this.users.listUsers(query);
+  }
+
+  @Get('users/:userId')
+  @RateLimit('platformAdmin')
+  userDetail(@Param('userId', UuidParamPipe) userId: string): Promise<PlatformUserDetail> {
+    return this.users.userDetail(userId);
+  }
+
+  @Post('users/:userId/suspend')
+  @HttpCode(200)
+  @RateLimit('platformAdminWrite')
+  suspendUser(
+    @CurrentAuth() auth: AuthContext,
+    @Param('userId', UuidParamPipe) userId: string,
+    @Body(new ZodValidationPipe(platformUserSuspendRequestSchema)) body: PlatformUserSuspendRequest,
+  ): Promise<PlatformUserDetail> {
+    return this.users.suspend(userId, auth.userId, body.reason);
+  }
+
+  @Post('users/:userId/reactivate')
+  @HttpCode(200)
+  @RateLimit('platformAdminWrite')
+  reactivateUser(
+    @CurrentAuth() auth: AuthContext,
+    @Param('userId', UuidParamPipe) userId: string,
+    @Body(new ZodValidationPipe(platformUserSuspendRequestSchema)) body: PlatformUserSuspendRequest,
+  ): Promise<PlatformUserDetail> {
+    return this.users.reactivate(userId, auth.userId, body.reason);
   }
 }

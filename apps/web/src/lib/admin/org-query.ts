@@ -87,6 +87,7 @@ export function totalPages(total: number, pageSize: number): number {
 
 export interface AuditState {
   readonly orgId: string | null;
+  readonly userId: string | null;
   readonly action: PlatformAuditAction | null;
   readonly page: number;
 }
@@ -96,8 +97,10 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export function parseAuditState(params: ParamsLike): AuditState {
   const action = platformAuditActionSchema.safeParse(params.get('action'));
   const orgId = params.get('orgId');
+  const userId = params.get('userId');
   return {
     orgId: orgId && UUID_RE.test(orgId) ? orgId : null,
+    userId: userId && UUID_RE.test(userId) ? userId : null,
     action: action.success ? action.data : null,
     page: positiveInt(params.get('page'), 10_000),
   };
@@ -106,6 +109,7 @@ export function parseAuditState(params: ParamsLike): AuditState {
 export function auditStateToSearch(state: AuditState): string {
   const search = new URLSearchParams();
   if (state.orgId) search.set('orgId', state.orgId);
+  if (state.userId) search.set('userId', state.userId);
   if (state.action) search.set('action', state.action);
   if (state.page > 1) search.set('page', String(state.page));
   const text = search.toString();

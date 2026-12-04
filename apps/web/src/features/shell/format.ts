@@ -9,6 +9,7 @@ export function useDateFormat() {
     date: (iso: string) => format.dateTime(new Date(iso), { dateStyle: 'medium' }),
     dateTime: (iso: string) =>
       `${format.dateTime(new Date(iso), { dateStyle: 'medium', timeStyle: 'short' })} UTC`,
-    relative: (iso: string) => format.relativeTime(new Date(iso)),
+    // `now` explícito: next-intl avisa si la hora actual sale de un valor global implícito.
+    relative: (iso: string, now: Date = new Date()) => format.relativeTime(new Date(iso), now),
   };
 }

@@ -24,6 +24,7 @@ import { TourProvider, useTours } from '@/features/tour/tour-provider';
 import { authApi } from '@/lib/api/auth';
 import { isApiError, type ApiErrorCode } from '@/lib/api/errors';
 import { ADMIN_TOURS } from '@/lib/tour/tours';
+import { AdminSessionContext } from './admin-session';
 
 type ShellState =
   | { status: 'loading' }
@@ -35,6 +36,7 @@ type ShellState =
 export const ADMIN_NAV = [
   { id: 'overview', href: '/admin', key: 'P' },
   { id: 'orgs', href: '/admin/orgs', key: 'O' },
+  { id: 'users', href: '/admin/users', key: 'U' },
   { id: 'audit', href: '/admin/audit', key: 'A' },
 ] as const;
 
@@ -119,7 +121,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
   }
   return (
     <TourProvider userId={state.session.user.id} tours={ADMIN_TOURS}>
-      <AdminFrame session={state.session}>{children}</AdminFrame>
+      <AdminSessionContext value={state.session}>
+        <AdminFrame session={state.session}>{children}</AdminFrame>
+      </AdminSessionContext>
     </TourProvider>
   );
 }

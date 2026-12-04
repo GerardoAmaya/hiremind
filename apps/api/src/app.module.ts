@@ -107,6 +107,7 @@ import { PlatformAdminController } from './platform/platform-admin.controller.js
 import { PlatformAdminGuard } from './platform/platform-admin.guard.js';
 import { PlatformAdminService } from './platform/platform-admin.service.js';
 import { PlatformDbService } from './platform/platform-db.service.js';
+import { PlatformUsersService } from './platform/platform-users.service.js';
 import { OrgRoutedDefenseAi, OrgRoutedGradingAi, OrgRoutedReportAi } from './demo/demo-routing.js';
 import { OrgPolicyService } from './platform/org-policy.service.js';
 
@@ -293,6 +294,7 @@ export class AppModule {
         PlatformDbService,
         PlatformAdminGuard,
         PlatformAdminService,
+        PlatformUsersService,
       ],
     };
   }

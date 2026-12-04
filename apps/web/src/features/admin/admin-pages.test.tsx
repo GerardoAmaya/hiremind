@@ -59,6 +59,7 @@ const ENTRY: PlatformAuditEntry = {
   createdAt: '2026-12-03T09:00:00.000Z',
   action: 'platform.org.quotas_updated',
   organization: { id: AID(101), name: 'Company 1' },
+  targetUser: null,
   actor: { id: AID(1), name: 'Ops', email: 'ops@hiremind.test' },
   reason: 'Pilot with a bigger team',
   before: { interviewsPerDay: null, status: 'ACTIVE' },
