@@ -176,9 +176,13 @@ export function challengeStepOf(status: InterviewStatus): ChallengeStep {
 /** Ruta del entregable (retos DELIVERABLE: product owner). */
 export const DELIVERABLE_PATH = '/i/deliverable';
 
+/** Ruta del reto CASE (F4.5b: contabilidad y auditoría, prueba en Excel). */
+export const CASE_PATH = '/i/case';
+
 /**
- * A dónde lleva el paso "reto" del inicio del candidato. DELIVERABLE (o plantilla PRODUCT) va al
- * editor de entregables; todo lo demás, incluido QA y la falta de datos, al reto de código de F4.
+ * A dónde lleva el paso "reto" del inicio del candidato. CASE (o plantilla ACCOUNTING/AUDIT) va al
+ * reto en Excel; DELIVERABLE (o plantilla PRODUCT/HR) al editor de entregables; todo lo demás,
+ * incluido QA y la falta de datos, al reto de código de F4.
  */
 export function challengePathFor(
   hint:
@@ -186,7 +190,18 @@ export function challengePathFor(
     | null
     | undefined,
 ): string {
-  if (hint?.challengeType === 'DELIVERABLE' || hint?.template === 'PRODUCT') {
+  if (
+    hint?.challengeType === 'CASE' ||
+    hint?.template === 'ACCOUNTING' ||
+    hint?.template === 'AUDIT'
+  ) {
+    return CASE_PATH;
+  }
+  if (
+    hint?.challengeType === 'DELIVERABLE' ||
+    hint?.template === 'PRODUCT' ||
+    hint?.template === 'HR'
+  ) {
     return DELIVERABLE_PATH;
   }
   return CHALLENGE_PATH;

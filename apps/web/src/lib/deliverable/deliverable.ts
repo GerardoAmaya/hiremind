@@ -182,7 +182,17 @@ export type DeliverableIssue =
   | { kind: 'tooLong'; max: number }
   | { kind: 'tooFewStories'; min: number }
   | { kind: 'tooMany'; max: number }
-  | { kind: 'invalid' };
+  | { kind: 'invalid' }
+  // F4.5b (RR. HH. y CASE de finanzas)
+  | { kind: 'tooFew'; min: number }
+  | { kind: 'minValue'; min: number }
+  | { kind: 'maxValue'; max: number }
+  | { kind: 'format' }
+  | { kind: 'number' }
+  | { kind: 'oneSide' }
+  | { kind: 'unbalanced' }
+  | { kind: 'weightsSum'; total: number }
+  | { kind: 'duplicate' };
 
 /**
  * Clave de campo: `mvp`, `stories`, `stories.2.title`, `stories.0.criteria.1.then`... Las listas de

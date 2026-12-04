@@ -103,3 +103,16 @@ export {
   type ToggleChipsProps,
 } from './components/toggle-chips';
 export { ReorderControls, type ReorderControlsProps } from './components/reorder-controls';
+export {
+  GridEditor,
+  applyPaste,
+  isMultiCellPaste,
+  parseTsv,
+  type GridColumn,
+  type GridEditorLabels,
+  type GridEditorProps,
+  type GridRow,
+} from './components/grid-editor';
+export { BalanceCheck, isBalanced, type BalanceCheckProps } from './components/balance-check';
+export { TokenInput, splitTokens, type TokenInputProps } from './components/token-input';
+export { TargetSum, type TargetSumProps } from './components/target-sum';

@@ -102,9 +102,19 @@ export const githubUsernameSchema = z
 export const challengeTypeSchema = z.enum(['CODE', 'CASE', 'DELIVERABLE']);
 export type ChallengeType = z.infer<typeof challengeTypeSchema>;
 
-/** Plantilla de código (coincide con Job.template). */
-/** Plantilla de reto (Job.template). QA y PRODUCT llegan en F4.5 (ver roles.ts). */
-export const challengeTemplateKeySchema = z.enum(['API', 'FULLSTACK', 'QA', 'PRODUCT']);
+/**
+ * Plantilla de reto (Job.template). QA y PRODUCT llegan en F4.5 (ver roles.ts); ACCOUNTING, AUDIT
+ * y HR en F4.5b (ver cases.ts).
+ */
+export const challengeTemplateKeySchema = z.enum([
+  'API',
+  'FULLSTACK',
+  'QA',
+  'PRODUCT',
+  'ACCOUNTING',
+  'AUDIT',
+  'HR',
+]);
 export type ChallengeTemplateKey = z.infer<typeof challengeTemplateKeySchema>;
 
 /**
@@ -318,8 +328,8 @@ export const generateChallengeJobSchema = z.object({
 export type GenerateChallengeJob = z.infer<typeof generateChallengeJobSchema>;
 
 /**
- * Cierre al vencer el plazo. CODE: repo del candidato. DELIVERABLE (F4.5): entregable en la
- * plataforma (se entrega el último borrador guardado). Mismo job y ruta para ambos.
+ * Cierre al vencer el plazo. CODE: repo del candidato. DELIVERABLE (F4.5) y CASE (F4.5b): entrega
+ * en la plataforma (fila Deliverable; se entrega el último borrador guardado). Mismo job y ruta.
  */
 export const closeChallengeJobSchema = z.union([
   z.object({ organizationId: z.uuid(), candidateRepoId: z.uuid() }).strict(),
@@ -407,7 +417,10 @@ export type CandidateChallenge = z.infer<typeof candidateChallengeSchema>;
 export const candidateChallengeSummarySchema = z.object({
   status: candidateChallengeStatusSchema,
   deadlineAt: z.iso.datetime().nullable(),
-  /** F4.5: para enrutar al candidato (CODE -> /challenge, DELIVERABLE -> /deliverable). */
+  /**
+   * F4.5: para enrutar al candidato (CODE -> /challenge, DELIVERABLE -> /deliverable,
+   * CASE -> /case desde F4.5b).
+   */
   challengeType: challengeTypeSchema,
   template: challengeTemplateKeySchema,
 });

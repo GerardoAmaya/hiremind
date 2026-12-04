@@ -26,6 +26,10 @@ updates:
     directory: /apps/voice
     schedule:
       interval: monthly
+    ignore:
+      # Node se sube a mano, todo junto (voice, runner, plantillas, .nvmrc), y solo a versiones LTS.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
   # Runner: plantilla de reto y toolchain de tests ocultos (repos npm fuera del workspace).
   - package-ecosystem: npm
     directories: [/apps/runner/templates/api, /apps/runner/templates/qa, /apps/runner/docker/tests]
@@ -38,7 +42,14 @@ updates:
     ignore:
       - dependency-name: '@types/node'
         update-types: [version-update:semver-major]
+      # Igual que en el monorepo: TypeScript 7 hasta que el toolchain lo soporte.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
   - package-ecosystem: docker
     directories: [/apps/runner/docker/app, /apps/runner/docker/tests]
     schedule:
       interval: monthly
+    ignore:
+      # Node se sube a mano, todo junto (voice, runner, plantillas, .nvmrc), y solo a versiones LTS.
+      - dependency-name: node
+        update-types: [version-update:semver-major]

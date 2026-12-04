@@ -25,6 +25,8 @@ export const GITHUB_WEBHOOK_PATH = '/v1/webhooks/github';
 export const GITHUB_WEBHOOK_BODY_LIMIT = '1mb';
 /** F4.5: entregable del candidato (borrador y entrega), con su tope propio. */
 export const CANDIDATE_DELIVERABLE_PATH = '/v1/candidate/deliverable';
+/** F4.5b: respuestas del CASE (borrador y entrega), mismo tope; la evidencia va por multipart. */
+export const CANDIDATE_CASE_PATH = '/v1/candidate/case';
 
 /** Parser JSON que guarda el cuerpo crudo para verificar la firma HMAC byte a byte. */
 function rawJson(limit: string) {
@@ -74,6 +76,7 @@ export function configureApp(app: NestExpressApplication, env: ApiEnv): void {
   app.use(GITHUB_WEBHOOK_PATH, rawJson(GITHUB_WEBHOOK_BODY_LIMIT));
   // Más grande que el tope general (32 KB) pero acotado: un cuerpo mayor responde 413.
   app.use(CANDIDATE_DELIVERABLE_PATH, express.json({ limit: DELIVERABLE_MAX_BYTES }));
+  app.use(CANDIDATE_CASE_PATH, express.json({ limit: DELIVERABLE_MAX_BYTES }));
   app.useBodyParser('json', { limit: '32kb' });
   app.enableShutdownHooks();
 }

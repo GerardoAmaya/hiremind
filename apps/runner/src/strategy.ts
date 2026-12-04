@@ -122,12 +122,18 @@ export const QA_STRATEGY: TemplateStrategy = {
   },
 };
 
-/** PRODUCT es un entregable en la plataforma (DELIVERABLE): nunca llega al runner. */
+/**
+ * PRODUCT y HR son entregables en la plataforma (DELIVERABLE) y ACCOUNTING/AUDIT son casos (CASE)
+ * validados por código en la API: nunca llegan al runner.
+ */
 const STRATEGIES: Readonly<Record<ChallengeTemplateKey, TemplateStrategy | null>> = {
   API: API_STRATEGY,
   FULLSTACK: FULLSTACK_STRATEGY,
   QA: QA_STRATEGY,
   PRODUCT: null,
+  ACCOUNTING: null,
+  AUDIT: null,
+  HR: null,
 };
 
 export function strategyFor(template: ChallengeTemplateKey): TemplateStrategy | null {

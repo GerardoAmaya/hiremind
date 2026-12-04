@@ -6,7 +6,13 @@ import type {
   RunnerRequest,
   RunnerResult,
 } from '@hiremind/shared';
-import { loadSampleProductCase, loadSampleQaChallenge } from '../challenge/challenge-samples.js';
+import {
+  loadSampleAccountingCase,
+  loadSampleAuditCase,
+  loadSampleHrCase,
+  loadSampleProductCase,
+  loadSampleQaChallenge,
+} from '../challenge/challenge-samples.js';
 import { hiddenTestNames } from '../challenge/challenge-validation.js';
 import { runSession, sampleEvaluation, setupCandidate } from './behavioral-fixtures.js';
 import { postRunnerResult } from './challenge-fixtures.js';
@@ -19,6 +25,68 @@ export const PRODUCT_JOB: Partial<JobInput> = {
   category: 'PRODUCT',
   template: 'PRODUCT',
 };
+
+/** Vacantes de F4.5b. */
+export const ACCOUNTING_JOB: Partial<JobInput> = {
+  title: 'Contador Senior',
+  category: 'ACCOUNTING',
+  template: 'ACCOUNTING',
+};
+export const AUDIT_JOB: Partial<JobInput> = {
+  title: 'Auditor Interno',
+  category: 'AUDIT',
+  template: 'AUDIT',
+};
+export const HR_JOB: Partial<JobInput> = {
+  title: 'HR Business Partner',
+  category: 'HR',
+  template: 'HR',
+};
+
+export type RoleKind = 'QA' | 'PRODUCT' | 'ACCOUNTING' | 'AUDIT' | 'HR';
+const ROLE_JOBS: Record<RoleKind, Partial<JobInput>> = {
+  QA: QA_JOB,
+  PRODUCT: PRODUCT_JOB,
+  ACCOUNTING: ACCOUNTING_JOB,
+  AUDIT: AUDIT_JOB,
+  HR: HR_JOB,
+};
+
+/** Programa la IA falsa con la muestra de la plantilla F4.5b (la misma del modo fixture). */
+export async function respondWithRoleSample(
+  t: TestApp,
+  kind: 'ACCOUNTING' | 'AUDIT' | 'HR',
+): Promise<void> {
+  if (kind === 'ACCOUNTING') {
+    const sample = await loadSampleAccountingCase();
+    t.ai.respond('challenge_gen_accounting', () => sample);
+  } else if (kind === 'AUDIT') {
+    const sample = await loadSampleAuditCase();
+    t.ai.respond('challenge_gen_audit', () => sample);
+  } else {
+    const sample = await loadSampleHrCase();
+    t.ai.respond('challenge_gen_hr', () => sample);
+  }
+}
+
+/** Genera (IA falsa), valida en código y publica un reto ACCOUNTING, AUDIT o HR. */
+export async function publishRoleCaseChallenge(
+  t: TestApp,
+  owner: HttpClient,
+  orgId: string,
+  jobId: string,
+  kind: 'ACCOUNTING' | 'AUDIT' | 'HR',
+): Promise<ChallengeDetailWithRoles> {
+  await respondWithRoleSample(t, kind);
+  const generated = await owner.post(`/v1/orgs/${orgId}/jobs/${jobId}/challenge/generate`);
+  if (generated.status !== 202) throw new Error(`generate failed: ${String(generated.status)}`);
+  await t.queue.drain();
+  const published = await owner.post(`/v1/orgs/${orgId}/jobs/${jobId}/challenge/publish`);
+  if (published.status !== 200) {
+    throw new Error(`publish failed: ${String(published.status)} ${await published.text()}`);
+  }
+  return (await published.json()) as ChallengeDetailWithRoles;
+}
 
 /** Muestras válidas (las mismas del modo fixture): salida "de la IA" en los tests. */
 export const sampleQa = (): Promise<GeneratedQaChallenge> => loadSampleQaChallenge();
@@ -141,19 +209,21 @@ export async function setupRoleCandidate(
   t: TestApp,
   owner: HttpClient,
   orgId: string,
-  kind: 'QA' | 'PRODUCT',
+  kind: RoleKind,
   options: { publish?: boolean; job?: Partial<JobInput> } = {},
 ): Promise<{ interviewId: string; candidate: HttpClient; jobId: string }> {
   t.ai.respond('behavioral_eval', () => sampleEvaluation({}));
   const fixture = await setupCandidate(t, owner, orgId, {
-    job: { ...(kind === 'QA' ? QA_JOB : PRODUCT_JOB), ...options.job },
+    job: { ...ROLE_JOBS[kind], ...options.job },
   });
   const res = await owner.get(`/v1/orgs/${orgId}/interviews`);
   const { items } = (await res.json()) as { items: { id: string; jobId: string }[] };
   const jobId = items.find((i) => i.id === fixture.interviewId)?.jobId;
   if (jobId === undefined) throw new Error('interview not found');
   if (options.publish !== false) {
-    await (kind === 'QA' ? publishQaChallenge : publishProductChallenge)(t, owner, orgId, jobId);
+    if (kind === 'QA') await publishQaChallenge(t, owner, orgId, jobId);
+    else if (kind === 'PRODUCT') await publishProductChallenge(t, owner, orgId, jobId);
+    else await publishRoleCaseChallenge(t, owner, orgId, jobId, kind);
   }
   await runSession(t, fixture.candidate, { endReason: 'completed' });
   await t.queue.drain();

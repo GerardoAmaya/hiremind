@@ -117,8 +117,15 @@ export abstract class GitHubGateway {
   ): Promise<void>;
 }
 
-/** Plantillas con repo en GitHub (PRODUCT es un entregable dentro de la plataforma). */
-export type RepoTemplateKey = Exclude<ChallengeTemplateKey, 'PRODUCT'>;
+/**
+ * Plantillas con repo en GitHub. PRODUCT y HR son entregables y ACCOUNTING y AUDIT son CASE: todos
+ * viven dentro de la plataforma, sin repo.
+ */
+export type RepoTemplateKey = Extract<ChallengeTemplateKey, 'API' | 'FULLSTACK' | 'QA'>;
+
+export function isRepoTemplate(key: ChallengeTemplateKey): key is RepoTemplateKey {
+  return key === 'API' || key === 'FULLSTACK' || key === 'QA';
+}
 
 /** Repos plantilla de la organización de retos, por plantilla curada. */
 export const BUILTIN_TEMPLATE_REPOS: Record<RepoTemplateKey, string> = {
@@ -135,7 +142,7 @@ export const BUILTIN_TEMPLATE_REPOS: Record<RepoTemplateKey, string> = {
 export function resolveTemplateRepo(challenge: { templateSource: unknown }, org: string): string {
   // Hoy la unión solo tiene `builtin`; al sumar `org_repo` aquí se agrega su rama (fullName + ref).
   const source = challengeTemplateSourceSchema.parse(challenge.templateSource);
-  if (source.key === 'PRODUCT') throw new GitHubError('no_template_repo', false);
+  if (!isRepoTemplate(source.key)) throw new GitHubError('no_template_repo', false);
   return `${org}/${BUILTIN_TEMPLATE_REPOS[source.key]}`;
 }
 

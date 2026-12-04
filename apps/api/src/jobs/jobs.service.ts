@@ -53,10 +53,9 @@ export function assertCategoryTemplate(
 function sanitizeDraft(draft: JobDraft): JobDraft {
   const { category, ...rest } = draft;
   if (category === undefined) return rest;
-  if (!SUPPORTED_JOB_CATEGORIES.includes(category)) return rest;
   if (isTemplateAllowed(category, draft.template)) return draft;
   const fallback = TEMPLATES_BY_CATEGORY[category][0];
-  return fallback === undefined ? rest : { ...rest, category, template: fallback };
+  return { ...rest, category, template: fallback };
 }
 
 /** Quita las llaves con undefined (exactOptionalPropertyTypes): un PATCH solo toca lo enviado. */

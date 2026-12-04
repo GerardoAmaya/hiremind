@@ -53,41 +53,7 @@ export function ProductCase({
           <H id={id('stakeholder')} className="label-mono text-text-3">
             {t('stakeholder')}
           </H>
-          <HudFrame className="space-y-4 p-5">
-            <div className="flex items-center gap-4">
-              <span
-                aria-hidden
-                className="flex size-12 shrink-0 items-center justify-center border border-amber font-condensed text-2xl text-amber-text"
-              >
-                {stakeholder.name.slice(0, 1).toUpperCase()}
-              </span>
-              <div className="min-w-0">
-                <p className="font-condensed text-xl font-medium leading-tight">
-                  {stakeholder.name}
-                </p>
-                <p className="font-mono text-xs uppercase tracking-[0.12em] text-text-3">
-                  {stakeholder.role}
-                </p>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <MonoLabel className="block">{t('goals')}</MonoLabel>
-              <ul className="space-y-1.5">
-                {stakeholder.goals.map((goal, index) => (
-                  <li key={index} className="grid grid-cols-[1rem_minmax(0,1fr)] gap-2 text-sm">
-                    <span aria-hidden className="font-mono text-amber-text">
-                      ▸
-                    </span>
-                    <span className="text-text-2">{goal}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="space-y-1 border-t border-border pt-3">
-              <MonoLabel className="block">{t('personality')}</MonoLabel>
-              <p className="text-sm italic text-text-2">{stakeholder.personality}</p>
-            </div>
-          </HudFrame>
+          <StakeholderCard stakeholder={stakeholder} />
         </section>
 
         <section aria-labelledby={id('notes')} className="space-y-3">
@@ -119,39 +85,7 @@ export function ProductCase({
         <H id={id('metrics')} className="label-mono text-text-3">
           {t('metrics')}
         </H>
-        <div className="overflow-x-auto border border-border bg-panel">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-border">
-                <th scope="col" className="label-mono px-4 py-2.5 font-normal text-text-3">
-                  {t('metricCols.name')}
-                </th>
-                <th
-                  scope="col"
-                  className="label-mono px-4 py-2.5 text-right font-normal text-text-3"
-                >
-                  {t('metricCols.value')}
-                </th>
-                <th scope="col" className="label-mono px-4 py-2.5 font-normal text-text-3">
-                  {t('metricCols.note')}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {content.metrics.map((metric, index) => (
-                <tr key={index} className="align-top">
-                  <th scope="row" className="px-4 py-2.5 font-normal text-text-2">
-                    {metric.name}
-                  </th>
-                  <td className="whitespace-nowrap px-4 py-2.5 text-right font-mono text-base tabular-nums text-foreground">
-                    {metric.value}
-                  </td>
-                  <td className="px-4 py-2.5 text-xs text-text-3">{metric.note ?? ''}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <MetricsTable metrics={content.metrics} />
       </section>
 
       <section aria-labelledby={id('backlog')} className="space-y-3">
@@ -319,6 +253,91 @@ export function ProductRubric({
           ))}
         </ol>
       </RestrictedPanel>
+    </div>
+  );
+}
+
+/** Tarjeta del stakeholder (lo interpreta el avatar en la defensa por voz). */
+export function StakeholderCard({
+  stakeholder,
+}: {
+  stakeholder: GeneratedProductCase['stakeholder'];
+}) {
+  const t = useTranslations('productCase');
+  return (
+    <HudFrame className="space-y-4 p-5">
+      <div className="flex items-center gap-4">
+        <span
+          aria-hidden
+          className="flex size-12 shrink-0 items-center justify-center border border-amber font-condensed text-2xl text-amber-text"
+        >
+          {stakeholder.name.slice(0, 1).toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          <p className="font-condensed text-xl font-medium leading-tight">{stakeholder.name}</p>
+          <p className="font-mono text-xs uppercase tracking-[0.12em] text-text-3">
+            {stakeholder.role}
+          </p>
+        </div>
+      </div>
+      <div className="space-y-2">
+        <MonoLabel className="block">{t('goals')}</MonoLabel>
+        <ul className="space-y-1.5">
+          {stakeholder.goals.map((goal, index) => (
+            <li key={index} className="grid grid-cols-[1rem_minmax(0,1fr)] gap-2 text-sm">
+              <span aria-hidden className="font-mono text-amber-text">
+                ▸
+              </span>
+              <span className="text-text-2">{goal}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="space-y-1 border-t border-border pt-3">
+        <MonoLabel className="block">{t('personality')}</MonoLabel>
+        <p className="text-sm italic text-text-2">{stakeholder.personality}</p>
+      </div>
+    </HudFrame>
+  );
+}
+
+/** Métricas del caso: nombre, valor en mono alineado a la derecha y nota. */
+export function MetricsTable({
+  metrics,
+}: {
+  metrics: readonly { name: string; value: string; note?: string | undefined }[];
+}) {
+  const t = useTranslations('productCase');
+  return (
+    <div className="overflow-x-auto border border-border bg-panel">
+      <table className="w-full border-collapse text-left text-sm">
+        <thead>
+          <tr className="border-b border-border">
+            <th scope="col" className="label-mono px-4 py-2.5 font-normal text-text-3">
+              {t('metricCols.name')}
+            </th>
+            <th scope="col" className="label-mono px-4 py-2.5 text-right font-normal text-text-3">
+              {t('metricCols.value')}
+            </th>
+            <th scope="col" className="label-mono px-4 py-2.5 font-normal text-text-3">
+              {t('metricCols.note')}
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {metrics.map((metric, index) => (
+            <tr key={index} className="align-top">
+              <th scope="row" className="px-4 py-2.5 font-normal text-text-2">
+                {metric.name}
+              </th>
+              <td className="whitespace-nowrap px-4 py-2.5 text-right font-mono text-base tabular-nums text-foreground">
+                {metric.value}
+              </td>
+              <td className="px-4 py-2.5 text-xs text-text-3">{metric.note ?? ''}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

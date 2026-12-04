@@ -45,6 +45,9 @@ export const RATE_LIMITS = {
   candidateChallengeStart: { limit: 20, windowSeconds: 15 * 60 },
   // F4.5: autoguardado del entregable (cada pocos segundos durante hasta 3 horas).
   candidateDeliverableDraft: { limit: 300, windowSeconds: 15 * 60 },
+  // F4.5b: subida del Excel de trabajo (CASE) y URL firmada del Excel del caso (por IP).
+  candidateCaseEvidence: { limit: 30, windowSeconds: 15 * 60 },
+  caseWorkbookUrl: { limit: 60, windowSeconds: 15 * 60 },
   runnerCallback: { limit: 600, windowSeconds: 60 },
   githubWebhook: { limit: 600, windowSeconds: 60 },
 } as const satisfies Record<string, RateLimitPolicyRule>;

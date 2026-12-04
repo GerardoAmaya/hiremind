@@ -45,7 +45,11 @@ import {
   type StepStatus,
   type ValidationRun,
 } from '@/lib/challenge/challenge';
+import { AccountingReview } from './accounting-case';
+import { AuditReview } from './audit-case';
 import { ChallengeBrief } from './challenge-brief';
+import { WorkbookButton } from './finance-ui';
+import { HrCaseReview } from './hr-case';
 import { ProductCase, ProductRubric } from './product-case';
 import { DetectionMark, QaBugs } from './qa-bugs';
 
@@ -213,6 +217,8 @@ export function JobChallengePanel({
       ) : (
         <ReviewView
           detail={state.detail}
+          orgId={orgId}
+          jobId={jobId}
           busy={busy}
           onPublish={() => {
             setConfirm('publish');
@@ -254,6 +260,37 @@ export function JobChallengePanel({
   );
 }
 
+type NoneItem =
+  | 'context'
+  | 'stories'
+  | 'contract'
+  | 'tests'
+  | 'qaApp'
+  | 'qaBugs'
+  | 'productCase'
+  | 'productStakeholder'
+  | 'productRubric'
+  | 'accountingCase'
+  | 'accountingErrors'
+  | 'auditCase'
+  | 'auditDeviations'
+  | 'workbook'
+  | 'caseKey'
+  | 'hrCase'
+  | 'hrTraps'
+  | 'hrRubric';
+
+const NONE_ITEMS: Partial<Record<ChallengeTemplateKey, readonly NoneItem[]>> & {
+  API: readonly NoneItem[];
+} = {
+  API: ['context', 'stories', 'contract', 'tests'],
+  QA: ['context', 'stories', 'qaApp', 'qaBugs', 'tests'],
+  PRODUCT: ['productCase', 'productStakeholder', 'productRubric'],
+  ACCOUNTING: ['accountingCase', 'accountingErrors', 'workbook', 'caseKey'],
+  AUDIT: ['auditCase', 'auditDeviations', 'workbook', 'caseKey'],
+  HR: ['hrCase', 'hrTraps', 'hrRubric'],
+};
+
 function NoneView({
   template,
   busy,
@@ -265,12 +302,7 @@ function NoneView({
 }) {
   const t = useTranslations('jobChallenge.none');
   const tc = useTranslations('jobChallenge');
-  const items =
-    template === 'QA'
-      ? (['context', 'stories', 'qaApp', 'qaBugs', 'tests'] as const)
-      : template === 'PRODUCT'
-        ? (['productCase', 'productStakeholder', 'productRubric'] as const)
-        : (['context', 'stories', 'contract', 'tests'] as const);
+  const items = NONE_ITEMS[template] ?? NONE_ITEMS.API;
   return (
     <HudFrame className="space-y-5 p-6">
       <div className="space-y-2">
@@ -280,7 +312,13 @@ function NoneView({
             ? t('bodyQa')
             : template === 'PRODUCT'
               ? t('bodyProduct')
-              : t('body', { template })}
+              : template === 'ACCOUNTING'
+                ? t('bodyAccounting')
+                : template === 'AUDIT'
+                  ? t('bodyAudit')
+                  : template === 'HR'
+                    ? t('bodyHr')
+                    : t('body', { template })}
         </p>
       </div>
       <ol className="space-y-2">
@@ -317,7 +355,12 @@ function useGenerationLog(detail: ChallengeDetail): TerminalEntry[] {
   const t = useTranslations('jobChallenge.live');
   const attempt = Math.max(1, detail.attempt);
   if (detail.template === 'QA') return qaLog(detail, attempt, t);
-  if (detail.template === 'PRODUCT') return productLog(detail, attempt, t);
+  if (detail.template === 'PRODUCT' || detail.template === 'HR') {
+    return productLog(detail, attempt, t);
+  }
+  if (detail.template === 'ACCOUNTING' || detail.template === 'AUDIT') {
+    return caseLog(detail, attempt, t);
+  }
   const steps = generationSteps(detail);
   const runs: [ValidationRun | null, ValidationRun | null] = [
     validationRun(detail, 'VALIDATE_REFERENCE'),
@@ -389,25 +432,53 @@ function qaLog(detail: ChallengeDetail, attempt: number, t: LiveT): TerminalEntr
   return entries;
 }
 
-/** PRODUCT: caso, stakeholder y rúbrica -> revisión semántica. Sin runner. */
+/** PRODUCT y HR: caso, stakeholder y rúbrica -> revisión semántica. Sin runner. */
 function productLog(detail: ChallengeDetail, attempt: number, t: LiveT): TerminalEntry[] {
   const [gen, check] = productGenerationSteps(detail);
   return [
     {
       id: `${attempt}-cmd`,
       kind: 'command',
-      text: t('command', { template: 'PRODUCT', n: attempt }),
+      text: t('command', { template: detail.template, n: attempt }),
     },
     {
       id: `${attempt}-gen-${gen}`,
       kind: STEP_KIND[gen],
-      text: t('steps.generateProduct'),
+      text: detail.template === 'HR' ? t('steps.generateHr') : t('steps.generateProduct'),
       meta: t(`stepStatus.${gen}`),
     },
     {
       id: `${attempt}-check-${check}`,
       kind: STEP_KIND[check],
       text: t('steps.semantic'),
+      meta: t(`stepStatus.${check}`),
+    },
+  ];
+}
+
+/**
+ * ACCOUNTING y AUDIT: la IA escribe solo el escenario; la API arma el dataset, siembra los errores,
+ * deriva la clave, genera el .xlsx y verifica en código (sin runner) que todo cuadre.
+ */
+function caseLog(detail: ChallengeDetail, attempt: number, t: LiveT): TerminalEntry[] {
+  const [gen, check] = productGenerationSteps(detail);
+  const audit = detail.template === 'AUDIT';
+  return [
+    {
+      id: `${attempt}-cmd`,
+      kind: 'command',
+      text: t('command', { template: detail.template, n: attempt }),
+    },
+    {
+      id: `${attempt}-gen-${gen}`,
+      kind: STEP_KIND[gen],
+      text: audit ? t('steps.generateAudit') : t('steps.generateAccounting'),
+      meta: t(`stepStatus.${gen}`),
+    },
+    {
+      id: `${attempt}-check-${check}`,
+      kind: STEP_KIND[check],
+      text: audit ? t('steps.buildAudit') : t('steps.buildAccounting'),
       meta: t(`stepStatus.${check}`),
     },
   ];
@@ -472,13 +543,49 @@ function FailedView({
   );
 }
 
+/** CASE de finanzas: botón de descarga del Excel (URL firmada) y la vista de la plantilla. */
+function CaseReview({
+  detail,
+  orgId,
+  jobId,
+}: {
+  detail: ChallengeDetail;
+  orgId: string;
+  jobId: string;
+}) {
+  const t = useTranslations('jobChallenge');
+  const tf = useTranslations('financeCase');
+  const view = detail.template === 'ACCOUNTING' ? detail.accounting : detail.audit;
+  if (!view) return <Notice tone="info">{t('review.noCase')}</Notice>;
+  const download = view.workbookAvailable ? (
+    <WorkbookButton
+      fetchUrl={() => challengeApi.workbook(orgId, jobId)}
+      label={tf('download')}
+      busyLabel={tf('downloading')}
+      errorLabel={tf('downloadFailed')}
+      hint={tf('downloadHintRecruiter')}
+    />
+  ) : (
+    <Notice tone="info">{tf('workbookPending')}</Notice>
+  );
+  return detail.template === 'ACCOUNTING' && detail.accounting ? (
+    <AccountingReview view={detail.accounting} download={download} />
+  ) : detail.audit ? (
+    <AuditReview view={detail.audit} download={download} />
+  ) : null;
+}
+
 function ReviewView({
   detail,
+  orgId,
+  jobId,
   busy,
   onPublish,
   onRegenerate,
 }: {
   detail: ChallengeDetail;
+  orgId: string;
+  jobId: string;
   busy: 'generate' | 'publish' | null;
   onPublish: () => void;
   onRegenerate: () => void;
@@ -521,7 +628,15 @@ function ReviewView({
         )}
       </div>
 
-      {detail.template === 'PRODUCT' ? (
+      {detail.template === 'ACCOUNTING' || detail.template === 'AUDIT' ? (
+        <CaseReview detail={detail} orgId={orgId} jobId={jobId} />
+      ) : detail.template === 'HR' ? (
+        detail.hr ? (
+          <HrCaseReview hr={detail.hr} />
+        ) : (
+          <Notice tone="info">{t('review.noCase')}</Notice>
+        )
+      ) : detail.template === 'PRODUCT' ? (
         detail.product ? (
           <>
             <ProductCase content={detail.product} idPrefix="review-case" headingLevel={3} />

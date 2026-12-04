@@ -82,11 +82,14 @@ describe('job form', () => {
 
   it('keeps category and template coherent (F4.5)', () => {
     expect(templatesFor('ENGINEERING')).toEqual(['API', 'FULLSTACK']);
-    expect(templatesFor('AUDIT')).toEqual([]);
+    expect(templatesFor('AUDIT')).toEqual(['AUDIT']);
+    expect(templatesFor('ACCOUNTING')).toEqual(['ACCOUNTING']);
+    expect(templatesFor('HR')).toEqual(['HR']);
     const qa = selectCategory(emptyJobForm('en'), 'QA');
     expect(qa).toMatchObject({ category: 'QA', template: 'QA' });
-    // Una categoría no publicable no cambia el formulario.
-    expect(selectCategory(qa, 'HR')).toBe(qa);
+    // F4.5b: finanzas y RR. HH. ya se publican y su única plantilla queda elegida sola.
+    expect(selectCategory(qa, 'HR')).toMatchObject({ category: 'HR', template: 'HR' });
+    expect(selectCategory(qa, 'AUDIT').template).toBe('AUDIT');
     // Volver a ingeniería elige la primera plantilla válida.
     expect(selectCategory(qa, 'ENGINEERING').template).toBe('API');
     // La plantilla del borrador de IA arrastra su categoría.

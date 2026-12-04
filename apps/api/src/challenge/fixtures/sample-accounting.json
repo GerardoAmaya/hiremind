@@ -1,0 +1,166 @@
+{
+  "title": "Conciliación bancaria de octubre en Distribuidora La Ceiba",
+  "businessContext": "Distribuidora La Ceiba S.A. de C.V. es una distribuidora ficticia de abarrotes y productos de limpieza que abastece a unas 180 tiendas de barrio y minisúper. Cobra a sus clientes por transferencia y con cheques que deposita en ventanilla, y paga a sus proveedores con cheques y transferencias. La auditoría externa de cierre de año empieza en seis semanas y el último informe señaló que las conciliaciones bancarias se preparaban tarde y sin soporte. La contralora quiere la conciliación de octubre cerrada, con los asientos de ajuste listos para registrar y una nota breve que explique el saldo de efectivo.",
+  "company": {
+    "name": "Distribuidora La Ceiba S.A. de C.V.",
+    "industry": "Distribución mayorista de consumo masivo",
+    "country": "El Salvador"
+  },
+  "periodMonth": "2026-10",
+  "currency": "USD",
+  "bank": { "name": "Banco Cuscatleco Ficticio", "accountLabel": "****4821" },
+  "chartOfAccounts": [
+    { "code": "1105", "name": "Bancos - cuenta corriente", "type": "ASSET", "role": "CASH" },
+    {
+      "code": "1205",
+      "name": "Cuentas por cobrar a clientes",
+      "type": "ASSET",
+      "role": "ACCOUNTS_RECEIVABLE"
+    },
+    { "code": "1405", "name": "Inventario de mercadería", "type": "ASSET", "role": "OTHER" },
+    {
+      "code": "2105",
+      "name": "Cuentas por pagar a proveedores",
+      "type": "LIABILITY",
+      "role": "ACCOUNTS_PAYABLE"
+    },
+    { "code": "3105", "name": "Capital social", "type": "EQUITY", "role": "OTHER" },
+    { "code": "4105", "name": "Ventas", "type": "INCOME", "role": "OTHER" },
+    {
+      "code": "4210",
+      "name": "Ingresos financieros por intereses",
+      "type": "INCOME",
+      "role": "INTEREST_INCOME"
+    },
+    { "code": "5105", "name": "Sueldos y salarios", "type": "EXPENSE", "role": "OTHER" },
+    { "code": "5205", "name": "Alquileres", "type": "EXPENSE", "role": "OTHER" },
+    { "code": "5305", "name": "Servicios básicos", "type": "EXPENSE", "role": "OTHER" },
+    { "code": "5405", "name": "Impuestos municipales", "type": "EXPENSE", "role": "OTHER" },
+    { "code": "6105", "name": "Comisiones bancarias", "type": "EXPENSE", "role": "BANK_FEES" }
+  ],
+  "openingBalances": [
+    { "accountCode": "1105", "side": "DEBIT", "amount": 186450.75 },
+    { "accountCode": "1205", "side": "DEBIT", "amount": 243900 },
+    { "accountCode": "1405", "side": "DEBIT", "amount": 311200.5 },
+    { "accountCode": "2105", "side": "CREDIT", "amount": 198340.25 },
+    { "accountCode": "3105", "side": "CREDIT", "amount": 500000 }
+  ],
+  "customers": [
+    "Minisúper Los Almendros",
+    "Tienda Doña Tere",
+    "Supermercado El Trébol",
+    "Abarrotería San Judas",
+    "Comercial Hermanos Paz",
+    "Despensa La Esperanza",
+    "Mercadito Las Palmas",
+    "Tienda El Buen Precio"
+  ],
+  "suppliers": [
+    "Lácteos del Valle (ficticio)",
+    "Industrias Jabonera Central",
+    "Molinos La Espiga",
+    "Distribuidora de Bebidas Volcán",
+    "Empaques y Cartones del Norte",
+    "Transportes Rápidos Izalco"
+  ],
+  "stakeholder": {
+    "name": "Marcela Rivas",
+    "role": "Contralora financiera",
+    "goals": [
+      "Cerrar octubre sin partidas sin explicar",
+      "Llegar a la auditoría externa con soporte de cada ajuste",
+      "Entender por qué el saldo del banco no coincide con el de libros"
+    ],
+    "personality": "Directa y meticulosa. Pide el soporte de cada número, desconfía de los ajustes 'para cuadrar' y pregunta qué control evitaría que el error se repita."
+  },
+  "task": "Prepara la conciliación bancaria de octubre de 2026 de la cuenta ****4821. Identifica cada partida de conciliación con la referencia de la línea (BK-#### o LB-####), su tipo y su monto; propone los asientos de ajuste que el libro necesita (cuenta, debe y haber) y redacta una nota breve, bajo NIIF, que explique el saldo de efectivo conciliado y las partidas pendientes. Sube tu Excel de trabajo como evidencia.",
+  "rubric": [
+    {
+      "key": "R-1",
+      "title": "Explicación del saldo conciliado",
+      "description": "La nota explica el saldo de efectivo conciliado y separa las partidas del banco de las del libro.",
+      "weight": 40,
+      "levels": [
+        "No explica el saldo o lo explica con errores.",
+        "Menciona el saldo pero mezcla partidas de banco y libro.",
+        "Explica el saldo y separa las partidas, con pequeños vacíos.",
+        "Explica con claridad el saldo, cada partida y su lado de ajuste."
+      ]
+    },
+    {
+      "key": "R-2",
+      "title": "Base normativa (NIIF)",
+      "description": "Relaciona el tratamiento con la NIC 7 y la NIC 8 cuando corresponde, sin citar normas al azar.",
+      "weight": 30,
+      "levels": [
+        "No menciona base normativa.",
+        "Cita normas sin relación con el caso.",
+        "Relaciona correctamente la mayoría de los tratamientos.",
+        "Fundamenta cada tratamiento con la norma correcta y explica por qué."
+      ]
+    },
+    {
+      "key": "R-3",
+      "title": "Control y seguimiento",
+      "description": "Propone acciones para evitar que los errores de registro se repitan y para dar seguimiento a las partidas en tránsito.",
+      "weight": 30,
+      "levels": [
+        "No propone acciones.",
+        "Propone acciones genéricas.",
+        "Propone acciones concretas para la mayoría de las causas.",
+        "Propone controles concretos, con responsable y momento de seguimiento."
+      ]
+    }
+  ],
+  "expectedInsights": [
+    "El cheque emitido y el depósito de fin de mes son partidas del banco: no llevan asiento.",
+    "La comisión y los intereses del banco sí requieren asiento en libros.",
+    "El pago registrado dos veces se revierte contra cuentas por pagar.",
+    "El cobro con dígitos transpuestos se corrige por la diferencia contra cuentas por cobrar.",
+    "Un control de documento duplicado en el sistema evitaría el doble registro."
+  ],
+  "seededErrors": [
+    {
+      "key": "E-1",
+      "type": "OUTSTANDING_CHECK",
+      "amount": 4850,
+      "date": "2026-10-29",
+      "description": "Cheque a un proveedor emitido el 29 de octubre que el banco aún no ha pagado."
+    },
+    {
+      "key": "E-2",
+      "type": "DEPOSIT_IN_TRANSIT",
+      "amount": 7320.4,
+      "date": "2026-10-31",
+      "description": "Depósito de cobros del último día del mes que el banco acreditará en noviembre."
+    },
+    {
+      "key": "E-3",
+      "type": "BANK_FEE",
+      "amount": 45,
+      "date": "2026-10-31",
+      "description": "Comisión mensual por manejo de cuenta que el libro no registró."
+    },
+    {
+      "key": "E-4",
+      "type": "INTEREST_INCOME",
+      "amount": 128.37,
+      "date": "2026-10-31",
+      "description": "Intereses ganados sobre el saldo promedio que el libro no registró."
+    },
+    {
+      "key": "E-5",
+      "type": "DUPLICATE_ENTRY",
+      "amount": 2315.6,
+      "date": "2026-10-14",
+      "description": "Pago a un proveedor por transferencia registrado dos veces en el libro."
+    },
+    {
+      "key": "E-6",
+      "type": "TRANSPOSITION",
+      "amount": 1529,
+      "date": "2026-10-20",
+      "description": "Cobro a un cliente registrado en el libro con dos dígitos invertidos."
+    }
+  ]
+}

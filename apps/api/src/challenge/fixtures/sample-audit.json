@@ -1,0 +1,271 @@
+{
+  "title": "Prueba de controles del ciclo de compras en Agroindustrias El Roble",
+  "businessContext": "Agroindustrias El Roble S.A. es una empresa ficticia que procesa y empaca café y granos para exportación. Compra insumos, empaques, repuestos y servicios a unos veinte proveedores recurrentes. El comité de auditoría pidió una revisión del ciclo de compras a pago (P2P) del tercer trimestre de 2026 después de que tesorería detectara un pago repetido a un proveedor de empaques. Eres la persona de auditoría interna asignada: debes probar el diseño y la efectividad operativa de los controles clave sobre una muestra y reportar hallazgos al gerente financiero.",
+  "company": {
+    "name": "Agroindustrias El Roble S.A.",
+    "industry": "Agroindustria y exportación de café",
+    "country": "Guatemala"
+  },
+  "currency": "USD",
+  "periodStart": "2026-07-01",
+  "periodEnd": "2026-09-30",
+  "process": "P2P",
+  "processNarrative": "Las compras nacen de una solicitud en el ERP. Compras (U-08) emite la orden de compra (OC) para toda compra por encima de 1,000 USD. Bodega registra la recepción de los bienes con un número de recepción (REC). Cuentas por pagar (U-02 y U-03) registra la factura del proveedor y la asocia a la OC y a la recepción. Cada factura la aprueba un gerente dentro de su límite de autoridad: hasta 5,000 USD la jefa de compras (U-04), hasta 25,000 USD el gerente de operaciones (U-05) y por encima el contralor (U-06). Tesorería (U-07) libera el pago en lotes dos veces por semana solo si la factura está aprobada y tiene recepción. El maestro de proveedores lo administra exclusivamente datos maestros (U-01). El ERP no bloquea números de factura repetidos por proveedor; esa revisión es manual antes de cada lote de pagos.",
+  "rcm": [
+    {
+      "controlId": "C-1",
+      "risk": "Se pagan compras no autorizadas o fuera de presupuesto.",
+      "control": "Toda factura mayor a 1,000 USD debe estar respaldada por una orden de compra aprobada en el ERP.",
+      "owner": "Jefa de compras",
+      "frequency": "PER_TRANSACTION",
+      "type": "PREVENTIVE",
+      "nature": "IT_DEPENDENT"
+    },
+    {
+      "controlId": "C-2",
+      "risk": "Una misma factura se paga más de una vez.",
+      "control": "Antes de cada lote, tesorería revisa que no haya facturas repetidas por proveedor y número.",
+      "owner": "Tesorera",
+      "frequency": "WEEKLY",
+      "type": "DETECTIVE",
+      "nature": "MANUAL"
+    },
+    {
+      "controlId": "C-3",
+      "risk": "Se aprueban pagos por personas sin autoridad suficiente.",
+      "control": "Cada factura la aprueba un usuario con límite de autoridad mayor o igual al monto.",
+      "owner": "Contralor",
+      "frequency": "PER_TRANSACTION",
+      "type": "PREVENTIVE",
+      "nature": "MANUAL"
+    },
+    {
+      "controlId": "C-4",
+      "risk": "Se crean proveedores ficticios y se les aprueban pagos.",
+      "control": "Quien da de alta o modifica un proveedor no puede aprobar facturas de ese proveedor.",
+      "owner": "Contralor",
+      "frequency": "PER_TRANSACTION",
+      "type": "PREVENTIVE",
+      "nature": "IT_DEPENDENT"
+    },
+    {
+      "controlId": "C-5",
+      "risk": "Se pagan bienes que no se recibieron.",
+      "control": "Tesorería solo libera pagos de facturas con recepción registrada en una fecha igual o anterior al pago (conciliación a tres vías).",
+      "owner": "Tesorera",
+      "frequency": "PER_TRANSACTION",
+      "type": "PREVENTIVE",
+      "nature": "MANUAL"
+    },
+    {
+      "controlId": "C-6",
+      "risk": "Se fraccionan compras para evadir el nivel de aprobación requerido.",
+      "control": "Está prohibido partir una compra en varias facturas del mismo proveedor y fecha para quedar bajo el límite del aprobador; el contralor revisa mensualmente.",
+      "owner": "Contralor",
+      "frequency": "MONTHLY",
+      "type": "DETECTIVE",
+      "nature": "MANUAL"
+    }
+  ],
+  "approvalPolicy": {
+    "poRequiredAbove": 1000,
+    "tiers": [
+      { "upTo": 5000, "approverRole": "Jefa de compras" },
+      { "upTo": 25000, "approverRole": "Gerente de operaciones" },
+      { "upTo": 100000, "approverRole": "Contralor" }
+    ],
+    "notes": [
+      "Las compras menores a 1,000 USD pueden pagarse sin orden de compra.",
+      "Ninguna persona aprueba facturas de un proveedor que ella misma dio de alta."
+    ]
+  },
+  "users": [
+    { "userId": "U-01", "name": "Rodrigo Lemus", "role": "MASTER_DATA", "approvalLimit": 0 },
+    { "userId": "U-02", "name": "Karla Monzón", "role": "AP_CLERK", "approvalLimit": 0 },
+    { "userId": "U-03", "name": "Luis Ajú", "role": "AP_CLERK", "approvalLimit": 0 },
+    { "userId": "U-04", "name": "Andrea Solís", "role": "APPROVER", "approvalLimit": 5000 },
+    { "userId": "U-05", "name": "Héctor Barrios", "role": "APPROVER", "approvalLimit": 25000 },
+    {
+      "userId": "U-06",
+      "name": "Fernando Castillo",
+      "role": "CONTROLLER",
+      "approvalLimit": 100000
+    },
+    { "userId": "U-07", "name": "Silvia Orellana", "role": "TREASURY", "approvalLimit": 0 },
+    { "userId": "U-08", "name": "Mario Pérez", "role": "PURCHASING", "approvalLimit": 0 }
+  ],
+  "vendors": [
+    {
+      "vendorId": "V-001",
+      "name": "Empaques del Altiplano",
+      "category": "Empaques",
+      "paymentTermsDays": 30
+    },
+    {
+      "vendorId": "V-002",
+      "name": "Fertilizantes Quetzal",
+      "category": "Insumos agrícolas",
+      "paymentTermsDays": 45
+    },
+    {
+      "vendorId": "V-003",
+      "name": "Repuestos Industriales Atitlán",
+      "category": "Repuestos",
+      "paymentTermsDays": 30
+    },
+    {
+      "vendorId": "V-004",
+      "name": "Transportes Ruta Maya",
+      "category": "Fletes",
+      "paymentTermsDays": 15
+    },
+    {
+      "vendorId": "V-005",
+      "name": "Sacos y Fibras de Occidente",
+      "category": "Empaques",
+      "paymentTermsDays": 30
+    },
+    {
+      "vendorId": "V-006",
+      "name": "Laboratorio Agrícola Sierra",
+      "category": "Servicios",
+      "paymentTermsDays": 30
+    },
+    {
+      "vendorId": "V-007",
+      "name": "Energía Limpia del Sur",
+      "category": "Servicios",
+      "paymentTermsDays": 15
+    },
+    {
+      "vendorId": "V-008",
+      "name": "Seguridad Integral Tikal",
+      "category": "Servicios",
+      "paymentTermsDays": 30
+    },
+    {
+      "vendorId": "V-009",
+      "name": "Combustibles La Antigua",
+      "category": "Combustible",
+      "paymentTermsDays": 7
+    },
+    {
+      "vendorId": "V-010",
+      "name": "Consultores Asociados Volcán",
+      "category": "Consultoría",
+      "paymentTermsDays": 30
+    },
+    {
+      "vendorId": "V-011",
+      "name": "Ferretería El Progreso",
+      "category": "Mantenimiento",
+      "paymentTermsDays": 15
+    },
+    {
+      "vendorId": "V-012",
+      "name": "Etiquetas y Litografía Pacaya",
+      "category": "Empaques",
+      "paymentTermsDays": 30
+    }
+  ],
+  "stakeholder": {
+    "name": "Ricardo Méndez",
+    "role": "Gerente financiero y dueño del proceso de pagos",
+    "goals": [
+      "Saber si el pago repetido fue un caso aislado",
+      "Recibir recomendaciones que pueda implementar este trimestre",
+      "Evitar que el comité de auditoría vea hallazgos sin evidencia"
+    ],
+    "personality": "Defiende a su equipo y minimiza los hallazgos: pregunta si la muestra es representativa, si el riesgo está bien calificado y si el control realmente falló o fue un caso puntual."
+  },
+  "task": "Con el Excel de transacciones del tercer trimestre, define una muestra justificada (método, tamaño y las transacciones FAC-#### elegidas), prueba los controles C-1 a C-6, reporta cada excepción encontrada con su referencia y tipo de desviación, y redacta los hallazgos con condición, criterio, causa, efecto, recomendación y calificación de riesgo. Sube tu Excel de trabajo como evidencia.",
+  "rubric": [
+    {
+      "key": "R-1",
+      "title": "Estructura de los hallazgos",
+      "description": "Cada hallazgo tiene condición, criterio, causa, efecto y recomendación coherentes entre sí y con la evidencia.",
+      "weight": 40,
+      "levels": [
+        "Los hallazgos no siguen la estructura o no tienen evidencia.",
+        "La estructura está incompleta o mezcla causa con condición.",
+        "La estructura es correcta con algunos vacíos de evidencia.",
+        "Cada atributo es preciso, cuantificado y se apoya en transacciones concretas."
+      ]
+    },
+    {
+      "key": "R-2",
+      "title": "Calificación del riesgo",
+      "description": "El riesgo de cada hallazgo se califica con criterio (impacto y probabilidad) y se justifica.",
+      "weight": 30,
+      "levels": [
+        "No califica el riesgo.",
+        "Califica sin justificar o de forma incoherente.",
+        "Califica y justifica la mayoría de los hallazgos.",
+        "Califica todos con criterio explícito y prioriza la respuesta."
+      ]
+    },
+    {
+      "key": "R-3",
+      "title": "Muestra y alcance",
+      "description": "La muestra es razonable para la población y el método elegido, y el alcance de la prueba está claro (diseño frente a efectividad operativa).",
+      "weight": 30,
+      "levels": [
+        "No hay muestra o no se justifica.",
+        "La muestra es arbitraria o insuficiente.",
+        "La muestra es razonable con justificación parcial.",
+        "La muestra es sólida, justificada y complementada con pruebas sobre toda la población."
+      ]
+    }
+  ],
+  "expectedInsights": [
+    "El pago repetido no es aislado: el ERP no bloquea facturas duplicadas por proveedor y número.",
+    "La segregación de funciones entre el maestro de proveedores y la aprobación falló al menos una vez.",
+    "El fraccionamiento de compras evade el nivel de aprobación y debe revisarse sobre toda la población.",
+    "Una prueba analítica sobre el 100% de la población complementa la muestra y encuentra las excepciones.",
+    "El control C-2 es manual y detectivo: conviene un bloqueo automático en el ERP."
+  ],
+  "seededDeviations": [
+    {
+      "key": "D-1",
+      "type": "INVOICE_WITHOUT_PO",
+      "controlId": "C-1",
+      "description": "Factura de repuestos por encima de 1,000 USD registrada y pagada sin orden de compra."
+    },
+    {
+      "key": "D-2",
+      "type": "DUPLICATE_PAYMENT",
+      "controlId": "C-2",
+      "description": "La misma factura de un proveedor se registró y pagó dos veces con una semana de diferencia."
+    },
+    {
+      "key": "D-3",
+      "type": "APPROVAL_ABOVE_LIMIT",
+      "controlId": "C-3",
+      "description": "La jefa de compras aprobó una factura por encima de su límite de 5,000 USD."
+    },
+    {
+      "key": "D-4",
+      "type": "SOD_VENDOR_APPROVAL",
+      "controlId": "C-4",
+      "description": "Un aprobador dio de alta a un proveedor y luego aprobó el pago de su factura."
+    },
+    {
+      "key": "D-5",
+      "type": "PAYMENT_BEFORE_RECEIPT",
+      "controlId": "C-5",
+      "description": "Se pagó una factura días antes de que bodega registrara la recepción de los bienes."
+    },
+    {
+      "key": "D-6",
+      "type": "SPLIT_INVOICE",
+      "controlId": "C-6",
+      "description": "Una compra se partió en varias facturas del mismo proveedor y fecha para quedar bajo el límite de la jefa de compras."
+    },
+    {
+      "key": "D-7",
+      "type": "DUPLICATE_PAYMENT",
+      "controlId": "C-2",
+      "description": "Segundo caso de factura pagada dos veces, a otro proveedor."
+    }
+  ]
+}

@@ -56,7 +56,9 @@ import { CloudTasksGuard, InternalJobsController } from './queue/jobs.controller
 import { S3StorageService, StorageService } from './storage/storage.service.js';
 import { CandidateChallengeService } from './challenge/candidate-challenge.service.js';
 import { CandidateDeliverableService } from './challenge/candidate-deliverable.service.js';
+import { CandidateCaseService } from './challenge/case/candidate-case.service.js';
 import {
+  CandidateCaseController,
   CandidateChallengeController,
   CandidateDeliverableController,
   ChallengeController,
@@ -111,6 +113,7 @@ export class AppModule {
         ChallengeController,
         CandidateChallengeController,
         CandidateDeliverableController,
+        CandidateCaseController,
         InternalRunnerController,
         GitHubWebhookController,
       ],
@@ -168,6 +171,7 @@ export class AppModule {
         ChallengeService,
         CandidateChallengeService,
         CandidateDeliverableService,
+        CandidateCaseService,
         GitHubWebhookService,
         RunnerSignatureGuard,
         GitHubSignatureGuard,

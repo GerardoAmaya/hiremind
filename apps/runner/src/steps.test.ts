@@ -38,6 +38,7 @@ describe('strategyFor', () => {
     expect(strategyFor('QA')).toBe(QA_STRATEGY);
     // PRODUCT es un entregable: nunca llega al runner.
     expect(strategyFor('PRODUCT')).toBeNull();
+    for (const t of ['ACCOUNTING', 'AUDIT', 'HR'] as const) expect(strategyFor(t)).toBeNull();
     // QA usa la imagen y el reporte de vitest de API, solo VALIDATE_QA y con variantes.
     expect(QA_STRATEGY.tests.imageRepository).toBe(API_STRATEGY.tests.imageRepository);
     expect(QA_STRATEGY.purposes).toEqual(['VALIDATE_QA']);
