@@ -210,10 +210,11 @@ export type ChallengeGenerateRequest = z.infer<typeof challengeGenerateRequestSc
 /**
  * Ruta que puede escribir la solución de referencia sobre el snapshot: relativa, segmentos simples,
  * sin `..`, sin `/` inicial ni `//`, y nunca dentro de `.git/` o `.github/` ni sobre hiremind.yml.
+ * Máx. 160 caracteres: la referencia viaja en el mismo paquete que decodeBundle (generatedPathSchema).
  */
 export const orgRepoFilePathSchema = z
   .string()
-  .max(200)
+  .max(160)
   .regex(/^(?!\/)(?!.*\.\.)(?!.*\/\/)[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/, 'invalid path')
   .refine((p) => !/^\.git(?:hub)?(?:\/|$)/i.test(p), 'must not touch .git or .github')
   .refine((p) => p.toLowerCase() !== HIREMIND_CONFIG_FILE, 'must not overwrite hiremind.yml');
