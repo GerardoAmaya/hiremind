@@ -139,6 +139,11 @@ export class OrgPolicyService {
     return isDemo;
   }
 
+  /** Olvida una empresa del caché (el barrido la borró). */
+  forget(orgId: string): void {
+    this.demoCache.delete(orgId);
+  }
+
   /** 403 demo_feature_disabled si la empresa es demo. */
   async assertNotDemo(orgId: string): Promise<void> {
     if (await this.isDemo(orgId)) throw demoFeatureDisabled();

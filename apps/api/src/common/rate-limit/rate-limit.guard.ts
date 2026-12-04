@@ -68,6 +68,13 @@ export const RATE_LIMITS = {
   reportPdf: { limit: 30, windowSeconds: 60 * 60, by: 'org' },
   candidateFeedback: { limit: 60, windowSeconds: 15 * 60 },
   candidateDataDeletion: { limit: 5, windowSeconds: 60 * 60 },
+  // F8: demo pública (sin sesión, por IP; el cupo diario real vive en DemoStart), sesión y link
+  // de la ronda en vivo (por empresa demo) y panel de la plataforma (por IP, además del guard).
+  demoStart: { limit: 5, windowSeconds: 60 * 60 },
+  demoSession: { limit: 120, windowSeconds: 15 * 60, by: 'org' },
+  demoLiveLink: { limit: 10, windowSeconds: 15 * 60, by: 'org' },
+  platformAdmin: { limit: 120, windowSeconds: 60 },
+  platformAdminWrite: { limit: 20, windowSeconds: 15 * 60 },
 } as const satisfies Record<string, RateLimitPolicyRule>;
 
 /** Bloqueo tras intentos fallidos de login, por cuenta (además del límite por IP). */

@@ -99,6 +99,10 @@ import {
 import { ReportProcessor } from './report/report.processor.js';
 import { ReportService } from './report/report.service.js';
 import { RetentionService } from './report/retention.service.js';
+import { DemoController } from './demo/demo.controller.js';
+import { DemoSweepService } from './demo/demo-sweep.service.js';
+import { DemoService } from './demo/demo.service.js';
+import { TurnstileVerifier } from './demo/turnstile.js';
 import { OrgRoutedDefenseAi, OrgRoutedGradingAi, OrgRoutedReportAi } from './demo/demo-routing.js';
 import { OrgPolicyService } from './platform/org-policy.service.js';
 
@@ -118,6 +122,8 @@ export interface AppModuleOverrides extends AiProviderOverrides {
   testRunner?: TestRunner;
   /** F4.6: canje OAuth de la instalación de la empresa (doble sin red en los tests). */
   githubUserAuth?: GitHubUserAuth;
+  /** F8: verificador de Turnstile de la demo (doble sin red en los tests). */
+  turnstile?: TurnstileVerifier;
 }
 
 /** OAuth real de la App si está configurada; si no, un doble (la función queda desactivada). */
@@ -166,6 +172,7 @@ export class AppModule {
         JobComparisonController,
         PrivacySettingsController,
         CandidateReportController,
+        DemoController,
       ],
       providers: [
         { provide: API_ENV, useValue: env },
@@ -273,6 +280,10 @@ export class AppModule {
         ReportProcessor,
         ReportService,
         RetentionService,
+        // F8 · Demo pública efímera y su barrido.
+        { provide: TurnstileVerifier, useValue: overrides.turnstile ?? new TurnstileVerifier() },
+        DemoService,
+        DemoSweepService,
       ],
     };
   }
