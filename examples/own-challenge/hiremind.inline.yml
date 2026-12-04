@@ -1,0 +1,18 @@
+version: 1
+runtime: node22
+install: npm ci
+start: npm start
+port: 3000
+health: /health
+stories:
+  - id: HU-1
+    title: Reponer el stock de un libro
+    description: Como encargado del inventario quiero sumar unidades al stock de un libro.
+    difficulty: EASY
+    criteria:
+      - given: existe el libro 1 con stock 5
+        when: hago POST /books/1/restock con {"quantity":3}
+        then: recibo 200 y el libro con stock 8
+      - given: existe el libro 1
+        when: hago POST /books/1/restock con {"quantity":0}
+        then: recibo 400 con {"error":"validation_failed"}

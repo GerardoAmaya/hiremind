@@ -16,12 +16,17 @@ import { z } from 'zod';
  *   port: 3000
  *   health: /health
  *   workdir: services/api   # opcional
+ *   stories: docs/historias.md  # opcional: "reto propio" nivel 1 (HUs de la empresa, tests de IA)
+ *
+ * `stories` (nivel 1) es una ruta a un markdown del repo (formato en own-stories.ts) o una lista
+ * en línea de 1 a 5 historias. HireMind las usa TAL CUAL: la IA solo escribe los tests ocultos.
  */
 
 /** Nombre fijo del archivo en la raíz del repo. */
 export const HIREMIND_CONFIG_FILE = 'hiremind.yml';
 /** Tope del archivo de configuración (se rechaza antes de parsear el YAML). */
-export const HIREMIND_CONFIG_MAX_BYTES = 4 * 1024;
+// 16 KiB: caben 5 historias en línea con sus criterios.
+export const HIREMIND_CONFIG_MAX_BYTES = 16 * 1024;
 
 /** Runtimes iniciales (imágenes del runner). El resto, bajo demanda. */
 export const ORG_REPO_RUNTIMES = ['node22', 'python3.12', 'java21'] as const;
@@ -74,6 +79,79 @@ export const workdirSchema = z
     'must be a relative path inside the repository',
   );
 
+// ---------------------------------------------------------------------------------------------
+// Reto propio · nivel 1: historias de la empresa (en línea o en un markdown del repo)
+// ---------------------------------------------------------------------------------------------
+
+/** Historias propias: de 1 a 5 (HU-1..HU-5, en orden). */
+export const OWN_STORIES_MIN = 1;
+export const OWN_STORIES_MAX = 5;
+/** Criterios por historia (mismo tope que las HUs generadas). */
+export const OWN_STORY_CRITERIA_MAX = 8;
+/** Tope del markdown de historias (se rechaza antes de parsear). */
+export const OWN_STORIES_FILE_MAX_BYTES = 32 * 1024;
+
+/**
+ * Texto de una historia: sin caracteres de control (salvo saltos de línea y tabuladores) y sin
+ * etiquetas HTML. Nunca se interpreta como HTML; se rechaza para que se vea igual en todas partes.
+ */
+// eslint-disable-next-line no-control-regex -- se buscan justamente caracteres de control
+const CONTROL_CHARS = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/;
+export const OWN_STORY_HTML = /<\/?[A-Za-z!?][^>]*>/;
+function ownText(min: number, max: number) {
+  return z
+    .string()
+    .max(max)
+    .refine((v) => v.trim().length >= min, `must have at least ${String(min)} characters`)
+    .refine((v) => !CONTROL_CHARS.test(v), 'must not contain control characters')
+    .refine((v) => !OWN_STORY_HTML.test(v), 'must not contain HTML tags');
+}
+
+/** Criterio Gherkin de una historia propia (las claves AC-n salen del orden). */
+export const ownCriterionSchema = z
+  .object({ given: ownText(1, 400), when: ownText(1, 400), then: ownText(1, 400) })
+  .strict();
+
+/** Historia propia en línea dentro de hiremind.yml. */
+export const ownStoryInputSchema = z
+  .object({
+    id: z.string().regex(/^HU-[1-5]$/, 'must be HU-1 to HU-5'),
+    title: ownText(3, 120),
+    description: ownText(10, 600),
+    difficulty: z.enum(['EASY', 'MEDIUM', 'OPEN']).optional(),
+    criteria: z.array(ownCriterionSchema).min(1).max(OWN_STORY_CRITERIA_MAX),
+  })
+  .strict();
+export type OwnStoryInput = z.infer<typeof ownStoryInputSchema>;
+
+/** Ruta del markdown de historias: relativa, dentro del repo, terminada en `.md`. */
+export const storiesPathSchema = z
+  .string()
+  .max(200)
+  .regex(
+    /^(?!\/)(?!.*\.\.)(?!.*\/\/)[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*\.md$/i,
+    'must be a relative path to a .md file inside the repository',
+  );
+
+export const ownStoriesSchema = z.union([
+  storiesPathSchema,
+  z
+    .array(ownStoryInputSchema)
+    .min(OWN_STORIES_MIN)
+    .max(OWN_STORIES_MAX)
+    .superRefine((stories, ctx) => {
+      stories.forEach((story, i) => {
+        if (story.id !== `HU-${String(i + 1)}`) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [i, 'id'],
+            message: `must be HU-${String(i + 1)} (stories are numbered in order)`,
+          });
+        }
+      });
+    }),
+]);
+
 export const hiremindConfigSchema = z
   .object({
     version: z.literal(1),
@@ -83,9 +161,22 @@ export const hiremindConfigSchema = z
     port: z.number().int().min(1024).max(65535),
     health: healthPathSchema,
     workdir: workdirSchema.optional(),
+    stories: ownStoriesSchema.optional(),
   })
   .strict();
 export type HiremindConfig = z.infer<typeof hiremindConfigSchema>;
+
+/**
+ * Modo del reto sobre el repo propio, detectado de hiremind.yml:
+ * - `ai`: la IA escribe HUs, tests y referencia (F4.6 original);
+ * - `own_stories` (nivel 1): HUs de la empresa tal cual; la IA solo escribe los tests.
+ */
+export const ownChallengeLevelSchema = z.enum(['ai', 'own_stories']);
+export type OwnChallengeLevel = z.infer<typeof ownChallengeLevelSchema>;
+
+export function ownChallengeLevel(config: Pick<HiremindConfig, 'stories'>): OwnChallengeLevel {
+  return config.stories === undefined ? 'ai' : 'own_stories';
+}
 
 /** Repo `owner/name` de GitHub (mismas reglas que GitHub). */
 export const githubRepoFullNameSchema = z

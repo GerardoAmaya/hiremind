@@ -9,6 +9,7 @@ import {
   ORG_REPO_MAX_FILES,
   ORG_REPO_RUNTIMES,
   ORG_REPO_START_TIMEOUT_SECONDS,
+  ownChallengeLevel,
   type OrgRepoRuntime,
   type RepoValidationIssue,
   type RepoValidationResult,
@@ -21,7 +22,15 @@ import {
   type TerminalEntry,
 } from '@hiremind/ui';
 import { useDateFormat } from '@/features/shell/format';
-import { EXAMPLE_CONFIGS, issuePath, shortSha, toYaml } from '@/lib/github/github';
+import {
+  EXAMPLE_CONFIGS,
+  issuePath,
+  OWN_STORIES_FILE_YML,
+  OWN_STORIES_INLINE_YML,
+  OWN_STORIES_MARKDOWN,
+  shortSha,
+  toYaml,
+} from '@/lib/github/github';
 import { formatBytes } from '@/lib/hiring/cv-file';
 
 const RUNTIME_LIST = ORG_REPO_RUNTIMES.join(', ');
@@ -50,6 +59,9 @@ export function RepoValidation({
   const missing = issues.some((i) => i.code === 'missing_config');
   const configProblem = issues.some(
     (i) => i.code === 'invalid_config' || i.code === 'unsupported_runtime',
+  );
+  const storiesProblem = issues.some(
+    (i) => i.code === 'stories_missing' || i.code === 'stories_invalid',
   );
 
   return (
@@ -87,6 +99,7 @@ export function RepoValidation({
       ) : null}
 
       <Requirements open={configProblem} showExample={!missing} />
+      <OwnChallengeGuide open={storiesProblem} />
     </div>
   );
 }
@@ -122,6 +135,14 @@ function useCheckEntries(
         }),
       },
       {
+        id: 'level',
+        kind: 'info',
+        text:
+          ownChallengeLevel(config) === 'own_stories'
+            ? t('lines.levelOwnStories', { n: validation.storyCount ?? 1 })
+            : t('lines.levelAi'),
+      },
+      {
         id: 'size',
         kind: 'ok',
         text: t('lines.size'),
@@ -144,7 +165,7 @@ function useCheckEntries(
     ...validation.issues.map((issue, index): TerminalEntry => ({
       id: `issue-${index}`,
       kind: 'fail',
-      text: ti(`${issue.code}.line`, { file: HIREMIND_CONFIG_FILE }),
+      text: ti(`${issue.code}.line`, { file: HIREMIND_CONFIG_FILE, path: storiesPathOf(issue) }),
     })),
     {
       id: 'summary',
@@ -223,6 +244,38 @@ function IssueCard({
       body = <p>{ti('not_accessible.body')}</p>;
       fix = ti('not_accessible.fix', { account });
       break;
+    case 'stories_missing':
+      body = <p>{ti('stories_missing.body', { file, path: issue.path, branch })}</p>;
+      fix = ti('stories_missing.fix', { file });
+      break;
+    case 'stories_invalid':
+      body = (
+        <div className="space-y-2">
+          <p>{ti('stories_invalid.body', { path: issue.path ?? file })}</p>
+          <dl className="divide-y divide-border border border-border bg-inset font-mono text-xs text-inset-foreground">
+            {issue.issues.map((detail, index) => (
+              <div
+                key={`${String(detail.line)}-${index}`}
+                className="grid grid-cols-1 gap-1 px-3 py-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:gap-3"
+              >
+                <dt className="text-amber-text">
+                  {[
+                    detail.story,
+                    detail.line === null
+                      ? null
+                      : ti('stories_invalid.lineLabel', { line: detail.line }),
+                  ]
+                    .filter((part) => part !== null)
+                    .join(' · ') || ti('stories_invalid.wholeFile')}
+                </dt>
+                <dd className="break-words text-text-2">{detail.message}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      );
+      fix = ti('stories_invalid.fix');
+      break;
   }
 
   return (
@@ -271,7 +324,24 @@ export function ExampleConfig({ name }: { name: string }) {
   );
 }
 
-const FIELDS = ['version', 'runtime', 'install', 'start', 'port', 'health', 'workdir'] as const;
+const FIELDS = [
+  'version',
+  'runtime',
+  'install',
+  'start',
+  'port',
+  'health',
+  'workdir',
+  'stories',
+] as const;
+const OPTIONAL_FIELDS: ReadonlySet<string> = new Set(['workdir', 'stories']);
+
+/** Ruta del archivo de historias de un problema (para la línea de la terminal). */
+function storiesPathOf(issue: RepoValidationIssue): string {
+  if (issue.code === 'stories_missing') return issue.path;
+  if (issue.code === 'stories_invalid') return issue.path ?? '';
+  return '';
+}
 
 /**
  * Requisitos de hiremind.yml (abiertos si el problema es el formato). El ejemplo no se repite si
@@ -297,7 +367,7 @@ function Requirements({ open, showExample }: { open: boolean; showExample: boole
             >
               <dt className="font-mono text-xs leading-5 text-amber-text">
                 {field}
-                {field === 'workdir' ? (
+                {OPTIONAL_FIELDS.has(field) ? (
                   <span className="ml-2 text-text-3">{t('optional')}</span>
                 ) : null}
               </dt>
@@ -312,6 +382,87 @@ function Requirements({ open, showExample }: { open: boolean; showExample: boole
           ))}
         </dl>
         {showExample ? <ExampleConfig name="requirements-example-runtime" /> : null}
+      </div>
+    </details>
+  );
+}
+
+type StoriesVariant = 'file' | 'inline';
+
+/**
+ * Reto propio (documentación en la página de integración): qué cambia con `stories` en
+ * hiremind.yml, el formato del markdown de historias y ejemplos copiables. Abierto si la última
+ * validación falló por las historias.
+ */
+function OwnChallengeGuide({ open }: { open: boolean }) {
+  const t = useTranslations('githubSettings.validation.own');
+  const te = useTranslations('githubSettings.validation.example');
+  const [variant, setVariant] = useState<StoriesVariant>('file');
+  const code = (chunks: ReactNode) => (
+    <code className="bg-code px-1 font-mono text-xs text-code-foreground">{chunks}</code>
+  );
+  const copy = { copyLabel: te('copy'), copiedLabel: te('copied'), failedLabel: te('copyFailed') };
+  return (
+    <details open={open || undefined} className="group border border-border bg-panel">
+      <summary className="label-mono flex cursor-pointer items-center gap-2 px-4 py-3 text-text-2 hover:text-foreground">
+        <span aria-hidden className="text-amber-text transition-transform group-open:rotate-90">
+          ›
+        </span>
+        {t('title')}
+      </summary>
+      <div className="space-y-5 border-t border-border px-4 py-4">
+        <p className="text-sm text-text-2">{t('lede', { file: HIREMIND_CONFIG_FILE })}</p>
+        <section
+          aria-labelledby="own-level-1"
+          className="space-y-3 border-l-2 border-amber/60 pl-4"
+        >
+          <h5 id="own-level-1" className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <MonoLabel className="text-amber-text">{t('level1.badge')}</MonoLabel>
+            <span className="font-medium">{t('level1.title')}</span>
+          </h5>
+          <p className="text-sm text-text-2">{t('level1.body')}</p>
+          <SegmentedControl
+            name="own-stories-variant"
+            legend={t('variant.legend')}
+            size="sm"
+            options={[
+              { value: 'file', label: t('variant.file') },
+              { value: 'inline', label: t('variant.inline') },
+            ]}
+            value={variant}
+            onChange={setVariant}
+            className="max-w-sm"
+          />
+          {variant === 'file' ? (
+            <div className="space-y-3">
+              <CopyBlock
+                title={HIREMIND_CONFIG_FILE}
+                label={t('labels.yml')}
+                code={OWN_STORIES_FILE_YML}
+                {...copy}
+              />
+              <h6 className="label-mono text-text-3">{t('format.title')}</h6>
+              <ul className="list-disc space-y-1 pl-5 text-sm text-text-2">
+                {(['stories', 'description', 'criteria', 'plain'] as const).map((rule) => (
+                  <li key={rule}>{t.rich(`format.rules.${rule}`, { code })}</li>
+                ))}
+              </ul>
+              <CopyBlock
+                title="docs/historias.md"
+                label={t('labels.md')}
+                code={OWN_STORIES_MARKDOWN}
+                {...copy}
+              />
+            </div>
+          ) : (
+            <CopyBlock
+              title={HIREMIND_CONFIG_FILE}
+              label={t('labels.inline')}
+              code={OWN_STORIES_INLINE_YML}
+              {...copy}
+            />
+          )}
+        </section>
       </div>
     </details>
   );

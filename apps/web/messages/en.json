@@ -1655,7 +1655,13 @@
       "title": "Generation failed.",
       "reason": "Reason",
       "noReason": "The server left no details about the reason.",
-      "body": "{n, plural, one {# attempt} other {# attempts}} without passing validation. You can regenerate."
+      "body": "{n, plural, one {# attempt} other {# attempts}} without passing validation. You can regenerate.",
+      "detailTitle": "What to fix in your stories",
+      "wholeFile": "General",
+      "reasons": {
+        "own_stories_invalid": "The stories in your repository could not be read at the pinned commit.",
+        "stories_untestable": "The AI could not write objective tests for some of your stories. Clarify them and regenerate."
+      }
     },
     "errors": {
       "conflict": "The challenge changed in the meantime: a generation is running or it is already published. We refreshed the view.",
@@ -1686,7 +1692,11 @@
       "review": "Base",
       "reviewBuiltin": "HireMind template",
       "reviewOrgRepo": "{repo} @ {sha} · {runtime}",
-      "fullSha": "Pinned commit {sha}"
+      "fullSha": "Pinned commit {sha}",
+      "levelAi": "The AI writes the stories, hidden tests and reference on top of your repo.",
+      "levelOwnStories": "Own challenge: {n, plural, one {your story is used} other {your # stories are used}} verbatim and the AI only writes the hidden tests, validated in the sandbox.",
+      "reviewLevelAi": "Stories written by the AI",
+      "reviewLevelOwnStories": "Your team's stories · AI tests"
     }
   },
   "candidateChallenge": {
@@ -3258,7 +3268,9 @@
         "size": "repository size within the limit",
         "files": "file count within the limit",
         "ready": "ready for challenges",
-        "problems": "{n, plural, one {# problem to fix} other {# problems to fix}}"
+        "problems": "{n, plural, one {# problem to fix} other {# problems to fix}}",
+        "levelAi": "AI mode · HireMind writes the stories, hidden tests and reference",
+        "levelOwnStories": "own challenge · {n, plural, one {# story from your team} other {# stories from your team}} · the AI only writes the tests"
       },
       "meta": {
         "size": "{size} / {max}",
@@ -3271,7 +3283,7 @@
         "missing_config": {
           "title": "{file} is missing",
           "line": "{file} not found",
-          "body": "There’s no {file} at the root of the default branch ({branch}), or it’s larger than 4 KB.",
+          "body": "There’s no {file} at the root of the default branch ({branch}), or it’s larger than 16 KB.",
           "fix": "Add this file at the repository root, commit it to {branch} and revalidate. Pick your runtime:"
         },
         "invalid_config": {
@@ -3304,6 +3316,20 @@
           "line": "repository not accessible",
           "body": "The app no longer sees it: it was removed from the installation, deleted or renamed.",
           "fix": "On GitHub, open the HireMind app settings for {account} and give it access to this repository, or pick another one."
+        },
+        "stories_missing": {
+          "title": "The stories file was not found",
+          "line": "{path} not found",
+          "body": "{file} declares stories: {path}, but that file is not on the default branch ({branch}) or is larger than 32 KB.",
+          "fix": "Push the file using the “Own challenge” format (below) or write the stories inline in {file}, commit and revalidate."
+        },
+        "stories_invalid": {
+          "title": "The stories do not follow the format",
+          "line": "invalid stories",
+          "body": "These points of {path} have problems:",
+          "fix": "Fix each point, commit and revalidate. HireMind never guesses or rewrites your stories.",
+          "wholeFile": "(whole file)",
+          "lineLabel": "line {line}"
         }
       },
       "requirements": {
@@ -3317,7 +3343,8 @@
           "start": "Single-line command that starts the HTTP app. The health check must answer within {startSeconds} s.",
           "port": "Port the app listens on, between 1024 and 65535.",
           "health": "Path that answers 2xx when the app is ready, e.g. /health.",
-          "workdir": "Folder inside the repository where the commands run, e.g. services/api."
+          "workdir": "Folder inside the repository where the commands run, e.g. services/api.",
+          "stories": "Own challenge, level 1: path to a .md file in the repository or an inline list of 1 to 5 stories. HireMind uses them verbatim."
         }
       },
       "example": {
@@ -3326,6 +3353,34 @@
         "copied": "Copied to the clipboard",
         "copyFailed": "Couldn’t copy. Select the text and copy it by hand.",
         "label": "Example hiremind.yml for {runtime}"
+      },
+      "own": {
+        "title": "Own challenge: bring your stories",
+        "lede": "By default, the AI writes the stories, the hidden tests and a reference solution on top of your repository. If you add stories to {file}, the challenge uses your stories.",
+        "level1": {
+          "badge": "Level 1",
+          "title": "Your stories, AI tests",
+          "body": "Candidates see your stories verbatim. The AI only writes the hidden tests (and a reference nobody sees) and validates them in the sandbox before publishing. If a story is ambiguous or untestable, generation fails and tells you which one and why."
+        },
+        "format": {
+          "title": "Stories file format",
+          "rules": {
+            "stories": "1 to 5 stories numbered in order: <code>## HU-1: Title</code>.",
+            "description": "Below it, the description (10 to 600 characters) and, optionally, <code>Difficulty: EASY</code>, <code>MEDIUM</code> or <code>OPEN</code>.",
+            "criteria": "1 to 8 criteria per story: <code>### AC-1</code> with <code>- Given:</code>, <code>- When:</code> and <code>- Then:</code> (or <code>Dado</code>, <code>Cuando</code>, <code>Entonces</code>).",
+            "plain": "Plain text, no HTML, up to 32 KB. Anything before the first story is ignored."
+          }
+        },
+        "variant": {
+          "legend": "Where to write the stories",
+          "file": ".md file",
+          "inline": "In hiremind.yml"
+        },
+        "labels": {
+          "yml": "hiremind.yml with stories in a file",
+          "md": "Example stories file",
+          "inline": "hiremind.yml with inline stories"
+        }
       }
     },
     "home": {

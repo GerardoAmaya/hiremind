@@ -1655,7 +1655,13 @@
       "title": "La generación falló.",
       "reason": "Motivo",
       "noReason": "El servidor no dejó detalle del motivo.",
-      "body": "{n, plural, one {Se hizo # intento} other {Se hicieron # intentos}} sin pasar la validación. Puedes regenerar."
+      "body": "{n, plural, one {Se hizo # intento} other {Se hicieron # intentos}} sin pasar la validación. Puedes regenerar.",
+      "detailTitle": "Qué corregir en tus historias",
+      "wholeFile": "General",
+      "reasons": {
+        "own_stories_invalid": "Las historias de tu repositorio no se pudieron leer en el commit fijado.",
+        "stories_untestable": "La IA no pudo escribir tests objetivos para alguna de tus historias. Acláralas y regenera."
+      }
     },
     "errors": {
       "conflict": "El reto cambió mientras tanto: hay una generación en curso o ya está publicado. Actualizamos la vista.",
@@ -1686,7 +1692,11 @@
       "review": "Base",
       "reviewBuiltin": "Plantilla de HireMind",
       "reviewOrgRepo": "{repo} @ {sha} · {runtime}",
-      "fullSha": "Commit fijado {sha}"
+      "fullSha": "Commit fijado {sha}",
+      "levelAi": "La IA escribe las HU, los tests ocultos y la referencia sobre tu repo.",
+      "levelOwnStories": "Reto propio: {n, plural, one {tu HU se usa} other {tus # HU se usan}} tal cual y la IA solo escribe los tests ocultos, validados en el sandbox.",
+      "reviewLevelAi": "HU escritas por la IA",
+      "reviewLevelOwnStories": "HU de tu equipo · tests de la IA"
     }
   },
   "candidateChallenge": {
@@ -3258,7 +3268,9 @@
         "size": "tamaño del repositorio dentro del tope",
         "files": "cantidad de archivos dentro del tope",
         "ready": "listo para retos",
-        "problems": "{n, plural, one {# problema por resolver} other {# problemas por resolver}}"
+        "problems": "{n, plural, one {# problema por resolver} other {# problemas por resolver}}",
+        "levelAi": "modo IA · HireMind escribe las HU, los tests ocultos y la referencia",
+        "levelOwnStories": "reto propio · {n, plural, one {# HU de tu equipo} other {# HU de tu equipo}} · la IA solo escribe los tests"
       },
       "meta": {
         "size": "{size} / {max}",
@@ -3271,7 +3283,7 @@
         "missing_config": {
           "title": "Falta {file}",
           "line": "{file} no encontrado",
-          "body": "No hay {file} en la raíz de la rama por defecto ({branch}), o pesa más de 4 KB.",
+          "body": "No hay {file} en la raíz de la rama por defecto ({branch}), o pesa más de 16 KB.",
           "fix": "Agrega este archivo en la raíz del repositorio, haz commit en {branch} y revalida. Elige tu runtime:"
         },
         "invalid_config": {
@@ -3304,6 +3316,20 @@
           "line": "repositorio no accesible",
           "body": "La app ya no lo ve: se quitó de la instalación, se borró o se renombró.",
           "fix": "En GitHub, abre la configuración de la app de HireMind en {account} y dale acceso a este repositorio, o elige otro."
+        },
+        "stories_missing": {
+          "title": "No se encuentra el archivo de historias",
+          "line": "{path} no encontrado",
+          "body": "{file} declara stories: {path}, pero ese archivo no está en la rama por defecto ({branch}) o pesa más de 32 KB.",
+          "fix": "Sube el archivo con el formato de “Reto propio” (abajo) o escribe las historias en línea dentro de {file}, haz commit y revalida."
+        },
+        "stories_invalid": {
+          "title": "Las historias no cumplen el formato",
+          "line": "historias inválidas",
+          "body": "Estos puntos de {path} tienen problemas:",
+          "fix": "Corrige cada punto, haz commit y revalida. HireMind nunca adivina ni reescribe tus historias.",
+          "wholeFile": "(archivo completo)",
+          "lineLabel": "línea {line}"
         }
       },
       "requirements": {
@@ -3317,7 +3343,8 @@
           "start": "Comando de una sola línea que arranca la app HTTP. El health check debe responder en {startSeconds} s.",
           "port": "Puerto en el que escucha la app, entre 1024 y 65535.",
           "health": "Ruta que responde 2xx cuando la app está lista, p. ej. /health.",
-          "workdir": "Carpeta dentro del repositorio donde corren los comandos, p. ej. services/api."
+          "workdir": "Carpeta dentro del repositorio donde corren los comandos, p. ej. services/api.",
+          "stories": "Reto propio, nivel 1: ruta a un .md del repositorio o lista en línea de 1 a 5 historias. HireMind las usa tal cual."
         }
       },
       "example": {
@@ -3326,6 +3353,34 @@
         "copied": "Copiado al portapapeles",
         "copyFailed": "No se pudo copiar. Selecciona el texto y cópialo a mano.",
         "label": "hiremind.yml de ejemplo para {runtime}"
+      },
+      "own": {
+        "title": "Reto propio: trae tus historias",
+        "lede": "Por defecto, la IA escribe las historias, los tests ocultos y una solución de referencia sobre tu repositorio. Si agregas stories a {file}, el reto usa tus historias.",
+        "level1": {
+          "badge": "Nivel 1",
+          "title": "Historias propias, tests de IA",
+          "body": "El candidato ve tus historias tal cual. La IA solo escribe los tests ocultos (y una referencia que nadie ve) y los valida en el sandbox antes de publicar. Si una historia es ambigua o no se puede probar, la generación falla y te dice cuál y por qué."
+        },
+        "format": {
+          "title": "Formato del archivo de historias",
+          "rules": {
+            "stories": "De 1 a 5 historias numeradas en orden: <code>## HU-1: Título</code>.",
+            "description": "Debajo, la descripción (10 a 600 caracteres) y, si quieres, <code>Difficulty: EASY</code>, <code>MEDIUM</code> u <code>OPEN</code>.",
+            "criteria": "De 1 a 8 criterios por historia: <code>### AC-1</code> con <code>- Given:</code>, <code>- When:</code> y <code>- Then:</code> (o <code>Dado</code>, <code>Cuando</code>, <code>Entonces</code>).",
+            "plain": "Texto plano, sin HTML, hasta 32 KB. Lo que va antes de la primera historia se ignora."
+          }
+        },
+        "variant": {
+          "legend": "Dónde escribir las historias",
+          "file": "Archivo .md",
+          "inline": "En hiremind.yml"
+        },
+        "labels": {
+          "yml": "hiremind.yml con historias en un archivo",
+          "md": "Archivo de historias de ejemplo",
+          "inline": "hiremind.yml con historias en línea"
+        }
       }
     },
     "home": {

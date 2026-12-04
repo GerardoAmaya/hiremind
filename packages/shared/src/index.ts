@@ -7,6 +7,7 @@ export * from './behavioral.js';
 export * from './challenge.js';
 export * from './hiremind-config.js';
 export * from './org-repo.js';
+export * from './own-stories.js';
 export * from './roles.js';
 export * from './cases.js';
 export * from './grading-signals.js';

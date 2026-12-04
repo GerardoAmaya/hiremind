@@ -595,6 +595,7 @@ function FailedView({
       <Notice tone="fail" label={t('failed.reason')}>
         {detail.failureReason ?? t('failed.noReason')}
       </Notice>
+      <FailureDetail detail={detail} />
       <TerminalBlock title={tl('terminalTitle')} label={tl('terminalLabel')} entries={entries} />
       <SourceSummary source={detail.source} />
       {sourcePicker}
@@ -602,6 +603,52 @@ function FailedView({
         {busy ? t('regenerating') : t('regenerate')}
       </Button>
     </div>
+  );
+}
+
+const OWN_FAILURES = ['own_stories_invalid', 'stories_untestable'] as const;
+type OwnFailure = (typeof OWN_FAILURES)[number];
+
+function isOwnFailure(reason: string | null): reason is OwnFailure {
+  return (OWN_FAILURES as readonly (string | null)[]).includes(reason);
+}
+
+/**
+ * Reto propio: qué corregir, por historia (p. ej. una HU ambigua). El texto viene de la IA o del
+ * parser de historias: se pinta como texto plano (React escapa), nunca como HTML.
+ */
+function FailureDetail({ detail }: { detail: ChallengeDetail }) {
+  const t = useTranslations('jobChallenge.failed');
+  const reason = detail.failureReason;
+  if (!isOwnFailure(reason)) return null;
+  const items = detail.failureDetail ?? [];
+  return (
+    <section
+      aria-labelledby={items.length > 0 ? 'own-failure-title' : undefined}
+      className="space-y-3"
+    >
+      <p className="text-sm text-text-2">{t(`reasons.${reason}`)}</p>
+      {items.length > 0 ? (
+        <>
+          <h4 id="own-failure-title" className="label-mono text-text-3">
+            {t('detailTitle')}
+          </h4>
+          <ul className="divide-y divide-border border border-border bg-panel">
+            {items.map((item, index) => (
+              <li
+                key={`${item.storyKey ?? 'all'}-${String(index)}`}
+                className="grid grid-cols-1 gap-1 px-3 py-2 text-sm sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-3"
+              >
+                <span className="font-mono text-xs leading-5 text-amber-text">
+                  {item.storyKey ?? t('wholeFile')}
+                </span>
+                <span className="break-words text-text-2">{item.message}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </section>
   );
 }
 

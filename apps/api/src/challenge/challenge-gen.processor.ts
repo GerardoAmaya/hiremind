@@ -10,10 +10,12 @@ import {
   generatedChallengeSchema,
   generatedHrCaseSchema,
   generatedOrgRepoChallengeSchema,
+  generatedOwnStoryTestsSchema,
   generatedProductCaseSchema,
   generatedQaChallengeSchema,
   type ApiEnv,
   type CaseAnswerKey,
+  type ChallengeFailureDetail,
   type ChallengeTemplateKey,
   type GenerateChallengeJob,
   type GeneratedAccountingCase,
@@ -29,6 +31,7 @@ import {
   type RunnerRequest,
   type RunnerVariant,
   type SeededBug,
+  type UserStory,
 } from '@hiremind/shared';
 import type { RoleCaseGenInput, StructuredRequest } from '@hiremind/ai';
 import type { z } from 'zod';
@@ -88,7 +91,17 @@ import {
   ORG_REPO_SAMPLE,
   OrgRepoSnapshotService,
 } from './org-repo/org-repo-snapshot.service.js';
-import { validateOrgRepoChallenge, validateReferenceWrites } from './org-repo/reference-files.js';
+import {
+  ownStoryTestsErrors,
+  validateOrgRepoChallenge,
+  validateReferenceWrites,
+} from './org-repo/reference-files.js';
+import {
+  encodeFailureDetail,
+  resolveOwnStories,
+  storiesFailureDetail,
+  storiesFileFromSnapshot,
+} from './org-repo/own-stories.js';
 import { buildRepoContext } from './org-repo/repo-context.js';
 import { SnapshotError, type SnapshotEntry } from './org-repo/tarball.js';
 
@@ -470,8 +483,17 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
       throw error;
     }
 
+    // Reto propio nivel 1: HUs de la empresa (en línea o del markdown del snapshot), tal cual.
+    const own = resolveOwnStories(source.config, storiesFileFromSnapshot(source.config, snapshot));
+    if (own?.ok === false) {
+      await this.failGeneration(job, 'own_stories_invalid', storiesFailureDetail(own.issue));
+      return;
+    }
+
     let produced: Produced<GeneratedOrgRepoChallenge> | null;
-    if (this.useSamples) {
+    if (own?.ok) {
+      produced = await this.ownStoryTests(job, input, source, snapshot, own.stories);
+    } else if (this.useSamples) {
       produced = {
         generated: await loadSampleOrgRepoChallenge(),
         promptRef: `fixture:${ORG_REPO_SAMPLE}`,
@@ -502,6 +524,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
     if (produced === null) return;
     const { generated, promptRef: usedPromptRef, model, provider } = produced;
     const errors = [
+      ...ownStoryTestsErrors(generated),
       ...validateOrgRepoChallenge(generated),
       ...validateReferenceWrites(
         generated.referenceSolution,
@@ -599,6 +622,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
             promptRef: usedPromptRef,
             model,
             source: 'org_repo',
+            level: own === null ? 'ai' : 'own_stories',
             commitSha: source.commitSha,
             snapshotFiles: snapshot.length,
           },
@@ -610,13 +634,99 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
     await this.dispatchRuns(job, 'API', plan);
   }
 
-  /** Fallo sin reintento con un motivo controlado (la conexión o el snapshot no sirven). */
-  private async failGeneration(job: GenerateChallengeJob, reason: string): Promise<void> {
+  /**
+   * Reto propio nivel 1: la IA escribe SOLO tests, contrato y referencia para las HUs de la
+   * empresa (o la muestra en modo fixture, con esas mismas HUs). Las HUs nunca salen de la IA: se
+   * usan las de la empresa tal cual. Si la IA dice que una HU no se puede probar, falla de forma
+   * controlada con el motivo por HU (sin reintentos: la empresa debe aclarar la historia).
+   */
+  private async ownStoryTests(
+    job: GenerateChallengeJob,
+    input: GenerationInput,
+    source: OrgRepoTemplateSource,
+    snapshot: readonly SnapshotEntry[],
+    stories: UserStory[],
+  ): Promise<Produced<GeneratedOrgRepoChallenge> | null> {
+    if (this.useSamples) {
+      const sample = await loadSampleOrgRepoChallenge();
+      return {
+        generated: { ...sample, stories },
+        promptRef: `fixture:${ORG_REPO_SAMPLE}`,
+        provider: 'fixture',
+        model: ORG_REPO_SAMPLE,
+      };
+    }
+    const context = buildRepoContext(snapshot);
+    const produced = await this.runAi(
+      job,
+      this.requests.orgRepoStoryTestsGen({
+        language: input.job.language,
+        durationMinutes: input.job.challengeMinutes,
+        aiAllowed: input.job.aiAllowed,
+        job: this.jobBrief(input),
+        stories,
+        repo: {
+          fullName: source.repoFullName,
+          runtime: source.runtime,
+          config: source.config,
+          tree: context.tree,
+          files: context.files,
+        },
+        previousFailure: input.lastFeedback,
+      }),
+      generatedOwnStoryTestsSchema,
+    );
+    if (produced === null) return null;
+    const out = produced.generated;
+    if (out.verdict === 'untestable') {
+      const keys = new Set(stories.map((s) => s.key));
+      const detail = out.untestable
+        .filter((u) => keys.has(u.storyKey))
+        .map((u) => ({ storyKey: u.storyKey, message: u.reason }));
+      if (detail.length === 0) {
+        await this.retryOrFail(
+          job,
+          'semantic_validation_failed',
+          semanticFeedback([
+            'verdict "untestable" needs at least one existing story in untestable',
+          ]),
+        );
+        return null;
+      }
+      await this.failGeneration(job, 'stories_untestable', detail);
+      return null;
+    }
+    return {
+      ...produced,
+      generated: {
+        title: out.title,
+        businessContext: out.businessContext,
+        stories,
+        contract: out.contract,
+        hiddenTests: out.hiddenTests,
+        referenceSolution: out.referenceSolution,
+      },
+    };
+  }
+
+  /**
+   * Fallo sin reintento con un motivo controlado (la conexión o el snapshot no sirven, o las HUs
+   * propias no se pueden usar). `detail` (reto propio) queda para la empresa en failureDetail.
+   */
+  private async failGeneration(
+    job: GenerateChallengeJob,
+    reason: string,
+    detail?: readonly ChallengeFailureDetail[],
+  ): Promise<void> {
     await this.db.asOrg(job.organizationId, async (tx) => {
       await lockChallenge(tx, job.challengeId);
       const updated = await tx.challenge.updateMany({
         where: { id: job.challengeId, generation: job.generation, status: 'GENERATING' },
-        data: { status: 'FAILED', failureReason: reason },
+        data: {
+          status: 'FAILED',
+          failureReason: reason,
+          ...(detail === undefined ? {} : { lastFeedback: encodeFailureDetail(detail) }),
+        },
       });
       if (updated.count === 0) return;
       await audit(tx, {
