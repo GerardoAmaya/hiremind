@@ -11,7 +11,6 @@ import { SampleReplay } from './sample-replay';
 
 export const REPO_URL = 'https://github.com/GerardoAmaya/hiremind';
 
-const ROLES = ['engineering', 'qa', 'product', 'accounting', 'audit', 'hr'] as const;
 const SECURITY = [
   'owasp',
   'isolation',
@@ -78,7 +77,7 @@ export async function LandingPage({
             HireMind AI
           </a>
           <nav aria-label={t('nav.label')} className="hidden items-center gap-6 md:flex">
-            {(['flow', 'sample', 'roles', 'security'] as const).map((id) => (
+            {(['flow', 'sample', 'security'] as const).map((id) => (
               <a
                 key={id}
                 href={`#${id}`}
@@ -181,59 +180,6 @@ export async function LandingPage({
           <SampleReplay />
         </section>
 
-        {/* Roles */}
-        <section id="roles" aria-labelledby="roles-title" className="scroll-mt-20 space-y-6 py-14">
-          <SectionHead
-            index="03"
-            id="roles-title"
-            eyebrow={t('roles.eyebrow')}
-            title={t('roles.title')}
-            lede={t('roles.lede')}
-          />
-          <div
-            role="region"
-            aria-label={t('roles.title')}
-            tabIndex={0}
-            className="overflow-x-auto border border-border bg-panel"
-          >
-            <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
-              <caption className="sr-only">{t('roles.caption')}</caption>
-              <thead>
-                <tr className="border-b border-border bg-inset">
-                  {(['role', 'voice', 'challenge', 'signal'] as const).map((col) => (
-                    <th
-                      key={col}
-                      scope="col"
-                      className="label-mono px-4 py-2.5 font-normal text-text-3"
-                    >
-                      {t(`roles.columns.${col}`)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {ROLES.map((role, i) => (
-                  <tr key={role} className="border-b border-border align-top last:border-b-0">
-                    <th scope="row" className="px-4 py-3 font-normal">
-                      <span className="mr-2 font-mono text-xs text-amber-text">
-                        {String(i + 1).padStart(2, '0')}
-                      </span>
-                      <span className="font-condensed text-lg font-medium">
-                        {t(`roles.items.${role}.name`)}
-                      </span>
-                    </th>
-                    <td className="px-4 py-3 text-text-2">{t(`roles.items.${role}.voice`)}</td>
-                    <td className="px-4 py-3 text-text-2">{t(`roles.items.${role}.challenge`)}</td>
-                    <td className="px-4 py-3 font-mono text-xs text-text-3">
-                      {t(`roles.items.${role}.signal`)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
         {/* Seguridad y privacidad */}
         <section
           id="security"
@@ -241,7 +187,7 @@ export async function LandingPage({
           className="grid grid-cols-1 scroll-mt-20 gap-8 py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start"
         >
           <SectionHead
-            index="04"
+            index="03"
             id="security-title"
             eyebrow={t('security.eyebrow')}
             title={t('security.title')}
