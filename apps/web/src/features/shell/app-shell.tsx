@@ -21,6 +21,7 @@ import {
 import { useApiErrorText } from '@/features/auth/use-form';
 import { DemoBanner } from '@/features/demo/demo-banner';
 import { DemoProvider, useDemo } from '@/features/demo/demo-context';
+import { LocaleSwitch } from '@/features/auth/locale-switch';
 import { ThemePreferenceSwitch, useThemeCommands } from '@/features/theme/theme-preference';
 import { TourButton } from '@/features/tour/tour-button';
 import { TourProvider, useTours } from '@/features/tour/tour-provider';
@@ -193,6 +194,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
   const tt = useTranslations('tours');
   const tr = useTranslations('roles');
   const tTheme = useTranslations('common.theme');
+  const tCommon = useTranslations('common');
   const apiErrorText = useApiErrorText();
   const router = useRouter();
   const pathname = usePathname();
@@ -389,6 +391,12 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
             <ThemePreferenceSwitch />
           </div>
           <div className="flex items-center justify-between gap-2">
+            <span aria-hidden className="label-mono text-text-3">
+              {tCommon('language')}
+            </span>
+            <LocaleSwitch />
+          </div>
+          <div className="flex items-center justify-between gap-2">
             <Tag tone={session.role === 'OWNER' ? 'amber' : 'candidate'}>{tr(session.role)}</Tag>
             <Button variant="ghost" size="sm" onClick={() => void logout()} loading={loggingOut}>
               {loggingOut ? t('loggingOut') : t('logout')}
@@ -406,6 +414,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
           </div>
           <div className="flex items-center gap-2">
             <ThemePreferenceSwitch className="hidden sm:block" />
+            <LocaleSwitch className="hidden sm:block" />
             <Button variant="outline" size="sm" onClick={togglePalette} aria-haspopup="dialog">
               {/* El nombre accesible incluye el texto visible (WCAG 2.5.3): "Buscar o ejecutar… Ctrl K". */}
               <span className="sr-only">{t('paletteButton')} </span>

@@ -18,6 +18,7 @@ import {
 } from '@hiremind/ui';
 import { useApiErrorText } from '@/features/auth/use-form';
 import { NotFoundView } from '@/features/shell/not-found-view';
+import { LocaleSwitch } from '@/features/auth/locale-switch';
 import { ThemePreferenceSwitch, useThemeCommands } from '@/features/theme/theme-preference';
 import { TourButton } from '@/features/tour/tour-button';
 import { TourProvider, useTours } from '@/features/tour/tour-provider';
@@ -128,6 +129,7 @@ function AdminFrame({ session, children }: { session: SessionResponse; children:
   const t = useTranslations('admin');
   const tt = useTranslations('tours');
   const tTheme = useTranslations('common.theme');
+  const tCommon = useTranslations('common');
   const router = useRouter();
   const pathname = usePathname();
   const tours = useTours();
@@ -271,6 +273,12 @@ function AdminFrame({ session, children }: { session: SessionResponse; children:
             </span>
             <ThemePreferenceSwitch />
           </div>
+          <div className="flex items-center justify-between gap-2">
+            <span aria-hidden className="label-mono text-text-3">
+              {tCommon('language')}
+            </span>
+            <LocaleSwitch />
+          </div>
           <Link href="/app" className="font-mono text-xs text-amber-text hover:underline">
             ← {t('nav.console')}
           </Link>
@@ -287,6 +295,7 @@ function AdminFrame({ session, children }: { session: SessionResponse; children:
             ) : null}
             <TourButton />
             <ThemePreferenceSwitch className="lg:hidden" />
+            <LocaleSwitch className="lg:hidden" />
           </div>
           <ViewTransition key={pathname} enter="hm-page-in" exit="hm-page-out" default="none">
             <div>{children}</div>

@@ -4,11 +4,11 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 import type { Locale } from '@hiremind/shared';
-import { SegmentedControl } from '@hiremind/ui';
+import { SegmentedControl, cn } from '@hiremind/ui';
 import { LOCALE_COOKIE, LOCALES } from '@/i18n/locale';
 
 /** Cambia el idioma guardando la preferencia en una cookie (no sensible) y re-renderizando. */
-export function LocaleSwitch() {
+export function LocaleSwitch({ className }: { readonly className?: string }) {
   const locale = useLocale();
   const t = useTranslations('common');
   const router = useRouter();
@@ -30,7 +30,7 @@ export function LocaleSwitch() {
       onChange={change}
       disabled={pending}
       options={LOCALES.map((value) => ({ value, label: t(`languages.${value}`) }))}
-      className="w-32"
+      className={cn('w-32', className)}
     />
   );
 }
