@@ -74,6 +74,7 @@ export function toSharedReportView(
   return {
     language: view.language,
     template: view.template,
+    evaluationMode: view.evaluationMode,
     organizationName,
     candidate: { name: view.candidate.name },
     job: { title: view.job.title, level: view.job.level },

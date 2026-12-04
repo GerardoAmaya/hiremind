@@ -8,6 +8,7 @@ import {
   reportPartSchema,
   verdictSchema,
 } from './report.js';
+import { DEFAULT_EVALUATION_MODE, evaluationModeSchema } from './technical-interview-protocol.js';
 
 const isoDate = z.iso.datetime();
 const score100 = z.number().min(0).max(100);
@@ -113,6 +114,8 @@ export type ReportShareViewRequest = z.infer<typeof reportShareViewRequestSchema
 export const sharedReportViewSchema = z.object({
   language: localeSchema,
   template: challengeTemplateKeySchema.nullable(),
+  /** Modo de la vacante: reto (4 partes) o entrevista técnica (conductual + técnica). */
+  evaluationMode: evaluationModeSchema.default(DEFAULT_EVALUATION_MODE),
   organizationName: z.string(),
   candidate: z.object({ name: z.string() }),
   job: z.object({ title: z.string(), level: jobLevelSchema }),

@@ -52,6 +52,7 @@ describe('toReportDocument', () => {
     expect(Object.keys(doc).sort()).toEqual(
       [
         'candidate',
+        'evaluationMode',
         'generatedAt',
         'job',
         'language',
@@ -97,6 +98,43 @@ describe('ReportDocument', () => {
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3);
     expect(screen.getByText('Missing')).toBeTruthy();
     expect(screen.getByText(/Tests missing: the total was computed/)).toBeTruthy();
+  });
+
+  it('renders TECHNICAL_INTERVIEW reports: behavioral + technical parts and technical quotes', () => {
+    const base = reportView();
+    const behavioral = base.parts[0];
+    if (!behavioral) throw new Error('fixture');
+    const ti = reportView({
+      evaluationMode: 'TECHNICAL_INTERVIEW',
+      // Guardadas en otro orden: el documento las ordena según el modo.
+      parts: [
+        { ...behavioral, key: 'technical', weight: 60, effectiveWeight: 60, score: 88 },
+        { ...behavioral, weight: 40, effectiveWeight: 40 },
+      ],
+      narrative: {
+        justification: 'Strong technical interview.',
+        strengths: [
+          {
+            title: 'Reasons about indexes',
+            detail: 'Explained the trade-off clearly.',
+            evidence: [
+              {
+                ref: { kind: 'technical_quote', segmentIndex: 2, quote: 'I would add an index' },
+                label: 'Technical · 00:42',
+                excerpt: 'I would add an index',
+                startMs: 42_000,
+              },
+            ],
+          },
+        ],
+        concerns: [],
+      },
+    });
+    renderWithIntl(<ReportDocument report={toReportDocument(ti, 'Acme')} />);
+    expect(screen.getByText('Technical interview', { selector: 'header span' })).toBeTruthy();
+    const rows = within(screen.getByRole('table')).getAllByRole('rowheader');
+    expect(rows.map((r) => r.textContent)).toEqual(['Behavioral', 'Technical interview']);
+    expect(screen.getByText(/I would add an index/)).toBeTruthy();
   });
 
   it('keeps hostile AI text inert (plain text, no markup executed)', () => {

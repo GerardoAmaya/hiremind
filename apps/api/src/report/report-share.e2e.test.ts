@@ -157,6 +157,7 @@ describe('report share links (e2e)', () => {
         'expiresAt',
         'generatedAt',
         'job',
+        'evaluationMode',
         'language',
         'missingParts',
         'narrative',

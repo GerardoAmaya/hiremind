@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import type { ReportDocumentView } from '@/lib/report/document';
 import { CellBar, cn, HudFrame, Tag, VerdictScale } from '@hiremind/ui';
 import { useDateFormat } from '@/features/shell/format';
-import { formatScore, VERDICT_TONE, verdictBands } from '@/lib/report/report';
+import { formatScore, partKeysFor, VERDICT_TONE, verdictBands } from '@/lib/report/report';
 import { FindingList, Justification } from './report-findings';
 
 const VERDICT_TEXT = {
@@ -35,7 +35,16 @@ export function ReportDocument({
   const tp = useTranslations('report.parts');
   const tv = useTranslations('report.verdicts');
   const tl = useTranslations('jobs.levels');
+  const tm = useTranslations('jobDetail.modes');
   const dates = useDateFormat();
+  // Orden del modo (reto: 4 partes; entrevista técnica: conductual + técnica); cualquier parte
+  // guardada que el modo no conozca va al final, para no perder datos.
+  const order = partKeysFor(report.evaluationMode);
+  const parts = [...report.parts].sort((a, b) => {
+    const ia = order.indexOf(a.key);
+    const ib = order.indexOf(b.key);
+    return (ia === -1 ? order.length : ia) - (ib === -1 ? order.length : ib);
+  });
   const tone = report.verdict ? VERDICT_TONE[report.verdict] : 'amber';
   const [whole, decimal] = formatScore(report.score).split('.');
 
@@ -48,6 +57,8 @@ export function ReportDocument({
           <span>{report.organizationName}</span>
           <span aria-hidden>{'//'}</span>
           <span>{t('kind')}</span>
+          <span aria-hidden>{'//'}</span>
+          <span>{tm(report.evaluationMode)}</span>
         </p>
         <h1 id="report-doc-title" className="font-condensed text-4xl font-semibold sm:text-5xl">
           {report.candidate.name}
@@ -168,7 +179,7 @@ export function ReportDocument({
               </tr>
             </thead>
             <tbody>
-              {report.parts.map((part) => (
+              {parts.map((part) => (
                 <tr key={part.key} className="border-b border-border last:border-b-0">
                   <th scope="row" className="px-4 py-3 text-left font-medium">
                     <span className="flex flex-wrap items-center gap-2">
