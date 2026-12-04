@@ -4,7 +4,16 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import type { JobComparison, JobComparisonItem, ReportPartKey } from '@hiremind/shared';
-import { Button, CellBar, cn, Notice, Skeleton, SortHeader, Tag } from '@hiremind/ui';
+import {
+  Button,
+  buttonVariants,
+  CellBar,
+  cn,
+  Notice,
+  Skeleton,
+  SortHeader,
+  Tag,
+} from '@hiremind/ui';
 import { useApiErrorText } from '@/features/auth/use-form';
 import { useResource } from '@/features/shell/use-resource';
 import { reportApi } from '@/lib/api/report';
@@ -38,11 +47,19 @@ export function JobComparisonPanel({ orgId, jobId }: { orgId: string; jobId: str
         <h2 id="job-comparison" className="label-mono text-text-3">
           {t('title')}
         </h2>
-        {state.status === 'ready' ? (
-          <p className="font-mono text-xs text-text-3">
-            {t('count', { n: state.data.items.length })}
-          </p>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-3">
+          {state.status === 'ready' ? (
+            <p className="font-mono text-xs text-text-3">
+              {t('count', { n: state.data.items.length })}
+            </p>
+          ) : null}
+          <Link
+            href={`/app/jobs/${encodeURIComponent(jobId)}/compare`}
+            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          >
+            {t('compareLink')}
+          </Link>
+        </div>
       </div>
       {state.status === 'loading' ? (
         <div aria-busy="true">
@@ -123,7 +140,7 @@ export function ComparisonTable({ data }: { data: JobComparison }) {
         role="region"
         aria-label={t('title')}
         tabIndex={0}
-        className="overflow-x-auto border border-border bg-panel"
+        className="relative overflow-x-auto border border-border bg-panel"
       >
         <table className="w-full border-collapse text-left text-sm">
           <caption className="sr-only">

@@ -107,6 +107,7 @@ import { FixtureReportAi, ReportAi, ServiceReportAi } from './report/report-ai.j
 import {
   CandidateReportController,
   JobComparisonController,
+  JobCompareController,
   PrivacySettingsController,
   ReportController,
 } from './report/report.controller.js';
@@ -198,6 +199,7 @@ export class AppModule {
         TechnicalQuestionsController,
         ReportController,
         JobComparisonController,
+        JobCompareController,
         PrivacySettingsController,
         CandidateReportController,
         ReportShareController,

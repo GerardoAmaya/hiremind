@@ -243,13 +243,15 @@
       "inviteInterview": "invite interview magic link invitar",
       "interviewDetail": "interview detail behavioral recording",
       "integrations": "github integraciones integrations repo settings ajustes",
-      "admin": "admin platform plataforma super companies orgs"
+      "admin": "admin platform plataforma super companies orgs",
+      "compareCandidates": "compare candidates matrix ranking job side by side"
     },
     "actions": {
       "newJob": "New job",
       "uploadCandidate": "Upload candidate",
       "inviteInterview": "Invite to interview",
-      "logout": "Sign out"
+      "logout": "Sign out",
+      "compareCandidates": "Compare candidates"
     },
     "interviewCommand": "{name}'s interview",
     "groupInterviews": "Interviews"
@@ -3097,6 +3099,73 @@
     "description": "AI-led technical interviews: a voice round with a 3D avatar, a challenge with hidden tests, code review, a defense on your own code and an evidence-backed report.",
     "ogAlt": "HireMind AI: the full technical interview, led by AI, with evidence behind every score."
   },
+  "compare": {
+    "metaTitle": "Compare candidates",
+    "eyebrow": "Job · compare",
+    "title": "Compare candidates",
+    "lede": "Side by side, with what the reports already computed.",
+    "count": "{n, plural, one {# ready report} other {# ready reports}}",
+    "back": "Back to the job",
+    "backJobs": "Back to jobs",
+    "notFound": "We couldn't find this job",
+    "loading": "Loading comparison…",
+    "retry": "Retry",
+    "emptyTitle": "Not enough reports to compare",
+    "emptyBody": "{n, plural, =0 {There are no ready reports for this job yet.} one {There is only # ready report for this job.} other {There are # ready reports for this job.}} You need at least {min} to compare them side by side.",
+    "pick": {
+      "legend": "Candidates in the matrix",
+      "count": "{n} of {max} in the matrix",
+      "max": "{max} candidates fit at once: remove one to add another.",
+      "min": "Pick at least {min} candidates in the ranking to compare them.",
+      "remove": "Remove {name} from the matrix"
+    },
+    "matrix": {
+      "title": "Side-by-side matrix",
+      "region": "Comparison matrix (scrolls horizontally)",
+      "caption": "Comparison of {n} candidates: each row is an attribute and each column a candidate. The Best mark flags the highest value in the row.",
+      "attribute": "Attribute",
+      "verdict": "Verdict",
+      "noVerdict": "No verdict",
+      "score": "Weighted score",
+      "scoreDetail": "With the job's weights",
+      "weight": "Weight {weight} %",
+      "renormalized": "Weights renormalized (a part was missing)",
+      "partStatus": {
+        "partial": "Partial",
+        "missing": "No score"
+      },
+      "adjusted": "Adjusted",
+      "strengths": "Strengths",
+      "concerns": "Risks",
+      "none": "None recorded",
+      "narrativeMissing": "No narrative (the AI was unavailable)",
+      "more": "+{n} more in the report",
+      "status": "Status",
+      "review": "Needs review",
+      "purged": "Data deleted",
+      "openReport": "Open report",
+      "best": "Best",
+      "legend": "★ Best = the highest value in the row (ties are all marked; no mark when everyone ties). Evidence opens the full report at that point."
+    },
+    "ranking": {
+      "title": "Job ranking",
+      "region": "Candidate ranking (scrolls horizontally)",
+      "caption": "Candidates with a report, sorted by {column}, {direction}.",
+      "help": "Tick the box to bring a candidate into the matrix.",
+      "full": "The matrix is full ({max}): remove someone to add another.",
+      "inMatrix": "Matrix",
+      "toggle": "Compare {name}",
+      "sortBy": "Sort by {column}",
+      "name": "Candidate",
+      "score": "Final",
+      "verdict": "Verdict",
+      "noVerdict": "No verdict",
+      "direction": {
+        "ascending": "ascending",
+        "descending": "descending"
+      }
+    }
+  },
   "comparison": {
     "title": "Candidate comparison",
     "count": "{n, plural, one {# candidate} other {# candidates}}",
@@ -3122,7 +3191,8 @@
       "FAILED": "Report failed",
       "none": "In progress"
     },
-    "review": "Needs review"
+    "review": "Needs review",
+    "compareLink": "Compare side by side"
   },
   "report": {
     "title": "Report",

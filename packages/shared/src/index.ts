@@ -17,6 +17,7 @@ export * from './defense.js';
 export * from './technical-interview-protocol.js';
 export * from './technical-interview.js';
 export * from './report.js';
+export * from './comparison.js';
 export * from './platform-admin.js';
 export * from './demo.js';
 export * from './report-share.js';
