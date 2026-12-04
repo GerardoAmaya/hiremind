@@ -16,7 +16,7 @@ import {
   type VoiceToolDeclaration,
 } from '@hiremind/ai';
 import {
-  BEHAVIORAL_MAX_SECONDS,
+  VOICE_MAX_REPORTED_DURATION_MS,
   DEMO_LIVE_ROUND_SECONDS,
   clientControlMessageSchema,
   DEFENSE_HIGHLIGHTS_MAX,
@@ -101,7 +101,8 @@ export const CLOSE_UNAUTHORIZED = 4401;
 export const CLOSE_TIMEOUT = 4408;
 export const CLOSE_PROVIDER = 4503;
 
-const MAX_REPORTED_DURATION_MS = BEHAVIORAL_MAX_SECONDS * 1000 + 60_000;
+// La ronda más larga (conductual o entrevista técnica) más un minuto de holgura.
+const MAX_REPORTED_DURATION_MS = VOICE_MAX_REPORTED_DURATION_MS;
 // La grabación guarda hasta 60 s más que el límite (despedida en curso, desfase de reproducción).
 const RECORDING_SLACK_MS = 60_000;
 // Margen tras el último audio del entrevistador antes de colgar.

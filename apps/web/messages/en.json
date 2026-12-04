@@ -3035,12 +3035,14 @@
       "behavioral": "Behavioral",
       "tests": "Tests",
       "review": "Review",
-      "defense": "Defense"
+      "defense": "Defense",
+      "technical": "Technical interview"
     },
     "sections": {
       "behavioral": "the behavioral round",
       "grade": "the challenge grade",
-      "defense": "the defense"
+      "defense": "the defense",
+      "technical": "the technical interview"
     },
     "verdicts": {
       "STRONG_HIRE": "Strong hire",
@@ -3120,6 +3122,7 @@
       "kind": {
         "behavioral_quote": "VOICE",
         "defense_quote": "DEFENSE",
+        "technical_quote": "TECHNICAL",
         "test_criterion": "TEST",
         "review_comment": "REVIEW",
         "rubric_criterion": "RUBRIC",

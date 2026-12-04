@@ -209,6 +209,17 @@ describe('VoiceConnectionHandler', () => {
       ]);
     });
 
+    it('a TECHNICAL round (technical interview mode) gets only the end tool and its long limit', async () => {
+      create(1740);
+      api.response = redeemResponse({ roundType: 'TECHNICAL', maxSeconds: 28 * 60 });
+      await start();
+      expect(provider.lastOptions?.tools).toEqual([
+        { name: 'end_interview', description: expect.any(String) as string },
+      ]);
+      expect(provider.lastOptions?.transcription).toEqual({ input: true, output: true });
+      expect(socket.ofType('ready')[0]?.remainingSeconds).toBe(28 * 60);
+    });
+
     it('caps the limit with VOICE_MAX_SESSION_SECONDS', async () => {
       create(600);
       await start();

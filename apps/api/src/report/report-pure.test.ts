@@ -63,6 +63,60 @@ describe('report scoring', () => {
     expect(totals.parts.find((p) => p.key === 'defense')?.status).toBe('missing');
   });
 
+  it('TECHNICAL_INTERVIEW mode scores only behavioral + technical with their own weights', () => {
+    const parts = computeParts({
+      evaluationMode: 'TECHNICAL_INTERVIEW',
+      weights: WEIGHTS,
+      technicalWeights: { behavioral: 30, technical: 70 },
+      technicalScore: 80,
+      template: null,
+      behavioralScore: 60,
+      defenseScore: null,
+      gradeParts: null,
+    });
+    expect(parts.map((p) => [p.key, p.weight, p.score])).toEqual([
+      ['behavioral', 30, 60],
+      ['technical', 70, 80],
+    ]);
+    const totals = withTotals(parts);
+    expect(totals.score).toBeCloseTo(74, 5);
+    expect(totals.missingParts).toEqual([]);
+  });
+
+  it('TECHNICAL_INTERVIEW mode renormalizes when the technical round failed', () => {
+    const totals = withTotals(
+      computeParts({
+        evaluationMode: 'TECHNICAL_INTERVIEW',
+        weights: WEIGHTS,
+        technicalWeights: { behavioral: 30, technical: 70 },
+        technicalScore: null,
+        template: null,
+        behavioralScore: 60,
+        defenseScore: null,
+        gradeParts: null,
+      }),
+    );
+    expect(totals.score).toBe(60);
+    expect(totals.missingParts).toEqual(['technical']);
+  });
+
+  it('CHALLENGE mode ignores the technical weights (unchanged behavior)', () => {
+    const parts = computeParts({
+      evaluationMode: 'CHALLENGE',
+      weights: WEIGHTS,
+      technicalWeights: { behavioral: 30, technical: 70 },
+      technicalScore: 99,
+      template: 'PRODUCT',
+      behavioralScore: 70,
+      defenseScore: 50,
+      gradeParts: [
+        { key: 'insights', score: 80 },
+        { key: 'rubric', score: 60 },
+      ],
+    });
+    expect(parts.map((p) => p.key)).toEqual(['behavioral', 'tests', 'review', 'defense']);
+  });
+
   it('a zero weight part does not count and is not missing', () => {
     const totals = withTotals(
       computeParts({
@@ -276,6 +330,7 @@ describe('report PDF', () => {
       attempt: 1,
       language: 'es',
       template: 'PRODUCT',
+      evaluationMode: 'CHALLENGE',
       candidate: { id: randomUUID(), name: 'Ana Pérez <script>alert(1)</script>' },
       job: { id: randomUUID(), title: 'Product Owner', level: 'SENIOR' },
       parts: withTotals(

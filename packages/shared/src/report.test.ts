@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS } from './technical-interview-protocol.js';
 import {
   allowedVerdicts,
   candidateFeedbackOutputSchema,
@@ -13,6 +14,7 @@ import {
   verdictOutputSchema,
   verdictSchema,
   weightedReportScore,
+  technicalReportWeights,
 } from './report.js';
 
 const parts = (b: number | null, t: number | null, r: number | null, d: number | null) => [
@@ -27,7 +29,32 @@ describe('weighted report score (deterministic)', () => {
     const result = weightedReportScore(parts(80, 60, 70, 90));
     // 0.2*80 + 0.3*60 + 0.25*70 + 0.25*90 = 16 + 18 + 17.5 + 22.5 = 74
     expect(result).toMatchObject({ score: 74, renormalized: false, missing: [] });
-    expect(result.effectiveWeights).toEqual({ behavioral: 20, tests: 30, review: 25, defense: 25 });
+    expect(result.effectiveWeights).toEqual({
+      behavioral: 20,
+      tests: 30,
+      review: 25,
+      defense: 25,
+      technical: 0,
+    });
+  });
+
+  it('scores a technical-interview job with behavioral + technical only (30/70 by default)', () => {
+    const w = technicalReportWeights(DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS);
+    const result = weightedReportScore([
+      { key: 'behavioral', weight: w.behavioral, score: 60 },
+      { key: 'technical', weight: w.technical, score: 80 },
+    ]);
+    // 0.3*60 + 0.7*80 = 18 + 56 = 74
+    expect(result).toMatchObject({ score: 74, renormalized: false, missing: [] });
+    expect(result.effectiveWeights).toMatchObject({ behavioral: 30, technical: 70, tests: 0 });
+  });
+
+  it('renormalizes a technical-interview report when the technical part is missing', () => {
+    const result = weightedReportScore([
+      { key: 'behavioral', weight: 30, score: 60 },
+      { key: 'technical', weight: 70, score: null },
+    ]);
+    expect(result).toMatchObject({ score: 60, renormalized: true, missing: ['technical'] });
   });
 
   it('renormalizes over the available parts and flags the missing ones', () => {
