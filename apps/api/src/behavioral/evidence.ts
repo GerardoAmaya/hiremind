@@ -60,5 +60,23 @@ export function verifyEvaluation(
   });
   const stories = evaluation.stories.map((story) => ({ ...story, evidence: keep(story.evidence) }));
 
-  return { evaluation: { ...evaluation, competencies, stories }, discarded };
+  if (evaluation.technical === undefined) {
+    return { evaluation: { ...evaluation, competencies, stories }, discarded };
+  }
+  // Señal técnica: misma regla, pero la cita no trae índice; vale si aparece en algún segmento
+  // del candidato. Sin ítems válidos, la señal no se puede sostener: NOT_ASSESSED.
+  const candidateTexts = normalized.filter((s) => s.speaker === 'candidate').map((s) => s.text);
+  const items = evaluation.technical.items.filter((item) => {
+    const quote = normalizeForQuote(item.evidenceQuote);
+    const valid = quote.length >= 3 && candidateTexts.some((text) => text.includes(` ${quote} `));
+    if (!valid) discarded += 1;
+    return valid;
+  });
+  const technical = {
+    ...evaluation.technical,
+    items,
+    signal: items.length === 0 ? ('NOT_ASSESSED' as const) : evaluation.technical.signal,
+  };
+
+  return { evaluation: { ...evaluation, competencies, stories, technical }, discarded };
 }

@@ -10,6 +10,7 @@ Flujo del candidato, con dos entrevistadores (cada uno con su avatar, voz y pers
 
 1. **Onboarding:** el candidato entra con magic link, acepta la grabación y prueba micrófono y conexión. La IA ya tiene su CV y la vacante.
 2. **Ronda conductual** con la reclutadora de RRHH (unos 15 min por voz). Evalúa con método STAR, claridad, muletillas y tiempo de habla.
+   - **Preguntas técnicas cortas:** la vacante define `technicalQuestions` (0 a 3, por defecto 2). Tras las preguntas conductuales, y dentro del mismo tiempo, la entrevistadora hace esa cantidad de preguntas conceptuales y de criterio, una a la vez, ancladas al CV y a la vacante y adaptadas a la categoría (QA: qué automatizar; Producto: priorizar con una restricción; Contabilidad: diferencia de conciliación; Auditoría: elegir la muestra; RRHH: scorecard justo). Nunca código por voz, como máximo una repregunta neutral, sin decir si la respuesta es correcta ni dar pistas. El evaluador devuelve una señal técnica aparte (STRONG, ADEQUATE, WEAK o NOT_ASSESSED) con citas textuales verificadas; no entra en el puntaje conductual. Con 0 la ronda es solo conductual.
 3. **Reto técnico de 1 hora:** 3 HUs con dificultad escalonada y un repo privado. El candidato trabaja en su propio IDE y entrega con push.
 4. **Revisión automática:** tests de aceptación ocultos en un sandbox y code review de la IA sobre el diff.
 5. **Defensa** con el jefe técnico: 3 preguntas sobre el código del candidato, con el código resaltado en pantalla.

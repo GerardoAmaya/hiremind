@@ -10,7 +10,7 @@ import { behavioralApi } from '@/lib/api/behavioral';
 import { isApiError, type ApiErrorCode } from '@/lib/api/errors';
 import { canReevaluate, formatDuration, isLiveRound, roundTone } from '@/lib/behavioral/detail';
 import { seekSecondsForSegment, sortSegments } from '@/lib/behavioral/transcript-sync';
-import { EvaluationSummary, StarStories } from './evaluation-panel';
+import { EvaluationSummary, StarStories, TechnicalSignalBlock } from './evaluation-panel';
 import { RecordingPlayer, type PlayerHandle } from './recording-player';
 import { useBehavioralDetail } from './use-behavioral-detail';
 
@@ -185,6 +185,8 @@ function RoundView({
           onSeek={seek}
         />
       ) : null}
+
+      {evaluation ? <TechnicalSignalBlock evaluation={evaluation} /> : null}
     </div>
   );
 }

@@ -94,6 +94,14 @@ export const DEFAULT_ROUND_WEIGHTS: RoundWeights = {
 
 const stack = z.array(z.string().trim().min(1).max(40)).min(1).max(15);
 
+/**
+ * Preguntas técnicas cortas al final de la ronda conductual (0 = solo conductual). Conceptuales y
+ * de criterio, ancladas al CV y al puesto; nunca código por voz. La base tiene un CHECK 0..3.
+ */
+export const TECHNICAL_QUESTIONS_MAX = 3;
+export const DEFAULT_TECHNICAL_QUESTIONS = 2;
+export const technicalQuestionsSchema = z.number().int().min(0).max(TECHNICAL_QUESTIONS_MAX);
+
 // Campos de una vacante sin valores por defecto: la base de jobInput (crear) y de jobPatch (editar).
 const jobFields = {
   title,
@@ -109,6 +117,7 @@ const jobFields = {
   behavioralPersonaId: id,
   defensePersonaId: id,
   status: jobStatusSchema,
+  technicalQuestions: technicalQuestionsSchema,
 };
 
 export const jobInputSchema = z
@@ -119,6 +128,7 @@ export const jobInputSchema = z
     aiAllowed: jobFields.aiAllowed.default(false),
     weights: jobFields.weights.default(DEFAULT_ROUND_WEIGHTS),
     status: jobFields.status.default('DRAFT'),
+    technicalQuestions: jobFields.technicalQuestions.default(DEFAULT_TECHNICAL_QUESTIONS),
   })
   .refine((job) => isTemplateAllowed(job.category, job.template), {
     path: ['template'],
@@ -158,6 +168,7 @@ export const jobSchema = z.object({
   behavioralPersonaId: id,
   defensePersonaId: id,
   status: jobStatusSchema,
+  technicalQuestions: technicalQuestionsSchema,
   createdAt: isoDate,
   updatedAt: isoDate,
 });

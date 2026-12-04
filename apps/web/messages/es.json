@@ -458,6 +458,10 @@
           "description": "Un caso escrito de personas más un role-play por voz."
         }
       }
+    },
+    "technical": {
+      "legend": "Preguntas técnicas en la ronda conductual",
+      "explain": "{n, plural, =0 {Solo conductual: sin preguntas técnicas.} one {Tras la parte conductual, # pregunta corta de criterio anclada al CV y al puesto. Sin código.} other {Tras la parte conductual, # preguntas cortas de criterio ancladas al CV y al puesto. Sin código.}}"
     }
   },
   "jobDetail": {
@@ -492,7 +496,9 @@
     "interviewers": "Entrevistadores",
     "behavioral": "Conductual",
     "defense": "Defensa",
-    "category": "Categoría"
+    "category": "Categoría",
+    "technicalQuestions": "Preguntas técnicas",
+    "technicalQuestionsValue": "{n, plural, =0 {Ninguna} one {# pregunta} other {# preguntas}}"
   },
   "candidates": {
     "metaTitle": "Candidatos",
@@ -1179,6 +1185,20 @@
         "EVALUATED": "La evaluación no está disponible.",
         "FAILED": "La evaluación falló tras varios intentos."
       }
+    },
+    "technical": {
+      "title": "Señal técnica",
+      "lede": "Preguntas cortas de criterio al final de la ronda conductual. No cuentan en el puntaje conductual.",
+      "asked": "{n, plural, =0 {No se hicieron preguntas} one {# pregunta hecha} other {# preguntas hechas}}",
+      "signal": {
+        "STRONG": "Sólida",
+        "ADEQUATE": "Adecuada",
+        "WEAK": "Débil",
+        "NOT_ASSESSED": "Sin evaluar"
+      },
+      "signalLabel": "Señal",
+      "quote": "Cita del candidato",
+      "noItems": "Ninguna respuesta con evidencia verificable."
     }
   },
   "challenge": {

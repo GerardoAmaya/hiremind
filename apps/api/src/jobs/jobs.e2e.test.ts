@@ -54,6 +54,7 @@ describe('jobs and personas (e2e)', () => {
       aiAllowed: false,
       weights: { behavioral: 20, tests: 30, review: 25, defense: 25 },
       status: 'DRAFT',
+      technicalQuestions: 2,
     });
     const res = await owner.client.get(`/v1/orgs/${orgId}/jobs/${job.id}`);
     expect(res.status).toBe(200);
@@ -116,6 +117,47 @@ describe('jobs and personas (e2e)', () => {
       defensePersonaId: GLOBAL_PERSONAS.behavioralEn,
     });
     expect(wrongPersona.status).toBe(400);
+  });
+
+  it('accepts technicalQuestions 0..3 on create and patch, and rejects out of range', async () => {
+    const job = await createJob(owner.client, orgId, { technicalQuestions: 0 });
+    expect(job.technicalQuestions).toBe(0);
+    const three = await owner.client.patch(`/v1/orgs/${orgId}/jobs/${job.id}`, {
+      technicalQuestions: 3,
+    });
+    expect(three.status).toBe(200);
+    expect(((await three.json()) as Job).technicalQuestions).toBe(3);
+    // Un PATCH de otro campo no la reinicia al default.
+    const title = await owner.client.patch(`/v1/orgs/${orgId}/jobs/${job.id}`, { title: 'QA x' });
+    expect(((await title.json()) as Job).technicalQuestions).toBe(3);
+
+    for (const technicalQuestions of [4, -1, 1.5]) {
+      const created = await owner.client.post(
+        `/v1/orgs/${orgId}/jobs`,
+        jobInput({ technicalQuestions }),
+      );
+      expect(created.status).toBe(400);
+      const patched = await owner.client.patch(`/v1/orgs/${orgId}/jobs/${job.id}`, {
+        technicalQuestions,
+      });
+      expect(patched.status).toBe(400);
+    }
+  });
+
+  it('the DB CHECK rejects technicalQuestions outside 0..3 even bypassing the API', async () => {
+    const job = await createJob(owner.client, orgId);
+    await withPg(TEST_DB.migrationUrl, async (pg) => {
+      await expect(
+        pg.query('UPDATE "Job" SET "technicalQuestions" = 4 WHERE id = $1', [job.id]),
+      ).rejects.toThrow(/Job_technicalQuestions_range/);
+      await expect(
+        pg.query('UPDATE "Job" SET "technicalQuestions" = -1 WHERE id = $1', [job.id]),
+      ).rejects.toThrow(/Job_technicalQuestions_range/);
+      const ok = await pg.query('UPDATE "Job" SET "technicalQuestions" = 0 WHERE id = $1', [
+        job.id,
+      ]);
+      expect(ok.rowCount).toBe(1);
+    });
   });
 
   it('returns 404 for unknown or malformed job ids', async () => {

@@ -5,6 +5,7 @@ import {
   type RoundStatus,
   type SessionResponse,
   type SignedUrl,
+  type TechnicalSignal,
 } from '@hiremind/shared';
 import type { Tone } from '../hiring/status';
 
@@ -53,6 +54,20 @@ export function recommendationTone(recommendation: Recommendation): Tone {
       return 'amber';
     case 'no':
       return 'fail';
+  }
+}
+
+/** Tono de la señal técnica (bloque aparte del puntaje conductual). */
+export function technicalSignalTone(signal: TechnicalSignal): Tone {
+  switch (signal) {
+    case 'STRONG':
+      return 'pass';
+    case 'ADEQUATE':
+      return 'amber';
+    case 'WEAK':
+      return 'fail';
+    case 'NOT_ASSESSED':
+      return 'neutral';
   }
 }
 

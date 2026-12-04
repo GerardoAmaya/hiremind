@@ -177,13 +177,16 @@ function Detail({
             <h2 id="job-spec" className="label-mono text-text-3">
               {t('spec')}
             </h2>
-            <dl className="grid grid-cols-2 border border-border bg-panel sm:grid-cols-5">
+            <dl className="grid grid-cols-2 border border-border bg-panel sm:grid-cols-3 xl:grid-cols-6">
               <Readout label={t('category')}>{tj(`categories.${job.category}`)}</Readout>
               <Readout label={t('level')}>{tj(`levels.${job.level}`)}</Readout>
               <Readout label={t('language')}>{tc(`languages.${job.language}`)}</Readout>
               <Readout label={t('template')}>{tj(`templates.${job.template}`)}</Readout>
               <Readout label={t('minutes')}>
                 {t('minutesValue', { n: job.challengeMinutes })}
+              </Readout>
+              <Readout label={t('technicalQuestions')}>
+                {t('technicalQuestionsValue', { n: job.technicalQuestions })}
               </Readout>
             </dl>
             <ul aria-label={t('stack')} className="flex flex-wrap gap-1.5">

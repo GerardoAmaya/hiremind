@@ -248,6 +248,32 @@ export const evidenceSchema = z.object({
 });
 export type Evidence = z.infer<typeof evidenceSchema>;
 
+/**
+ * Señal técnica de las preguntas cortas del final de la ronda (Job.technicalQuestions > 0).
+ * Va aparte: NO entra en el puntaje conductual (behavioralScore solo usa las competencias).
+ * Cada `evidenceQuote` debe ser textual de un segmento del candidato; la API descarta los ítems
+ * cuya cita no aparezca y, si no queda ninguno, la señal pasa a NOT_ASSESSED.
+ */
+export const technicalSignalSchema = z.enum(['STRONG', 'ADEQUATE', 'WEAK', 'NOT_ASSESSED']);
+export type TechnicalSignal = z.infer<typeof technicalSignalSchema>;
+
+export const technicalEvaluationSchema = z.object({
+  /** Preguntas técnicas que realmente se hicieron (0 a 3). */
+  asked: z.number().int().min(0).max(3),
+  signal: technicalSignalSchema,
+  summary: z.string().min(1).max(800),
+  items: z
+    .array(
+      z.object({
+        question: z.string().min(1).max(300),
+        evidenceQuote: z.string().min(3).max(400),
+        assessment: z.string().min(1).max(600),
+      }),
+    )
+    .max(3),
+});
+export type TechnicalEvaluation = z.infer<typeof technicalEvaluationSchema>;
+
 export const behavioralEvaluationSchema = z.object({
   competencies: z
     .array(
@@ -278,6 +304,8 @@ export const behavioralEvaluationSchema = z.object({
   concerns: z.array(z.string().min(1).max(300)).max(5),
   summary: z.string().min(1).max(1200),
   recommendation: z.enum(['strong_yes', 'yes', 'mixed', 'no']),
+  /** Opcional y aditivo: las evaluaciones viejas (behavioral-eval@1) no lo traen. */
+  technical: technicalEvaluationSchema.optional(),
 });
 export type BehavioralEvaluation = z.infer<typeof behavioralEvaluationSchema>;
 

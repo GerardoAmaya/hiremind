@@ -26,6 +26,7 @@ const job: Job = {
   behavioralPersonaId: PERSONA,
   defensePersonaId: PERSONA,
   status: 'DRAFT',
+  technicalQuestions: 2,
   createdAt: now,
   updatedAt: now,
 };

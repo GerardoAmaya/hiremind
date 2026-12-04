@@ -10,6 +10,7 @@ import {
   recommendationTone,
   scoreTone,
   starParts,
+  technicalSignalTone,
 } from '@/lib/behavioral/detail';
 import { seekSecondsForSegment } from '@/lib/behavioral/transcript-sync';
 
@@ -185,6 +186,59 @@ export function StarStories({
           ))}
         </ol>
       )}
+    </section>
+  );
+}
+
+/**
+ * Señal técnica de las preguntas cortas del final de la ronda. Bloque aparte: no entra en el
+ * puntaje conductual. Las evaluaciones viejas no la traen y entonces no se muestra nada.
+ */
+export function TechnicalSignalBlock({ evaluation }: { evaluation: Evaluation }) {
+  const t = useTranslations('interviewDetail.technical');
+  const technical = evaluation.result.technical;
+  if (technical === undefined) return null;
+  return (
+    <section aria-labelledby="technical-title" className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h3 id="technical-title" className="label-mono text-text-3">
+          {t('title')}
+        </h3>
+        <span className="font-mono text-xs text-text-3">{t('asked', { n: technical.asked })}</span>
+      </div>
+      <div className="border border-border bg-panel">
+        <div className="space-y-3 border-b border-border px-4 py-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="sr-only">{t('signalLabel')}</span>
+            <StatusChip
+              tone={technicalSignalTone(technical.signal)}
+              label={t(`signal.${technical.signal}`)}
+            />
+            <p className="text-xs text-text-3">{t('lede')}</p>
+          </div>
+          <p className="text-pretty text-sm leading-relaxed text-text-2">{technical.summary}</p>
+        </div>
+        {technical.items.length === 0 ? (
+          <p className="px-4 py-4 text-sm text-text-3">{t('noItems')}</p>
+        ) : (
+          <ol className="divide-y divide-border">
+            {technical.items.map((item, i) => (
+              <li key={i} className="space-y-2 px-4 py-4">
+                <p className="font-medium">
+                  <span className="mr-2 font-mono text-xs text-amber-text">
+                    T{String(i + 1).padStart(2, '0')}
+                  </span>
+                  {item.question}
+                </p>
+                <blockquote className="border-l-2 border-candidate bg-code px-3 py-2 text-xs text-code-foreground/90">
+                  <span className="sr-only">{t('quote')}: </span>“{item.evidenceQuote}”
+                </blockquote>
+                <p className="text-sm text-text-2">{item.assessment}</p>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
     </section>
   );
 }

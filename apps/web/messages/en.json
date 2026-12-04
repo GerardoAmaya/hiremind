@@ -458,6 +458,10 @@
           "description": "A written people case plus a voice role-play."
         }
       }
+    },
+    "technical": {
+      "legend": "Technical questions in the behavioral round",
+      "explain": "{n, plural, =0 {Behavioral only: no technical questions.} one {After the behavioral part, # short judgement question anchored to the CV and the role. No code.} other {After the behavioral part, # short judgement questions anchored to the CV and the role. No code.}}"
     }
   },
   "jobDetail": {
@@ -492,7 +496,9 @@
     "interviewers": "Interviewers",
     "behavioral": "Behavioral",
     "defense": "Defense",
-    "category": "Category"
+    "category": "Category",
+    "technicalQuestions": "Technical Qs",
+    "technicalQuestionsValue": "{n, plural, =0 {None} one {# question} other {# questions}}"
   },
   "candidates": {
     "metaTitle": "Candidates",
@@ -1179,6 +1185,20 @@
         "EVALUATED": "The evaluation isn't available.",
         "FAILED": "The evaluation failed after several attempts."
       }
+    },
+    "technical": {
+      "title": "Technical signal",
+      "lede": "Short judgement questions at the end of the behavioral round. Not part of the behavioral score.",
+      "asked": "{n, plural, =0 {No questions asked} one {# question asked} other {# questions asked}}",
+      "signal": {
+        "STRONG": "Strong",
+        "ADEQUATE": "Adequate",
+        "WEAK": "Weak",
+        "NOT_ASSESSED": "Not assessed"
+      },
+      "signalLabel": "Signal",
+      "quote": "Candidate quote",
+      "noItems": "No answer with verifiable evidence."
     }
   },
   "challenge": {

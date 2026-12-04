@@ -1,5 +1,6 @@
 import {
   DEFAULT_ROUND_WEIGHTS,
+  DEFAULT_TECHNICAL_QUESTIONS,
   isTemplateAllowed,
   jobInputSchema,
   jobPatchSchema,
@@ -28,6 +29,8 @@ export interface JobForm {
   readonly challengeMinutes: number;
   readonly aiAllowed: boolean;
   readonly weights: RoundWeights;
+  /** Preguntas técnicas cortas al final de la ronda conductual (0 a 3). */
+  readonly technicalQuestions: number;
   readonly behavioralPersonaId: string;
   readonly defensePersonaId: string;
 }
@@ -44,6 +47,7 @@ export function emptyJobForm(language: Locale): JobForm {
     challengeMinutes: 60,
     aiAllowed: false,
     weights: DEFAULT_ROUND_WEIGHTS,
+    technicalQuestions: DEFAULT_TECHNICAL_QUESTIONS,
     behavioralPersonaId: '',
     defensePersonaId: '',
   };
@@ -148,7 +152,7 @@ export function keepMatchingPersonas(form: JobForm, personas: readonly Persona[]
 /** Pasos del asistente y los campos del contrato que valida cada uno. */
 export const STEP_FIELDS = [
   ['category', 'title', 'description', 'level', 'stack', 'language'],
-  ['weights'],
+  ['weights', 'technicalQuestions'],
   ['template', 'challengeMinutes', 'aiAllowed'],
   ['behavioralPersonaId', 'defensePersonaId'],
 ] as const;
@@ -165,6 +169,7 @@ export function toJobValues(form: JobForm): Record<JobField, unknown> {
     language: form.language,
     category: form.category,
     weights: form.weights,
+    technicalQuestions: form.technicalQuestions,
     template: form.template,
     challengeMinutes: form.challengeMinutes,
     aiAllowed: form.aiAllowed,
