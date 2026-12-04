@@ -48,6 +48,8 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
     <html
       lang={locale}
       data-theme="dark"
+      // Next desactiva el scroll suave durante los cambios de ruta y lo deja para los anclas.
+      data-scroll-behavior="smooth"
       className={`${plexSans.variable} ${plexCondensed.variable} ${plexMono.variable} h-full`}
     >
       <body className="bg-grid min-h-full">
