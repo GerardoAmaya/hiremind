@@ -13,6 +13,7 @@ reales que genera Claude: cada uno de esos es distinto.
 | Conciliación La Ceiba (`sample-accounting`) | Contabilidad  | `accounting-la-ceiba/`                             |
 | Auditoría P2P El Roble (`sample-audit`)     | Auditoría     | `audit-el-roble/`                                  |
 | Supervisor Telecable (`sample-hr`)          | RRHH          | `hr-telecable/deliverable.json`                    |
+| Restock sobre repo de empresa (`org-*`)     | Engineering   | `apps/runner/fixtures/org-*/reference/`            |
 
 ## QA: Checkout coupon service
 
@@ -74,3 +75,18 @@ Si cambia el generador de datasets o los fixtures, regenera las respuestas y los
 ```bash
 pnpm --filter @hiremind/api build && node apps/api/scripts/case-demo-solutions.mjs
 ```
+
+## Repo base propio de la empresa (F4.6)
+
+Para probar un reto sobre el repo de una empresa hay tres repos de ejemplo, uno por runtime, en
+`examples/company-repos/`: `node-express` (node22), `python-fastapi` (python3.12) y `java-javalin`
+(java21). Los tres son el mismo inventario de librería y a los tres les falta
+`POST /books/{id}/restock`.
+
+1. Sube uno a una organización de prueba de GitHub y conéctalo desde **Ajustes -> GitHub** (pasos en
+   `examples/company-repos/README.md`).
+2. Genera el reto de una vacante API con origen **repo de la empresa** y espera la validación.
+3. Como candidato, la solución de ejemplo para el reto de restock está en
+   `apps/runner/fixtures/org-<runtime>/reference/` (archivos completos, con las mismas rutas del
+   repo). Cópialos sobre tu repo, haz commit y push antes del deadline. Si la IA generó otro reto
+   sobre el repo, esa solución no aplica: es solo la del fixture.
