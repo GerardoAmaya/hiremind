@@ -3035,12 +3035,14 @@
       "behavioral": "Conductual",
       "tests": "Tests",
       "review": "Review",
-      "defense": "Defensa"
+      "defense": "Defensa",
+      "technical": "Entrevista técnica"
     },
     "sections": {
       "behavioral": "la ronda conductual",
       "grade": "la calificación del reto",
-      "defense": "la defensa"
+      "defense": "la defensa",
+      "technical": "la entrevista técnica"
     },
     "verdicts": {
       "STRONG_HIRE": "Contratar sin duda",
@@ -3120,6 +3122,7 @@
       "kind": {
         "behavioral_quote": "VOZ",
         "defense_quote": "DEFENSA",
+        "technical_quote": "TÉCNICA",
         "test_criterion": "TEST",
         "review_comment": "REVIEW",
         "rubric_criterion": "RÚBRICA",

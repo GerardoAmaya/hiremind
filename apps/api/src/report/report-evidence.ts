@@ -23,6 +23,8 @@ export interface EvidenceCatalog {
   language: Language;
   behavioral: CatalogSegment[];
   defense: CatalogSegment[];
+  /** Modo TECHNICAL_INTERVIEW: segmentos del candidato en la entrevista técnica. */
+  technical: CatalogSegment[];
   tests: { storyKey: string; criterionKey: string; passed: number; total: number }[];
   comments: {
     id: string;
@@ -38,7 +40,16 @@ export interface EvidenceCatalog {
 }
 
 export function emptyCatalog(language: Language): EvidenceCatalog {
-  return { language, behavioral: [], defense: [], tests: [], comments: [], rubric: [], qaBugs: [] };
+  return {
+    language,
+    behavioral: [],
+    defense: [],
+    technical: [],
+    tests: [],
+    comments: [],
+    rubric: [],
+    qaBugs: [],
+  };
 }
 
 /** Llave canónica de un enlace (sin la cita): dos enlaces al mismo ítem son el mismo. */
@@ -46,6 +57,7 @@ export function evidenceKey(ref: ReportEvidenceRef): string {
   switch (ref.kind) {
     case 'behavioral_quote':
     case 'defense_quote':
+    case 'technical_quote':
       return `${ref.kind}:${String(ref.segmentIndex)}`;
     case 'test_criterion':
       return `${ref.kind}:${ref.storyKey}/${ref.criterionKey}`;
@@ -63,6 +75,7 @@ const L: Record<
   {
     behavioral: string;
     defense: string;
+    technical: string;
     segment: string;
     tests: string;
     level: string;
@@ -73,6 +86,7 @@ const L: Record<
   es: {
     behavioral: 'Ronda conductual',
     defense: 'Defensa',
+    technical: 'Entrevista técnica',
     segment: 'segmento',
     tests: 'tests',
     level: 'nivel',
@@ -82,6 +96,7 @@ const L: Record<
   en: {
     behavioral: 'Behavioral round',
     defense: 'Defense',
+    technical: 'Technical interview',
     segment: 'segment',
     tests: 'tests',
     level: 'level',
@@ -117,11 +132,22 @@ export function resolveEvidence(
   const t = L[catalog.language];
   switch (ref.kind) {
     case 'behavioral_quote':
-    case 'defense_quote': {
-      const segments = ref.kind === 'behavioral_quote' ? catalog.behavioral : catalog.defense;
+    case 'defense_quote':
+    case 'technical_quote': {
+      const segments =
+        ref.kind === 'behavioral_quote'
+          ? catalog.behavioral
+          : ref.kind === 'defense_quote'
+            ? catalog.defense
+            : catalog.technical;
       const segment = segments.find((s) => s.index === ref.segmentIndex);
       if (segment === undefined || !quoteInText(ref.quote, segment.text)) return null;
-      const round = ref.kind === 'behavioral_quote' ? t.behavioral : t.defense;
+      const round =
+        ref.kind === 'behavioral_quote'
+          ? t.behavioral
+          : ref.kind === 'defense_quote'
+            ? t.defense
+            : t.technical;
       return {
         ref,
         label: `${round}, ${t.segment} ${String(segment.index)} (${clock(segment.startMs)})`,
@@ -254,5 +280,9 @@ export function redactQuotes<T>(value: T): T {
 
 function isTranscriptEvidence(node: object): boolean {
   const ref = (node as { ref?: { kind?: unknown } }).ref;
-  return ref?.kind === 'behavioral_quote' || ref?.kind === 'defense_quote';
+  return (
+    ref?.kind === 'behavioral_quote' ||
+    ref?.kind === 'defense_quote' ||
+    ref?.kind === 'technical_quote'
+  );
 }

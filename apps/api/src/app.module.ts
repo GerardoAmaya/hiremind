@@ -95,7 +95,13 @@ import {
   ServiceTechnicalAi,
   TechnicalAi,
 } from './technical-interview/technical-ai.js';
+import { TechnicalEvalProcessor } from './technical-interview/technical-eval.processor.js';
+import {
+  CandidateTechnicalController,
+  TechnicalController,
+} from './technical-interview/technical-interview.controller.js';
 import { TechnicalQuestionsController } from './technical-interview/technical-questions.controller.js';
+import { TechnicalInterviewService } from './technical-interview/technical-interview.service.js';
 import { TechnicalQuestionsService } from './technical-interview/technical-questions.service.js';
 import { FixtureReportAi, ReportAi, ServiceReportAi } from './report/report-ai.js';
 import {
@@ -182,6 +188,8 @@ export class AppModule {
         GradingSettingsController,
         CandidateDefenseController,
         DefenseController,
+        CandidateTechnicalController,
+        TechnicalController,
         TechnicalQuestionsController,
         ReportController,
         JobComparisonController,
@@ -295,6 +303,8 @@ export class AppModule {
               : OrgRoutedTechnicalAi,
         },
         TechnicalQuestionsService,
+        TechnicalInterviewService,
+        TechnicalEvalProcessor,
         // F7 · Informe. IA real (cuota, tope y AiCall) o, en local, narrativas de demo sin IA.
         // F8: con IA real, la empresa demo igual usa la implementación fixture (OrgRoutedReportAi).
         ServiceReportAi,

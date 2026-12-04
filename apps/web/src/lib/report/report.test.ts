@@ -73,6 +73,7 @@ describe('scores', () => {
       tests: 22.2,
       review: 16.68,
       defense: 17.5,
+      technical: 0,
     });
   });
 });
