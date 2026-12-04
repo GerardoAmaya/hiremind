@@ -38,9 +38,10 @@ export async function createJob(
 
   const next = page.getByRole('button', { name: new RegExp(t('jobWizard.next')) });
   await next.click();
-  await expect(page.getByRole('heading', { name: t('jobWizard.titles.rounds') })).toBeVisible();
+  // Paso 2: evaluación técnica (el reto es el modo por defecto).
+  await expect(page.getByRole('heading', { name: t('jobWizard.titles.evaluation') })).toBeVisible();
   await next.click();
-  await expect(page.getByRole('heading', { name: t('jobWizard.titles.challenge') })).toBeVisible();
+  await expect(page.getByRole('heading', { name: t('jobWizard.titles.rounds') })).toBeVisible();
   await next.click();
   await expect(
     page.getByRole('heading', { name: t('jobWizard.titles.interviewers') }),

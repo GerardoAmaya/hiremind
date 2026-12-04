@@ -1,39 +1,12 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { grantPlatformAdmin } from '../support/db.js';
-import { msg, muteTours, registerOrg, uniqueEmail } from '../support/helpers.js';
+import { msg, muteTours, registerOrg, seriousViolations, uniqueEmail } from '../support/helpers.js';
 
 /**
  * Accesibilidad (WCAG 2.1 A/AA con axe-core): ninguna violación seria ni crítica en la landing,
  * la consola, el informe de ejemplo y el panel de la plataforma. Se revisan ambos temas de color
  * donde aplica (oscuro por defecto).
  */
-async function seriousViolations(page: Page): Promise<string[]> {
-  await page.waitForLoadState('networkidle');
-  // Las entradas animadas (terminal que se "imprime") se miden en su estado final: se esperan las
-  // animaciones finitas; las infinitas (cursor que parpadea) no cambian el contraste.
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
-        .map((a) => a.finished.catch(() => undefined)),
-    ),
-  );
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
-  return results.violations
-    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-    .map(
-      (v) =>
-        `${v.id} (${v.impact ?? ''}): ${v.help} → ${v.nodes
-          .slice(0, 3)
-          .map((n) => `${n.target.join(' ')} ${n.html.slice(0, 160)}`)
-          .join(' | ')}`,
-    );
-}
-
 test.describe('accessibility smoke (axe)', () => {
   test('landing', async ({ page }) => {
     await page.goto('/');
