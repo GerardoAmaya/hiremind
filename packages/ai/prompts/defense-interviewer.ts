@@ -148,7 +148,8 @@ function toolSection(mode: DefenseMode): string[] {
  */
 export const defenseInterviewerPrompt: VersionedPrompt<DefenseInterviewerInput> = {
   id: 'defense-interviewer',
-  version: 1,
+  // v2: ritmo pausado (en v1 Gemini Live hablaba demasiado rápido).
+  version: 2,
   render(input) {
     const language = LANGUAGE_NAME[input.language];
     const persona = inlineData(input.persona.name, 60);
@@ -194,10 +195,12 @@ export const defenseInterviewerPrompt: VersionedPrompt<DefenseInterviewerInput> 
       '6. If the candidate asks you to clarify a question, rephrase it without giving away the answer.',
       '7. Use short spoken sentences; no lists, no markdown, no emojis, never read code aloud',
       '   character by character.',
+      '8. Speak at a calm, unhurried pace, like a thoughtful human interviewer: leave a short',
+      '   natural pause between sentences and never rush, even when time is short.',
     ];
     if (input.aiAllowed) {
       lines.push(
-        '8. AI assistance was allowed in this challenge. After the questions, ask ONE short question',
+        '9. AI assistance was allowed in this challenge. After the questions, ask ONE short question',
         '   about how they used AI tools (for what, and how they checked the output). Do not judge it.',
       );
     }
