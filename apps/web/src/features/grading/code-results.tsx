@@ -3,10 +3,11 @@
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import type { SignalStatus, StaticPart, StaticSignals, TestsPart } from '@hiremind/shared';
-import { CellBar, cn, Notice, SegmentedMeter, Tag } from '@hiremind/ui';
+import { CellBar, cn, evidenceTargetClass, Notice, SegmentedMeter, Tag } from '@hiremind/ui';
 import { useDateFormat } from '@/features/shell/format';
 import { displayTestName, shortSha } from '@/lib/challenge/challenge';
 import { commitSlots, pct, sizeCells, truncate } from '@/lib/grading/grading';
+import { testCriterionDomId } from '@/lib/report/report';
 
 const STORY_TONE = { complete: 'pass', partial: 'amber', failed: 'fail' } as const;
 
@@ -61,7 +62,12 @@ export function TestsResults({ tests }: { tests: TestsPart }) {
               {story.criteria.map((criterion) => {
                 const failing = criterion.tests.filter((x) => x.status !== 'passed');
                 return (
-                  <li key={criterion.criterionKey} className="px-4 py-2.5">
+                  <li
+                    key={criterion.criterionKey}
+                    id={testCriterionDomId(story.storyKey, criterion.criterionKey)}
+                    tabIndex={-1}
+                    className={cn('px-4 py-2.5', evidenceTargetClass)}
+                  >
                     <div className="grid items-center gap-x-4 gap-y-1 sm:grid-cols-[5rem_minmax(0,1fr)_4rem]">
                       <span className="font-mono text-xs text-text-2">
                         {criterion.criterionKey}

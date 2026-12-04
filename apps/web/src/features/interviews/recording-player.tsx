@@ -19,6 +19,7 @@ import {
   Notice,
   SpeakerLine,
   type StripMarker,
+  usePrefersReducedMotion,
 } from '@hiremind/ui';
 import { isSignedUrlFresh } from '@/lib/behavioral/detail';
 import { activeSegmentIndex } from '@/lib/behavioral/transcript-sync';
@@ -26,6 +27,8 @@ import { activeSegmentIndex } from '@/lib/behavioral/transcript-sync';
 export interface PlayerHandle {
   /** Salta a ese segundo de la ronda y, si hay grabación, reproduce desde ahí. */
   seek(seconds: number): void;
+  /** Evidencia del informe: salta a ese segundo y lleva el foco al segmento citado. */
+  reveal(segmentIndex: number, seconds: number): void;
 }
 
 const RATES = [1, 1.25, 1.5] as const;
@@ -56,6 +59,7 @@ export function RecordingPlayer({
   ref?: Ref<PlayerHandle>;
 }) {
   const t = useTranslations('interviewDetail.player');
+  const reduce = usePrefersReducedMotion();
   const audioRef = useRef<HTMLAudioElement>(null);
   const signedRef = useRef<SignedUrl | null>(null);
   const retriedRef = useRef(false);
@@ -124,8 +128,17 @@ export function RecordingPlayer({
         const segment = segments[index];
         if (segment) segmentRefs.current.get(segment.index)?.scrollIntoView({ block: 'nearest' });
       },
+      reveal: (segmentIndex: number, seconds: number) => {
+        seek(seconds);
+        const byIndex = segmentRefs.current.get(segmentIndex);
+        const fallback = segments[activeSegmentIndex(segments, seconds * 1000)];
+        const node = byIndex ?? (fallback ? segmentRefs.current.get(fallback.index) : undefined);
+        if (!node) return;
+        node.scrollIntoView?.({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+        (node.querySelector('button') ?? node).focus({ preventScroll: true });
+      },
     }),
-    [seek, segments],
+    [seek, segments, reduce],
   );
 
   // Mantiene visible el segmento activo mientras suena.

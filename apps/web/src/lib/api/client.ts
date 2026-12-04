@@ -22,6 +22,8 @@ interface BaseRequest {
    * Login, registro, refresh y aceptar invitación lo desactivan: su 401 es definitivo.
    */
   readonly refreshOnUnauthorized?: boolean;
+  /** Tipo aceptado (por defecto JSON). */
+  readonly accept?: string;
 }
 
 export interface ApiClient {
@@ -32,6 +34,11 @@ export interface ApiClient {
   ): Promise<z.infer<S>>;
   /** Petición sin cuerpo de respuesta útil (p. ej. 204). */
   send(path: string, request?: BaseRequest): Promise<void>;
+  /**
+   * Descarga binaria (p. ej. el PDF del informe): exige el tipo esperado para no tratar una
+   * página de error como archivo.
+   */
+  blob(path: string, request: BaseRequest & { accept: string }): Promise<Blob>;
 }
 
 export function createApiClient(options: ApiClientOptions = {}): ApiClient {
@@ -72,8 +79,8 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       // Con FormData no fijamos Content-Type: el navegador añade multipart/form-data con su boundary.
       headers:
         hasBody && !isForm
-          ? { Accept: 'application/json', 'Content-Type': 'application/json' }
-          : { Accept: 'application/json' },
+          ? { Accept: request.accept ?? 'application/json', 'Content-Type': 'application/json' }
+          : { Accept: request.accept ?? 'application/json' },
       body: isForm
         ? (request.body as FormData)
         : hasBody
@@ -120,6 +127,16 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     async send(path, request = {}) {
       const response = await execute(path, request);
       if (!response.ok) throw await toApiError(response);
+    },
+
+    async blob(path, request) {
+      const response = await execute(path, request);
+      if (!response.ok) throw await toApiError(response);
+      const type = response.headers.get('Content-Type') ?? '';
+      if (!type.toLowerCase().startsWith(request.accept)) {
+        throw new ApiError('invalid_response', response.status, 'Unexpected content type');
+      }
+      return response.blob();
     },
   };
 }

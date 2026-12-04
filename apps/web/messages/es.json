@@ -172,6 +172,19 @@
       "saving": "Guardando…",
       "saved": "Guardado",
       "retry": "Reintentar"
+    },
+    "privacySettings": {
+      "title": "Privacidad del candidato",
+      "saving": "Guardando…",
+      "saved": "Guardado",
+      "retry": "Reintentar",
+      "retention": "Retención",
+      "days": "días",
+      "retentionHint": "Grabaciones, transcripciones y CV se borran estos días después del cierre de la entrevista ({min}–{max}). El informe anonimizado se conserva.",
+      "retentionInvalid": "Usa un número entero de días entre {min} y {max}.",
+      "candidateFeedback": "Mostrar un resumen al candidato",
+      "candidateFeedbackDetail": "Un resumen corto y amable de fortalezas y áreas de crecimiento desde su link. Sin puntajes, veredicto ni notas internas.",
+      "save": "Guardar privacidad"
     }
   },
   "nav": {
@@ -332,7 +345,8 @@
       "languageDetail": {
         "es": "Español",
         "en": "Inglés"
-      }
+      },
+      "aiTag": "IA"
     },
     "assistant": {
       "title": "Asistente de IA",
@@ -382,6 +396,52 @@
         "tests": "Historias de usuario que pasan los tests ocultos.",
         "review": "Calidad del código revisada por IA.",
         "defense": "Explica y defiende su código por voz."
+      },
+      "sumLabel": "Suma de pesos",
+      "balanced": "suma 100",
+      "byTemplate": {
+        "API": {
+          "tests": "Tests ocultos",
+          "testsDetail": "Historias de usuario que pasan los tests ocultos, más señales estáticas.",
+          "review": "Code review",
+          "reviewDetail": "Calidad del código revisada por IA con la rúbrica."
+        },
+        "FULLSTACK": {
+          "tests": "Tests ocultos",
+          "testsDetail": "Historias de usuario que pasan los tests ocultos, más señales estáticas.",
+          "review": "Code review",
+          "reviewDetail": "Calidad del código revisada por IA con la rúbrica."
+        },
+        "QA": {
+          "tests": "Fallas detectadas",
+          "testsDetail": "Fallas sembradas que detectan los tests del candidato.",
+          "review": "Revisión de tests",
+          "reviewDetail": "Revisión con IA de sus tests y de su BUGS.md."
+        },
+        "PRODUCT": {
+          "tests": "Puntos clave",
+          "testsDetail": "Puntos clave esperados cubiertos en el entregable.",
+          "review": "Rúbrica",
+          "reviewDetail": "Entregable calificado por IA con la rúbrica."
+        },
+        "HR": {
+          "tests": "Puntos clave y trampas",
+          "testsDetail": "Puntos clave cubiertos y trampas detectadas en el caso.",
+          "review": "Rúbrica",
+          "reviewDetail": "Entregable calificado por IA con la rúbrica."
+        },
+        "ACCOUNTING": {
+          "tests": "Clave del caso",
+          "testsDetail": "Clave oculta y método usado en el Excel.",
+          "review": "Redacción",
+          "reviewDetail": "Calidad de las conclusiones escritas."
+        },
+        "AUDIT": {
+          "tests": "Clave del caso",
+          "testsDetail": "Clave oculta y método usado en el Excel.",
+          "review": "Redacción",
+          "reviewDetail": "Calidad de las conclusiones escritas."
+        }
       }
     },
     "challenge": {
@@ -609,7 +669,8 @@
     "viewCv": "Ver CV",
     "renewCv": "Generar enlace nuevo",
     "openCv": "Abrir CV",
-    "expires": "Enlace firmado, caduca el {at}"
+    "expires": "Enlace firmado, caduca el {at}",
+    "failedTag": "FALLA"
   },
   "interviews": {
     "metaTitle": "Entrevistas",
@@ -862,6 +923,51 @@
       "challengeCta": "Ir al reto",
       "challengeView": "Ver entrega",
       "defenseCta": "Ir a la defensa"
+    },
+    "closing": {
+      "feedback": {
+        "eyebrow": "Tu resumen",
+        "title": "Lo que salió bien y dónde seguir creciendo",
+        "preparing": "Estamos preparando tu resumen. Vuelve a este mismo link en un rato.",
+        "strengths": "Fortalezas",
+        "growth": "Para seguir creciendo"
+      },
+      "deletion": {
+        "entryTitle": "Tus datos",
+        "entryBody": "Puedes pedirnos que borremos tus grabaciones, transcripciones y CV cuando quieras.",
+        "open": "Borrar mis datos",
+        "title": "Borrar mis datos",
+        "loading": "Revisando tu solicitud…",
+        "error": "No pudimos procesarlo ahora. Intenta de nuevo.",
+        "rateLimited": "Demasiados intentos. Espera unos minutos e intenta de nuevo.",
+        "retry": "Intentar de nuevo",
+        "state": {
+          "scheduled": {
+            "label": "Borrado programado",
+            "body": "Recibimos tu solicitud el {at}. Estamos borrando tus grabaciones, transcripciones y CV."
+          },
+          "completed": {
+            "label": "Datos borrados",
+            "body": "Tus grabaciones, transcripciones y CV se borraron el {at}."
+          }
+        },
+        "removedTitle": "Qué borramos",
+        "removed": {
+          "recordings": "Grabaciones de voz",
+          "transcripts": "Transcripciones",
+          "cv": "Tu CV y el perfil extraído de él",
+          "files": "Archivos y capturas de código que enviaste"
+        },
+        "keptTitle": "Qué se conserva",
+        "kept": "La empresa conserva la evaluación que ya hizo, sin tus citas.",
+        "warnLabel": "OJO",
+        "warning": "No se puede deshacer. Si tu entrevista no ha terminado, se cancelará.",
+        "confirmWord": "BORRAR",
+        "confirmLabel": "Escribe {word} para confirmar",
+        "mismatch": "Escribe {word} tal cual, en mayúsculas.",
+        "submit": "Borrar mis datos",
+        "cancel": "Conservar mis datos"
+      }
     }
   },
   "privacy": {
@@ -1371,7 +1477,8 @@
         }
       }
     },
-    "sectionDefense": "Defensa"
+    "sectionDefense": "Defensa",
+    "sectionReport": "Informe"
   },
   "challenge": {
     "untitled": "Reto sin título",
@@ -2750,6 +2857,270 @@
       "evidenceTitle": "Tu entrega",
       "sections": "{n, plural, one {# sección} other {# secciones}}",
       "sectionsLabel": "Secciones"
+    }
+  },
+  "meta": {
+    "description": "Entrevistas técnicas conducidas por IA, con evidencia en cada puntaje."
+  },
+  "landing": {
+    "brand": "HireMind // Mission Control",
+    "build": "Build F7 · Informe",
+    "titleLead": "La entrevista técnica,",
+    "titleAccent": "con evidencia.",
+    "lede": "Avatares por voz, un reto real con tests ocultos y un informe donde cada puntaje cita su línea de código o su minuto de audio.",
+    "rounds": {
+      "r1": {
+        "name": "Conductual",
+        "detail": "Voz con Lucía · STAR"
+      },
+      "r2": {
+        "name": "Reto técnico",
+        "detail": "3 HUs · 60 min · tests ocultos"
+      },
+      "r3": {
+        "name": "Code review",
+        "detail": "Diff verificado línea a línea"
+      },
+      "r4": {
+        "name": "Defensa",
+        "detail": "Voz con Jason · tu propio código"
+      }
+    },
+    "cta": "Entrar a la consola",
+    "latency": "Voz con latencia meta ≤ 1 s"
+  },
+  "comparison": {
+    "title": "Comparador de candidatos",
+    "count": "{n, plural, one {# candidato} other {# candidatos}}",
+    "loading": "Cargando comparador…",
+    "retry": "Reintentar",
+    "empty": "Todavía no hay candidatos entrevistados para esta vacante.",
+    "sortBy": "Ordenar por {column}",
+    "columns": {
+      "name": "Candidato",
+      "score": "Final",
+      "verdict": "Veredicto"
+    },
+    "caption": "Candidatos de esta vacante, ordenados por {column}, {direction}.",
+    "direction": {
+      "ascending": "ascendente",
+      "descending": "descendente"
+    },
+    "weights": "Pesos de la vacante: {summary}",
+    "report": {
+      "PENDING": "Informe en cola",
+      "GENERATING": "Armando informe",
+      "READY": "Sin veredicto",
+      "FAILED": "Informe fallido",
+      "none": "En curso"
+    },
+    "review": "Revisar"
+  },
+  "report": {
+    "title": "Informe",
+    "badge": "Solo reclutador",
+    "loading": "Cargando informe…",
+    "emptyTitle": "Todavía no hay informe",
+    "emptyBody": "El informe se arma solo cuando la ronda conductual, la calificación del reto y la defensa ya están evaluadas.",
+    "refresh": "Volver a consultar",
+    "reload": "Reintentar",
+    "status": {
+      "PENDING": "En cola",
+      "GENERATING": "Armando",
+      "READY": "Listo",
+      "FAILED": "Fallido",
+      "REVIEW": "Requiere revisión"
+    },
+    "regenerate": {
+      "action": "Regenerar narrativa",
+      "confirmTitle": "¿Regenerar la narrativa?",
+      "confirmBody": "La IA vuelve a escribir la justificación, fortalezas, preocupaciones y su veredicto con la misma evidencia. Los puntajes y los ajustes manuales se conservan. Usa una llamada de IA y tiene un límite por empresa.",
+      "confirm": "Regenerar",
+      "cancel": "Cancelar",
+      "rateLimited": "Demasiadas regeneraciones para tu empresa en este momento. Intenta de nuevo en unos minutos.",
+      "conflict": "El informe no se puede regenerar en su estado actual. Lo recargamos."
+    },
+    "building": {
+      "body": "Armando el informe (intento {attempt}). Esta página se actualiza sola.",
+      "terminal": "Progreso del informe",
+      "tag": {
+        "score": "PUNTAJE",
+        "evidence": "EVIDENCIA",
+        "narrative": "VEREDICTO"
+      },
+      "score": "Puntaje ponderado con los pesos de la vacante",
+      "evidence": "Verificando cada enlace de evidencia contra la entrevista",
+      "narrative": "Escribiendo la justificación y el veredicto"
+    },
+    "failedLabel": "FALLÓ",
+    "failedBody": "No se pudo armar el informe. Regenéralo para intentarlo de nuevo.",
+    "purgedLabel": "BORRADO",
+    "purgedBody": "Las grabaciones, transcripciones y el CV del candidato se borraron el {at}. Las citas se muestran como eliminadas.",
+    "justification": "Justificación",
+    "narrativeMissingLabel": "SIN IA",
+    "narrativeMissing": "La narrativa de la IA no está disponible. El puntaje sigue siendo válido; decide el veredicto a mano o regenera la narrativa.",
+    "history": {
+      "title": "Historial de ajustes",
+      "empty": "Sin ajustes manuales. Cada cambio quedará aquí con quién, de cuánto a cuánto, por qué y cuándo.",
+      "label": "Ajustes, el más reciente primero",
+      "retry": "Reintentar",
+      "none": "ninguno",
+      "reverted": "REVERTIDO",
+      "formerUser": "Exmiembro",
+      "changed": "cambió {target}",
+      "verdict": "el veredicto",
+      "to": "a",
+      "systemValue": "valor del sistema"
+    },
+    "meta": {
+      "attempt": "intento {n}",
+      "discarded": "{n, plural, =0 {sin evidencia descartada} one {# enlace de evidencia descartado} other {# enlaces de evidencia descartados}}",
+      "generated": "generado {at}"
+    },
+    "feedback": {
+      "title": "Resumen para el candidato",
+      "disabled": "Los resúmenes para candidatos están apagados en tu empresa. El dueño puede activarlos desde el panel.",
+      "preview": "Ver lo que verá el candidato",
+      "strengths": "Fortalezas",
+      "growth": "Áreas de crecimiento",
+      "status": {
+        "none": "Todavía no se genera.",
+        "pending": "En preparación…",
+        "ready": "Listo.",
+        "failed": "No se pudo generar. El candidato no ve nada."
+      }
+    },
+    "parts": {
+      "behavioral": "Conductual",
+      "tests": "Tests",
+      "review": "Review",
+      "defense": "Defensa"
+    },
+    "sections": {
+      "behavioral": "la ronda conductual",
+      "grade": "la calificación del reto",
+      "defense": "la defensa"
+    },
+    "verdicts": {
+      "STRONG_HIRE": "Contratar sin duda",
+      "HIRE": "Contratar",
+      "NO_HIRE": "No contratar",
+      "STRONG_NO_HIRE": "Descartar"
+    },
+    "reasons": {
+      "insufficient_evidence": "Muy pocos enlaces de evidencia verificados para un veredicto automático.",
+      "missing_parts": "Algunas partes no tienen puntaje; su peso se repartió entre las demás.",
+      "ai_unavailable": "La IA no estuvo disponible: no hay narrativa ni veredicto automático.",
+      "no_score": "Ninguna parte tiene puntaje todavía.",
+      "verdict_clamped": "El veredicto de la IA se movió a la banda que permite el puntaje.",
+      "partial_grade": "La calificación del reto fue parcial.",
+      "short": {
+        "insufficient_evidence": "Poca evidencia",
+        "missing_parts": "Partes sin puntaje",
+        "ai_unavailable": "IA no disponible",
+        "no_score": "Sin puntaje",
+        "verdict_clamped": "Veredicto ajustado a la banda",
+        "partial_grade": "Calificación parcial"
+      }
+    },
+    "score": {
+      "label": "Puntaje final",
+      "aria": "Puntaje final {score} de 100",
+      "none": "Sin puntaje",
+      "adjusted": "Ajustado · sistema {score}",
+      "renormalized": "Renormalizado",
+      "renormalizedBody": "Sin puntaje en {parts}: su peso se repartió en proporción entre las demás partes.",
+      "composition": "De qué está hecho el puntaje",
+      "compositionAria": "Composición del puntaje, puntos por parte: {summary}. Total {score} de 100."
+    },
+    "verdict": {
+      "label": "Veredicto",
+      "adjust": "Ajustar veredicto",
+      "human": "Decidido por una persona · la IA dijo {ai}",
+      "ai": "Veredicto de la IA",
+      "clamped": "Ajustado a la banda",
+      "pending": "Sin veredicto",
+      "review": "Requiere revisión humana",
+      "notes": "Notas del informe",
+      "noneShort": "ninguno",
+      "scaleAria": "Bandas de veredicto. Puntaje {score}; veredictos que la IA podía elegir: {allowed}.",
+      "bandsNote": "La IA solo puede elegir un veredicto dentro de las bandas que permite su puntaje. Una persona puede elegir cualquiera, con motivo."
+    },
+    "ledger": {
+      "caption": "Puntaje por parte con los pesos de la vacante",
+      "columns": {
+        "part": "Parte",
+        "weight": "Peso",
+        "score": "Puntaje",
+        "contribution": "Puntos",
+        "status": "Estado",
+        "actions": "Acciones"
+      },
+      "effective": "efectivo",
+      "system": "puntaje del sistema",
+      "status": {
+        "ok": "Completa",
+        "partial": "Parcial",
+        "missing": "Sin puntaje"
+      },
+      "adjusted": "Ajustado",
+      "adjustAria": "Ajustar el puntaje de {part}",
+      "adjust": "Ajustar",
+      "total": "Total"
+    },
+    "findings": {
+      "strengths": "Fortalezas",
+      "concerns": "Preocupaciones",
+      "noStrengths": "Ninguna fortaleza con evidencia verificada.",
+      "noConcerns": "Ninguna preocupación con evidencia verificada.",
+      "evidenceFor": "Evidencia de: {title}"
+    },
+    "evidence": {
+      "kind": {
+        "behavioral_quote": "VOZ",
+        "defense_quote": "DEFENSA",
+        "test_criterion": "TEST",
+        "review_comment": "REVIEW",
+        "rubric_criterion": "RÚBRICA",
+        "qa_bug": "FALLA"
+      },
+      "redacted": "Cita eliminada (datos del candidato borrados)",
+      "goTo": "Ir a esta evidencia en {section}"
+    },
+    "adjust": {
+      "eyebrow": "Ajuste manual · informe v{version}",
+      "title": "Ajustar {target}",
+      "verdictTarget": "el veredicto",
+      "noVerdict": "ninguno",
+      "current": "Actual",
+      "aiValue": "IA",
+      "systemValue": "Sistema",
+      "conflictLabel": "CAMBIÓ",
+      "conflict": "Alguien más cambió este informe mientras editabas (un ajuste o una regeneración). Cargamos la versión vigente (v{version}). Revisa los valores y guarda de nuevo.",
+      "rateLimited": "Demasiadas solicitudes. Intenta de nuevo en un momento.",
+      "newVerdict": "Nuevo veredicto",
+      "revertVerdict": "Volver al veredicto de la IA",
+      "verdictFree": "Tu veredicto no está atado a las bandas de puntaje; lo justifica tu motivo.",
+      "newScore": "Nuevo puntaje (0–100)",
+      "scoreHint": "Hasta un decimal, p. ej. 72.5. El total se recalcula con los pesos de la vacante.",
+      "revertScore": "Volver al puntaje del sistema ({score})",
+      "errors": {
+        "score": "Escribe un número de 0 a 100 con un decimal como máximo.",
+        "reason": "Escribe un motivo de al menos 10 caracteres.",
+        "unchanged": "Ese ya es el valor vigente. Cámbialo o cierra el diálogo."
+      },
+      "reason": "Motivo (obligatorio)",
+      "reasonHint": "Quien lo lea después debe entender por qué. Al menos 10 caracteres.",
+      "audit": "Queda en el historial de ajustes y en la bitácora con tu nombre. Nada se borra.",
+      "cancel": "Cancelar",
+      "save": "Guardar ajuste"
+    },
+    "pdf": {
+      "action": "Exportar PDF",
+      "busy": "Preparando PDF…",
+      "done": "PDF descargado",
+      "notReady": "El PDF está disponible cuando el informe esté listo.",
+      "rateLimited": "Demasiadas exportaciones en este momento. Intenta en un minuto."
     }
   }
 }

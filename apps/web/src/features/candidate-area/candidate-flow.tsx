@@ -18,6 +18,7 @@ import {
   type CandidateView,
 } from '@/lib/candidate/consent';
 import { exchangeOnce, isCandidateTokenShape, stripTokenFromUrl } from '@/lib/candidate/token';
+import { CandidateFeedbackPanel, DataDeletionPanel } from './candidate-closing';
 import { CandidateHome } from './candidate-home';
 
 type FlowState =
@@ -156,11 +157,16 @@ export function CandidateFlow({ token }: { token?: string }) {
       ) : view === 'home' ? (
         <CandidateHome interview={interview} titleSlot={(text) => <StepTitle>{text}</StepTitle>} />
       ) : (
-        <Simple
-          label={t(`closed.${closedKey}.label`)}
-          title={t(`closed.${closedKey}.title`)}
-          body={t(`closed.${closedKey}.body`, { organization: interview.organizationName })}
-        />
+        <div className="space-y-8">
+          <Simple
+            label={t(`closed.${closedKey}.label`)}
+            title={t(`closed.${closedKey}.title`)}
+            body={t(`closed.${closedKey}.body`, { organization: interview.organizationName })}
+          />
+          {/* Cierre: resumen amable si la empresa lo activó y "borrar mis datos" desde el link. */}
+          {interview.status === 'COMPLETED' ? <CandidateFeedbackPanel /> : null}
+          <DataDeletionPanel />
+        </div>
       )}
     </Step>
   );

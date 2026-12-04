@@ -172,6 +172,19 @@
       "saving": "Saving…",
       "saved": "Saved",
       "retry": "Retry"
+    },
+    "privacySettings": {
+      "title": "Candidate privacy",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "retry": "Retry",
+      "retention": "Retention",
+      "days": "days",
+      "retentionHint": "Recordings, transcripts and CVs are deleted this many days after the interview closes ({min}–{max}). The anonymized report is kept.",
+      "retentionInvalid": "Use a whole number of days between {min} and {max}.",
+      "candidateFeedback": "Show candidates a summary",
+      "candidateFeedbackDetail": "A short, kind summary of strengths and growth areas from their link. No scores, verdict or internal notes.",
+      "save": "Save privacy settings"
     }
   },
   "nav": {
@@ -332,7 +345,8 @@
       "languageDetail": {
         "es": "Spanish",
         "en": "English"
-      }
+      },
+      "aiTag": "AI"
     },
     "assistant": {
       "title": "AI assistant",
@@ -382,6 +396,52 @@
         "tests": "User stories that pass the hidden tests.",
         "review": "Code quality reviewed by AI.",
         "defense": "Explains and defends their code by voice."
+      },
+      "sumLabel": "Sum of weights",
+      "balanced": "adds up to 100",
+      "byTemplate": {
+        "API": {
+          "tests": "Hidden tests",
+          "testsDetail": "User stories that pass the hidden tests, plus static signals.",
+          "review": "Code review",
+          "reviewDetail": "Code quality reviewed by AI against the rubric."
+        },
+        "FULLSTACK": {
+          "tests": "Hidden tests",
+          "testsDetail": "User stories that pass the hidden tests, plus static signals.",
+          "review": "Code review",
+          "reviewDetail": "Code quality reviewed by AI against the rubric."
+        },
+        "QA": {
+          "tests": "Bugs caught",
+          "testsDetail": "Seeded bugs caught by the candidate’s own tests.",
+          "review": "Test review",
+          "reviewDetail": "AI review of their tests and their BUGS.md report."
+        },
+        "PRODUCT": {
+          "tests": "Key points",
+          "testsDetail": "Expected key points covered in the deliverable.",
+          "review": "Rubric",
+          "reviewDetail": "Deliverable graded by AI against the rubric."
+        },
+        "HR": {
+          "tests": "Key points and traps",
+          "testsDetail": "Key points covered and traps detected in the case.",
+          "review": "Rubric",
+          "reviewDetail": "Deliverable graded by AI against the rubric."
+        },
+        "ACCOUNTING": {
+          "tests": "Answer key",
+          "testsDetail": "Hidden answer key and the method used in the spreadsheet.",
+          "review": "Written analysis",
+          "reviewDetail": "Quality of the written conclusions."
+        },
+        "AUDIT": {
+          "tests": "Answer key",
+          "testsDetail": "Hidden answer key and the method used in the spreadsheet.",
+          "review": "Written analysis",
+          "reviewDetail": "Quality of the written conclusions."
+        }
       }
     },
     "challenge": {
@@ -609,7 +669,8 @@
     "viewCv": "View CV",
     "renewCv": "Get a new link",
     "openCv": "Open CV",
-    "expires": "Signed link, expires {at}"
+    "expires": "Signed link, expires {at}",
+    "failedTag": "FAIL"
   },
   "interviews": {
     "metaTitle": "Interviews",
@@ -862,6 +923,51 @@
       "challengeCta": "Go to the challenge",
       "challengeView": "View submission",
       "defenseCta": "Go to the defense"
+    },
+    "closing": {
+      "feedback": {
+        "eyebrow": "Your summary",
+        "title": "What went well, and where to grow",
+        "preparing": "Your summary is being prepared. Come back to this same link in a little while.",
+        "strengths": "Strengths",
+        "growth": "Areas to keep growing"
+      },
+      "deletion": {
+        "entryTitle": "Your data",
+        "entryBody": "You can ask us to delete your recordings, transcripts and CV at any time.",
+        "open": "Delete my data",
+        "title": "Delete my data",
+        "loading": "Checking your request…",
+        "error": "We couldn’t process that right now. Please try again.",
+        "rateLimited": "Too many attempts. Please wait a few minutes and try again.",
+        "retry": "Try again",
+        "state": {
+          "scheduled": {
+            "label": "Deletion scheduled",
+            "body": "We received your request on {at}. Your recordings, transcripts and CV are being deleted."
+          },
+          "completed": {
+            "label": "Data deleted",
+            "body": "Your recordings, transcripts and CV were deleted on {at}."
+          }
+        },
+        "removedTitle": "What we delete",
+        "removed": {
+          "recordings": "Voice recordings",
+          "transcripts": "Transcripts",
+          "cv": "Your CV and the profile read from it",
+          "files": "Files and code snapshots you submitted"
+        },
+        "keptTitle": "What stays",
+        "kept": "The company keeps the evaluation it already made, with your quotes removed.",
+        "warnLabel": "NOTE",
+        "warning": "This can’t be undone. If your interview isn’t finished yet, it will be cancelled.",
+        "confirmWord": "DELETE",
+        "confirmLabel": "Type {word} to confirm",
+        "mismatch": "Type {word} exactly, in capital letters.",
+        "submit": "Delete my data",
+        "cancel": "Keep my data"
+      }
     }
   },
   "privacy": {
@@ -1371,7 +1477,8 @@
         }
       }
     },
-    "sectionDefense": "Defense"
+    "sectionDefense": "Defense",
+    "sectionReport": "Report"
   },
   "challenge": {
     "untitled": "Untitled challenge",
@@ -2750,6 +2857,270 @@
       "evidenceTitle": "Your submission",
       "sections": "{n, plural, one {# section} other {# sections}}",
       "sectionsLabel": "Sections"
+    }
+  },
+  "meta": {
+    "description": "AI-led technical interviews, with evidence behind every score."
+  },
+  "landing": {
+    "brand": "HireMind // Mission Control",
+    "build": "Build F7 · Report",
+    "titleLead": "The technical interview,",
+    "titleAccent": "with evidence.",
+    "lede": "Voice avatars, a real challenge with hidden tests and a report where every score cites its line of code or its minute of audio.",
+    "rounds": {
+      "r1": {
+        "name": "Behavioral",
+        "detail": "Voice with Lucía · STAR"
+      },
+      "r2": {
+        "name": "Challenge",
+        "detail": "3 user stories · 60 min · hidden tests"
+      },
+      "r3": {
+        "name": "Code review",
+        "detail": "Diff verified line by line"
+      },
+      "r4": {
+        "name": "Defense",
+        "detail": "Voice with Jason · your own code"
+      }
+    },
+    "cta": "Enter the console",
+    "latency": "Voice latency target ≤ 1 s"
+  },
+  "comparison": {
+    "title": "Candidate comparison",
+    "count": "{n, plural, one {# candidate} other {# candidates}}",
+    "loading": "Loading comparison…",
+    "retry": "Retry",
+    "empty": "No candidates have been interviewed for this job yet.",
+    "sortBy": "Sort by {column}",
+    "columns": {
+      "name": "Candidate",
+      "score": "Final",
+      "verdict": "Verdict"
+    },
+    "caption": "Candidates for this job, sorted by {column}, {direction}.",
+    "direction": {
+      "ascending": "ascending",
+      "descending": "descending"
+    },
+    "weights": "Job weights: {summary}",
+    "report": {
+      "PENDING": "Report queued",
+      "GENERATING": "Building report",
+      "READY": "No verdict",
+      "FAILED": "Report failed",
+      "none": "In progress"
+    },
+    "review": "Needs review"
+  },
+  "report": {
+    "title": "Report",
+    "badge": "Recruiter only",
+    "loading": "Loading report…",
+    "emptyTitle": "No report yet",
+    "emptyBody": "The report is built automatically once the behavioral round, the challenge grade and the defense are all evaluated.",
+    "refresh": "Check again",
+    "reload": "Retry",
+    "status": {
+      "PENDING": "Queued",
+      "GENERATING": "Building",
+      "READY": "Ready",
+      "FAILED": "Failed",
+      "REVIEW": "Needs review"
+    },
+    "regenerate": {
+      "action": "Regenerate narrative",
+      "confirmTitle": "Regenerate the narrative?",
+      "confirmBody": "The AI rewrites the justification, strengths, concerns and its verdict from the same evidence. Scores and manual adjustments are kept. This uses one AI call and is rate limited per company.",
+      "confirm": "Regenerate",
+      "cancel": "Cancel",
+      "rateLimited": "Too many regenerations for your company right now. Try again in a few minutes.",
+      "conflict": "The report can’t be regenerated in its current state. We reloaded it."
+    },
+    "building": {
+      "body": "Building the report (attempt {attempt}). This page updates by itself.",
+      "terminal": "Report progress",
+      "tag": {
+        "score": "SCORE",
+        "evidence": "EVIDENCE",
+        "narrative": "VERDICT"
+      },
+      "score": "Weighted score from the job weights",
+      "evidence": "Verifying every evidence link against the interview",
+      "narrative": "Writing the justification and verdict"
+    },
+    "failedLabel": "FAILED",
+    "failedBody": "The report could not be built. Regenerate it to try again.",
+    "purgedLabel": "PURGED",
+    "purgedBody": "The candidate’s recordings, transcripts and CV were deleted on {at}. Quotes are shown as removed.",
+    "justification": "Justification",
+    "narrativeMissingLabel": "NO AI",
+    "narrativeMissing": "The AI narrative is not available. The score is still valid; decide the verdict by hand or regenerate the narrative.",
+    "history": {
+      "title": "Adjustment history",
+      "empty": "No manual adjustments. Every change will be recorded here with who, from → to, why and when.",
+      "label": "Adjustments, most recent first",
+      "retry": "Retry",
+      "none": "none",
+      "reverted": "REVERTED",
+      "formerUser": "Former member",
+      "changed": "changed {target}",
+      "verdict": "the verdict",
+      "to": "to",
+      "systemValue": "system value"
+    },
+    "meta": {
+      "attempt": "attempt {n}",
+      "discarded": "{n, plural, =0 {no evidence discarded} one {# evidence link discarded} other {# evidence links discarded}}",
+      "generated": "generated {at}"
+    },
+    "feedback": {
+      "title": "Candidate summary",
+      "disabled": "Candidate summaries are off for your company. The owner can turn them on in the dashboard.",
+      "preview": "Preview what the candidate sees",
+      "strengths": "Strengths",
+      "growth": "Growth areas",
+      "status": {
+        "none": "Not generated yet.",
+        "pending": "Being prepared…",
+        "ready": "Ready.",
+        "failed": "Could not be generated. The candidate sees nothing."
+      }
+    },
+    "parts": {
+      "behavioral": "Behavioral",
+      "tests": "Tests",
+      "review": "Review",
+      "defense": "Defense"
+    },
+    "sections": {
+      "behavioral": "the behavioral round",
+      "grade": "the challenge grade",
+      "defense": "the defense"
+    },
+    "verdicts": {
+      "STRONG_HIRE": "Strong hire",
+      "HIRE": "Hire",
+      "NO_HIRE": "No hire",
+      "STRONG_NO_HIRE": "Strong no hire"
+    },
+    "reasons": {
+      "insufficient_evidence": "Too few verified evidence links for an automatic verdict.",
+      "missing_parts": "Some parts have no score; their weight was spread over the rest.",
+      "ai_unavailable": "The AI was unavailable, so there is no narrative or automatic verdict.",
+      "no_score": "No part has a score yet.",
+      "verdict_clamped": "The AI verdict was moved into the band the score allows.",
+      "partial_grade": "The challenge grade was partial.",
+      "short": {
+        "insufficient_evidence": "Little evidence",
+        "missing_parts": "Missing parts",
+        "ai_unavailable": "AI unavailable",
+        "no_score": "No score",
+        "verdict_clamped": "Verdict clamped to band",
+        "partial_grade": "Partial grade"
+      }
+    },
+    "score": {
+      "label": "Final score",
+      "aria": "Final score {score} out of 100",
+      "none": "No score",
+      "adjusted": "Adjusted · system {score}",
+      "renormalized": "Renormalized",
+      "renormalizedBody": "No score for {parts}: its weight was spread proportionally over the other parts.",
+      "composition": "What the score is made of",
+      "compositionAria": "Score composition, points per part: {summary}. Total {score} of 100."
+    },
+    "verdict": {
+      "label": "Verdict",
+      "adjust": "Adjust verdict",
+      "human": "Set by a person · AI said {ai}",
+      "ai": "AI verdict",
+      "clamped": "Clamped to band",
+      "pending": "No verdict yet",
+      "review": "Needs human review",
+      "notes": "Report notes",
+      "noneShort": "none",
+      "scaleAria": "Verdict bands. Score {score}; verdicts the AI could choose: {allowed}.",
+      "bandsNote": "The AI can only choose a verdict inside the bands its score allows. A person can choose any verdict, with a reason."
+    },
+    "ledger": {
+      "caption": "Score per part with job weights",
+      "columns": {
+        "part": "Part",
+        "weight": "Weight",
+        "score": "Score",
+        "contribution": "Points",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "effective": "effective",
+      "system": "system score",
+      "status": {
+        "ok": "Complete",
+        "partial": "Partial",
+        "missing": "Missing"
+      },
+      "adjusted": "Adjusted",
+      "adjustAria": "Adjust the {part} score",
+      "adjust": "Adjust",
+      "total": "Total"
+    },
+    "findings": {
+      "strengths": "Strengths",
+      "concerns": "Concerns",
+      "noStrengths": "No strength with verified evidence.",
+      "noConcerns": "No concern with verified evidence.",
+      "evidenceFor": "Evidence for: {title}"
+    },
+    "evidence": {
+      "kind": {
+        "behavioral_quote": "VOICE",
+        "defense_quote": "DEFENSE",
+        "test_criterion": "TEST",
+        "review_comment": "REVIEW",
+        "rubric_criterion": "RUBRIC",
+        "qa_bug": "BUG"
+      },
+      "redacted": "Quote removed (candidate data deleted)",
+      "goTo": "Go to this evidence in {section}"
+    },
+    "adjust": {
+      "eyebrow": "Manual adjustment · report v{version}",
+      "title": "Adjust {target}",
+      "verdictTarget": "the verdict",
+      "noVerdict": "none",
+      "current": "Current",
+      "aiValue": "AI",
+      "systemValue": "System",
+      "conflictLabel": "CHANGED",
+      "conflict": "Someone else changed this report while you were editing (an adjustment or a regeneration). We loaded the latest version (v{version}). Check the values and save again.",
+      "rateLimited": "Too many requests. Try again in a moment.",
+      "newVerdict": "New verdict",
+      "revertVerdict": "Back to the AI verdict",
+      "verdictFree": "Your verdict is not tied to the score bands; your reason is what justifies it.",
+      "newScore": "New score (0–100)",
+      "scoreHint": "Up to one decimal, e.g. 72.5. The total is recalculated with the job weights.",
+      "revertScore": "Back to the system score ({score})",
+      "errors": {
+        "score": "Enter a number from 0 to 100 with at most one decimal.",
+        "reason": "Write a reason of at least 10 characters.",
+        "unchanged": "That is already the current value. Change it or close the dialog."
+      },
+      "reason": "Reason (required)",
+      "reasonHint": "Who reads this later should understand why. At least 10 characters.",
+      "audit": "Recorded in the adjustment history and the audit log with your name. Nothing is deleted.",
+      "cancel": "Cancel",
+      "save": "Save adjustment"
+    },
+    "pdf": {
+      "action": "Export PDF",
+      "busy": "Preparing PDF…",
+      "done": "PDF downloaded",
+      "notReady": "The PDF is available once the report is ready.",
+      "rateLimited": "Too many exports right now. Try again in a minute."
     }
   }
 }
