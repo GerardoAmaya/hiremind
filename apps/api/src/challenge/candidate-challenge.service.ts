@@ -8,6 +8,7 @@ import {
   type CandidateChallenge,
   type CloseChallengeJob,
   type GeneratedFile,
+  type HiremindConfig,
 } from '@hiremind/shared';
 import { decodeBundle } from '@hiremind/shared/node';
 import { z } from 'zod';
@@ -35,6 +36,7 @@ import {
   OrgRepoSnapshotService,
   type SnapshotSource,
 } from './org-repo/org-repo-snapshot.service.js';
+import { stripHiddenTests } from './org-repo/hidden-tests.js';
 
 export const CLOSE_CHALLENGE_JOB = 'close_challenge';
 /** Ruta de Cloud Tasks: POST /internal/v1/jobs/close-challenge. */
@@ -183,6 +185,8 @@ async function loadView(tx: Tx, interviewId: string): Promise<CandidateChallenge
 interface OrgRepoStart {
   snapshot: SnapshotSource;
   home: 'HIREMIND' | 'ORG';
+  /** Reto propio nivel 2: carpeta de tests ocultos que se quita del snapshot (hiremind.yml). */
+  config: Pick<HiremindConfig, 'hidden_tests'>;
 }
 
 interface StartPlan {
@@ -404,6 +408,7 @@ export class CandidateChallengeService implements OnModuleInit {
         const home = connection.candidateRepoHome;
         orgRepo = {
           home,
+          config: source.config,
           snapshot: {
             installationId: Number(connection.installationId),
             owner: connection.accountLogin,
@@ -584,8 +589,9 @@ export class CandidateChallengeService implements OnModuleInit {
     const startedAt = new Date();
     const deadlineAt = new Date(startedAt.getTime() + plan.minutes * 60_000);
     const markdown = renderChallengeMarkdown({ ...plan.markdown, deadlineAt });
+    // Reto propio nivel 2: los tests ocultos de la empresa nunca entran al repo del candidato.
     const files: SnapshotFile[] = [
-      ...snapshot
+      ...stripHiddenTests(snapshot, orgRepo.config)
         .filter((f) => f.path.toLowerCase() !== 'challenge.md')
         .map((f) => ({ path: f.path, content: f.content, executable: f.executable })),
       { path: 'CHALLENGE.md', content: Buffer.from(markdown, 'utf8'), executable: false },

@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import {
   emailSchema,
   localeSchema,
@@ -10,6 +10,7 @@ import {
   platformInviteRequestSchema,
   platformOrgNameSchema,
   roleSchema,
+  PLATFORM_PAGE_SIZE_MAX,
   type Locale,
   type PlatformOrgDetail,
   type Role,
@@ -248,7 +249,44 @@ export function CreateOrgDialog({
   );
 }
 
-/** Invitar a una persona a una empresa existente (OWNER o RECRUITER). */
+type OrgOption = { id: string; name: string };
+
+/**
+ * Empresas a las que se puede invitar (activas y no demo), por nombre. Solo se piden al abrir el
+ * diálogo sin empresa fija (desde Personas).
+ */
+function useInvitableOrgs(enabled: boolean) {
+  const [orgs, setOrgs] = useState<{ items: OrgOption[]; more: boolean } | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    adminApi
+      .listOrgs(
+        { status: 'ACTIVE', sort: 'name', order: 'asc', pageSize: PLATFORM_PAGE_SIZE_MAX },
+        controller.signal,
+      )
+      .then((list) => {
+        setFailed(false);
+        setOrgs({
+          items: list.items.map((o) => ({ id: o.id, name: o.name })),
+          more: list.total > list.items.length,
+        });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [enabled]);
+  return { orgs, failed };
+}
+
+/**
+ * Invitar a una persona a una empresa existente (OWNER o RECRUITER). Con `org` la empresa viene
+ * fija (detalle de empresa); con null se elige en el propio diálogo (Personas).
+ */
 export function InvitePersonDialog({
   open,
   org,
@@ -256,20 +294,25 @@ export function InvitePersonDialog({
   onDone,
 }: {
   open: boolean;
-  org: { id: string; name: string };
+  org: OrgOption | null;
   onClose: () => void;
-  onDone: (detail: PlatformOrgDetail) => void;
+  /** `email` = correo invitado (la lista de pendientes no garantiza orden). */
+  onDone: (detail: PlatformOrgDetail, email: string) => void;
 }) {
   const t = useTranslations('admin.invite.person');
   const tr = useTranslations('roles');
   const state = useSubmitState();
   const [person, setPerson] = useState({ name: '', email: '', locale: 'es' as Locale });
   const [role, setRole] = useState<Role>('RECRUITER');
+  const [pickedOrg, setPickedOrg] = useState('');
+  const { orgs, failed } = useInvitableOrgs(open && org === null);
+  const target = org ?? orgs?.items.find((o) => o.id === pickedOrg) ?? null;
 
   const close = () => {
     if (state.busy) return;
     setPerson({ name: '', email: '', locale: 'es' });
     setRole('RECRUITER');
+    setPickedOrg('');
     state.reset();
     onClose();
   };
@@ -277,15 +320,17 @@ export function InvitePersonDialog({
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     state.setShowErrors(true);
+    if (target === null) return;
     // El nombre es obligatorio en el formulario (la API lo acepta opcional solo para reenviar).
     if (!personNameSchema.safeParse(person.name).success) return;
     const parsed = platformInviteRequestSchema.safeParse({ ...person, role });
     if (!parsed.success) return;
     state.run(async () => {
-      const detail = await adminApi.invite(org.id, parsed.data);
+      const detail = await adminApi.invite(target.id, parsed.data);
       setPerson({ name: '', email: '', locale: 'es' });
+      setPickedOrg('');
       state.reset();
-      onDone(detail);
+      onDone(detail, parsed.data.email);
     });
   };
 
@@ -293,13 +338,37 @@ export function InvitePersonDialog({
     <InviteFrame
       open={open}
       busy={state.busy}
-      title={t('title', { name: org.name })}
+      title={org ? t('title', { name: org.name }) : t('titleAny')}
       body={t('body')}
       submit={t('submit')}
       error={state.errorText(t('conflict'))}
       onClose={close}
       onSubmit={onSubmit}
     >
+      {org === null ? (
+        <div className="space-y-1.5">
+          <SelectField
+            id="admin-invite-person-org"
+            label={t('org')}
+            value={pickedOrg}
+            required
+            disabled={orgs === null}
+            error={state.showErrors && target === null ? t('orgRequired') : undefined}
+            onChange={(event) => {
+              setPickedOrg(event.target.value);
+            }}
+          >
+            <option value="">{orgs === null ? t('orgLoading') : t('orgPlaceholder')}</option>
+            {orgs?.items.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+          </SelectField>
+          {failed ? <Notice tone="fail">{t('orgFailed')}</Notice> : null}
+          {orgs?.more ? <p className="text-xs text-text-3">{t('orgMore')}</p> : null}
+        </div>
+      ) : null}
       <PersonFields
         prefix="admin-invite-person"
         {...person}

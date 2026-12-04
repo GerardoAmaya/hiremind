@@ -19,7 +19,9 @@ import {
   buildCvProfileRequest,
   buildHrCaseGenRequest,
   buildOrgRepoChallengeRequest,
+  buildOrgRepoStoryTestsRequest,
   type OrgRepoChallengeGenInput,
+  type OrgRepoStoryTestsInput,
   buildJobDraftRequest,
   buildProductCaseGenRequest,
   buildQaChallengeGenRequest,
@@ -58,6 +60,7 @@ import type {
   GeneratedChallenge,
   GeneratedHrCase,
   GeneratedOrgRepoChallenge,
+  GeneratedOwnStoryTests,
   GeneratedProductCase,
   GeneratedQaChallenge,
   JobDraft,
@@ -97,6 +100,8 @@ export interface AiRequestBuilders {
   orgRepoChallengeGen(
     input: OrgRepoChallengeGenInput,
   ): StructuredRequest<GeneratedOrgRepoChallenge>;
+  /** F4.6 · Reto propio nivel 1: solo tests (+ referencia) para las HUs de la empresa. */
+  orgRepoStoryTestsGen(input: OrgRepoStoryTestsInput): StructuredRequest<GeneratedOwnStoryTests>;
   /** F5: code review, rúbricas (PRODUCT, HR, redacción de CASE) y BUGS.md de QA. */
   codeReview(input: CodeReviewInput): StructuredRequest<CodeReviewOutput>;
   productGrade(input: ProductGradeInput): StructuredRequest<RubricGradeOutput>;
@@ -154,6 +159,9 @@ export function createUnconfiguredAiRequests(): AiRequestBuilders {
       throw notConfigured();
     },
     orgRepoChallengeGen: () => {
+      throw notConfigured();
+    },
+    orgRepoStoryTestsGen: () => {
       throw notConfigured();
     },
     codeReview: () => {
@@ -290,6 +298,7 @@ export const aiRequestBuilders: AiRequestBuilders = {
   auditCaseGen: (input) => buildAuditCaseGenRequest(input),
   hrCaseGen: (input) => buildHrCaseGenRequest(input),
   orgRepoChallengeGen: (input) => buildOrgRepoChallengeRequest(input),
+  orgRepoStoryTestsGen: (input) => buildOrgRepoStoryTestsRequest(input),
   codeReview: (input) => buildCodeReviewRequest(input),
   productGrade: (input) => buildProductGradeRequest(input),
   hrGrade: (input) => buildHrGradeRequest(input),

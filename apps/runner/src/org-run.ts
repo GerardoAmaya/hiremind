@@ -9,6 +9,7 @@ import {
   ORG_REPO_MAX_EXTRACTED_BYTES,
   ORG_REPO_MAX_FILES,
   ORG_REPO_START_TIMEOUT_SECONDS,
+  OWN_TESTS_TIMEOUT_SECONDS,
   RUNNER_MAX_SECONDS,
   type RunnerOrgRepo,
   type RunnerRequest,
@@ -40,6 +41,7 @@ import {
   type ConfigCheck,
 } from './org-repo.js';
 import { RUNTIME_IMAGES, type OrgStepContext } from './org-steps.js';
+import { prepareMountPoint, restoreHiddenTests, type OwnTestsPlan } from './own-tests.js';
 import { buildLogTail, createRedactor, type Redactor } from './redact.js';
 import { childEnv, type RunnerEnv } from './request.js';
 import type { RunOptions } from './run.js';
@@ -149,6 +151,59 @@ async function resolveWorkdir(workspace: string, workdir: string | undefined): P
   return target;
 }
 
+/**
+ * Reto propio nivel 2: restaura `hidden_tests` desde el tarball del commit fijado de la empresa
+ * (el de la validación o, al calificar, uno nuevo con la instalación de la empresa) y deja el
+ * punto de montaje vacío en el workspace: lo que haya ahí (del candidato) se descarta.
+ */
+async function restoreOwnTests(opts: {
+  tarball: Buffer | null;
+  fetch: () => Promise<Buffer>;
+  workspace: string;
+  tmp: string;
+  dir: string;
+  command: string;
+  commitSha: string;
+  redact: Redactor;
+  log: LogSink;
+  checkAborted: () => void;
+}): Promise<OwnTestsPlan> {
+  try {
+    const tarball = opts.tarball ?? (await opts.fetch());
+    const restored = await restoreHiddenTests(
+      tarball,
+      opts.dir,
+      path.join(opts.tmp, 'own'),
+      { maxExtractedBytes: ORG_REPO_MAX_EXTRACTED_BYTES, maxFiles: ORG_REPO_MAX_FILES },
+      opts.commitSha,
+    );
+    await prepareMountPoint(opts.workspace, opts.dir);
+    opts.log.append(
+      `hidden tests: ${String(restored.files)} file(s) from "${opts.dir}" at the pinned commit (company tests)`,
+    );
+    return {
+      hostDir: restored.hostDir,
+      dir: opts.dir,
+      command: opts.command,
+      reportDir: path.join(opts.tmp, 'report'),
+      redact: opts.redact,
+    };
+  } catch (err) {
+    opts.checkAborted();
+    if (err instanceof RunFailure) throw err;
+    if (err instanceof UnsafePathError)
+      throw new RunFailure('internal', 'hidden tests: unsafe path');
+    if (
+      err instanceof DownloadError ||
+      err instanceof GithubAppError ||
+      err instanceof ArchiveError
+    ) {
+      throw new RunFailure('internal', `hidden tests: ${err.message}`);
+    }
+    throw err;
+  }
+}
+
 export async function executeOrgRepoRun(
   req: RunnerRequest,
   env: RunnerEnv,
@@ -233,6 +288,8 @@ export async function executeOrgRepoRun(
       `org repo: ${orgRepo.source.repoFullName}@${orgRepo.source.commitSha.slice(0, 12)} (${runtime})`,
     );
 
+    // Reto propio nivel 2: tarball de la empresa (para restaurar sus tests ocultos en el sandbox).
+    let snapshotTarball: Buffer | null = null;
     step('workspace');
     try {
       if (req.workspace.kind === 'bundle') {
@@ -244,6 +301,7 @@ export async function executeOrgRepoRun(
         });
         const writes = checkReferenceWrites(decodeBundle(bundle));
         const tarball = await fetchSnapshot(orgRepo.source, { signal, mintToken });
+        snapshotTarball = tarball;
         const extracted = await extractRepoTarball(
           tarball,
           workspace,
@@ -326,7 +384,23 @@ export async function executeOrgRepoRun(
     }
 
     step('hidden tests');
-    await loadHiddenTests(req, env, hidden, signal, checkAborted, log);
+    let ownTests: OwnTestsPlan | undefined;
+    if (config.hidden_tests !== undefined && config.test !== undefined) {
+      ownTests = await restoreOwnTests({
+        tarball: snapshotTarball,
+        fetch: () => fetchSnapshot(orgRepo.source, { signal, mintToken }),
+        workspace,
+        tmp,
+        dir: config.hidden_tests,
+        command: config.test,
+        commitSha: orgRepo.source.commitSha,
+        redact,
+        log,
+        checkAborted,
+      });
+    } else {
+      await loadHiddenTests(req, env, hidden, signal, checkAborted, log);
+    }
 
     step('images');
     const runtimeImage = RUNTIME_IMAGES[runtime];
@@ -374,6 +448,7 @@ export async function executeOrgRepoRun(
       log,
       checkAborted,
       parseReport: (raw) => ORG_REPO_STRATEGY.parseReport(raw, redact),
+      ...(ownTests === undefined ? {} : { ownTests }),
     };
 
     step('install');
@@ -418,7 +493,11 @@ export async function executeOrgRepoRun(
             options.healthTimeoutMs ?? ORG_REPO_START_TIMEOUT_SECONDS * 1000,
             ORG_REPO_START_TIMEOUT_SECONDS * 1000,
           ),
-          testsMs: options.testsTimeoutMs ?? ORG_REPO_STRATEGY.tests.timeoutMs,
+          testsMs:
+            options.testsTimeoutMs ??
+            (ownTests === undefined
+              ? ORG_REPO_STRATEGY.tests.timeoutMs
+              : OWN_TESTS_TIMEOUT_SECONDS * 1000),
         },
         {
           onNetworkCreated: () => {
@@ -431,7 +510,9 @@ export async function executeOrgRepoRun(
       );
       const passed = tests.filter((t) => t.status === 'passed').length;
       log.section('summary');
-      log.append(`${String(passed)}/${String(tests.length)} hidden tests passed`);
+      log.append(
+        `${String(passed)}/${String(tests.length)} ${ownTests === undefined ? 'hidden' : 'company'} tests passed`,
+      );
     } catch (err) {
       if (!grading || signal.aborted) throw err;
       referenceError = err instanceof Error ? err : new Error(String(err));
