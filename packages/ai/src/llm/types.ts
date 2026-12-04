@@ -13,7 +13,11 @@ export type AiTask =
   | 'challenge_gen'
   // F4.5: reto QA (app con fallas sembradas) y caso de Product Owner.
   | 'challenge_gen_qa'
-  | 'challenge_gen_product';
+  | 'challenge_gen_product'
+  // F4.5b: escenarios de contabilidad y auditoría (CASE) y caso de RRHH (DELIVERABLE).
+  | 'challenge_gen_accounting'
+  | 'challenge_gen_audit'
+  | 'challenge_gen_hr';
 
 export type LlmProviderId = 'gemini' | 'anthropic' | 'fake';
 

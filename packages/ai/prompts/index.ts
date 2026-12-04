@@ -7,3 +7,6 @@ export * from './behavioral-eval.js';
 export * from './challenge-gen.js';
 export * from './challenge-gen-qa.js';
 export * from './challenge-gen-product.js';
+export * from './challenge-gen-accounting.js';
+export * from './challenge-gen-audit.js';
+export * from './challenge-gen-hr.js';

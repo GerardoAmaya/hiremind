@@ -310,12 +310,18 @@ describe('routesForProviders', () => {
       challenge_gen: { provider: 'anthropic', fallback: 'gemini' },
       challenge_gen_qa: { provider: 'anthropic', fallback: 'gemini' },
       challenge_gen_product: { provider: 'anthropic', fallback: 'gemini' },
+      challenge_gen_accounting: { provider: 'anthropic', fallback: 'gemini' },
+      challenge_gen_audit: { provider: 'anthropic', fallback: 'gemini' },
+      challenge_gen_hr: { provider: 'anthropic', fallback: 'gemini' },
     });
     expect(routesForProviders({ anthropic })).toEqual({
       behavioral_eval: { provider: 'anthropic' },
       challenge_gen: { provider: 'anthropic' },
       challenge_gen_qa: { provider: 'anthropic' },
       challenge_gen_product: { provider: 'anthropic' },
+      challenge_gen_accounting: { provider: 'anthropic' },
+      challenge_gen_audit: { provider: 'anthropic' },
+      challenge_gen_hr: { provider: 'anthropic' },
     });
   });
 
