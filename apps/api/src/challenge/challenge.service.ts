@@ -34,6 +34,7 @@ import {
 import { evaluateRun, runFeedback, type RunEvaluation } from './challenge-runs.js';
 import type { HiddenTestName } from './challenge-validation.js';
 import { evaluateQaRun, qaBugViewsSchema } from './qa-challenge.js';
+import { GradingService } from '../grading/grading.service.js';
 import { TestRunner } from './runner/test-runner.js';
 import { StorageService } from '../storage/storage.service.js';
 import { decryptCaseKey } from './case/case-key.js';
@@ -214,6 +215,7 @@ export class ChallengeService implements OnModuleInit {
     private readonly quota: AiQuotaService,
     private readonly runner: TestRunner,
     private readonly storage: StorageService,
+    private readonly grading: GradingService,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
@@ -476,6 +478,10 @@ export class ChallengeService implements OnModuleInit {
             },
           });
         }
+      } else if (locked.purpose === 'GRADE') {
+        // F5: la calificación necesita los tests, las variantes completas y las señales estáticas.
+        evaluation = evaluateRun(locked.purpose, result, expected);
+        variants = result.variants ?? [];
       } else {
         evaluation = evaluateRun(locked.purpose, result, expected);
       }
@@ -491,13 +497,16 @@ export class ChallengeService implements OnModuleInit {
             tests: result.tests,
             problems: evaluation.problems,
             ...(variants === undefined ? {} : { variants: variants as Prisma.InputJsonValue[] }),
+            ...(locked.purpose === 'GRADE' && result.staticSignals !== undefined
+              ? { staticSignals: result.staticSignals as Prisma.InputJsonValue }
+              : {}),
           },
           logTail: result.logTail,
           durationMs: result.durationMs,
           finishedAt: new Date(),
         },
       });
-      if (locked.purpose === 'GRADE') return null;
+      if (locked.purpose === 'GRADE') return 'grade' as const;
       if (locked.generation !== challenge.generation || challenge.status !== 'VALIDATING') {
         return null;
       }
@@ -537,7 +546,9 @@ export class ChallengeService implements OnModuleInit {
       const next = await nextAttemptOrFail(tx, challenge, 'validation_failed', feedback);
       return next === null ? null : { challengeId: challenge.id, generation: next };
     });
-    if (regenerate !== null) {
+    if (regenerate === 'grade') {
+      await this.grading.onRunnerResult(organizationId, runId);
+    } else if (regenerate !== null) {
       await this.generator.enqueue(organizationId, regenerate.challengeId, regenerate.generation);
     }
   }

@@ -75,6 +75,15 @@ describe('F4 challenge engine env', () => {
       EnvValidationError,
     );
   });
+
+  it('allows the fixture grading AI source only outside production (F5)', () => {
+    expect(
+      parseEnv(apiEnvSchema, { ...validApi, GRADING_AI_SOURCE: 'fixture' }).GRADING_AI_SOURCE,
+    ).toBe('fixture');
+    expect(() =>
+      parseEnv(apiEnvSchema, { ...validApi, NODE_ENV: 'production', GRADING_AI_SOURCE: 'fixture' }),
+    ).toThrow(/GRADING_AI_SOURCE/);
+  });
 });
 
 describe('parseEnv', () => {

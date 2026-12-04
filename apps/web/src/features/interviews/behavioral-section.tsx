@@ -14,6 +14,9 @@ import { EvaluationSummary, StarStories, TechnicalSignalBlock } from './evaluati
 import { RecordingPlayer, type PlayerHandle } from './recording-player';
 import { useBehavioralDetail } from './use-behavioral-detail';
 
+/** Ancla de la sección (la cabecera del detalle enlaza aquí). */
+export const BEHAVIORAL_ANCHOR = 'behavioral-round';
+
 /** Sección "Ronda conductual" del detalle de entrevista (reclutador). */
 export function BehavioralSection({
   interviewId,
@@ -28,7 +31,11 @@ export function BehavioralSection({
   const { state, reload } = useBehavioralDetail(organization.id, interviewId);
 
   return (
-    <section aria-labelledby="behavioral-title" className="space-y-5">
+    <section
+      id={BEHAVIORAL_ANCHOR}
+      aria-labelledby="behavioral-title"
+      className="scroll-mt-24 space-y-5"
+    >
       <h2 id="behavioral-title" className="font-condensed text-2xl font-semibold">
         {t('title')}
       </h2>

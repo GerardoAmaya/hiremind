@@ -19,6 +19,7 @@ import { ApiError, conflict, notFound, unauthorized } from '../common/api-error.
 import { parseOrBadRequest } from '../common/zod-validation.pipe.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { GradingService } from '../grading/grading.service.js';
 import { JobQueue } from '../queue/job-queue.js';
 import { candidateChallengeStatus } from './candidate-challenge-state.js';
 import { candidateHrCase } from './case/role-cases.js';
@@ -138,6 +139,7 @@ export class CandidateDeliverableService {
   constructor(
     private readonly db: DbService,
     private readonly queue: JobQueue,
+    private readonly grading: GradingService,
   ) {}
 
   async view(claims: CandidateClaims): Promise<CandidateDeliverable> {
@@ -312,7 +314,7 @@ export class CandidateDeliverableService {
     type: PlatformChallengeType,
     parse: (template: ChallengeTemplateKey) => unknown,
   ): Promise<void> {
-    await this.db.asOrg(claims.orgId, async (tx) => {
+    const interviewId = await this.db.asOrg(claims.orgId, async (tx) => {
       const own = await this.ownDeliverable(tx, claims, type);
       const content = parse(own.template);
       assertSize(content);
@@ -328,8 +330,9 @@ export class CandidateDeliverableService {
         },
       });
       if (submitted.count !== 1) throw conflict('The deliverable can no longer be submitted');
-      await this.finalize(tx, claims.orgId, own.id);
+      return this.finalize(tx, claims.orgId, own.id);
     });
+    await this.grading.ensureStarted(claims.orgId, interviewId);
   }
 
   /**
@@ -337,12 +340,14 @@ export class CandidateDeliverableService {
    * entrega el último borrador guardado tal cual (autoSubmitted, sin validación estricta).
    */
   async close(job: DeliverableCloseJob): Promise<void> {
+    const seen: { interviewId: string | null } = { interviewId: null };
     const reschedule = await this.db.asOrg(job.organizationId, async (tx) => {
       const exists = await tx.deliverable.findUnique({
         where: { id: job.deliverableId },
-        select: { id: true },
+        select: { id: true, interviewId: true },
       });
       if (exists === null) return null;
+      seen.interviewId = exists.interviewId;
       await lockDeliverable(tx, job.deliverableId);
       const deliverable = await tx.deliverable.findUniqueOrThrow({
         where: { id: job.deliverableId },
@@ -370,6 +375,9 @@ export class CandidateDeliverableService {
     });
     if (reschedule !== null) {
       await this.enqueueClose(job.organizationId, job.deliverableId, reschedule);
+    } else if (seen.interviewId !== null) {
+      // F5: con la entrevista en GRADING, la calificación arranca (idempotente).
+      await this.grading.ensureStarted(job.organizationId, seen.interviewId);
     }
   }
 
@@ -402,7 +410,7 @@ export class CandidateDeliverableService {
   }
 
   /** Ronda COMPLETED y entrevista CHALLENGE -> GRADING (una sola vez). */
-  private async finalize(tx: Tx, organizationId: string, deliverableId: string): Promise<void> {
+  private async finalize(tx: Tx, organizationId: string, deliverableId: string): Promise<string> {
     const deliverable = await tx.deliverable.findUniqueOrThrow({
       where: { id: deliverableId },
       select: deliverableSelect,
@@ -412,7 +420,7 @@ export class CandidateDeliverableService {
       where: { id: deliverable.roundId, status: { in: ['PENDING', 'IN_PROGRESS'] } },
       data: { status: 'COMPLETED', endedAt: now },
     });
-    if (round.count === 0) return;
+    if (round.count === 0) return deliverable.interviewId;
     const interview = await tx.interview.findUniqueOrThrow({
       where: { id: deliverable.interviewId },
       select: { status: true },
@@ -437,6 +445,7 @@ export class CandidateDeliverableService {
         hasContent: deliverable.content !== null,
       },
     });
+    return deliverable.interviewId;
   }
 
   /** Programa (o pide ya) el cierre. Deduplicado por entregable y hora. */

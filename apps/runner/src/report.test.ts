@@ -6,6 +6,7 @@ import {
   parseVitestReport,
   TEST_MESSAGE_MAX_CHARS,
   TestsUnreadableError,
+  toCandidateTestCases,
   toTestCases,
 } from './report.js';
 
@@ -102,5 +103,62 @@ describe('toTestCases', () => {
   it('rejects invalid JSON or an unexpected shape', () => {
     expect(() => parseVitestReport('not json')).toThrow(TestsUnreadableError);
     expect(() => parseVitestReport('{"foo":1}')).toThrow(TestsUnreadableError);
+  });
+});
+
+describe('toCandidateTestCases (GRADE de QA)', () => {
+  const redact = createRedactor([]);
+  const report = parseVitestReport(
+    JSON.stringify({
+      testResults: [
+        {
+          name: '/runner/tests/coupons.test.ts',
+          status: 'failed',
+          assertionResults: [
+            {
+              ancestorTitles: ['HU-1 · Coupons'],
+              title: '[HU-1][AC-2] caps at 90%',
+              status: 'passed',
+              duration: 3,
+            },
+            {
+              ancestorTitles: ['HU-1 · Coupons'],
+              title: 'same',
+              status: 'failed',
+              failureMessages: ['boom'],
+            },
+            { ancestorTitles: ['HU-1 · Coupons'], title: 'same', status: 'passed' },
+          ],
+        },
+        {
+          name: '/runner/tests/broken.test.ts',
+          status: 'failed',
+          message: 'SyntaxError',
+          assertionResults: [],
+        },
+      ],
+    }),
+  );
+
+  it('names tests `<repo path> > <describe> > <test>`, unique, and keeps HU keys', () => {
+    const { cases, unloadedFiles } = toCandidateTestCases(report, redact, {
+      mountRoot: '/runner/tests',
+      repoDir: 'tests',
+    });
+    expect(unloadedFiles).toBe(1);
+    expect(cases.map((c) => c.name)).toEqual([
+      'tests/coupons.test.ts > HU-1 · Coupons > [HU-1][AC-2] caps at 90%',
+      'tests/coupons.test.ts > HU-1 · Coupons > same',
+      'tests/coupons.test.ts > HU-1 · Coupons > same (2)',
+    ]);
+    expect(cases[0]).toMatchObject({ storyKey: 'HU-1', criterionKey: 'AC-2', status: 'passed' });
+    expect(cases[1]).toMatchObject({ storyKey: null, status: 'failed', message: 'boom' });
+  });
+
+  it('accepts zero tests (a candidate whose files do not load)', () => {
+    const empty = parseVitestReport(JSON.stringify({ testResults: [] }));
+    expect(
+      toCandidateTestCases(empty, redact, { mountRoot: '/runner/tests', repoDir: 'tests' }).cases,
+    ).toEqual([]);
   });
 });

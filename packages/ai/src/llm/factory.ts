@@ -53,5 +53,11 @@ export function routesForProviders(
     challenge_gen_accounting: claude,
     challenge_gen_audit: claude,
     challenge_gen_hr: claude,
+    // F5: code review, rúbricas y emparejado de BUGS.md (evaluaciones de alto valor).
+    code_review: claude,
+    grade_product: claude,
+    grade_hr: claude,
+    grade_case_writing: claude,
+    match_bug_report: claude,
   };
 }

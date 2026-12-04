@@ -1,6 +1,7 @@
 // Esquema de HireMind. F1: identidad. F2: vacantes, personas, candidatos, entrevistas y AiCall.
 // F3: rondas, sesiones de voz, transcripción, grabaciones y evaluaciones.
 // F4: retos (generación validada por el runner), repos de candidatos y pushes (anti-trampa).
+// F5: calificación (Grade) y comentarios del code review verificados.
 // Toda tabla de una empresa lleva organizationId: filtro en la extensión de Prisma + RLS en PostgreSQL.
 
 generator client {
@@ -30,11 +31,13 @@ enum OAuthProvider {
 }
 
 model Organization {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  name      String
-  slug      String   @unique
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  id             String   @id @default(uuid(7)) @db.Uuid
+  name           String
+  slug           String   @unique
+  // F5: publicar el code review como PR en el repo del candidato (por defecto no).
+  postReviewToPr Boolean  @default(false)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
 
   memberships    Membership[]
   invitations    Invitation[]
@@ -55,6 +58,8 @@ model Organization {
   candidateRepos CandidateRepo[]
   pushEvents     PushEvent[]
   deliverables   Deliverable[]
+  grades         Grade[]
+  reviewComments CodeReviewComment[]
 }
 
 // Usuario global: puede pertenecer a varias empresas a través de Membership.
@@ -323,6 +328,7 @@ model Interview {
   rounds         Round[]
   candidateRepos CandidateRepo[]
   deliverables   Deliverable[]
+  grade          Grade?
 
   // Llave compuesta: una ronda solo puede apuntar a una entrevista de su misma empresa (F3).
   @@unique([organizationId, id])
@@ -502,12 +508,15 @@ model AiCall {
   latencyMs      Int
   success        Boolean
   errorCode      String?
+  // F5: agrupa las llamadas de un proceso (p. ej. `grade:<id>`) para guardar sus ids.
+  correlationId  String?
   createdAt      DateTime @default(now()) @db.Timestamptz(3)
 
   organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, createdAt])
   @@index([createdAt])
+  @@index([organizationId, correlationId])
 }
 
 // ---------- F4: motor de retos ----------
@@ -592,6 +601,7 @@ model Challenge {
   runs           ChallengeRun[]
   candidateRepos CandidateRepo[]
   deliverables   Deliverable[]
+  grades         Grade[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, jobId])
@@ -720,4 +730,93 @@ model WebhookDelivery {
   receivedAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([receivedAt])
+}
+
+// ---------- F5: calificación ----------
+
+// PENDING -> RUNNING -> READY | FAILED; FAILED o READY parcial -> PENDING (reintento, attempt + 1).
+enum GradeStatus {
+  PENDING
+  RUNNING
+  READY
+  FAILED
+}
+
+// Calificación de la entrega de una entrevista (una por entrevista). Las partes se guardan como
+// JSON validado con los esquemas de packages/shared (grading.ts); el diff solo lleva lo necesario
+// para pintar los comentarios. Nunca sale hacia el candidato.
+model Grade {
+  id                String        @id @default(uuid(7)) @db.Uuid
+  organizationId    String        @db.Uuid
+  interviewId       String        @unique @db.Uuid
+  challengeId       String        @db.Uuid
+  template          ChallengeKind
+  status            GradeStatus   @default(PENDING)
+  // Intento vigente: deduplica tareas y descarta resultados viejos.
+  attempt           Int           @default(1)
+  partial           Boolean       @default(false)
+  score             Float?
+  parts             Json          @default("[]")
+  tests             Json?
+  staticPart        Json?
+  review            Json?
+  qa                Json?
+  rubric            Json?
+  casePart          Json?
+  diff              Json?
+  // Corrida GRADE vigente del runner (resultados de otra corrida se ignoran).
+  runId             String?       @db.Uuid
+  runDispatchedAt   DateTime?     @db.Timestamptz(3)
+  // Lease del job: una sola ejecución a la vez avanza la calificación (los demás reintentan).
+  leaseUntil        DateTime?     @db.Timestamptz(3)
+  baseSha           String?
+  headSha           String?
+  promptVersions    String[]      @default([])
+  aiCallIds         String[]      @default([])
+  discardedEvidence Int           @default(0)
+  failureReason     String?
+  // Progreso para la terminal en vivo (máx. GRADE_EVENTS_MAX, mensajes fijos sin PII).
+  events            Json          @default("[]")
+  eventSeq          Int           @default(0)
+  // PR opcional en el repo del candidato (postReviewToPr).
+  prNumber          Int?
+  prUrl             String?
+  reviewPostedAt    DateTime?     @db.Timestamptz(3)
+  startedAt         DateTime?     @db.Timestamptz(3)
+  finishedAt        DateTime?     @db.Timestamptz(3)
+  createdAt         DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @db.Timestamptz(3)
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  interview    Interview           @relation(fields: [organizationId, interviewId], references: [organizationId, id], onDelete: Cascade)
+  challenge    Challenge           @relation(fields: [organizationId, challengeId], references: [organizationId, id], onDelete: Restrict)
+  comments     CodeReviewComment[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, interviewId])
+  @@index([organizationId, createdAt])
+}
+
+// Comentario del code review que pasó la verificación anti-alucinación (ruta, línea y cita existen
+// en el diff). Se reemplazan en bloque en cada intento.
+model CodeReviewComment {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @db.Uuid
+  gradeId        String   @db.Uuid
+  attempt        Int
+  path           String
+  line           Int
+  severity       String
+  dimension      String
+  title          String
+  body           String
+  quote          String
+  suggestion     String?
+  postedToPr     Boolean  @default(false)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  grade        Grade        @relation(fields: [organizationId, gradeId], references: [organizationId, id], onDelete: Cascade)
+
+  @@index([gradeId, attempt])
 }

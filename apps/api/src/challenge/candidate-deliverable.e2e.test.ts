@@ -57,6 +57,10 @@ function finalDeliverable(): ProductDeliverable {
 const put = (client: HttpClient, body: unknown) =>
   client.request('PUT', '/v1/candidate/deliverable/draft', body);
 
+// F5: al cerrarse el reto arranca la calificación en segundo plano, que puede avanzar estos estados.
+const CLOSED_INTERVIEW: unknown = expect.stringMatching(/^(GRADING|DEFENSE)$/);
+const CLOSED_ROUND: unknown = expect.stringMatching(/^(COMPLETED|EVALUATING|EVALUATED)$/);
+
 describe('candidate deliverable flow (PRODUCT, e2e)', () => {
   let t: TestApp;
   let owner: HttpClient;
@@ -234,8 +238,8 @@ describe('candidate deliverable flow (PRODUCT, e2e)', () => {
       expect(submitted.status).toBe('SUBMITTED');
       expect(submitted.draft?.stories).toHaveLength(3);
       expect(await statuses(fixture.interviewId)).toEqual({
-        interview: 'GRADING',
-        round: 'COMPLETED',
+        interview: CLOSED_INTERVIEW,
+        round: CLOSED_ROUND,
       });
       const [row] = await sql<{ autoSubmitted: boolean }>(
         `SELECT "autoSubmitted" FROM "Deliverable" WHERE "interviewId" = $1`,
@@ -292,7 +296,10 @@ describe('candidate deliverable flow (PRODUCT, e2e)', () => {
       expect(row?.submittedAt).not.toBeNull();
       expect(row?.autoSubmitted).toBe(true);
       expect(row?.content).toEqual({ mvp: 'corto' });
-      expect(await statuses(interviewId)).toEqual({ interview: 'GRADING', round: 'COMPLETED' });
+      expect(await statuses(interviewId)).toEqual({
+        interview: CLOSED_INTERVIEW,
+        round: CLOSED_ROUND,
+      });
       const view = await json<CandidateDeliverable>(
         await candidate.get('/v1/candidate/deliverable'),
       );
@@ -316,7 +323,10 @@ describe('candidate deliverable flow (PRODUCT, e2e)', () => {
       );
       expect(view.status).toBe('SUBMITTED');
       expect(view.submittedAt).not.toBeNull();
-      expect(await statuses(interviewId)).toEqual({ interview: 'GRADING', round: 'COMPLETED' });
+      expect(await statuses(interviewId)).toEqual({
+        interview: CLOSED_INTERVIEW,
+        round: CLOSED_ROUND,
+      });
     });
   });
 

@@ -29,6 +29,10 @@ async function json<T>(res: Response, status = 200): Promise<T> {
   return body as T;
 }
 
+// F5: al cerrarse el reto arranca la calificación en segundo plano, que puede avanzar estos estados.
+const CLOSED_INTERVIEW: unknown = expect.stringMatching(/^(GRADING|DEFENSE)$/);
+const CLOSED_ROUND: unknown = expect.stringMatching(/^(COMPLETED|EVALUATING|EVALUATED)$/);
+
 describe('candidate challenge flow (e2e)', () => {
   let t: TestApp;
   let owner: HttpClient;
@@ -370,7 +374,10 @@ describe('candidate challenge flow (e2e)', () => {
            JOIN "CandidateRepo" c ON c."interviewId" = i.id WHERE i.id = $1`,
         [fixture.interviewId],
       );
-      expect(state).toMatchObject({ status: 'GRADING', round: 'COMPLETED' });
+      expect(state).toMatchObject({
+        status: CLOSED_INTERVIEW,
+        round: CLOSED_ROUND,
+      });
       expect(state?.revoked).not.toBeNull();
 
       // Idempotente: otro cierre no cambia la entrega; otro push llega tarde.

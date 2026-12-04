@@ -164,6 +164,14 @@
       "sent": "Invitation created for {email} as {role}. Expires {expiresAt}.",
       "ownerOnly": "Only the OWNER can invite.",
       "devLink": "Test link (local only):"
+    },
+    "gradingSettings": {
+      "title": "Grading settings",
+      "postReviewToPr": "Post the AI code review to GitHub",
+      "postReviewToPrDetail": "Opens a PR in the candidate’s repo with the AI review as inline comments.",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "retry": "Retry"
     }
   },
   "nav": {
@@ -1223,7 +1231,10 @@
       "signalLabel": "Signal",
       "quote": "Candidate quote",
       "noItems": "No answer with verifiable evidence."
-    }
+    },
+    "sections": "Interview sections",
+    "sectionBehavioral": "Behavioral round",
+    "sectionGrade": "Challenge grade"
   },
   "challenge": {
     "untitled": "Untitled challenge",
@@ -2131,6 +2142,368 @@
       "recommendation": "Recommendation",
       "risk": "Risk",
       "other": "Field"
+    }
+  },
+  "grade": {
+    "title": "Challenge grade",
+    "badge": "Recruiter only",
+    "loading": "Loading the grade",
+    "emptyTitle": "The challenge hasn’t been graded yet.",
+    "emptyBody": "Grading starts automatically when the challenge closes (deadline or early submission).",
+    "refresh": "Check again",
+    "reload": "Retry",
+    "liveBody": "Grading in progress. Steps and the runner log update every couple of seconds.",
+    "failedLabel": "FAIL",
+    "failedTitle": "Grading failed.",
+    "failedUnknown": "No reason was reported.",
+    "partialLabel": "PARTIAL",
+    "partialBody": "Some AI parts were skipped (budget, quota or invalid output). The score uses only the available parts, with their weights renormalized.",
+    "skippedParts": "Skipped parts",
+    "partMissing": "This part has no data in this grade.",
+    "status": {
+      "PENDING": "Queued",
+      "RUNNING": "Grading",
+      "READY": "Graded",
+      "FAILED": "Failed",
+      "PARTIAL": "Partial"
+    },
+    "retry": {
+      "action": "Retry grading",
+      "conflict": "This grade can’t be retried in its current state.",
+      "rateLimited": "Too many retries. Wait a moment and try again.",
+      "confirmTitle": "Retry grading?",
+      "confirmBody": "The runner and the AI parts run again from scratch. The current result is replaced when the new attempt finishes.",
+      "confirm": "Retry",
+      "cancel": "Go back",
+      "hint": "Retrying runs a new attempt; AI parts count against the monthly budget."
+    },
+    "parts": {
+      "tests": "Hidden tests",
+      "static": "Static signals",
+      "review": "Code review",
+      "qaBugs": "Bugs caught",
+      "bugReport": "BUGS.md",
+      "rubric": "Rubric",
+      "insights": "Key insights",
+      "traps": "Traps detected",
+      "caseKey": "Answer key",
+      "caseWriting": "Written analysis",
+      "caseEvidence": "Workbook method"
+    },
+    "tabs": {
+      "label": "Grade detail",
+      "tests": "Tests",
+      "static": "Static signals",
+      "review": "Code review",
+      "bugs": "Bug matrix",
+      "report": "BUGS.md",
+      "rubric": "Rubric",
+      "insights": "Key insights",
+      "flags": "Bias & compliance",
+      "key": "Answer key",
+      "writing": "Writing",
+      "evidence": "Evidence"
+    },
+    "terminal": {
+      "command": "grade --attempt {attempt} --template {family}",
+      "waiting": "Waiting for the first event…",
+      "steps": "Steps",
+      "stepsMeter": "{done} of {total} steps done",
+      "announce": "Now: {step}",
+      "title": "grader // attempt {attempt}",
+      "label": "Grading log",
+      "live": "Live",
+      "step": {
+        "queued": "Queued",
+        "runner_dispatched": "Runner dispatched",
+        "runner_completed": "Runner finished",
+        "tests_scored": "Hidden tests scored",
+        "static_scored": "Static signals scored",
+        "diff_fetched": "Diff fetched",
+        "ai_review": "AI code review",
+        "bug_report": "BUGS.md matched",
+        "rubric": "Rubric graded",
+        "case_scored": "Answer key scored",
+        "pr_posted": "Review posted to PR",
+        "finalized": "Grade finalized",
+        "failed": "Failed"
+      },
+      "state": {
+        "done": "done",
+        "active": "in progress",
+        "pending": "pending",
+        "failed": "failed",
+        "warn": "done with warnings"
+      },
+      "status": {
+        "PENDING": "queued",
+        "RUNNING": "running",
+        "READY": "ready",
+        "FAILED": "failed"
+      }
+    },
+    "overview": {
+      "score": "Challenge score",
+      "noScore": "No score",
+      "partial": "Partial",
+      "complete": "Complete",
+      "attempt": "Attempt {n}",
+      "finished": "Finished {at}",
+      "ledger": "Score by part",
+      "formula": "Σ score × weight ÷ Σ weight",
+      "weightsLabel": "Weights: {list}",
+      "part": "Part",
+      "weight": "Weight",
+      "meter": "Score bar",
+      "partScore": "Score",
+      "contribution": "Points",
+      "status": {
+        "failed": "Failed",
+        "skipped": "Skipped"
+      },
+      "effective": "effective {pct}%",
+      "partMeter": "{part} score",
+      "prompts": "Prompts",
+      "noPrompts": "none",
+      "discarded": "{n, plural, =0 {no evidence discarded} one {# item discarded (no evidence)} other {# items discarded (no evidence)}}"
+    },
+    "tests": {
+      "title": "Hidden tests by story and criterion",
+      "summary": "{passed}/{total} passed",
+      "outcome": {
+        "error": "The runner reported an error; missing tests count as failed.",
+        "timeout": "The runner timed out; missing tests count as failed."
+      },
+      "storyMeter": "{story}: {pct}% passed",
+      "status": {
+        "complete": "Complete",
+        "partial": "Partial",
+        "failed": "Failed"
+      },
+      "criterionRatio": "{criterion} passed",
+      "failing": "{n, plural, one {# failing test} other {# failing tests}}",
+      "testStatus": {
+        "failed": "FAIL",
+        "skipped": "SKIP",
+        "passed": "PASS"
+      },
+      "missing": "{n, plural, one {# expected test missing} other {# expected tests missing}}"
+    },
+    "static": {
+      "title": "Static signals",
+      "none": "The runner didn’t report static signals.",
+      "signal": {
+        "typescript": "TypeScript",
+        "eslint": "ESLint",
+        "tests": "Own tests",
+        "secrets": "Secrets",
+        "audit": "npm audit",
+        "git": "Git history"
+      },
+      "signalStatus": {
+        "skipped": "Skipped",
+        "error": "Tool error"
+      },
+      "notReported": "Not reported",
+      "componentMeter": "{name}: {pct}%",
+      "tsErrors": "{n, plural, =0 {no errors} one {# error} other {# errors}}",
+      "showDiagnostics": "Show {n} diagnostics",
+      "eslintCounts": "{errors} errors · {warnings} warnings · {config}",
+      "eslintConfig": {
+        "repo": "repo config",
+        "default": "default config"
+      },
+      "showMessages": "Show {n} messages",
+      "noRule": "no rule",
+      "ownTests": "{passed} passed · {failed} failed · {skipped} skipped",
+      "noCoverage": "coverage not measured",
+      "coverage": "{pct}% line coverage",
+      "coverageMeter": "Line coverage",
+      "secretHits": "{n, plural, =0 {no secrets found} one {# possible secret} other {# possible secrets}}",
+      "secretList": "Possible secrets (location and rule only)",
+      "commitCount": "{n, plural, one {# commit} other {# commits}}",
+      "conventional": "{pct}% conventional",
+      "commitHeuristics": "{vague} vague messages · {large} large commits · span {span} min",
+      "audit": {
+        "critical": "{n} critical",
+        "high": "{n} high",
+        "moderate": "{n} moderate",
+        "low": "{n} low"
+      }
+    },
+    "commits": {
+      "title": "Commits in the challenge window ({n})",
+      "note": "Git dates are set by the candidate: read them as rhythm, not proof.",
+      "list": "Commits, oldest first",
+      "size": "{n} lines changed"
+    },
+    "review": {
+      "aiSkipped": "The AI review was skipped; the diff is shown without comments.",
+      "discarded": "{n, plural, =0 {No comments discarded} one {# comment discarded (no evidence)} other {# comments discarded (no evidence)}}",
+      "pullRequest": "Open PR #{n} on GitHub",
+      "noReview": "No AI review for this grade.",
+      "dimensions": "Rubric dimensions",
+      "levelNone": "{name}: no evidence",
+      "levelLabel": "{name}: level {level} of 4",
+      "noEvidence": "No evidence",
+      "evidence": "Evidence",
+      "goToLine": "Go to the line in the diff",
+      "testEvidence": "test",
+      "noDiff": "No diff available.",
+      "diff": "Diff and inline comments",
+      "files": "{n, plural, one {# file} other {# files}}",
+      "filter": "Filter by severity",
+      "previous": "Previous",
+      "next": "Next",
+      "noComments": "No comments",
+      "position": "Comment {n} of {total}",
+      "count": "{n, plural, one {# comment} other {# comments}}",
+      "truncated": "The diff was trimmed for size; the AI saw the same trimmed diff.",
+      "fileTree": "Changed files",
+      "fileComments": "{n, plural, one {comment} other {comments}}",
+      "omitted": "{n} files omitted",
+      "omitReason": {
+        "lockfile": "lockfile",
+        "generated": "generated",
+        "binary": "binary",
+        "too_large": "too large",
+        "limit": "over the limit"
+      },
+      "emptyDiff": "No files in the diff.",
+      "outside": "Comments on files outside the shown diff",
+      "fileStatus": {
+        "added": "Added",
+        "modified": "Modified",
+        "removed": "Removed",
+        "renamed": "Renamed"
+      },
+      "fileTruncated": "Trimmed",
+      "unanchored": "Comments on lines outside the shown hunks",
+      "fileRegion": "Diff of {path}",
+      "lineKind": {
+        "add": "added",
+        "del": "removed"
+      },
+      "showMore": "Show {n} more lines ({remaining} left)",
+      "commentLabel": "{severity}: {title} ({path}:{line})",
+      "posted": "On GitHub",
+      "suggestion": "Suggestion"
+    },
+    "severity": {
+      "HIGH": "High",
+      "MEDIUM": "Medium",
+      "LOW": "Low",
+      "INFO": "Info"
+    },
+    "dimension": {
+      "story_compliance": "Story compliance",
+      "architecture": "Architecture",
+      "validation_errors": "Validation & errors",
+      "security": "Security",
+      "readability": "Readability",
+      "tests": "Tests",
+      "git_hygiene": "Git hygiene"
+    },
+    "qa": {
+      "outcome": {
+        "error": "The runner reported an error on some variants.",
+        "timeout": "The runner timed out on some variants."
+      },
+      "matrix": "Seeded bugs by result",
+      "matrixSummary": "{caught} of {total} caught · {tests} candidate tests",
+      "bug": "Bug",
+      "severity": "Severity",
+      "caught": "Caught",
+      "missed": "Missed",
+      "caughtBy": "Caught by {n} tests",
+      "variantError": "Variant without a usable result: {code}",
+      "caughtMark": "Caught",
+      "missedMark": "Missed",
+      "math": "How the score is computed",
+      "mathCaught": "{caught} of {total} caught",
+      "mathCaughtWeight": "Caught weight / total weight",
+      "mathPenalty": "Penalty: {fp} false positives × 1, capped at {cap}",
+      "mathCapped": "capped",
+      "mathFormula": "max(0, caught − penalty) ÷ total × 100",
+      "falsePositives": "False positives ({n})",
+      "noFalsePositives": "No candidate test fails against the correct app.",
+      "report": "BUGS.md matched to seeded bugs",
+      "reportMeta": "{rows} rows · {discarded} discarded",
+      "reportSkipped": "The AI match was skipped.",
+      "reportMissing": "The candidate didn’t include a BUGS.md table.",
+      "noMatches": "No rows were matched.",
+      "row": "Row {n}",
+      "unmatched": "No match"
+    },
+    "rubric": {
+      "level": {
+        "1": "Weak",
+        "2": "Basic",
+        "3": "Solid",
+        "4": "Excellent"
+      },
+      "aiSkipped": "The AI rubric was skipped.",
+      "criteria": "Rubric",
+      "levelNone": "{name}: no evidence",
+      "levelLabel": "{name}: level {level} of 4",
+      "noEvidence": "No evidence",
+      "quotes": "Verbatim quotes",
+      "noQuotes": "No verifiable quote.",
+      "discarded": "{n, plural, =0 {no quotes discarded} one {# quote discarded (not verbatim)} other {# quotes discarded (not verbatim)}}",
+      "insights": "Expected key insights",
+      "covered": "Covered",
+      "missed": "Missed",
+      "none": "None."
+    },
+    "hr": {
+      "flags": "Bias and compliance flags in the candidate’s text ({n})",
+      "noFlags": "No bias or labor-compliance issues found in the candidate’s text.",
+      "kind": {
+        "BIAS": "Bias",
+        "LABOR_COMPLIANCE": "Labor compliance"
+      },
+      "traps": "Case traps detected: {detected} of {total}",
+      "detected": "Detected",
+      "notDetected": "Not detected"
+    },
+    "case": {
+      "keyScore": "Answer key score",
+      "detected": "{detected} of {expected} detected",
+      "parts": "Score by part",
+      "part": "Part",
+      "weight": "Weight",
+      "partScore": "Score",
+      "partKey": {
+        "reconciliation": "Reconciliation",
+        "adjustingEntries": "Adjusting entries",
+        "exceptions": "Exceptions",
+        "sample": "Sample"
+      },
+      "matched": "Matched with the key ({n})",
+      "noMatched": "No item matched the key.",
+      "reference": "Reference",
+      "kind": "Type",
+      "amount": "Amount",
+      "correct": "Correct",
+      "wrong": "Wrong",
+      "missed": "Missed ({n})",
+      "noMissed": "Every key item was found.",
+      "result": "Result",
+      "notFound": "Not reported",
+      "extra": "Extra, not in the key ({n})",
+      "noExtra": "No extra references.",
+      "notInKey": "Not in key",
+      "noEvidence": "No workbook evidence was uploaded.",
+      "sheets": "Sheets",
+      "pivots": "Pivot tables",
+      "tables": "Tables",
+      "externalLinks": "External links",
+      "evidence": "Workbook method signals",
+      "formulas": "{n} formula cells",
+      "formulaRatio": "{pct}% formulas",
+      "values": "{n} typed values",
+      "formulaMeter": "Formulas: {pct}% of filled cells",
+      "externalWarning": "The workbook links to external files; values may not be reproducible."
     }
   }
 }

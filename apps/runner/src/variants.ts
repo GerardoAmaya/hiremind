@@ -162,5 +162,5 @@ export function variantResult(
 export function describeVariant(v: VariantResult): string {
   if (v.outcome === 'error') return `${v.key}: error (${v.errorCode ?? 'internal'})`;
   const failed = v.tests.filter((t) => t.status === 'failed').length;
-  return `${v.key}: ${failed}/${v.tests.length} hidden tests failed`;
+  return `${v.key}: ${failed}/${v.tests.length} tests failed`;
 }

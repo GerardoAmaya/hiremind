@@ -46,6 +46,7 @@ export function parseRequest(raw: string, allowInsecureHttp = false): RunnerRequ
   const req = parsed.data;
   const urls = [req.hiddenTestsUrl, req.callbackUrl];
   if (req.workspace.kind === 'bundle') urls.push(req.workspace.url);
+  if (req.referenceAppUrl) urls.push(req.referenceAppUrl);
   for (const u of urls) {
     const protocol = new URL(u).protocol;
     if (protocol !== 'https:' && !(allowInsecureHttp && protocol === 'http:')) {

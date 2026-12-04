@@ -4,7 +4,12 @@ import {
   buildAccountingCaseGenRequest,
   buildAuditCaseGenRequest,
   buildBehavioralEvalRequest,
+  buildBugReportMatchRequest,
+  buildCaseWritingGradeRequest,
   buildChallengeGenRequest,
+  buildCodeReviewRequest,
+  buildHrGradeRequest,
+  buildProductGradeRequest,
   buildCvProfileRequest,
   buildHrCaseGenRequest,
   buildJobDraftRequest,
@@ -17,7 +22,12 @@ import {
   type AiCallRecorder,
   type AiService,
   type BehavioralEvalInput,
+  type BugReportMatchInput,
+  type CaseWritingInput,
   type ChallengeGenInput,
+  type CodeReviewInput,
+  type HrGradeInput,
+  type ProductGradeInput,
   type ProductCaseGenInput,
   type QaChallengeGenInput,
   type RoleCaseGenInput,
@@ -26,7 +36,11 @@ import {
 import type {
   ApiEnv,
   BehavioralEvaluation,
+  BugReportMatchOutput,
   CandidateProfile,
+  CodeReviewOutput,
+  HrGradeOutput,
+  RubricGradeOutput,
   GeneratedAccountingCase,
   GeneratedAuditCase,
   GeneratedChallenge,
@@ -62,6 +76,12 @@ export interface AiRequestBuilders {
   accountingCaseGen(input: RoleCaseGenInput): StructuredRequest<GeneratedAccountingCase>;
   auditCaseGen(input: RoleCaseGenInput): StructuredRequest<GeneratedAuditCase>;
   hrCaseGen(input: RoleCaseGenInput): StructuredRequest<GeneratedHrCase>;
+  /** F5: code review, rúbricas (PRODUCT, HR, redacción de CASE) y BUGS.md de QA. */
+  codeReview(input: CodeReviewInput): StructuredRequest<CodeReviewOutput>;
+  productGrade(input: ProductGradeInput): StructuredRequest<RubricGradeOutput>;
+  hrGrade(input: HrGradeInput): StructuredRequest<HrGradeOutput>;
+  caseWritingGrade(input: CaseWritingInput): StructuredRequest<RubricGradeOutput>;
+  bugReportMatch(input: BugReportMatchInput): StructuredRequest<BugReportMatchOutput>;
 }
 
 const notConfigured = (): AiError => new AiError('provider_unavailable', 'AI not configured');
@@ -106,6 +126,21 @@ export function createUnconfiguredAiRequests(): AiRequestBuilders {
     hrCaseGen: () => {
       throw notConfigured();
     },
+    codeReview: () => {
+      throw notConfigured();
+    },
+    productGrade: () => {
+      throw notConfigured();
+    },
+    hrGrade: () => {
+      throw notConfigured();
+    },
+    caseWritingGrade: () => {
+      throw notConfigured();
+    },
+    bugReportMatch: () => {
+      throw notConfigured();
+    },
   };
 }
 
@@ -126,6 +161,8 @@ export class PrismaAiCallRecorder implements AiCallRecorder {
       latencyMs: Math.round(call.latencyMs),
       success: call.success,
       errorCode: call.errorCode,
+      // F5: solo un id opaco (p. ej. `grade:<uuid>`), acotado.
+      correlationId: call.correlationId?.slice(0, 80) ?? null,
     };
     if (call.organizationId === null) {
       await this.db.withoutOrg((tx) =>
@@ -204,6 +241,11 @@ export const aiRequestBuilders: AiRequestBuilders = {
   accountingCaseGen: (input) => buildAccountingCaseGenRequest(input),
   auditCaseGen: (input) => buildAuditCaseGenRequest(input),
   hrCaseGen: (input) => buildHrCaseGenRequest(input),
+  codeReview: (input) => buildCodeReviewRequest(input),
+  productGrade: (input) => buildProductGradeRequest(input),
+  hrGrade: (input) => buildHrGradeRequest(input),
+  caseWritingGrade: (input) => buildCaseWritingGradeRequest(input),
+  bugReportMatch: (input) => buildBugReportMatchRequest(input),
 };
 
 export interface AiProviderOverrides {

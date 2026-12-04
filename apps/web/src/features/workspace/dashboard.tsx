@@ -20,6 +20,7 @@ import { useSession } from '@/features/shell/session-context';
 import { useResource } from '@/features/shell/use-resource';
 import { hiringApi } from '@/lib/api/hiring';
 import { interviewTone, isLiveStatus } from '@/lib/hiring/status';
+import { GradingSettingsForm } from './grading-settings';
 import { InviteMemberForm } from './invite-member-form';
 
 /** Panel: lecturas de la operación (vacantes, candidatos, entrevistas) y accesos rápidos. */
@@ -150,7 +151,12 @@ export function Dashboard() {
 
       <section className="border border-border bg-panel p-6">
         {session.role === 'OWNER' ? (
-          <InviteMemberForm orgId={orgId} />
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+            <InviteMemberForm orgId={orgId} />
+            <div className="border-t border-border pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+              <GradingSettingsForm orgId={orgId} />
+            </div>
+          </div>
         ) : (
           <Notice tone="info">{tr('invite.ownerOnly')}</Notice>
         )}

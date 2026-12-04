@@ -24,6 +24,34 @@ export interface CreatedRepo {
   defaultBranch: string;
 }
 
+/** Archivo de la API de compare (F5): `patch` es null en binarios o diffs demasiado grandes. */
+export interface CompareFile {
+  filename: string;
+  previousFilename: string | null;
+  status: 'added' | 'modified' | 'removed' | 'renamed' | 'copied' | 'changed' | 'unchanged';
+  additions: number;
+  deletions: number;
+  patch: string | null;
+}
+
+export interface PullRequestRef {
+  number: number;
+  htmlUrl: string;
+}
+
+export interface ReviewCommentInput {
+  path: string;
+  /** Línea del archivo nuevo (lado RIGHT del diff). */
+  line: number;
+  body: string;
+}
+
+const SHA40 = /^[0-9a-f]{40}$/;
+
+export function assertSha(value: string): void {
+  if (!SHA40.test(value)) throw new GitHubError('invalid_sha', false);
+}
+
 /** Fallo controlado de GitHub. Nunca lleva el cuerpo de la respuesta (puede traer datos internos). */
 export class GitHubError extends Error {
   constructor(
@@ -115,6 +143,26 @@ export abstract class GitHubGateway {
     workflow: string,
     inputs: Record<string, string>,
   ): Promise<void>;
+
+  // ---------- F5: calificación ----------
+
+  /** Archivos cambiados entre dos commits (API de compare, máx. 300 archivos). */
+  abstract compareCommits(repo: string, base: string, head: string): Promise<CompareFile[]>;
+  /** Contenido de un archivo en un commit (UTF-8, máx. 256 KiB), o null si no existe. */
+  abstract getFileContent(repo: string, path: string, ref: string): Promise<string | null>;
+  /** Crea (o mueve) una rama propia de HireMind al SHA dado. */
+  abstract ensureBranch(repo: string, branch: string, sha: string): Promise<void>;
+  /** PR abierto (o cerrado) de `head` contra `base`, o uno nuevo. Idempotente. */
+  abstract findOrCreatePullRequest(
+    repo: string,
+    input: { head: string; base: string; title: string; body: string },
+  ): Promise<PullRequestRef>;
+  /** Review de tipo COMMENT con comentarios en línea sobre `commitId`. */
+  abstract createReview(
+    repo: string,
+    pullNumber: number,
+    input: { commitId: string; body: string; comments: readonly ReviewCommentInput[] },
+  ): Promise<{ id: number }>;
 }
 
 /**

@@ -262,6 +262,13 @@ describe('createAiService: recording', () => {
     ]);
   });
 
+  it('passes the correlation id to the recorder (F5)', async () => {
+    const { service, recorder } = setup([{ data: VALID_DRAFT }]);
+    await service.run(request, { organizationId: 'org-1', correlationId: 'grade:abc' });
+    await service.run(request, ctx);
+    expect(recorder.calls.map((c) => c.correlationId)).toEqual(['grade:abc', null]);
+  });
+
   it('keeps answering when the recorder fails, with a generic warning', async () => {
     const { service, recorder, logger } = setup([{ data: VALID_DRAFT }]);
     recorder.record = () => Promise.reject(new Error('db down'));
@@ -313,6 +320,11 @@ describe('routesForProviders', () => {
       challenge_gen_accounting: { provider: 'anthropic', fallback: 'gemini' },
       challenge_gen_audit: { provider: 'anthropic', fallback: 'gemini' },
       challenge_gen_hr: { provider: 'anthropic', fallback: 'gemini' },
+      code_review: { provider: 'anthropic', fallback: 'gemini' },
+      grade_product: { provider: 'anthropic', fallback: 'gemini' },
+      grade_hr: { provider: 'anthropic', fallback: 'gemini' },
+      grade_case_writing: { provider: 'anthropic', fallback: 'gemini' },
+      match_bug_report: { provider: 'anthropic', fallback: 'gemini' },
     });
     expect(routesForProviders({ anthropic })).toEqual({
       behavioral_eval: { provider: 'anthropic' },
@@ -322,6 +334,11 @@ describe('routesForProviders', () => {
       challenge_gen_accounting: { provider: 'anthropic' },
       challenge_gen_audit: { provider: 'anthropic' },
       challenge_gen_hr: { provider: 'anthropic' },
+      code_review: { provider: 'anthropic' },
+      grade_product: { provider: 'anthropic' },
+      grade_hr: { provider: 'anthropic' },
+      grade_case_writing: { provider: 'anthropic' },
+      match_bug_report: { provider: 'anthropic' },
     });
   });
 

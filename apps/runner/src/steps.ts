@@ -109,7 +109,81 @@ export function appArgs(ctx: StepContext, name: string, network: string): string
   ];
 }
 
-/** Contenedor de tests ocultos: misma red interna, tests en solo lectura, reporte a `out`. */
+/** Dónde ven el reporte las herramientas de señales (montaje con escritura, solo esa carpeta). */
+export const SIGNALS_OUT_MOUNT = '/out';
+
+/**
+ * Paso de señales estáticas (tsc, ESLint, tests del candidato): sin red, workspace en solo
+ * lectura, usuario fijo sin privilegios y, si hace falta, una carpeta de salida propia.
+ */
+export function staticStepArgs(
+  ctx: StepContext,
+  opts: { name: string; image: string; outDir?: string; command: readonly string[] },
+): string[] {
+  return [
+    'run',
+    '--rm',
+    '--name',
+    opts.name,
+    '--network',
+    'none',
+    '--read-only',
+    '--tmpfs',
+    '/tmp:rw,nosuid,nodev,size=512m',
+    '--user',
+    '1000:1000',
+    ...sandboxFlags(),
+    '-v',
+    `${ctx.workspace}:${WORKSPACE_MOUNT}:ro`,
+    ...(opts.outDir ? ['-v', `${opts.outDir}:${SIGNALS_OUT_MOUNT}`] : []),
+    '-w',
+    WORKSPACE_MOUNT,
+    '-e',
+    'HOME=/tmp',
+    '-e',
+    'npm_config_cache=/tmp/.npm',
+    opts.image,
+    ...opts.command,
+  ];
+}
+
+export const NPM_AUDIT = ['npm', 'audit', '--json', '--package-lock-only', '--audit-level=none'];
+
+/**
+ * `npm audit` en la fase de instalación: con red (como `npm ci`) pero en solo lectura; solo lee el
+ * lockfile y no ejecuta scripts. Sin red o con el registro caído, la señal queda `error`.
+ */
+export function auditArgs(ctx: StepContext, name: string): string[] {
+  return [
+    'run',
+    '--rm',
+    '--name',
+    name,
+    '--network',
+    'bridge',
+    '--read-only',
+    '--tmpfs',
+    '/tmp:rw,nosuid,nodev,size=256m',
+    '--user',
+    '1000:1000',
+    ...sandboxFlags(),
+    '-v',
+    `${ctx.workspace}:${WORKSPACE_MOUNT}:ro`,
+    '-w',
+    WORKSPACE_MOUNT,
+    '-e',
+    'HOME=/tmp',
+    '-e',
+    'npm_config_cache=/tmp/.npm',
+    ctx.appImage,
+    ...NPM_AUDIT,
+  ];
+}
+
+/**
+ * Contenedor de tests: misma red interna, tests en solo lectura, reporte a `out`. Los tests son
+ * los ocultos o, en GRADE de QA, los del candidato (copiados con las comprobaciones de rutas).
+ */
 export function testsArgs(
   strategy: TemplateStrategy,
   opts: { name: string; network: string; image: string; hiddenDir: string; outDir: string },
