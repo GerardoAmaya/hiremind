@@ -3,8 +3,8 @@
  * Semilla del demo: maneja SOLO la API pública por HTTP (sin tocar la base), así que sirve igual en
  * local y en producción. Es idempotente: si el dueño ya existe, inicia sesión y completa lo que falte.
  *
- * Crea: empresa "TechTeam Solutions", un RECRUITER (invitado y aceptado), 2 vacantes OPEN (API en español y
- * FULLSTACK en inglés), 3 candidatos ficticios con CV en formato Harvard (scripts/demo-cvs.mjs) y sus entrevistas
+ * Crea: empresa "TechTeam Solutions", un RECRUITER (invitado y aceptado), 11 vacantes de las 6 categorías
+ * (borrador, abiertas y cerrada; contaduría y RR. HH. con entrevista técnica en vez de reto), 3 candidatos ficticios con CV en formato Harvard (scripts/demo-cvs.mjs) y sus entrevistas
  * (una INVITED, una CONSENTED por las rutas del candidato y una CANCELLED).
  *
  * Variables:
@@ -29,7 +29,7 @@ const OWNER_EMAIL = process.env.DEMO_OWNER_EMAIL?.trim().toLowerCase();
 const OWNER_NAME = process.env.DEMO_OWNER_NAME?.trim().slice(0, 100) || 'Demo Owner';
 const PASSWORD = process.env.DEMO_OWNER_PASSWORD;
 const ORG_NAME = 'TechTeam Solutions';
-// Personas globales sembradas por la migración (Lucía conductual y Diego defensa, es/en).
+// Personas globales sembradas por la migración (Lucía conductual; la de defensa también hace la entrevista técnica).
 const PERSONAS = {
   es: {
     behavioral: '00000000-0000-7000-8000-00000000f201',
@@ -109,6 +109,13 @@ const CANDIDATES = [
   { tag: 'candidato3', outcome: 'CANCELLED' },
 ].map((c) => ({ ...c, name: DEMO_CVS[c.tag].name, cv: DEMO_CVS[c.tag] }));
 
+/** Preguntas de una entrevista técnica (modo TECHNICAL_INTERVIEW: sin reto, calificación ni defensa). */
+const q = (text, expectedPoints = null) => ({ text, expectedPoints });
+
+/**
+ * Vacantes de las 6 categorías, en los tres estados. Las de contaduría y RR. HH. marcadas con
+ * evaluationMode TECHNICAL_INTERVIEW no tienen reto: Jason (persona técnica) hace las preguntas por voz.
+ */
 const JOBS = [
   {
     key: 'api',
@@ -120,6 +127,7 @@ const JOBS = [
       level: 'MID',
       stack: ['TypeScript', 'NestJS', 'PostgreSQL'],
       language: 'es',
+      category: 'ENGINEERING',
       template: 'API',
       challengeMinutes: 60,
       aiAllowed: false,
@@ -136,8 +144,212 @@ const JOBS = [
       level: 'SENIOR',
       stack: ['TypeScript', 'React', 'Next.js', 'Node.js'],
       language: 'en',
+      category: 'ENGINEERING',
       template: 'FULLSTACK',
       challengeMinutes: 90,
+      aiAllowed: true,
+      status: 'OPEN',
+    },
+  },
+  {
+    key: 'devops',
+    language: 'es',
+    input: {
+      title: 'DevOps Engineer (GCP)',
+      description:
+        'Automatizar despliegues en Cloud Run, pipelines de CI con GitHub Actions y observabilidad para servicios Node.js.',
+      level: 'SENIOR',
+      stack: ['Docker', 'GitHub Actions', 'Google Cloud Run', 'Terraform'],
+      language: 'es',
+      category: 'ENGINEERING',
+      template: 'API',
+      challengeMinutes: 60,
+      aiAllowed: false,
+      status: 'DRAFT',
+    },
+  },
+  {
+    key: 'qa',
+    language: 'es',
+    input: {
+      title: 'QA Engineer (automatización)',
+      description:
+        'Diseñar planes de prueba, encontrar y reportar defectos con evidencia y automatizar regresiones end to end con Playwright.',
+      level: 'MID',
+      stack: ['Playwright', 'Postman', 'Jira'],
+      language: 'es',
+      category: 'QA',
+      template: 'QA',
+      challengeMinutes: 60,
+      aiAllowed: false,
+      status: 'OPEN',
+    },
+  },
+  {
+    key: 'product',
+    language: 'en',
+    input: {
+      title: 'Product Manager (B2B SaaS)',
+      description:
+        'Own discovery and delivery for the recruiter workspace: write user stories, prioritize the backlog and define success metrics.',
+      level: 'SENIOR',
+      stack: ['Discovery', 'Roadmapping', 'SQL', 'Figma'],
+      language: 'en',
+      category: 'PRODUCT',
+      template: 'PRODUCT',
+      challengeMinutes: 60,
+      aiAllowed: true,
+      status: 'OPEN',
+    },
+  },
+  {
+    key: 'audit',
+    language: 'es',
+    input: {
+      title: 'Auditor interno Senior',
+      description:
+        'Evaluar controles internos de compras y pagos, documentar hallazgos con condición, criterio, causa y efecto, y dar seguimiento.',
+      level: 'SENIOR',
+      stack: ['NIA', 'COSO', 'Excel', 'Muestreo'],
+      language: 'es',
+      category: 'AUDIT',
+      template: 'AUDIT',
+      challengeMinutes: 60,
+      aiAllowed: false,
+      status: 'OPEN',
+    },
+  },
+  {
+    key: 'auditSystems',
+    language: 'es',
+    input: {
+      title: 'Auditor de sistemas',
+      description:
+        'Revisar accesos, cambios y respaldos de los sistemas financieros y evaluar riesgos de TI frente a COBIT e ISO 27001.',
+      level: 'MID',
+      stack: ['COBIT', 'ISO 27001', 'SQL'],
+      language: 'es',
+      category: 'AUDIT',
+      template: 'AUDIT',
+      challengeMinutes: 60,
+      aiAllowed: false,
+      status: 'CLOSED',
+    },
+  },
+  {
+    key: 'accountant',
+    language: 'es',
+    input: {
+      title: 'Contador general',
+      description:
+        'Llevar la contabilidad completa de la empresa: cierres mensuales, estados financieros, impuestos y relación con auditores externos.',
+      level: 'SENIOR',
+      stack: ['NIIF para PYMES', 'Cierre contable', 'IVA', 'Excel'],
+      language: 'es',
+      category: 'ACCOUNTING',
+      template: 'ACCOUNTING',
+      challengeMinutes: 60,
+      aiAllowed: false,
+      status: 'OPEN',
+      evaluationMode: 'TECHNICAL_INTERVIEW',
+      technicalInterviewQuestions: [
+        q(
+          '¿Cómo organizas un cierre contable mensual y qué validaciones haces antes de emitir los estados financieros?',
+          'Calendario de cierre, conciliaciones, provisiones, revisión de cuentas puente y analítica de variaciones.',
+        ),
+        q(
+          'En una conciliación bancaria aparece una diferencia que no logras explicar. ¿Qué pasos sigues?',
+          'Partidas en tránsito, cargos bancarios, errores de registro, cortes de fecha; no forzar el ajuste.',
+        ),
+        q(
+          '¿Cuál es la diferencia entre una provisión y un pasivo contingente según NIIF para PYMES?',
+          'Probabilidad de salida de recursos y medición fiable; el contingente solo se revela.',
+        ),
+        q(
+          'Explica cómo registrarías la depreciación de un activo que cambia de vida útil a mitad de año.',
+          'Cambio de estimación prospectivo, sin reexpresar periodos anteriores.',
+        ),
+        q(
+          'Un gerente te pide registrar una venta en diciembre aunque la entrega es en enero. ¿Qué haces?',
+          'Reconocimiento de ingresos por transferencia de control, ética profesional y comunicación.',
+        ),
+        q(
+          '¿Qué controles pondrías para evitar pagos duplicados a proveedores?',
+          'Segregación de funciones, validación de número de factura, maestro de proveedores, revisión antes de pagar.',
+        ),
+      ],
+    },
+  },
+  {
+    key: 'accountingAnalyst',
+    language: 'es',
+    input: {
+      title: 'Analista contable Junior',
+      description:
+        'Apoyar en conciliaciones bancarias, registro de asientos de ajuste y preparación de anexos para el cierre mensual.',
+      level: 'JUNIOR',
+      stack: ['Conciliaciones', 'Asientos de ajuste', 'Excel'],
+      language: 'es',
+      category: 'ACCOUNTING',
+      template: 'ACCOUNTING',
+      challengeMinutes: 60,
+      aiAllowed: false,
+      status: 'OPEN',
+    },
+  },
+  {
+    key: 'hrbp',
+    language: 'es',
+    input: {
+      title: 'HR Business Partner',
+      description:
+        'Acompañar a los líderes en selección, desempeño y retención; diseñar planes de desarrollo y manejar casos de relaciones laborales.',
+      level: 'MID',
+      stack: ['Selección', 'Gestión del desempeño', 'Clima laboral'],
+      language: 'es',
+      category: 'HR',
+      template: 'HR',
+      challengeMinutes: 60,
+      aiAllowed: false,
+      status: 'OPEN',
+      evaluationMode: 'TECHNICAL_INTERVIEW',
+      technicalInterviewQuestions: [
+        q(
+          '¿Cómo diseñas un proceso de selección para un puesto que nunca ha existido en la empresa?',
+          'Perfil con el líder, competencias, fuentes, entrevistas estructuradas y criterios definidos antes.',
+        ),
+        q(
+          'Un líder quiere despedir a alguien de su equipo por bajo desempeño. ¿Cómo lo acompañas?',
+          'Evidencia, plan de mejora documentado, marco legal y comunicación respetuosa.',
+        ),
+        q(
+          '¿Qué indicadores usarías para medir la rotación y cómo actuarías si sube en un área?',
+          'Rotación voluntaria vs involuntaria, entrevistas de salida, causas raíz y plan con el área.',
+        ),
+        q(
+          '¿Cómo reduces los sesgos en las entrevistas de tu equipo de reclutamiento?',
+          'Entrevistas estructuradas, rúbricas, paneles diversos, calibración.',
+        ),
+        q(
+          'Describe cómo armarías un plan de onboarding para los primeros 90 días.',
+          'Objetivos por etapa, mentor, seguimiento del líder y medición al final.',
+        ),
+      ],
+    },
+  },
+  {
+    key: 'recruiter',
+    language: 'en',
+    input: {
+      title: 'Technical Recruiter',
+      description:
+        'Run full-cycle hiring for engineering roles: sourcing, structured interviews, offers and a great candidate experience.',
+      level: 'MID',
+      stack: ['Sourcing', 'Structured interviews', 'ATS'],
+      language: 'en',
+      category: 'HR',
+      template: 'HR',
+      challengeMinutes: 60,
       aiAllowed: true,
       status: 'OPEN',
     },
@@ -207,15 +419,18 @@ async function main() {
         await owner.expect('POST', `${org}/jobs`, [201], {
           json: {
             ...job.input,
+            // Se crea abierta y luego se cierra: CLOSED es un estado al que se llega, no de partida.
+            status: job.input.status === 'CLOSED' ? 'OPEN' : job.input.status,
             behavioralPersonaId: PERSONAS[job.language].behavioral,
             defensePersonaId: PERSONAS[job.language].defense,
           },
         })
       ).body;
-    if (jobs[job.key].status !== 'OPEN') {
+    // Estado objetivo de cada vacante (DRAFT, OPEN o CLOSED): así hay de los tres en el demo.
+    if (jobs[job.key].status !== job.input.status) {
       jobs[job.key] = (
         await owner.expect('PATCH', `${org}/jobs/${jobs[job.key].id}`, [200], {
-          json: { status: 'OPEN' },
+          json: { status: job.input.status },
         })
       ).body;
     }
