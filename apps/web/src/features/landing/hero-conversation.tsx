@@ -5,11 +5,11 @@ import { cn, HudFrame, StatusChip } from '@hiremind/ui';
 import { LuciaLoop } from './lucia-loop';
 
 /**
- * Tramos del bucle de 8 s (ver lucia-loop): Lucía dice la pregunta con la boca entre 0.35 y
- * ~4.2 s; después escucha y asiente mientras "llega" la respuesta de la candidata.
+ * Tramos del bucle de 10 s (ver lucia-loop): Lucía dice la pregunta con calma entre 0.35 y
+ * ~6 s; después escucha y asiente mientras "llega" la respuesta de la candidata.
  */
-const QUESTION_SPAN = [0.35, 4.2] as const;
-const ANSWER_SPAN = [4.6, 7.6] as const;
+const QUESTION_SPAN = [0.35, 6.0] as const;
+const ANSWER_SPAN = [6.3, 9.6] as const;
 
 /**
  * Cuántas palabras van dichas en el instante t: el tramo se reparte según el largo de cada
@@ -87,9 +87,12 @@ export function HeroConversation({ labels }: { labels: HeroLabels }) {
   const questionWords = useMemo(() => labels.question.split(/\s+/), [labels.question]);
   const answerWords = useMemo(() => labels.answer.split(/\s+/), [labels.answer]);
   const [shown, setShown] = useState<{ q: number; a: number } | null>(null);
+  // Las notas se quedan fijas una vez que salieron todas: no se borran en cada vuelta del video.
+  const [notesKept, setNotesKept] = useState(false);
 
   const onTime = useCallback(
     (t: number | null) => {
+      if (t !== null && t >= ANSWER_SPAN[1]) setNotesKept(true);
       const next =
         t === null
           ? null
@@ -142,11 +145,11 @@ export function HeroConversation({ labels }: { labels: HeroLabels }) {
         <p className="label-mono text-text-3">{labels.notesTitle}</p>
         <ul className="mt-3 space-y-2 text-sm">
           {NOTES.map(({ key, at }) => (
-            <Note key={key} visible={answered >= at} tone="good">
+            <Note key={key} visible={notesKept || answered >= at} tone="good">
               {labels[key]}
             </Note>
           ))}
-          <Note visible={answerDone} tone="ask">
+          <Note visible={notesKept || answerDone} tone="ask">
             {labels.noteMissing}
           </Note>
         </ul>
