@@ -4044,10 +4044,18 @@
       "question": "Tell me about a time you had to change plans mid-sprint.",
       "candidate": "Candidate",
       "answer": "We had a duplicate charge in production; I paused the story, prepared the rollback and…",
-      "grading": "hidden-tests run --sandbox",
-      "hu1": "US-1 checkout · 6/6",
-      "hu2": "US-3 idempotency · 3/4",
-      "review": "orders.service.ts:42 · transaction"
+      "star": {
+        "title": "STAR evidence · live",
+        "s": "Situation",
+        "t": "Task",
+        "a": "Action",
+        "r": "Result",
+        "captured": "captured",
+        "listening": "listening…",
+        "missing": "missing",
+        "followUp": "Lucía follows up on the result",
+        "note": "Each point is cited in the report with its audio minute."
+      }
     },
     "flow": {
       "eyebrow": "How it works",

@@ -3,16 +3,14 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
 import {
   buttonVariants,
-  HudFrame,
   MonoLabel,
-  StatusChip,
   TerminalLog,
   type TerminalLine,
 } from '@hiremind/ui';
 import { LocaleSwitch } from '@/features/auth/locale-switch';
 import { DemoLauncher } from './demo-launcher';
 import { FlowTimeline } from './flow-timeline';
-import { LuciaLoop } from './lucia-loop';
+import { HeroConversation, type HeroLabels } from './hero-conversation';
 import { SampleReplay } from './sample-replay';
 
 export const REPO_URL = 'https://github.com/GerardoAmaya/hiremind';
@@ -137,10 +135,16 @@ export async function LandingPage({
               question: t('hero.question'),
               candidate: t('hero.candidate'),
               answer: t('hero.answer'),
-              grading: t('hero.grading'),
-              hu1: t('hero.hu1'),
-              hu2: t('hero.hu2'),
-              review: t('hero.review'),
+              starTitle: t('hero.star.title'),
+              starCaptured: t('hero.star.captured'),
+              starListening: t('hero.star.listening'),
+              starMissing: t('hero.star.missing'),
+              starFollowUp: t('hero.star.followUp'),
+              starNote: t('hero.star.note'),
+              s: t('hero.star.s'),
+              t: t('hero.star.t'),
+              a: t('hero.star.a'),
+              r: t('hero.star.r'),
             }}
           />
         </section>
@@ -336,60 +340,11 @@ function SectionHead({
   );
 }
 
-/** Consola del hero: sala en vivo + calificación. Lucía es un video corto (sin WebGL ni 3D). */
-function HeroConsole({
-  labels,
-}: {
-  labels: Record<
-    | 'live'
-    | 'room'
-    | 'interviewer'
-    | 'question'
-    | 'candidate'
-    | 'answer'
-    | 'grading'
-    | 'hu1'
-    | 'hu2'
-    | 'review',
-    string
-  >;
-}) {
+/** Consola del hero: sala en vivo + evidencia STAR. Lucía es un video corto (sin WebGL ni 3D). */
+function HeroConsole({ labels }: { labels: HeroLabels }) {
   return (
-    <div aria-hidden className="space-y-3">
-      <HudFrame className="p-5">
-        <div className="flex items-center justify-between">
-          <span className="label-mono text-text-3">{labels.room}</span>
-          <StatusChip tone="fail" label={labels.live} live />
-        </div>
-        <div className="mt-5 grid grid-cols-[5rem_minmax(0,1fr)] gap-4">
-          <LuciaLoop bars={9} frameClassName="w-20" />
-          <div className="hm-type-in space-y-3 text-sm">
-            <p className="border-l-2 border-amber pl-3">
-              <span className="label-mono block text-amber-text">{labels.interviewer}</span>
-              {labels.question}
-            </p>
-            <p className="border-l-2 border-candidate pl-3 text-text-2">
-              <span className="label-mono block text-candidate">{labels.candidate}</span>
-              {labels.answer}
-            </p>
-          </div>
-        </div>
-      </HudFrame>
-      <div className="border border-border bg-code p-4 font-mono text-xs leading-6 text-code-foreground">
-        <p className="text-code-foreground/60">$ {labels.grading}</p>
-        <div className="hm-type-in">
-          <p>
-            <span className="text-pass">PASS</span> {labels.hu1}
-          </p>
-          <p>
-            <span className="text-fail">FAIL</span> {labels.hu2}
-          </p>
-          <p>
-            <span className="text-amber">REVIEW</span> {labels.review}
-            <span className="ml-1 inline-block h-3 w-1.5 animate-hm-blink bg-amber align-middle" />
-          </p>
-        </div>
-      </div>
+    <div aria-hidden>
+      <HeroConversation labels={labels} />
     </div>
   );
 }

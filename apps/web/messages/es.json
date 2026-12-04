@@ -4044,10 +4044,18 @@
       "question": "Cuéntame de una vez que tuviste que cambiar de plan a mitad de un sprint.",
       "candidate": "Candidata",
       "answer": "Teníamos un pago duplicado en producción; pausé la HU, armé el rollback y…",
-      "grading": "hidden-tests run --sandbox",
-      "hu1": "HU-1 checkout · 6/6",
-      "hu2": "HU-3 idempotencia · 3/4",
-      "review": "orders.service.ts:42 · transacción"
+      "star": {
+        "title": "Evidencia STAR · en vivo",
+        "s": "Situación",
+        "t": "Tarea",
+        "a": "Acción",
+        "r": "Resultado",
+        "captured": "capturada",
+        "listening": "escuchando…",
+        "missing": "falta",
+        "followUp": "Lucía repregunta por el resultado",
+        "note": "Cada punto se cita en el informe con su minuto de audio."
+      }
     },
     "flow": {
       "eyebrow": "Cómo funciona",
