@@ -58,7 +58,7 @@ function instructionSection(prompt: string): string {
 describe('behavioral-interviewer prompt', () => {
   it('is versioned and carries persona, language, role and the end function', () => {
     const { systemPrompt, promptRef } = buildBehavioralInterviewerPrompt(input());
-    expect(promptRef).toBe('behavioral-interviewer@2');
+    expect(promptRef).toBe('behavioral-interviewer@3');
     expect(systemPrompt).toContain('You are Lucía');
     expect(systemPrompt).toContain('Speak only Spanish');
     expect(systemPrompt).toContain('"Backend Engineer" (mid-level level');

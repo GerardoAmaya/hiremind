@@ -179,7 +179,7 @@ describe('scripted defense session (no Gemini)', () => {
   it('relays valid show_code calls, rejects the rest and reports the highlight timeline', async () => {
     api.response = redeemResponse({
       roundType: 'DEFENSE',
-      promptRef: 'defense-interviewer@1',
+      promptRef: 'defense-interviewer@2',
       maxSeconds: 900,
       defense: CODE_DEFENSE,
     });
