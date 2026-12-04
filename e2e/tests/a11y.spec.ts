@@ -63,7 +63,7 @@ test.describe('accessibility smoke (axe)', () => {
   test('platform admin overview and organizations', async ({ page }) => {
     await muteTours(page.context());
     const email = uniqueEmail('a11y-admin');
-    await registerOrg(page.request, {
+    const own = await registerOrg(page.request, {
       organizationName: `A11y ${Date.now().toString(36)}`,
       name: 'Alba Accesible',
       email,
@@ -80,6 +80,27 @@ test.describe('accessibility smoke (axe)', () => {
       page.getByRole('heading', { level: 1, name: msg('es', 'admin.orgs.title') }),
     ).toBeVisible();
     expect(await seriousViolations(page), 'admin orgs').toEqual([]);
+
+    // Diálogo "Nueva empresa" abierto.
+    await page.getByRole('button', { name: `+ ${msg('es', 'admin.orgs.create')}` }).click();
+    await expect(
+      page.getByRole('dialog', { name: msg('es', 'admin.invite.createOrg.title') }),
+    ).toBeVisible();
+    expect(await seriousViolations(page), 'admin create org dialog').toEqual([]);
+    await page.keyboard.press('Escape');
+
+    // Detalle de empresa con invitaciones pendientes y el diálogo "Invitar persona".
+    await page.goto(`/admin/orgs/${own.organization.id}`);
+    await expect(
+      page.getByRole('heading', { name: msg('es', 'admin.invite.pending.title') }),
+    ).toBeVisible();
+    expect(await seriousViolations(page), 'admin org detail').toEqual([]);
+    await page
+      .getByRole('button', { name: `+ ${msg('es', 'admin.invite.pending.invite')}` })
+      .click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    expect(await seriousViolations(page), 'admin invite dialog').toEqual([]);
+    await page.keyboard.press('Escape');
 
     await page.goto('/admin/users');
     await expect(

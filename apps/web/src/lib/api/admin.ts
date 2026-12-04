@@ -7,6 +7,8 @@ import {
   platformUserListSchema,
   type PlatformAuditAction,
   type PlatformAuditList,
+  type PlatformCreateOrgRequest,
+  type PlatformInviteRequest,
   type PlatformOrgDetail,
   type PlatformOrgList,
   type PlatformOrgSort,
@@ -118,6 +120,12 @@ export function createAdminApi(client: ApiClient = apiClient) {
     },
     getOrg(orgId: string, signal?: AbortSignal): Promise<PlatformOrgDetail> {
       return client.json(org(orgId), { schema: platformOrgDetailSchema, signal });
+    },
+    createOrg(body: PlatformCreateOrgRequest): Promise<PlatformOrgDetail> {
+      return client.json('/admin/orgs', { body, schema: platformOrgDetailSchema });
+    },
+    invite(orgId: string, body: PlatformInviteRequest): Promise<PlatformOrgDetail> {
+      return client.json(`${org(orgId)}/invitations`, { body, schema: platformOrgDetailSchema });
     },
     updateQuotas(orgId: string, body: PlatformQuotaUpdateRequest): Promise<PlatformOrgDetail> {
       return client.json(`${org(orgId)}/quotas`, {

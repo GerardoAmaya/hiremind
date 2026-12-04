@@ -3650,6 +3650,10 @@
     "adminOrgs": {
       "name": "Empresas",
       "steps": {
+        "create": {
+          "title": "Nueva empresa",
+          "body": "Da de alta una empresa e invita a su OWNER por correo. La persona crea su acceso al aceptar."
+        },
         "filters": {
           "title": "Buscar y filtrar",
           "body": "Por nombre o identificador, por estado y con o sin demos."
@@ -3674,6 +3678,10 @@
         "models": {
           "title": "IA por proveedor y modelo",
           "body": "Costo, tokens y latencias p50/p95 por modelo."
+        },
+        "invites": {
+          "title": "Invitaciones",
+          "body": "Invita a alguien como OWNER o reclutador y reenvía las pendientes."
         },
         "quotas": {
           "title": "Cuotas",
@@ -3752,12 +3760,14 @@
     "nav": {
       "label": "Secciones del panel",
       "groupGo": "Ir a",
+      "groupActions": "Acciones",
       "skipToContent": "Saltar al contenido",
       "paletteButton": "Buscar o ejecutar…",
       "paletteLabel": "Paleta de comandos del panel",
       "palettePlaceholder": "Escribe una sección o una acción",
       "paletteEmpty": "Sin coincidencias. Prueba con «empresas», «personas» o «bitácora».",
       "console": "Volver a la consola",
+      "createOrg": "Nueva empresa",
       "items": {
         "overview": "Resumen",
         "orgs": "Empresas",
@@ -3769,7 +3779,8 @@
         "orgs": "empresas organizations orgs cuotas suspender",
         "users": "personas usuarios users people cuentas suspender acceso",
         "audit": "bitácora audit log cambios",
-        "console": "consola app empresa"
+        "console": "consola app empresa",
+        "createOrg": "nueva empresa crear alta organización new company owner invitar"
       }
     },
     "overview": {
@@ -3844,6 +3855,7 @@
       "eyebrow": "01 // Plataforma",
       "title": "Empresas",
       "lede": "Metadatos, uso y gasto de cada empresa. Abre una para ajustar cuotas o suspenderla.",
+      "create": "Nueva empresa",
       "filters": "Filtrar empresas",
       "search": "Buscar",
       "searchPlaceholder": "Nombre o identificador",
@@ -3886,6 +3898,7 @@
       "suspend": "Suspender",
       "unsuspend": "Reactivar",
       "notice": {
+        "created": "Empresa creada. Enviamos la invitación de OWNER; la persona crea su acceso al aceptarla.",
         "suspended": "Empresa suspendida. Sus miembros ya no pueden entrar a la consola.",
         "unsuspended": "Empresa reactivada."
       },
@@ -4074,6 +4087,56 @@
         "conflict": "No se pudo reactivar: la cuenta no está suspendida."
       }
     },
+    "invite": {
+      "cancel": "Volver",
+      "name": "Nombre",
+      "nameError": "Escribe el nombre de la persona.",
+      "email": "Correo",
+      "emailError": "Escribe un correo válido.",
+      "locale": "Idioma del correo",
+      "localeHint": "La invitación llega en este idioma.",
+      "locales": {
+        "es": "Español",
+        "en": "Inglés"
+      },
+      "ownerLegend": "Quién será OWNER",
+      "createOrg": {
+        "title": "Nueva empresa",
+        "body": "Creamos la empresa y le mandamos a esta persona la invitación de OWNER de siempre (vence en 7 días). Ella crea su acceso al aceptar, con contraseña o con Google; el panel nunca crea contraseñas ni sesiones.",
+        "organizationName": "Nombre de la empresa",
+        "organizationNameError": "Usa entre 2 y 100 caracteres.",
+        "submit": "Crear e invitar",
+        "conflict": "No se pudo crear: revisa los datos e inténtalo de nuevo."
+      },
+      "person": {
+        "title": "Invitar a {name}",
+        "body": "Le llega la invitación de siempre por correo (vence en 7 días). Si ya tiene cuenta, entra con la suya; si no, la crea al aceptar.",
+        "role": "Rol",
+        "submit": "Enviar invitación",
+        "conflict": "No se pudo invitar: ya es miembro o la empresa está suspendida."
+      },
+      "pending": {
+        "title": "Invitaciones pendientes",
+        "invite": "Invitar persona",
+        "empty": "Sin invitaciones pendientes.",
+        "expires": "Vence el {date}",
+        "expiredOn": "Venció el {date}",
+        "statuses": {
+          "PENDING": "Pendiente",
+          "EXPIRED": "Vencida"
+        },
+        "resend": "Reenviar",
+        "resendLabel": "Reenviar la invitación a {email}",
+        "blocked": {
+          "demo": "Las demos no reciben invitaciones",
+          "suspended": "Reactívala para invitar"
+        },
+        "notice": {
+          "sent": "Invitación enviada a {email}.",
+          "resent": "Invitación reenviada a {email}. El link anterior ya no sirve."
+        }
+      }
+    },
     "audit": {
       "metaTitle": "Bitácora de la plataforma",
       "eyebrow": "03 // Plataforma",
@@ -4087,6 +4150,8 @@
         "platform_org_quotas_updated": "Cuotas",
         "platform_user_suspended": "Persona suspendida",
         "platform_user_reactivated": "Persona reactivada",
+        "platform_org_created": "Empresa creada",
+        "platform_invitation_created": "Invitación",
         "org_ai_budget_warning": "IA al 80 %",
         "org_ai_budget_exceeded": "IA al 100 %",
         "org_interview_quota_exceeded": "Cuota diaria"

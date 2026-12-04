@@ -44,6 +44,7 @@ import {
   GITHUB_INSTALL_COOKIE,
   GITHUB_INSTALL_TTL_SECONDS,
   GithubConnectionService,
+  type GithubSetupOutcome,
 } from './github-connection.service.js';
 
 /**
@@ -103,13 +104,23 @@ export class GithubConnectionController {
     const state = readCookie(req.cookies, GITHUB_INSTALL_COOKIE);
     // Un solo uso: el estado se descarta pase lo que pase.
     res.clearCookie(GITHUB_INSTALL_COOKIE, this.cookieOptions());
-    let result: GithubSetupResult;
+    let outcome: GithubSetupOutcome;
     try {
-      result = await this.connections.completeSetup(req.query, state);
+      outcome = await this.connections.completeSetup(req.query, state);
     } catch {
-      result = 'unavailable';
+      outcome = { kind: 'result', result: 'unavailable' };
     }
-    res.redirect(302, this.settingsUrl(result));
+    if (outcome.kind === 'authorize') {
+      // La App ya estaba instalada: falta la prueba OAuth. Nuevo estado de un solo uso y a GitHub.
+      res.cookie(
+        GITHUB_INSTALL_COOKIE,
+        outcome.cookie,
+        this.cookieOptions(GITHUB_INSTALL_TTL_SECONDS),
+      );
+      res.redirect(302, outcome.url);
+      return;
+    }
+    res.redirect(302, this.settingsUrl(outcome.result));
   }
 
   @Get('repos')

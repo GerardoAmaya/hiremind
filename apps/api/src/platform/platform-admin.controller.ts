@@ -11,12 +11,16 @@ import {
 } from '@nestjs/common';
 import {
   platformAuditQuerySchema,
+  platformCreateOrgRequestSchema,
+  platformInviteRequestSchema,
   platformOrgListQuerySchema,
   platformQuotaUpdateRequestSchema,
   platformSuspendRequestSchema,
   platformUserListQuerySchema,
   platformUserSuspendRequestSchema,
   type PlatformAuditList,
+  type PlatformCreateOrg,
+  type PlatformInvite,
   type PlatformAuditQuery,
   type PlatformOrgDetail,
   type PlatformOrgList,
@@ -35,6 +39,7 @@ import { UuidParamPipe } from '../common/uuid-param.pipe.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { PlatformAdminGuard } from './platform-admin.guard.js';
 import { PlatformAdminService } from './platform-admin.service.js';
+import { PlatformInvitationsService } from './platform-invitations.service.js';
 import { PlatformUsersService } from './platform-users.service.js';
 
 /**
@@ -48,6 +53,7 @@ export class PlatformAdminController {
   constructor(
     private readonly admin: PlatformAdminService,
     private readonly users: PlatformUsersService,
+    private readonly orgInvites: PlatformInvitationsService,
   ) {}
 
   @Get('overview')
@@ -62,6 +68,27 @@ export class PlatformAdminController {
     @Query(new ZodValidationPipe(platformOrgListQuerySchema)) query: PlatformOrgListQuery,
   ): Promise<PlatformOrgList> {
     return this.admin.listOrgs(query);
+  }
+
+  @Post('orgs')
+  @HttpCode(201)
+  @RateLimit('platformAdminWrite')
+  createOrg(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(platformCreateOrgRequestSchema)) body: PlatformCreateOrg,
+  ): Promise<PlatformOrgDetail> {
+    return this.orgInvites.createOrg(auth.userId, body);
+  }
+
+  @Post('orgs/:orgId/invitations')
+  @HttpCode(201)
+  @RateLimit('platformAdminWrite')
+  invite(
+    @CurrentAuth() auth: AuthContext,
+    @Param('orgId', UuidParamPipe) orgId: string,
+    @Body(new ZodValidationPipe(platformInviteRequestSchema)) body: PlatformInvite,
+  ): Promise<PlatformOrgDetail> {
+    return this.orgInvites.invite(orgId, auth.userId, body);
   }
 
   @Get('orgs/:orgId')

@@ -11,7 +11,15 @@ import {
   type PlatformOrgListItem,
   type PlatformOrgSort,
 } from '@hiremind/shared';
-import { Checkbox, PageHeader, SelectField, SortHeader, StatusChip, TextField } from '@hiremind/ui';
+import {
+  Button,
+  Checkbox,
+  PageHeader,
+  SelectField,
+  SortHeader,
+  StatusChip,
+  TextField,
+} from '@hiremind/ui';
 import { useDateFormat } from '@/features/shell/format';
 import { LoadState, TableSkeleton } from '@/features/shell/load-state';
 import { useResource } from '@/features/shell/use-resource';
@@ -24,6 +32,7 @@ import {
 } from '@/lib/admin/org-query';
 import { adminApi } from '@/lib/api/admin';
 import { BUDGET_TONE, orgStatusView, useAdminFormat } from './format';
+import { CreateOrgDialog } from './invite-dialogs';
 import { Pagination } from './pagination';
 
 const BASE = '/admin/orgs';
@@ -40,6 +49,8 @@ export function AdminOrgs() {
   const state = parseOrgState(searchParams);
   const search = orgStateToSearch(state);
   const [query, setQuery] = useState(state.q);
+  // `?new=1` (paleta de comandos) abre el alta de empresa al entrar.
+  const [creating, setCreating] = useState(searchParams.get('new') === '1');
   const lastPushed = useRef(state.q);
 
   const navigate = (patch: Partial<OrgListState>) => {
@@ -81,7 +92,33 @@ export function AdminOrgs() {
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow={t('eyebrow')} title={t('title')} lede={t('lede')} />
+      <PageHeader
+        eyebrow={t('eyebrow')}
+        title={t('title')}
+        lede={t('lede')}
+        actions={
+          <Button
+            data-tour="admin-org-create"
+            onClick={() => {
+              setCreating(true);
+            }}
+          >
+            + {t('create')}
+          </Button>
+        }
+      />
+      <CreateOrgDialog
+        open={creating}
+        onClose={() => {
+          setCreating(false);
+          if (searchParams.get('new') === '1')
+            router.replace(`${BASE}${search}`, { scroll: false });
+        }}
+        onDone={(detail) => {
+          setCreating(false);
+          router.push(`/admin/orgs/${encodeURIComponent(detail.organization.id)}?created=1`);
+        }}
+      />
 
       <form
         role="search"

@@ -130,8 +130,13 @@ interface MailpitSummary {
   ID: string;
 }
 
-/** Espera el correo del magic link para `to` y devuelve la ruta `/i/<token>`. */
-export async function magicLinkFor(request: APIRequestContext, to: string): Promise<string> {
+/** Espera un correo para `to` y devuelve la ruta `<prefix>/<token>` que contiene. */
+async function linkInMail(
+  request: APIRequestContext,
+  to: string,
+  prefix: '/i' | '/invite',
+): Promise<string> {
+  const pattern = new RegExp(`${prefix}/([A-Za-z0-9_-]{20,})`);
   let link: string | undefined;
   await expect
     .poll(
@@ -144,15 +149,25 @@ export async function magicLinkFor(request: APIRequestContext, to: string): Prom
         if (first === undefined) return null;
         const message = await request.get(`${URLS.mailpit}/api/v1/message/${first.ID}`);
         const { Text, HTML } = (await message.json()) as { Text: string; HTML: string };
-        const match = /\/i\/([A-Za-z0-9_-]{20,})/.exec(`${Text}\n${HTML}`);
-        link = match ? `/i/${match[1] ?? ''}` : undefined;
+        const match = pattern.exec(`${Text}\n${HTML}`);
+        link = match ? `${prefix}/${match[1] ?? ''}` : undefined;
         return link ?? null;
       },
-      { timeout: 20_000, message: `magic link email for ${to}` },
+      { timeout: 20_000, message: `${prefix} link email for ${to}` },
     )
     .not.toBeNull();
-  if (link === undefined) throw new Error('magic link not found');
+  if (link === undefined) throw new Error(`${prefix} link not found`);
   return link;
+}
+
+/** Espera el correo del magic link para `to` y devuelve la ruta `/i/<token>`. */
+export function magicLinkFor(request: APIRequestContext, to: string): Promise<string> {
+  return linkInMail(request, to, '/i');
+}
+
+/** Espera el correo de invitación al equipo para `to` y devuelve la ruta `/invite/<token>`. */
+export function inviteLinkFor(request: APIRequestContext, to: string): Promise<string> {
+  return linkInMail(request, to, '/invite');
 }
 
 /** PDF mínimo válido (cabecera %PDF-): el servidor valida por magic bytes, no por extensión. */
