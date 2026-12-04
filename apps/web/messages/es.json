@@ -4044,17 +4044,13 @@
       "question": "Cuéntame de una vez que tuviste que cambiar de plan a mitad de un sprint.",
       "candidate": "Candidata",
       "answer": "Teníamos un pago duplicado en producción; pausé la HU, armé el rollback y…",
-      "star": {
-        "title": "Evidencia STAR · en vivo",
-        "s": "Situación",
-        "t": "Tarea",
-        "a": "Acción",
-        "r": "Resultado",
-        "captured": "capturada",
-        "listening": "escuchando…",
-        "missing": "falta",
-        "followUp": "Lucía repregunta por el resultado",
-        "note": "Cada punto se cita en el informe con su minuto de audio."
+      "notes": {
+        "title": "Lo que Lucía va anotando",
+        "n1": "Explica con claridad el contexto del problema",
+        "n2": "Decide pausar la entrega a tiempo",
+        "n3": "Tiene listo un plan para revertir",
+        "missing": "No dijo cómo terminó: se lo va a preguntar",
+        "footer": "Cada nota llega al informe con el minuto exacto del audio."
       }
     },
     "flow": {

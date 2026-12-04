@@ -4044,17 +4044,13 @@
       "question": "Tell me about a time you had to change plans mid-sprint.",
       "candidate": "Candidate",
       "answer": "We had a duplicate charge in production; I paused the story, prepared the rollback and…",
-      "star": {
-        "title": "STAR evidence · live",
-        "s": "Situation",
-        "t": "Task",
-        "a": "Action",
-        "r": "Result",
-        "captured": "captured",
-        "listening": "listening…",
-        "missing": "missing",
-        "followUp": "Lucía follows up on the result",
-        "note": "Each point is cited in the report with its audio minute."
+      "notes": {
+        "title": "What Lucía is noting",
+        "n1": "Explains the context of the problem clearly",
+        "n2": "Decides to pause the delivery in time",
+        "n3": "Has a rollback plan ready",
+        "missing": "Didn't say how it ended: she'll ask",
+        "footer": "Every note reaches the report with the exact minute of audio."
       }
     },
     "flow": {

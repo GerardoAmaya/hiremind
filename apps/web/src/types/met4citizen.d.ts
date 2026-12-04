@@ -27,9 +27,19 @@ declare module '@met4citizen/talkinghead' {
     needsUpdate: boolean;
   }
 
+  /** Material de three.js, solo lo que tocamos (nombre y color base). */
+  export interface TintableMaterial {
+    name: string;
+    color?: { setHex(hex: number): void };
+  }
+
   export class TalkingHead {
     constructor(node: HTMLElement, opt?: TalkingHeadOptions);
     opt: TalkingHeadOptions;
+    /** Esqueleto del avatar cargado (un Object3D de three.js). */
+    armature: {
+      traverse(cb: (o: { material?: TintableMaterial | TintableMaterial[] }) => void): void;
+    };
     audioCtx: AudioContext;
     audioStreamGainNode: GainNode;
     mtAvatar: Record<string, MorphTarget>;

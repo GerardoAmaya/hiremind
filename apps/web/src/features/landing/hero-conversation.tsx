@@ -51,14 +51,16 @@ function SpokenText({ words, shown }: { words: readonly string[]; shown: number 
   );
 }
 
-const STAR = ['s', 't', 'a', 'r'] as const;
-type StarKey = (typeof STAR)[number];
 /**
- * Fracción de la respuesta en la que cada parte del STAR queda dicha ("Teníamos un pago
- * duplicado…" = situación; "pausé la HU" = tarea; "armé el rollback" = acción). El resultado
- * nunca llega: la frase se corta y Lucía tiene que repreguntar, como en una entrevista real.
+ * Notas que Lucía va tomando y en qué fracción de la respuesta quedan dichas ("Teníamos un pago
+ * duplicado…" = contexto; "pausé la HU" = decisión; "armé el rollback" = plan). El resultado
+ * nunca llega: la frase se corta y la última nota avisa que lo va a repreguntar.
  */
-const STAR_AT: Record<StarKey, number | null> = { s: 0.45, t: 0.7, a: 0.95, r: null };
+const NOTES = [
+  { key: 'note1', at: 0.45 },
+  { key: 'note2', at: 0.7 },
+  { key: 'note3', at: 0.95 },
+] as const;
 
 export type HeroLabels = Record<
   | 'live'
@@ -67,20 +69,19 @@ export type HeroLabels = Record<
   | 'question'
   | 'candidate'
   | 'answer'
-  | 'starTitle'
-  | 'starCaptured'
-  | 'starListening'
-  | 'starMissing'
-  | 'starFollowUp'
-  | 'starNote'
-  | StarKey,
+  | 'notesTitle'
+  | 'note1'
+  | 'note2'
+  | 'note3'
+  | 'noteMissing'
+  | 'notesFooter',
   string
 >;
 
 /**
  * Consola del hero: el video de Lucía marca el reloj; su pregunta y la respuesta de la candidata
- * aparecen palabra por palabra al ritmo del bucle, y el panel STAR marca cada parte cuando se
- * dice. Sin video (póster, pausa o movimiento reducido) se ve todo completo y estático.
+ * aparecen palabra por palabra al ritmo del bucle, y las notas de Lucía aparecen cuando la
+ * candidata dice cada parte. Sin video (póster, pausa o movimiento reducido) se ve todo completo y estático.
  */
 export function HeroConversation({ labels }: { labels: HeroLabels }) {
   const questionWords = useMemo(() => labels.question.split(/\s+/), [labels.question]);
@@ -138,59 +139,50 @@ export function HeroConversation({ labels }: { labels: HeroLabels }) {
         </div>
       </HudFrame>
       <div className="border border-border bg-panel p-4">
-        <p className="label-mono text-text-3">{labels.starTitle}</p>
-        <ul className="mt-3 grid grid-cols-4 gap-2">
-          {STAR.map((key) => {
-            const at = STAR_AT[key];
-            const captured = at !== null && answered >= at;
-            const missing = at === null && answerDone;
-            return (
-              <li
-                key={key}
-                className={cn(
-                  'border px-2 py-2 transition-colors duration-300',
-                  captured
-                    ? 'border-candidate bg-candidate/10'
-                    : missing
-                      ? 'border-amber bg-amber/10'
-                      : 'border-border',
-                )}
-              >
-                <span
-                  className={cn(
-                    'block font-condensed text-lg font-semibold leading-none',
-                    captured ? 'text-candidate' : missing ? 'text-amber-text' : 'text-text-3',
-                  )}
-                >
-                  {key.toUpperCase()}
-                </span>
-                <span className="mt-1 block truncate text-xs text-text-2">{labels[key]}</span>
-                <span
-                  className={cn(
-                    'label-mono mt-1 block truncate text-[0.625rem]',
-                    captured ? 'text-candidate' : missing ? 'text-amber-text' : 'text-text-3',
-                  )}
-                >
-                  {captured
-                    ? labels.starCaptured
-                    : missing
-                      ? labels.starMissing
-                      : labels.starListening}
-                </span>
-              </li>
-            );
-          })}
+        <p className="label-mono text-text-3">{labels.notesTitle}</p>
+        <ul className="mt-3 space-y-2 text-sm">
+          {NOTES.map(({ key, at }) => (
+            <Note key={key} visible={answered >= at} tone="good">
+              {labels[key]}
+            </Note>
+          ))}
+          <Note visible={answerDone} tone="ask">
+            {labels.noteMissing}
+          </Note>
         </ul>
-        <p
-          className={cn(
-            'mt-3 font-mono text-xs transition-opacity duration-300',
-            answerDone ? 'text-amber-text opacity-100' : 'opacity-0',
-          )}
-        >
-          → {labels.starFollowUp}
-        </p>
-        <p className="mt-1 text-xs text-text-3">{labels.starNote}</p>
+        <p className="mt-3 text-xs text-text-3">{labels.notesFooter}</p>
       </div>
     </div>
+  );
+}
+
+/** Una nota de Lucía: entra con un fundido corto; mientras no toca, ocupa su lugar sin verse. */
+function Note({
+  visible,
+  tone,
+  children,
+}: {
+  visible: boolean;
+  tone: 'good' | 'ask';
+  children: string;
+}) {
+  return (
+    <li
+      className={cn(
+        'flex gap-2 transition-[opacity,transform] duration-300 ease-hm-out motion-reduce:transition-none',
+        visible ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0',
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          'font-mono leading-5',
+          tone === 'good' ? 'text-candidate' : 'text-amber-text',
+        )}
+      >
+        {tone === 'good' ? '+' : '?'}
+      </span>
+      <span className={tone === 'good' ? 'text-text-2' : 'text-amber-text'}>{children}</span>
+    </li>
   );
 }

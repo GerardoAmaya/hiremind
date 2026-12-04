@@ -135,16 +135,12 @@ export async function LandingPage({
               question: t('hero.question'),
               candidate: t('hero.candidate'),
               answer: t('hero.answer'),
-              starTitle: t('hero.star.title'),
-              starCaptured: t('hero.star.captured'),
-              starListening: t('hero.star.listening'),
-              starMissing: t('hero.star.missing'),
-              starFollowUp: t('hero.star.followUp'),
-              starNote: t('hero.star.note'),
-              s: t('hero.star.s'),
-              t: t('hero.star.t'),
-              a: t('hero.star.a'),
-              r: t('hero.star.r'),
+              notesTitle: t('hero.notes.title'),
+              note1: t('hero.notes.n1'),
+              note2: t('hero.notes.n2'),
+              note3: t('hero.notes.n3'),
+              noteMissing: t('hero.notes.missing'),
+              notesFooter: t('hero.notes.footer'),
             }}
           />
         </section>
