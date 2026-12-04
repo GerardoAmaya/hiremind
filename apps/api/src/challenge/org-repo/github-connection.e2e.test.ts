@@ -308,7 +308,7 @@ describe('F4.6 company repo via the GitHub App (e2e)', () => {
       const rows = await withPg(TEST_DB.appUrl, async (pg) => {
         await pg.query('BEGIN');
         await pg.query(`SELECT set_config('app.current_org', $1, true)`, [b.orgId]);
-        const result = await pg.query(`SELECT id FROM "GithubConnection"`);
+        const result = await pg.query<{ id: string }>(`SELECT id FROM "GithubConnection"`);
         await pg.query('ROLLBACK');
         return result.rows;
       });

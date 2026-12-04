@@ -65,6 +65,11 @@ export type FakeGitHubCall = FakeGitHubCallBase & { installationId?: number };
 /** Instalación por defecto (organización de retos) en los mapas por instalación del doble. */
 export const FAKE_DEFAULT_INSTALLATION = 0;
 
+/** Mapa compartido con la instancia original (forInstallation) o uno nuevo. */
+function sharedMap<K, V>(parent: Map<K, V> | undefined): Map<K, V> {
+  return parent ?? new Map<K, V>();
+}
+
 /**
  * Doble en memoria de la GitHub App (tests y desarrollo local sin App). Valida las entradas como
  * la real, registra cada llamada y guarda los permisos actuales de cada colaborador. Las
@@ -109,18 +114,18 @@ export class FakeGitHubGateway extends GitHubGateway {
     this.installationId = installationId;
     this.calls = parent?.calls ?? [];
     this.missingUsers = parent?.missingUsers ?? new Set();
-    this.permissions = parent?.permissions ?? new Map();
-    this.repos = parent?.repos ?? new Map();
-    this.failNext = parent?.failNext ?? new Map();
-    this.compareFiles = parent?.compareFiles ?? new Map();
-    this.fileContents = parent?.fileContents ?? new Map();
-    this.branches = parent?.branches ?? new Map();
-    this.pulls = parent?.pulls ?? new Map();
-    this.installationRepos = parent?.installationRepos ?? new Map();
-    this.branchHeads = parent?.branchHeads ?? new Map();
-    this.treeStats = parent?.treeStats ?? new Map();
-    this.tarballs = parent?.tarballs ?? new Map();
-    this.snapshots = parent?.snapshots ?? new Map();
+    this.permissions = sharedMap(parent?.permissions);
+    this.repos = sharedMap(parent?.repos);
+    this.failNext = sharedMap(parent?.failNext);
+    this.compareFiles = sharedMap(parent?.compareFiles);
+    this.fileContents = sharedMap(parent?.fileContents);
+    this.branches = sharedMap(parent?.branches);
+    this.pulls = sharedMap(parent?.pulls);
+    this.installationRepos = sharedMap(parent?.installationRepos);
+    this.branchHeads = sharedMap(parent?.branchHeads);
+    this.treeStats = sharedMap(parent?.treeStats);
+    this.tarballs = sharedMap(parent?.tarballs);
+    this.snapshots = sharedMap(parent?.snapshots);
     this.counters = parent?.counters ?? { review: 0, repo: 0 };
   }
 

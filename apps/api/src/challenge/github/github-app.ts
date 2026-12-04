@@ -1,4 +1,5 @@
 import { createPrivateKey, sign, type KeyObject } from 'node:crypto';
+import type { ReadableStreamDefaultReader, ReadableStreamReadResult } from 'node:stream/web';
 import { z } from 'zod';
 import {
   assertBranch,
@@ -657,9 +658,10 @@ export class HttpGitHubGateway extends GitHubGateway {
     if (declared > maxBytes) throw new GitHubError('tarball_too_large', false);
     const chunks: Buffer[] = [];
     let total = 0;
-    const reader = res.body.getReader();
+    // El tipo global del stream de fetch no se resuelve en el lint: se fija al de node:stream/web.
+    const reader = res.body.getReader() as ReadableStreamDefaultReader<Uint8Array>;
     for (;;) {
-      const { done, value } = await reader.read();
+      const { done, value }: ReadableStreamReadResult<Uint8Array> = await reader.read();
       if (done) break;
       total += value.byteLength;
       if (total > maxBytes) {
