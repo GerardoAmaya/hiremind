@@ -53,6 +53,10 @@ export const RATE_LIMITS = {
   gradeRetry: { limit: 10, windowSeconds: 60 * 60, by: 'org' },
   gradeEvents: { limit: 240, windowSeconds: 60, by: 'org' },
   githubWebhook: { limit: 600, windowSeconds: 60 },
+  // F6: regenerar el banco de la defensa (vuelve a gastar IA), por empresa; snapshot del
+  // candidato durante su sesión (el editor lo pide al abrir y al reconectar), por IP.
+  defenseBankRegenerate: { limit: 5, windowSeconds: 60 * 60, by: 'org' },
+  defenseSnapshot: { limit: 60, windowSeconds: 15 * 60 },
 } as const satisfies Record<string, RateLimitPolicyRule>;
 
 /** Bloqueo tras intentos fallidos de login, por cuenta (además del límite por IP). */

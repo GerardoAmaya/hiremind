@@ -70,6 +70,7 @@ import { API_ENV } from '../config.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { Tx } from '../db/db.service.js';
 import { DbService } from '../db/db.service.js';
+import { DefenseBankProcessor } from '../defense/defense-bank.processor.js';
 import { JobQueue } from '../queue/job-queue.js';
 import { StorageService } from '../storage/storage.service.js';
 import {
@@ -237,6 +238,7 @@ export class GradingService implements OnModuleInit {
     private readonly storage: StorageService,
     private readonly github: GitHubGateway,
     private readonly ai: GradingAi,
+    private readonly defenseBanks: DefenseBankProcessor,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {
     this.redact = createRedactor([
@@ -1336,6 +1338,16 @@ export class GradingService implements OnModuleInit {
       });
       return true;
     });
+    if (finished === true) {
+      // F6: con la entrevista en DEFENSE se crea el banco de preguntas y se encola su generación.
+      await this.defenseBanks
+        .ensureBank(grade.organizationId, grade.interviewId)
+        .catch((error: unknown) => {
+          this.logger.error(
+            `Could not start the defense bank (${error instanceof Error ? error.name : 'UnknownError'})`,
+          );
+        });
+    }
     if (finished === true && outcome.review?.status === 'ok') {
       await this.postReview(grade).catch((error: unknown) => {
         this.logger.warn(

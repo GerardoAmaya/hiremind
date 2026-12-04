@@ -57,6 +57,9 @@ export function testEnv(overrides: Partial<ApiEnv> = {}): ApiEnv {
     GITHUB_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET,
     HIDDEN_TESTS_KEY: TEST_HIDDEN_TESTS_KEY,
     ORG_CHALLENGE_GENERATIONS_PER_DAY: 50,
+    // F6: el banco de la defensa se arma sin IA salvo en los tests que la piden ('ai'), para que
+    // las entrevistas que llegan a DEFENSE no gasten la cuota diaria de IA de otros tests.
+    DEFENSE_AI_SOURCE: 'fixture',
     ...overrides,
   };
 }

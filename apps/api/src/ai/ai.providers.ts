@@ -8,6 +8,8 @@ import {
   buildCaseWritingGradeRequest,
   buildChallengeGenRequest,
   buildCodeReviewRequest,
+  buildDefenseBankRequest,
+  buildDefenseEvalRequest,
   buildHrGradeRequest,
   buildProductGradeRequest,
   buildCvProfileRequest,
@@ -26,6 +28,8 @@ import {
   type CaseWritingInput,
   type ChallengeGenInput,
   type CodeReviewInput,
+  type DefenseBankInput,
+  type DefenseEvalInput,
   type HrGradeInput,
   type ProductGradeInput,
   type ProductCaseGenInput,
@@ -39,6 +43,8 @@ import type {
   BugReportMatchOutput,
   CandidateProfile,
   CodeReviewOutput,
+  DefenseBankOutput,
+  DefenseEvaluation,
   HrGradeOutput,
   RubricGradeOutput,
   GeneratedAccountingCase,
@@ -82,6 +88,9 @@ export interface AiRequestBuilders {
   hrGrade(input: HrGradeInput): StructuredRequest<HrGradeOutput>;
   caseWritingGrade(input: CaseWritingInput): StructuredRequest<RubricGradeOutput>;
   bugReportMatch(input: BugReportMatchInput): StructuredRequest<BugReportMatchOutput>;
+  /** F6: banco de preguntas de la defensa y su evaluación. */
+  defenseBank(input: DefenseBankInput): StructuredRequest<DefenseBankOutput>;
+  defenseEval(input: DefenseEvalInput): StructuredRequest<DefenseEvaluation>;
 }
 
 const notConfigured = (): AiError => new AiError('provider_unavailable', 'AI not configured');
@@ -139,6 +148,12 @@ export function createUnconfiguredAiRequests(): AiRequestBuilders {
       throw notConfigured();
     },
     bugReportMatch: () => {
+      throw notConfigured();
+    },
+    defenseBank: () => {
+      throw notConfigured();
+    },
+    defenseEval: () => {
       throw notConfigured();
     },
   };
@@ -246,6 +261,8 @@ export const aiRequestBuilders: AiRequestBuilders = {
   hrGrade: (input) => buildHrGradeRequest(input),
   caseWritingGrade: (input) => buildCaseWritingGradeRequest(input),
   bugReportMatch: (input) => buildBugReportMatchRequest(input),
+  defenseBank: (input) => buildDefenseBankRequest(input),
+  defenseEval: (input) => buildDefenseEvalRequest(input),
 };
 
 export interface AiProviderOverrides {

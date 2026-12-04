@@ -76,6 +76,11 @@ import { GradingService } from './grading/grading.service.js';
 import { GitHubWebhookService } from './challenge/github-webhook.service.js';
 import { GitHubGateway } from './challenge/github/github.gateway.js';
 import { TestRunner } from './challenge/runner/test-runner.js';
+import { DefenseAi, FixtureDefenseAi, ServiceDefenseAi } from './defense/defense-ai.js';
+import { DefenseBankProcessor } from './defense/defense-bank.processor.js';
+import { DefenseEvalProcessor } from './defense/defense-eval.processor.js';
+import { CandidateDefenseController, DefenseController } from './defense/defense.controller.js';
+import { DefenseService } from './defense/defense.service.js';
 
 export interface AppModuleOverrides extends AiProviderOverrides {
   /** Permite inyectar otro limitador (Redis en F8, o uno sin límites en tests). */
@@ -121,6 +126,8 @@ export class AppModule {
         GitHubWebhookController,
         GradingController,
         GradingSettingsController,
+        CandidateDefenseController,
+        DefenseController,
       ],
       providers: [
         { provide: API_ENV, useValue: env },
@@ -190,6 +197,17 @@ export class AppModule {
               : ServiceGradingAi,
         },
         GradingService,
+        // F6 · Defensa. IA real (cuota, tope y AiCall) o, en local, bancos y evaluaciones de demo.
+        {
+          provide: DefenseAi,
+          useClass:
+            env.DEFENSE_AI_SOURCE === 'fixture' && env.NODE_ENV !== 'production'
+              ? FixtureDefenseAi
+              : ServiceDefenseAi,
+        },
+        DefenseBankProcessor,
+        DefenseEvalProcessor,
+        DefenseService,
       ],
     };
   }

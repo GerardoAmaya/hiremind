@@ -25,6 +25,9 @@ export const TENANT_MODELS: ReadonlySet<string> = new Set([
   // F5
   'Grade',
   'CodeReviewComment',
+  // F6
+  'DefenseBank',
+  'DefenseHighlight',
 ]);
 
 /**

@@ -170,6 +170,9 @@ export const fakeAiRequests: AiRequestBuilders = {
   hrGrade: (input) => aiRequestBuilders.hrGrade(input),
   caseWritingGrade: (input) => aiRequestBuilders.caseWritingGrade(input),
   bugReportMatch: (input) => aiRequestBuilders.bugReportMatch(input),
+  // F6: constructores reales (puros, sin red).
+  defenseBank: (input) => aiRequestBuilders.defenseBank(input),
+  defenseEval: (input) => aiRequestBuilders.defenseEval(input),
 };
 
 export const SAMPLE_PROFILE: CandidateProfile = {

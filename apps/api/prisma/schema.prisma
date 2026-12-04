@@ -2,6 +2,7 @@
 // F3: rondas, sesiones de voz, transcripción, grabaciones y evaluaciones.
 // F4: retos (generación validada por el runner), repos de candidatos y pushes (anti-trampa).
 // F5: calificación (Grade) y comentarios del code review verificados.
+// F6: banco de preguntas de la defensa (DefenseBank) y resaltados en vivo (DefenseHighlight).
 // Toda tabla de una empresa lleva organizationId: filtro en la extensión de Prisma + RLS en PostgreSQL.
 
 generator client {
@@ -39,27 +40,29 @@ model Organization {
   createdAt      DateTime @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime @updatedAt @db.Timestamptz(3)
 
-  memberships    Membership[]
-  invitations    Invitation[]
-  auditLogs      AuditLog[]
-  refreshTokens  RefreshToken[]
-  personas       Persona[]
-  jobs           Job[]
-  candidates     Candidate[]
-  interviews     Interview[]
-  aiCalls        AiCall[]
-  rounds         Round[]
-  voiceSessions  VoiceSession[]
-  segments       TranscriptSegment[]
-  recordings     Recording[]
-  evaluations    Evaluation[]
-  challenges     Challenge[]
-  challengeRuns  ChallengeRun[]
-  candidateRepos CandidateRepo[]
-  pushEvents     PushEvent[]
-  deliverables   Deliverable[]
-  grades         Grade[]
-  reviewComments CodeReviewComment[]
+  memberships       Membership[]
+  invitations       Invitation[]
+  auditLogs         AuditLog[]
+  refreshTokens     RefreshToken[]
+  personas          Persona[]
+  jobs              Job[]
+  candidates        Candidate[]
+  interviews        Interview[]
+  aiCalls           AiCall[]
+  rounds            Round[]
+  voiceSessions     VoiceSession[]
+  segments          TranscriptSegment[]
+  recordings        Recording[]
+  evaluations       Evaluation[]
+  challenges        Challenge[]
+  challengeRuns     ChallengeRun[]
+  candidateRepos    CandidateRepo[]
+  pushEvents        PushEvent[]
+  deliverables      Deliverable[]
+  grades            Grade[]
+  reviewComments    CodeReviewComment[]
+  defenseBanks      DefenseBank[]
+  defenseHighlights DefenseHighlight[]
 }
 
 // Usuario global: puede pertenecer a varias empresas a través de Membership.
@@ -329,6 +332,7 @@ model Interview {
   candidateRepos CandidateRepo[]
   deliverables   Deliverable[]
   grade          Grade?
+  defenseBank    DefenseBank?
 
   // Llave compuesta: una ronda solo puede apuntar a una entrevista de su misma empresa (F3).
   @@unique([organizationId, id])
@@ -394,6 +398,7 @@ model Round {
   evaluation    Evaluation?
   candidateRepo CandidateRepo?
   deliverable   Deliverable?
+  highlights    DefenseHighlight[]
 
   @@unique([interviewId, type])
   @@unique([organizationId, id])
@@ -425,6 +430,7 @@ model VoiceSession {
   round        Round               @relation(fields: [organizationId, roundId], references: [organizationId, id], onDelete: Cascade)
   segments     TranscriptSegment[]
   recording    Recording?
+  highlights   DefenseHighlight[]
 
   @@unique([organizationId, id])
   @@index([roundId])
@@ -819,4 +825,75 @@ model CodeReviewComment {
   grade        Grade        @relation(fields: [organizationId, gradeId], references: [organizationId, id], onDelete: Cascade)
 
   @@index([gradeId, attempt])
+}
+
+// ---------- F6: defensa ----------
+
+// PENDING -> GENERATING -> READY | UNAVAILABLE; regenerar (reclutador) vuelve a PENDING con attempt + 1.
+enum DefenseBankStatus {
+  PENDING
+  GENERATING
+  READY
+  UNAVAILABLE
+}
+
+// Banco de preguntas de la defensa de una entrevista (uno por entrevista). `questions` guarda TODAS
+// las candidatas (elegidas, alternas y descartadas con su motivo), validadas con
+// defenseQuestionSchema. El snapshot (archivos del repo en el SHA entregado o secciones de la
+// entrega) vive en R2; aquí solo su llave y sus metadatos. Nunca sale hacia el candidato.
+model DefenseBank {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  organizationId String            @db.Uuid
+  interviewId    String            @unique @db.Uuid
+  status         DefenseBankStatus @default(PENDING)
+  // Intento vigente: deduplica tareas y descarta resultados viejos.
+  attempt        Int               @default(1)
+  // code | evidence (defenseModeSchema) y la persona del entrevistador (defensePersonaKindSchema).
+  mode           String
+  personaKind    String
+  questions      Json              @default("[]")
+  snapshotKey    String?
+  snapshotFiles  Json              @default("[]")
+  headSha        String?
+  promptRef      String?
+  provider       String?
+  model          String?
+  aiCallIds      String[]          @default([])
+  discarded      Int               @default(0)
+  failureReason  String?
+  generatedAt    DateTime?         @db.Timestamptz(3)
+  createdAt      DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  interview    Interview    @relation(fields: [organizationId, interviewId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, interviewId])
+  @@index([organizationId, createdAt])
+}
+
+// Resaltado relayado al candidato durante la defensa (show_code / show_evidence), verificado otra
+// vez contra el banco. atMs es relativo a la RONDA; seq ordena la línea de tiempo.
+model DefenseHighlight {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @db.Uuid
+  roundId        String   @db.Uuid
+  voiceSessionId String   @db.Uuid
+  seq            Int
+  questionId     String
+  kind           String
+  path           String?
+  startLine      Int?
+  endLine        Int?
+  ref            String?
+  atMs           Int
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  round        Round        @relation(fields: [organizationId, roundId], references: [organizationId, id], onDelete: Cascade)
+  voiceSession VoiceSession @relation(fields: [organizationId, voiceSessionId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([roundId, seq])
+  @@index([voiceSessionId])
 }
