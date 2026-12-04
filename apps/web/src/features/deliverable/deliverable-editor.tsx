@@ -46,6 +46,14 @@ export function useIssueText() {
         return t('tooFewStories', { min: issue.min });
       case 'tooMany':
         return t('tooMany', { max: issue.max });
+      case 'tooFew':
+        return t('tooFew', { min: issue.min });
+      case 'minValue':
+        return t('minValue', { min: issue.min });
+      case 'maxValue':
+        return t('maxValue', { max: issue.max });
+      case 'weightsSum':
+        return t('weightsSum', { total: issue.total });
       default:
         return t(issue.kind);
     }

@@ -273,7 +273,10 @@
       "API": "API",
       "FULLSTACK": "Fullstack",
       "QA": "QA",
-      "PRODUCT": "Caso de producto"
+      "PRODUCT": "Caso de producto",
+      "ACCOUNTING": "Caso contable",
+      "AUDIT": "Caso de auditoría",
+      "HR": "Caso de personas"
     }
   },
   "jobWizard": {
@@ -384,7 +387,10 @@
         "API": "Backend: endpoints, datos y tests",
         "FULLSTACK": "API más interfaz web",
         "QA": "App con fallas sembradas y un arnés de tests vacío",
-        "PRODUCT": "Caso de negocio editado en la plataforma, sin GitHub"
+        "PRODUCT": "Caso de negocio editado en la plataforma, sin GitHub",
+        "ACCOUNTING": "Conciliación bancaria en Excel con errores sembrados",
+        "AUDIT": "Prueba de controles P2P en Excel con desviaciones sembradas",
+        "HR": "Caso escrito de personas editado en la plataforma"
       },
       "autoSelected": "Única opción para esta categoría",
       "templateNotAllowed": "Esta plantilla no corresponde a la categoría elegida.",
@@ -405,6 +411,18 @@
         "PRODUCT": {
           "title": "Caso, stakeholder y rúbrica revisados por coherencia",
           "body": "Sin runner: la IA comprueba que el caso sea consistente y que la rúbrica sume 100. Lo revisas antes de publicar."
+        },
+        "ACCOUNTING": {
+          "title": "Clave coherente por construcción",
+          "body": "La IA escribe solo el escenario. Los datos, los errores sembrados y la clave se generan en código y se verifican: cada error aparece una vez y los totales cuadran."
+        },
+        "AUDIT": {
+          "title": "Cada desviación es detectable",
+          "body": "La IA escribe solo el escenario. Las transacciones y las desviaciones se generan en código y se verifican contra la RCM y la política de aprobación antes de publicar."
+        },
+        "HR": {
+          "title": "Caso, trampas y rúbrica revisados",
+          "body": "Sin runner: la IA revisa que el caso sea coherente, que las trampas ocultas se puedan detectar y que la rúbrica sume 100. Tú lo revisas antes de publicar."
         }
       }
     },
@@ -777,7 +795,10 @@
         "done": "Tu conversación con {persona} quedó grabada. Lo que sigue se abrirá en este mismo enlace.",
         "challenge": "Tu conversación con {persona} quedó grabada. Ahora resuelves 3 historias de usuario en un repositorio privado.",
         "challenge_qa": "Tu conversación con {persona} quedó grabada. Ahora buscas fallas en una app, con tests automatizados.",
-        "challenge_product": "Tu conversación con {persona} quedó grabada. Ahora trabajas un caso de producto, aquí mismo en la plataforma."
+        "challenge_product": "Tu conversación con {persona} quedó grabada. Ahora trabajas un caso de producto, aquí mismo en la plataforma.",
+        "challenge_hr": "Tu conversación con {persona} quedó grabada. Ahora trabajas un caso de personas, aquí en la plataforma.",
+        "challenge_accounting": "Tu conversación con {persona} quedó grabada. Ahora trabajas un caso contable en Excel.",
+        "challenge_audit": "Tu conversación con {persona} quedó grabada. Ahora trabajas un caso de auditoría en Excel."
       },
       "roundsTitle": "Tus rondas",
       "upcoming": "Próximamente",
@@ -792,7 +813,10 @@
           "title": "Reto técnico",
           "body_code": "Tres historias de usuario en un repositorio privado, con tests que no ves.",
           "body_qa": "Una app con fallas ocultas en un repositorio privado: encuéntralas con tests automatizados.",
-          "body_product": "Un caso de negocio: prioriza el backlog y escribe historias de usuario, en el editor de la plataforma."
+          "body_product": "Un caso de negocio: prioriza el backlog y escribe historias de usuario, en el editor de la plataforma.",
+          "body_hr": "Un caso de personas: perfil del puesto, scorecard y una recomendación de contratación, en el editor de la plataforma.",
+          "body_accounting": "Un caso contable en Excel: concilia el banco, propone los asientos de ajuste y redacta la nota.",
+          "body_audit": "Un caso de auditoría en Excel: elige una muestra, prueba los controles y redacta tus hallazgos."
         },
         "review": {
           "title": "Revisión del código",
@@ -1249,11 +1273,23 @@
         "qaBugs": "Entre 4 y 8 fallas sembradas, cada una ligada a una HU y un criterio. Solo tú las ves.",
         "productCase": "Un caso de negocio: notas de clientes, métricas, un backlog desordenado y restricciones.",
         "productStakeholder": "Un stakeholder con objetivos y personalidad, que actúa en la defensa por voz.",
-        "productRubric": "Una rúbrica con pesos y los puntos clave esperados, ocultos al candidato."
+        "productRubric": "Una rúbrica con pesos y los puntos clave esperados, ocultos al candidato.",
+        "accountingCase": "Un escenario: empresa, mes, catálogo de cuentas, saldos de apertura y la tarea.",
+        "accountingErrors": "Entre 5 y 8 errores sembrados (cheques en tránsito, comisiones, duplicados, transposiciones…). Solo tú los ves.",
+        "auditCase": "Un proceso P2P: narrativa, matriz de riesgos y controles, política de aprobación, usuarios y proveedores.",
+        "auditDeviations": "Entre 5 y 8 desviaciones de control sembradas, cada una ligada a un control de la RCM. Solo tú las ves.",
+        "workbook": "Un libro de Excel armado en código (hojas de datos e instrucciones) que el candidato descarga.",
+        "caseKey": "La clave de respuestas, derivada y verificada en código, cifrada y nunca enviada al candidato.",
+        "hrCase": "Un caso de personas: la solicitud del gerente, tres perfiles de candidatos, métricas y restricciones.",
+        "hrTraps": "Trampas ocultas de sesgo y de cumplimiento laboral que una buena respuesta detecta.",
+        "hrRubric": "Una rúbrica ponderada y los puntos clave esperados, ocultos al candidato."
       },
       "note": "Revisas el resultado antes de publicarlo. Cada generación usa una de las {n} generaciones diarias de tu empresa.",
       "bodyQa": "A partir de la vacante y la plantilla QA, la IA genera:",
-      "bodyProduct": "A partir de la vacante y la plantilla de producto, la IA genera:"
+      "bodyProduct": "A partir de la vacante y la plantilla de producto, la IA genera:",
+      "bodyAccounting": "A partir de la vacante y la plantilla de contabilidad, la plataforma genera:",
+      "bodyAudit": "A partir de la vacante y la plantilla de auditoría, la plataforma genera:",
+      "bodyHr": "A partir de la vacante y la plantilla de RR. HH., la IA genera:"
     },
     "generate": "Generar reto",
     "generating": "Encolando",
@@ -1272,7 +1308,12 @@
         "generateQa": "Generar HUs, app de referencia, fallas sembradas y tests de referencia",
         "qa": "Correr los tests de referencia con la app correcta y con cada falla",
         "generateProduct": "Generar el caso, el stakeholder y la rúbrica",
-        "semantic": "Revisar coherencia (sin runner)"
+        "semantic": "Revisar coherencia (sin runner)",
+        "generateHr": "Generar el caso, los perfiles, las trampas y la rúbrica",
+        "generateAccounting": "Generar el escenario y los errores sembrados",
+        "buildAccounting": "Armar los datos, el Excel y la clave; verificar en código (sin runner)",
+        "generateAudit": "Generar el proceso, la RCM y las desviaciones sembradas",
+        "buildAudit": "Armar las transacciones, el Excel y la clave; verificar en código (sin runner)"
       },
       "stepStatus": {
         "pending": "en cola",
@@ -1589,7 +1630,16 @@
       "tooLong": "Como máximo {max} caracteres.",
       "tooFewStories": "Escribe al menos {min} historias.",
       "tooMany": "Como máximo {max} ítems.",
-      "invalid": "Revisa este valor."
+      "invalid": "Revisa este valor.",
+      "tooFew": "Agrega al menos {min}.",
+      "minValue": "Mínimo {min}.",
+      "maxValue": "Máximo {max}.",
+      "format": "No tiene el formato esperado.",
+      "number": "Escribe un número (p. ej. 1250.50).",
+      "oneSide": "Llena el Debe o el Haber, no ambos.",
+      "unbalanced": "El total del Debe debe igualar al del Haber.",
+      "weightsSum": "Los pesos deben sumar 100 (ahora {total}).",
+      "duplicate": "Quita los elementos repetidos."
     },
     "editor": {
       "legend": "Tu entregable",
@@ -1638,6 +1688,449 @@
       "rate_limited": "Demasiados intentos seguidos. Espera un momento.",
       "network": "No hay conexión con el servidor. Revisa tu red.",
       "generic": "Algo falló de nuestro lado. Inténtalo de nuevo."
+    },
+    "hr": {
+      "ready": {
+        "label": "Caso de personas",
+        "lede": "Tendrás {minutes} minutos para convertir la solicitud de un gerente en un perfil de puesto, un scorecard y una recomendación de contratación.",
+        "rules": {
+          "case": "Verás la solicitud del gerente, tres perfiles de candidatos, métricas del equipo y las restricciones.",
+          "defense": "Después conversas por voz con el gerente que contrata sobre tu recomendación."
+        }
+      },
+      "submittedBody": "Lo que sigue: la IA evalúa tu entregable y luego lo conversas por voz con el gerente que contrata. Te avisaremos en este mismo enlace.",
+      "confirmBody": "Entregarás el perfil del puesto, el scorecard, tu evaluación de los tres perfiles y el plan de acción. Después no podrás editar.",
+      "editor": {
+        "legend": "Tu entregable",
+        "jobProfile": "Perfil del puesto",
+        "missionHint": "Para qué existe el puesto, en dos o tres frases.",
+        "scorecard": "Scorecard",
+        "scorecardHint": "Entre {min} y 8 competencias. Los pesos deben sumar 100.",
+        "weightsLabel": "Pesos",
+        "weightsOk": "Suma 100",
+        "weightsMissing": "Faltan {n}",
+        "weightsOver": "Sobran {n}",
+        "splitEvenly": "Repartir igual",
+        "splitDone": "Pesos repartidos por igual.",
+        "weightsBar": "Pesos del scorecard: {summary}. Total {total}.",
+        "competencyN": "Competencia {n}",
+        "moved": "{name} pasó a la posición {n} de {total}.",
+        "moveUp": "Subir: {name}",
+        "moveDown": "Bajar: {name}",
+        "handle": "Reordenar {name} (o Alt + flechas)",
+        "remove": "Quitar {name}",
+        "removed": "{name} eliminada.",
+        "addCompetency": "Agregar competencia",
+        "indicatorsHint": "Conductas observables, una por línea.",
+        "questionsHint": "Preguntas de entrevista, una por línea.",
+        "assessment": "Evaluación de candidatos",
+        "choose": "Elige…",
+        "recommendations": {
+          "ADVANCE": "Avanzar",
+          "HOLD": "En espera",
+          "REJECT": "Descartar"
+        },
+        "rationaleHint": "Evidencia del perfil, ligada a tu scorecard. Al menos 30 caracteres.",
+        "actionPlan": "Plan de acción",
+        "actionN": "Acción {n}",
+        "addAction": "Agregar acción",
+        "fields": {
+          "mission": "Misión",
+          "responsibilities": "Responsabilidades",
+          "requirements": "Requisitos",
+          "niceToHave": "Deseables",
+          "competency": "Competencia",
+          "weight": "Peso",
+          "indicators": "Indicadores observables",
+          "questions": "Preguntas",
+          "recommendation": "Recomendación",
+          "rationale": "Fundamento",
+          "action": "Acción",
+          "actionRationale": "Por qué"
+        }
+      }
+    }
+  },
+  "hrCase": {
+    "manager": "Gerente que contrata",
+    "managerRequest": "La solicitud del gerente",
+    "from": "De",
+    "re": "Asunto",
+    "requestNote": "Tal como la escribió el gerente. Léela con ojo crítico.",
+    "role": "Puesto a cubrir",
+    "roleFields": {
+      "title": "Puesto",
+      "team": "Equipo",
+      "reportsTo": "Reporta a"
+    },
+    "profiles": "Perfiles de candidatos",
+    "strengths": "Fortalezas",
+    "concerns": "Dudas",
+    "traps": "Trampas ocultas",
+    "trapsNote": "Sesgos y problemas de cumplimiento laboral sembrados en el caso. El evaluador revisa si el candidato los detecta; el candidato nunca ve esta lista.",
+    "trapKinds": {
+      "BIAS": "Sesgo",
+      "LABOR_COMPLIANCE": "Cumplimiento laboral"
+    },
+    "where": "Dónde: {where}"
+  },
+  "financeCase": {
+    "company": "Empresa",
+    "industry": "Sector",
+    "period": "Periodo",
+    "bank": "Banco",
+    "currency": "Moneda",
+    "chart": "Catálogo de cuentas",
+    "opening": "Saldos de apertura",
+    "parties": "Clientes y proveedores",
+    "customers": "Clientes",
+    "suppliers": "Proveedores",
+    "process": "Proceso",
+    "processes": {
+      "P2P": "Compras a pagos"
+    },
+    "narrative": "Narrativa del proceso",
+    "rcm": "Matriz de riesgos y controles",
+    "policy": "Política de aprobación",
+    "poRequiredAbove": "Orden de compra obligatoria desde",
+    "tiers": "Niveles de aprobación",
+    "users": "Usuarios",
+    "vendors": "Proveedores",
+    "days": "{n} días",
+    "cols": {
+      "code": "Código",
+      "account": "Cuenta",
+      "type": "Tipo",
+      "debit": "Debe",
+      "credit": "Haber",
+      "key": "Clave",
+      "date": "Fecha",
+      "description": "Descripción",
+      "amount": "Monto",
+      "side": "Lado",
+      "ref": "Referencia",
+      "controlId": "Control",
+      "risk": "Riesgo",
+      "control": "Control",
+      "owner": "Responsable",
+      "frequency": "Frecuencia",
+      "approver": "Aprobador",
+      "upTo": "Hasta",
+      "userId": "Usuario",
+      "name": "Nombre",
+      "role": "Rol",
+      "limit": "Límite de aprobación",
+      "vendorId": "Proveedor",
+      "category": "Categoría",
+      "terms": "Plazo"
+    },
+    "accountTypes": {
+      "ASSET": "Activo",
+      "LIABILITY": "Pasivo",
+      "EQUITY": "Patrimonio",
+      "INCOME": "Ingreso",
+      "EXPENSE": "Gasto"
+    },
+    "errorTypes": {
+      "OUTSTANDING_CHECK": "Cheque en tránsito",
+      "DEPOSIT_IN_TRANSIT": "Depósito en tránsito",
+      "BANK_FEE": "Comisión bancaria",
+      "INTEREST_INCOME": "Interés ganado",
+      "DUPLICATE_ENTRY": "Registro duplicado",
+      "TRANSPOSITION": "Transposición"
+    },
+    "deviationTypes": {
+      "INVOICE_WITHOUT_PO": "Factura sin orden de compra",
+      "DUPLICATE_PAYMENT": "Pago duplicado",
+      "APPROVAL_ABOVE_LIMIT": "Aprobación sobre el límite",
+      "SOD_VENDOR_APPROVAL": "SoD: quien creó al proveedor aprobó",
+      "PAYMENT_BEFORE_RECEIPT": "Pago antes de la recepción",
+      "SPLIT_INVOICE": "Factura fraccionada"
+    },
+    "sides": {
+      "BANK": "Banco",
+      "BOOK": "Libros"
+    },
+    "frequencies": {
+      "PER_TRANSACTION": "Por transacción",
+      "DAILY": "Diaria",
+      "WEEKLY": "Semanal",
+      "MONTHLY": "Mensual",
+      "QUARTERLY": "Trimestral"
+    },
+    "controlTypes": {
+      "PREVENTIVE": "Preventivo",
+      "DETECTIVE": "Detectivo"
+    },
+    "natures": {
+      "MANUAL": "Manual",
+      "AUTOMATED": "Automático",
+      "IT_DEPENDENT": "Dependiente de TI"
+    },
+    "userRoles": {
+      "AP_CLERK": "Cuentas por pagar",
+      "PURCHASING": "Compras",
+      "APPROVER": "Aprobador",
+      "TREASURY": "Tesorería",
+      "MASTER_DATA": "Datos maestros",
+      "CONTROLLER": "Contralor"
+    },
+    "recruiterOnly": "Solo reclutador",
+    "seededErrors": "Errores sembrados · {n}",
+    "seededErrorsNote": "Sembrados en el Excel por código. El candidato tiene que encontrarlos; nunca se le muestran.",
+    "seededDeviations": "Desviaciones sembradas · {n}",
+    "seededDeviationsNote": "Sembradas en las transacciones por código; cada una rompe un control. Nunca se muestran al candidato.",
+    "key": {
+      "title": "Clave de respuestas",
+      "note": "Derivada en código a partir de los datos y cifrada en reposo. Se usa para calificar de forma determinista con una pequeña tolerancia en montos.",
+      "auditNote": "Derivada en código a partir de los datos y cifrada en reposo. Cualquier referencia aceptada cuenta como detección.",
+      "bankClosing": "Saldo banco",
+      "bookClosing": "Saldo libros",
+      "adjusted": "Saldo conciliado",
+      "lines": "Líneas",
+      "linesValue": "{bank} banco · {book} libro",
+      "reconciliation": "Partidas de conciliación",
+      "entries": "Asientos de ajuste",
+      "entryN": "AJ-{n}",
+      "alsoAccepted": "También se acepta: {refs}",
+      "unavailable": "No se pudo descifrar la clave en este servidor. El escenario se puede revisar igual.",
+      "transactions": "{n} transacciones en el Excel",
+      "deviations": "Desviaciones"
+    },
+    "noteRubricLede": "La nota redactada (revelación NIIF) se califica con esta rúbrica.",
+    "findingsRubricLede": "Los hallazgos redactados se califican con esta rúbrica.",
+    "download": "Descargar Excel",
+    "downloading": "Preparando descarga",
+    "downloadFailed": "No pudimos obtener el enlace de descarga. Inténtalo otra vez.",
+    "downloadFailedLabel": "ERR",
+    "downloadHintRecruiter": "El mismo archivo que recibe el candidato. El enlace vence en pocos minutos.",
+    "workbookPending": "El Excel todavía no está disponible. Actualiza en un momento."
+  },
+  "caseRound": {
+    "metaTitle": "Caso en Excel",
+    "loading": "Cargando tu caso",
+    "locked": {
+      "label": "Bloqueado",
+      "title": "El caso se abre después de la ronda por voz.",
+      "body": "Cuando termines la ronda conductual, vuelve a este enlace: aquí verás las reglas y podrás empezar."
+    },
+    "errors": {
+      "conflict": "El caso cambió de estado (se acabó el tiempo o ya se entregó). Actualizamos la vista.",
+      "not_found": "No encontramos tu caso.",
+      "session": "Tu sesión venció. Vuelve a abrir el enlace de tu correo.",
+      "invalid": "El servidor rechazó tus respuestas. Revisa los campos e inténtalo otra vez.",
+      "too_large": "El archivo es demasiado grande.",
+      "unsupported": "Ese archivo no es un libro .xlsx válido (o trae macros).",
+      "rate_limited": "Demasiados intentos seguidos. Espera un momento.",
+      "network": "No hay conexión con el servidor. Revisa tu red.",
+      "generic": "Algo falló de nuestro lado. Inténtalo de nuevo."
+    },
+    "ready": {
+      "label_accounting": "Caso contable",
+      "label_audit": "Caso de auditoría",
+      "title": "Antes de empezar.",
+      "lede_accounting": "Tendrás {minutes} minutos para conciliar una cuenta bancaria en Excel y reportar lo que encontraste.",
+      "lede_audit": "Tendrás {minutes} minutos para probar los controles de un proceso de compras en Excel y redactar tus hallazgos.",
+      "rulesTitle": "Reglas",
+      "rules": {
+        "timer": "El reloj de {minutes} minutos arranca cuando presionas “Empezar”, no antes, y no se puede pausar.",
+        "workbook": "Descargas un libro de Excel con los datos y lo trabajas en tu propio Excel o Sheets.",
+        "answers_accounting": "Aquí ingresas tus respuestas: partidas de conciliación, asientos de ajuste y una nota breve.",
+        "answers_audit": "Aquí ingresas tus respuestas: tu muestra, las excepciones que encontraste y tus hallazgos.",
+        "evidence": "Sube tu .xlsx de trabajo (hasta {max}). Muestra cómo llegaste; se rechazan archivos con macros.",
+        "autosave": "Tus respuestas se guardan solas cada pocos segundos y queda una copia en este dispositivo.",
+        "deadline": "Al acabarse el tiempo, la edición se bloquea y se entregan tus últimas respuestas guardadas.",
+        "defense": "Después explicas tu trabajo por voz frente al stakeholder."
+      },
+      "start": "Empezar el caso",
+      "starting": "Empezando",
+      "confirm": {
+        "title": "¿Empezar ahora?",
+        "body": "El reloj de {minutes} minutos arranca en cuanto confirmes y no se puede pausar.",
+        "confirm": "Empezar ahora",
+        "cancel": "Todavía no"
+      }
+    },
+    "workbook": {
+      "title": "Excel del caso",
+      "body": "Los datos están en Excel. Descárgalo, trabaja en tu propia hoja de cálculo y trae aquí tus respuestas.",
+      "download": "Descargar Excel",
+      "downloading": "Preparando descarga",
+      "failed": "No pudimos obtener el enlace de descarga. Inténtalo otra vez.",
+      "pending": "El Excel se está preparando. Actualiza en un momento.",
+      "steps": {
+        "one": "Descarga el Excel y lee la hoja de Instrucciones.",
+        "two": "Trabájalo en Excel: fórmulas, filtros, tablas dinámicas, lo que uses en el día a día.",
+        "three": "Escribe o pega tus respuestas a la derecha y sube tu archivo de trabajo."
+      }
+    },
+    "confirmBody": "Entregarás tus respuestas y el Excel que subiste. Después no podrás editar.",
+    "confirmBodyNoEvidence": "No has subido tu Excel de trabajo. Puedes entregar sin él, pero ayuda a la evaluación. Después no podrás editar.",
+    "submitted": {
+      "label": "Entregado",
+      "title": "Caso entregado.",
+      "body": "Lo que sigue: tus respuestas se califican contra la clave, se evalúa la parte redactada y luego explicas tu trabajo por voz. Te avisaremos en este mismo enlace.",
+      "at": "Entregado {date}",
+      "evidence": "Excel recibido {time} · {size}",
+      "noEvidence": "No se subió un Excel de trabajo."
+    },
+    "pasteTip": "Tip: copia filas en Excel (Ctrl+C) y pégalas en cualquier celda (Ctrl+V). La tabla se llena desde esa celda y agrega filas si hace falta.",
+    "grid": {
+      "addRow": "Agregar fila",
+      "actions": "Acciones",
+      "deleteRow": "Borrar fila {n}",
+      "cell": "{column}, fila {n}",
+      "empty": "Aún no hay filas. Agrega una o pega desde Excel.",
+      "pasted": "{n, plural, one {# fila pegada} other {# filas pegadas}}",
+      "truncated": "Se detuvo en el límite de {max} filas.",
+      "rowAdded": "Fila {n} agregada.",
+      "rowDeleted": "Fila {n} borrada.",
+      "next": "fila siguiente",
+      "insert": "insertar fila",
+      "delete": "borrar fila"
+    },
+    "balance": {
+      "debit": "Debe",
+      "credit": "Haber",
+      "totalDebit": "Total Debe",
+      "totalCredit": "Total Haber",
+      "balanced": "Cuadra",
+      "unbalanced": "Descuadre de {difference}"
+    },
+    "accounting": {
+      "legend": "Tus respuestas",
+      "reconciliation": "Partidas de conciliación",
+      "reconciliationHint": "Una fila por diferencia, con la referencia de la línea del Excel (BK-0001 o LB-0001).",
+      "entries": "Asientos de ajuste",
+      "entriesHint": "Escribe cada asiento línea por línea. Un asiento se cierra cuando el Debe iguala al Haber.",
+      "entryN": "AJ-{n}",
+      "total": "Total",
+      "note": "Nota a los estados financieros",
+      "noteLabel": "Nota (NIIF)",
+      "noteHint": "Explica las partidas conciliatorias y los ajustes como lo harías en las notas. Al menos 50 caracteres.",
+      "cols": {
+        "ref": "Referencia",
+        "kind": "Tipo",
+        "amount": "Monto",
+        "account": "Cuenta",
+        "debit": "Debe",
+        "credit": "Haber",
+        "memo": "Glosa"
+      }
+    },
+    "audit": {
+      "legend": "Tus respuestas",
+      "sample": "Muestra",
+      "method": "Método de muestreo",
+      "choose": "Elige…",
+      "methods": {
+        "RANDOM": "Aleatorio",
+        "SYSTEMATIC": "Sistemático",
+        "MONETARY_UNIT": "Unidad monetaria (MUS)",
+        "JUDGMENTAL": "Por juicio",
+        "HAPHAZARD": "Al azar (haphazard)"
+      },
+      "size": "Tamaño de muestra",
+      "refs": "Transacciones de tu muestra",
+      "refsHint": "Escribe FAC-0001 y presiona Enter, o pega una columna entera desde Excel.",
+      "refsMismatch": "Listaste {n} transacciones pero declaraste una muestra de {size}.",
+      "removeRef": "Quitar {ref}",
+      "rejectedRefs": "No reconocidas: {refs}",
+      "addedRefs": "{n, plural, one {# transacción agregada} other {# transacciones agregadas}}",
+      "clearRefs": "Vaciar",
+      "justification": "Por qué esta muestra",
+      "justificationHint": "Método, tamaño y cómo elegiste los elementos. Al menos 20 caracteres.",
+      "exceptions": "Excepciones encontradas",
+      "exceptionsHint": "Una fila por transacción que rompe un control.",
+      "cols": {
+        "ref": "Transacción",
+        "deviation": "Desviación"
+      },
+      "findings": "Hallazgos",
+      "findingN": "Hallazgo {n}",
+      "moved": "{name} pasó a la posición {n}.",
+      "moveUp": "Subir: {name}",
+      "moveDown": "Bajar: {name}",
+      "handle": "Reordenar {name} (o Alt + flechas)",
+      "removeFinding": "Quitar {name}",
+      "removed": "{name} eliminado.",
+      "fields": {
+        "condition": "Condición",
+        "criteria": "Criterio",
+        "cause": "Causa",
+        "effect": "Efecto",
+        "recommendation": "Recomendación",
+        "risk": "Riesgo"
+      },
+      "hints": {
+        "condition": "Qué encontraste, con cifras y referencias.",
+        "criteria": "La política o el control que se incumple.",
+        "cause": "Por qué ocurrió.",
+        "effect": "El impacto o la exposición.",
+        "recommendation": "Qué debería hacer la gerencia."
+      },
+      "risks": {
+        "HIGH": "Alto",
+        "MEDIUM": "Medio",
+        "LOW": "Bajo"
+      },
+      "addFinding": "Agregar hallazgo"
+    },
+    "evidence": {
+      "title": "Tu Excel de trabajo",
+      "lede": "Sube el archivo de Excel en el que trabajaste. Lo leemos sin ejecutar nada y solo guardamos señales de tu método.",
+      "label": "Archivo de trabajo (.xlsx)",
+      "replace": "Reemplazar archivo de trabajo (.xlsx)",
+      "prompt": "Arrastra tu .xlsx aquí o elige un archivo",
+      "hint": "Solo .xlsx, hasta {max}. Sin macros.",
+      "rejected": {
+        "type": "Solo se aceptan archivos .xlsx.",
+        "size": "El archivo pesa más de {max}.",
+        "empty": "El archivo está vacío."
+      },
+      "failed": {
+        "conflict": "El caso cambió de estado (se acabó el tiempo o ya se entregó). Actualizamos la vista.",
+        "not_found": "No encontramos tu caso.",
+        "session": "Tu sesión venció. Vuelve a abrir el enlace de tu correo.",
+        "invalid": "El servidor rechazó tus respuestas. Revisa los campos e inténtalo otra vez.",
+        "too_large": "El archivo es demasiado grande.",
+        "unsupported": "Ese archivo no es un libro .xlsx válido (o trae macros).",
+        "rate_limited": "Demasiados intentos seguidos. Espera un momento.",
+        "network": "No hay conexión con el servidor. Revisa tu red.",
+        "generic": "Algo falló de nuestro lado. Inténtalo de nuevo."
+      },
+      "uploading": "Subiendo",
+      "progress": "Subida al {n}%",
+      "okLabel": "OK",
+      "uploaded": "Excel recibido {time} · {size}"
+    },
+    "fields": {
+      "sample": "Muestra",
+      "method": "Método",
+      "size": "Tamaño",
+      "justification": "Justificación",
+      "transactionRefs": "Transacciones",
+      "reconciliationItems": "Partidas de conciliación",
+      "adjustingEntries": "Asientos de ajuste",
+      "exceptions": "Excepciones",
+      "findings": "Hallazgos",
+      "note": "Nota",
+      "row": "{table} · fila {n}",
+      "transactionRef": "Referencia",
+      "kind": "Tipo",
+      "amount": "Monto",
+      "account": "Cuenta",
+      "debit": "Debe",
+      "credit": "Haber",
+      "memo": "Glosa",
+      "deviationType": "Desviación",
+      "condition": "Condición",
+      "criteria": "Criterio",
+      "cause": "Causa",
+      "effect": "Efecto",
+      "recommendation": "Recomendación",
+      "risk": "Riesgo",
+      "other": "Campo"
     }
   }
 }

@@ -49,6 +49,20 @@ describe('CandidateHome · challenge routing', () => {
     expect(screen.getByText(/find them with automated tests/)).toBeTruthy();
   });
 
+  it('sends CASE challenges (accounting and audit) to the Excel case page', () => {
+    expect(renderHome(home({ challenge: { challengeType: 'CASE', template: 'ACCOUNTING' } }))).toBe(
+      '/i/case',
+    );
+    cleanup();
+    expect(renderHome(home({ challenge: { template: 'AUDIT' } }))).toBe('/i/case');
+  });
+
+  it('sends the HR deliverable to the deliverable editor', () => {
+    expect(renderHome(home({ challenge: { challengeType: 'DELIVERABLE', template: 'HR' } }))).toBe(
+      '/i/deliverable',
+    );
+  });
+
   it('falls back to the code challenge when the hint is missing or unknown', () => {
     expect(renderHome(home())).toBe('/i/challenge');
     cleanup();

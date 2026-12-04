@@ -2,9 +2,11 @@ import {
   candidateChallengeSchema as f4CandidateChallengeSchema,
   challengeDetailWithRolesSchema,
   challengeTemplateKeySchema,
+  signedUrlSchema,
   type CandidateChallenge as F4CandidateChallenge,
   type ChallengeDetailWithRoles,
   type ChallengeTemplateKey,
+  type SignedUrl,
 } from '@hiremind/shared';
 import { apiClient, type ApiClient } from './client';
 import { isApiError } from './errors';
@@ -12,7 +14,7 @@ import { isApiError } from './errors';
 const seg = encodeURIComponent;
 
 /**
- * F4.5: el detalle del reclutador trae `qa` o `product` según la plantilla
+ * F4.5: el detalle del reclutador trae `qa`, `product` (y desde F4.5b `accounting`, `audit` o `hr`) según la plantilla
  * (challengeDetailWithRolesSchema). Se reexporta con el nombre de F4 para no tocar a los usuarios.
  */
 export type ChallengeDetail = ChallengeDetailWithRoles;
@@ -49,6 +51,10 @@ export function createChallengeApi(client: ApiClient = apiClient) {
         method: 'POST',
         schema: challengeDetailSchema,
       });
+    },
+    /** F4.5b: URL firmada y corta del Excel de un reto CASE (404 si no hay). */
+    workbook(orgId: string, jobId: string): Promise<SignedUrl> {
+      return client.json(`${base(orgId, jobId)}/workbook`, { schema: signedUrlSchema });
     },
     /** Solo desde READY_FOR_REVIEW. */
     publish(orgId: string, jobId: string): Promise<ChallengeDetail> {
