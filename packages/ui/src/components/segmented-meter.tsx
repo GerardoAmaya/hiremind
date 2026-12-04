@@ -7,6 +7,9 @@ export interface SegmentedMeterProps {
   readonly tone?: 'amber' | 'candidate' | 'pass' | 'fail' | 'muted';
   readonly label: string;
   readonly className?: string;
+  /** Los segmentos llenos se encienden en cascada al montar (se apaga con movimiento reducido).
+   * El retraso inicial se ajusta con la variable CSS --hm-meter-delay. */
+  readonly animate?: boolean;
 }
 
 const tones = {
@@ -24,6 +27,7 @@ export function SegmentedMeter({
   tone = 'amber',
   label,
   className,
+  animate = false,
 }: SegmentedMeterProps) {
   const clamped = Math.min(1, Math.max(0, value));
   const filled = Math.round(clamped * segments);
@@ -34,7 +38,7 @@ export function SegmentedMeter({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(clamped * 100)}
-      className={cn('flex h-2 gap-[3px]', className)}
+      className={cn('flex h-2 gap-[3px]', animate && 'hm-meter-in', className)}
     >
       {Array.from({ length: segments }, (_, i) => (
         <span
@@ -42,6 +46,7 @@ export function SegmentedMeter({
           className={cn(
             'h-full flex-1 transition-colors duration-150',
             i < filled ? tones[tone] : 'bg-grid',
+            animate && i < filled && 'hm-segment-in',
           )}
         />
       ))}
