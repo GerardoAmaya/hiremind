@@ -2,9 +2,10 @@
 
 import { useTranslations } from 'next-intl';
 import type { QaPart } from '@hiremind/shared';
-import { cn, Notice, QuoteChip, SeverityChip, Tag } from '@hiremind/ui';
+import { cn, evidenceTargetClass, Notice, QuoteChip, SeverityChip, Tag } from '@hiremind/ui';
 import { severityLevel, sortBugs } from '@/lib/challenge/challenge';
 import { qaMath } from '@/lib/grading/grading';
+import { qaBugDomId } from '@/lib/report/report';
 
 /**
  * QA: matriz de fallas sembradas (fila) por resultado (detectada / no detectada), falsos positivos,
@@ -73,7 +74,15 @@ export function QaResults({ qa }: { qa: QaPart }) {
             </thead>
             <tbody>
               {bugs.map((bug) => (
-                <tr key={bug.key} className="border-b border-border align-top last:border-b-0">
+                <tr
+                  key={bug.key}
+                  id={qaBugDomId(bug.key)}
+                  tabIndex={-1}
+                  className={cn(
+                    'border-b border-border align-top last:border-b-0',
+                    evidenceTargetClass,
+                  )}
+                >
                   <th scope="row" className="px-4 py-3 text-left font-normal">
                     <span className="mr-2 font-mono text-xs text-amber-text">{bug.key}</span>
                     <span className="font-medium">{bug.title}</span>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { GradeView } from '@hiremind/shared';
 import {
   Button,
@@ -15,6 +15,7 @@ import {
   tabPanelId,
   type StatusChipTone,
   type TabItem,
+  usePrefersReducedMotion,
 } from '@hiremind/ui';
 import { useApiErrorText } from '@/features/auth/use-form';
 import type { ApiErrorCode } from '@/lib/api/errors';
@@ -26,6 +27,8 @@ import { GradeTerminal } from './grade-terminal';
 import { BugReportMatches, QaResults } from './qa-results';
 import { CodeReviewViewer } from './review-viewer';
 import { HrFlags, RubricCriteria, RubricInsights } from './rubric-results';
+import { revealElement, useEvidenceRequest } from '@/features/report/evidence-nav';
+import { gradeNavFor } from '@/lib/report/report';
 import { useGrade } from './use-grade';
 
 /** Ancla de la sección (la cabecera del detalle enlaza aquí). */
@@ -73,6 +76,12 @@ export function GradeSection({ orgId, interviewId }: { orgId: string; interviewI
   const liveStatus = grade ? (progress.status ?? grade.status) : null;
   const live = liveStatus !== null && isLiveGrade(liveStatus);
   const canRetry = grade !== null && !live && (grade.status === 'FAILED' || grade.partial);
+  const reduce = usePrefersReducedMotion();
+  // Sin pestañas que mostrar (sin calificación, en curso o fallida): la evidencia lleva al título.
+  const tabsShown = grade !== null && !live && grade.status !== 'FAILED';
+  useEvidenceRequest('grade', state.status !== 'loading' && !tabsShown, () => {
+    revealElement(document.getElementById('grade-title'), reduce);
+  });
 
   const retryButton = canRetry ? (
     <Button
@@ -292,6 +301,30 @@ function GradeTabs({ grade, family }: { grade: GradeView; family: GradeFamily })
   const items = tabsFor(grade, family, (k) => t(k));
   const [tab, setTab] = useState<TabKey>(items[0]?.value ?? 'review');
   const prefix = 'grade';
+  const reduce = usePrefersReducedMotion();
+  const [pendingFocus, setPendingFocus] = useState<string | null>(null);
+  const [focusComment, setFocusComment] = useState<{ id: string; nonce: number } | null>(null);
+
+  // Evidencia del informe: abre la pestaña correcta y lleva al ítem exacto.
+  useEvidenceRequest('grade', true, (target) => {
+    const nav = gradeNavFor(target.ref, grade.template);
+    if (!nav || !items.some((item) => item.value === nav.tab)) {
+      revealElement(document.getElementById('grade-title'), reduce);
+      return;
+    }
+    setTab(nav.tab);
+    if ('commentId' in nav) {
+      setFocusComment((current) => ({ id: nav.commentId, nonce: (current?.nonce ?? 0) + 1 }));
+    } else {
+      setPendingFocus(nav.domId);
+    }
+  });
+  useEffect(() => {
+    if (!pendingFocus) return;
+    revealElement(document.getElementById(pendingFocus), reduce);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- consumir el destino una sola vez tras el render
+    setPendingFocus(null);
+  }, [pendingFocus, tab, reduce]);
   const missing = (
     <p className="border border-dashed border-border px-4 py-5 text-sm text-text-3">
       {tg('partMissing')}
@@ -309,7 +342,9 @@ function GradeTabs({ grade, family }: { grade: GradeView; family: GradeFamily })
           missing
         );
       case 'review':
-        return <CodeReviewViewer review={grade.review} diff={grade.diff} />;
+        return (
+          <CodeReviewViewer review={grade.review} diff={grade.diff} focusComment={focusComment} />
+        );
       case 'bugs':
         return grade.qa ? <QaResults qa={grade.qa} /> : missing;
       case 'report':

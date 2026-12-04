@@ -21,6 +21,7 @@ import { useResource } from '@/features/shell/use-resource';
 import { hiringApi } from '@/lib/api/hiring';
 import { interviewTone, isLiveStatus } from '@/lib/hiring/status';
 import { GradingSettingsForm } from './grading-settings';
+import { PrivacySettingsForm } from './privacy-settings';
 import { InviteMemberForm } from './invite-member-form';
 
 /** Panel: lecturas de la operación (vacantes, candidatos, entrevistas) y accesos rápidos. */
@@ -153,8 +154,11 @@ export function Dashboard() {
         {session.role === 'OWNER' ? (
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <InviteMemberForm orgId={orgId} />
-            <div className="border-t border-border pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+            <div className="space-y-8 border-t border-border pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
               <GradingSettingsForm orgId={orgId} />
+              <div className="border-t border-border pt-6">
+                <PrivacySettingsForm orgId={orgId} />
+              </div>
             </div>
           </div>
         ) : (

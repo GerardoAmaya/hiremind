@@ -11,6 +11,9 @@ import { hiringApi } from '@/lib/api/hiring';
 import { interviewTone, isLiveStatus } from '@/lib/hiring/status';
 import { DEFENSE_ANCHOR, DefenseSection } from '@/features/defense/defense-section';
 import { GRADE_ANCHOR, GradeSection } from '@/features/grading/grade-section';
+import { EvidenceNavProvider } from '@/features/report/evidence-nav';
+import { ReportSection } from '@/features/report/report-section';
+import { REPORT_ANCHOR } from '@/lib/report/report';
 import { BEHAVIORAL_ANCHOR, BehavioralSection } from './behavioral-section';
 
 /**
@@ -87,6 +90,7 @@ export function InterviewDetail({ interviewId }: { interviewId: string }) {
               className="-mt-4 flex flex-wrap gap-x-1 border-b border-border font-mono text-xs uppercase tracking-[0.12em]"
             >
               {[
+                { href: `#${REPORT_ANCHOR}`, label: t('sectionReport'), n: '00' },
                 { href: `#${BEHAVIORAL_ANCHOR}`, label: t('sectionBehavioral'), n: '01' },
                 { href: `#${GRADE_ANCHOR}`, label: t('sectionGrade'), n: '02' },
                 { href: `#${DEFENSE_ANCHOR}`, label: t('sectionDefense'), n: '03' },
@@ -103,9 +107,16 @@ export function InterviewDetail({ interviewId }: { interviewId: string }) {
                 </a>
               ))}
             </nav>
-            <BehavioralSection interviewId={interview.id} candidateName={interview.candidateName} />
-            <GradeSection orgId={organization.id} interviewId={interview.id} />
-            <DefenseSection interviewId={interview.id} candidateName={interview.candidateName} />
+            {/* El informe publica a qué evidencia ir; cada sección 01-03 la resuelve. */}
+            <EvidenceNavProvider>
+              <ReportSection orgId={organization.id} interviewId={interview.id} />
+              <BehavioralSection
+                interviewId={interview.id}
+                candidateName={interview.candidateName}
+              />
+              <GradeSection orgId={organization.id} interviewId={interview.id} />
+              <DefenseSection interviewId={interview.id} candidateName={interview.candidateName} />
+            </EvidenceNavProvider>
           </div>
         );
       }}

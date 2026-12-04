@@ -138,7 +138,7 @@ function Detail({
           {candidate.profileStatus === 'READY' && candidate.profile ? (
             <Profile profile={candidate.profile} />
           ) : candidate.profileStatus === 'FAILED' ? (
-            <Notice tone="fail" label="FAIL">
+            <Notice tone="fail" label={t('failedTag')}>
               <p className="font-medium">{t('failedTitle')}</p>
               <p className="mt-1 text-text-2">{t('failedBody')}</p>
             </Notice>

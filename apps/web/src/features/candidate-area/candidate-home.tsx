@@ -10,6 +10,7 @@ import type {
 } from '@hiremind/shared';
 import { buttonVariants, cn, MonoLabel, Skeleton, StatusChip, Tag } from '@hiremind/ui';
 import { candidateApi, type CandidateHome as CandidateHomeData } from '@/lib/api/candidate';
+import { DataDeletionPanel } from './candidate-closing';
 import { defenseApi } from '@/lib/api/defense';
 import {
   CASE_PATH,
@@ -189,6 +190,8 @@ export function CandidateHome({
         </ol>
         <p className="text-sm text-text-3">{t('devices')}</p>
       </section>
+
+      <DataDeletionPanel />
     </div>
   );
 }

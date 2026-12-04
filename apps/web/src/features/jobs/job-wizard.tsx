@@ -218,7 +218,7 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
               error={errors.category ? t('category.unavailable') : undefined}
             />
             {aiFilled ? (
-              <Notice tone="info" label="AI">
+              <Notice tone="info" label={t('data.aiTag')}>
                 {t('data.aiFilled')}
               </Notice>
             ) : null}
@@ -318,6 +318,7 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
             }}
             lastEdited={lastEdited}
             onEdit={setLastEdited}
+            template={form.template}
           />
           <TechnicalQuestionsPicker
             value={form.technicalQuestions}
