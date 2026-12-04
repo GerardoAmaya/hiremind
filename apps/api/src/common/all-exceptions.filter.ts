@@ -6,13 +6,22 @@ import {
   Logger,
 } from '@nestjs/common';
 import { AiError } from '@hiremind/ai';
-import {
-  InvalidTransitionError,
-  type HiringErrorCode as ErrorCode,
-  type HiringErrorResponse as ErrorResponse,
-} from '@hiremind/shared';
+import { InvalidTransitionError, type HiringErrorCode as ErrorCode } from '@hiremind/shared';
 import type { Response } from 'express';
-import { ApiError, aiUnavailable, conflict, quotaExceeded } from './api-error.js';
+import { OrgAiBudgetError } from '../platform/org-policy.errors.js';
+import {
+  ApiError,
+  aiBudgetExceeded,
+  aiUnavailable,
+  conflict,
+  quotaExceeded,
+  type ErrorCode as AnyErrorCode,
+} from './api-error.js';
+
+interface ErrorResponse {
+  error: AnyErrorCode;
+  message: string;
+}
 
 const STATUS_CODES: Record<number, ErrorCode> = {
   400: 'bad_request',
@@ -52,6 +61,8 @@ function clientErrorStatus(error: unknown): number | undefined {
  * o salida inválida -> 503) y la máquina de estados (409). El cliente nunca ve el detalle del proveedor.
  */
 function translateDomainError(error: unknown): unknown {
+  // F8: tope mensual de IA de la empresa (antes que AiError: es una subclase).
+  if (error instanceof OrgAiBudgetError) return aiBudgetExceeded();
   if (error instanceof AiError) {
     return error.code === 'quota_exceeded' ? quotaExceeded() : aiUnavailable();
   }

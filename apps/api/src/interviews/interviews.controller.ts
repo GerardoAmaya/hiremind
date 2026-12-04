@@ -26,9 +26,12 @@ export class InterviewsController {
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
-  /** Fuera de producción el link vuelve en la respuesta para probar sin correo; en producción nunca. */
+  /**
+   * Fuera de producción el link vuelve en la respuesta para probar sin correo; en producción solo
+   * en una empresa demo (F8: allí el correo nunca sale y todo es ficticio).
+   */
   private withDevLink(issued: IssuedInterview): Interview {
-    return this.env.NODE_ENV === 'production'
+    return this.env.NODE_ENV === 'production' && !issued.demo
       ? issued.interview
       : { ...issued.interview, devOnlyMagicLink: issued.magicLink };
   }

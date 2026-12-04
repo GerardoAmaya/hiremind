@@ -15,12 +15,22 @@ import {
   type VoiceCompleteRequest,
   type VoiceRedeemResponse,
   type VoiceTicketResponse,
+  DEMO_LIVE_ROUND_SECONDS,
+  DEMO_LIVE_ROUNDS_PER_VISITOR,
 } from '@hiremind/shared';
 import { audit } from '../audit/audit.js';
 import type { AuthContext } from '../auth/guards.js';
 import { type CandidateClaims, hashToken } from '../auth/token.service.js';
 import { loadInterviewForSession } from '../candidate-portal/candidate-portal.service.js';
-import { ApiError, badRequest, conflict, notFound, unauthorized } from '../common/api-error.js';
+import {
+  ApiError,
+  badRequest,
+  conflict,
+  demoFeatureDisabled,
+  demoLiveRoundUsed,
+  notFound,
+  unauthorized,
+} from '../common/api-error.js';
 import { API_ENV } from '../config.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { DefenseEvalProcessor } from '../defense/defense-eval.processor.js';
@@ -52,6 +62,31 @@ interface ClosedRound {
  * Ronda conductual por voz (F3): tickets del candidato, canje y cierre de sesiones desde el
  * gateway, y lectura para el reclutador. Toda consulta va con el contexto de empresa (RLS).
  */
+/** F8: estado de la ronda en vivo si la empresa es demo (null = empresa normal). */
+async function demoVoiceGate(tx: Tx, orgId: string): Promise<{ used: boolean } | null> {
+  const org = await tx.organization.findUnique({
+    where: { id: orgId },
+    select: { isDemo: true, demoLiveRoundsUsed: true },
+  });
+  if (org?.isDemo !== true) return null;
+  return { used: org.demoLiveRoundsUsed >= DEMO_LIVE_ROUNDS_PER_VISITOR };
+}
+
+/**
+ * F8: reclama la única sesión de voz en vivo de una empresa demo (incremento condicional, atómico
+ * ante dos canjes a la vez). Devuelve false si la empresa no es demo; si ya se usó, 409.
+ */
+async function claimDemoLiveRound(tx: Tx, orgId: string): Promise<boolean> {
+  const gate = await demoVoiceGate(tx, orgId);
+  if (gate === null) return false;
+  const claimed = await tx.organization.updateMany({
+    where: { id: orgId, isDemo: true, demoLiveRoundsUsed: { lt: DEMO_LIVE_ROUNDS_PER_VISITOR } },
+    data: { demoLiveRoundsUsed: { increment: 1 } },
+  });
+  if (claimed.count !== 1) throw demoLiveRoundUsed();
+  return true;
+}
+
 @Injectable()
 export class BehavioralService {
   private readonly logger = new Logger('Behavioral');
@@ -111,7 +146,15 @@ export class BehavioralService {
         throw roundNotAvailable();
       }
 
-      const roundRemainingMs = BEHAVIORAL_MAX_MS - (usage?.usedMs ?? 0);
+      // F8: en una demo, una sola sesión en vivo y corta (sin reconexiones).
+      const demo = await demoVoiceGate(tx, claims.orgId);
+      if (demo !== null && (demo.used || interview.status !== 'CONSENTED')) {
+        throw demoLiveRoundUsed();
+      }
+      const roundRemainingMs = Math.min(
+        BEHAVIORAL_MAX_MS - (usage?.usedMs ?? 0),
+        demo === null ? Number.POSITIVE_INFINITY : DEMO_LIVE_ROUND_SECONDS * 1000,
+      );
       if (roundRemainingMs < 1000) throw conflict('No time left in this round');
       const quotaRemainingMs = this.voiceQuotaMs - (await orgVoiceUsageMs(tx, now));
       if (quotaRemainingMs < 1000) throw voiceQuotaExceeded();
@@ -176,6 +219,9 @@ export class BehavioralService {
         data: { status: 'ACTIVE', redeemedAt: now },
       });
       if (flipped.count !== 1) throw invalidTicket();
+      // F8: la única ronda en vivo de la demo se reclama aquí, de forma atómica (misma
+      // transacción que el canje: si falla, el ticket tampoco queda canjeado).
+      const demo = await claimDemoLiveRound(tx, claims.organizationId);
 
       const session = await tx.voiceSession.findUniqueOrThrow({
         where: { id: claims.voiceSessionId },
@@ -189,6 +235,8 @@ export class BehavioralService {
       if (round.interviewId !== claims.interviewId) throw invalidTicket();
       // F6: la misma ruta de canje sirve a la defensa (la ronda dice de qué tipo es la sesión).
       if (round.type === 'DEFENSE') {
+        // La demo solo tiene la ronda conductual en vivo.
+        if (demo) throw demoFeatureDisabled();
         return this.defense.redeemInTx(
           tx,
           {
@@ -252,7 +300,10 @@ export class BehavioralService {
       }
 
       const usage = await roundUsage(tx, round, now, claims.voiceSessionId);
-      const roundRemainingMs = BEHAVIORAL_MAX_MS - usage.usedMs;
+      const roundRemainingMs = Math.min(
+        BEHAVIORAL_MAX_MS - usage.usedMs,
+        demo ? DEMO_LIVE_ROUND_SECONDS * 1000 : Number.POSITIVE_INFINITY,
+      );
       if (roundRemainingMs < 1000) throw invalidTicket();
       const quotaRemainingMs = this.voiceQuotaMs - (await orgVoiceUsageMs(tx, now));
       if (quotaRemainingMs < 1000) throw voiceQuotaExceeded();
@@ -331,6 +382,8 @@ export class BehavioralService {
           voiceSessionId: claims.voiceSessionId,
         }),
         resumed,
+        // F8: el gateway corta la sesión de la demo a estos segundos pase lo que pase.
+        ...(demo ? { demo: { maxSeconds } } : {}),
       };
     });
   }

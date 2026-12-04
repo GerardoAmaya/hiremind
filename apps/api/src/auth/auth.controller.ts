@@ -15,7 +15,7 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { API_ENV } from '../config.js';
 import { AuthService } from './auth.service.js';
 import { clearSessionCookies, readCookie, setSessionCookies } from './cookies.js';
-import { AuthGuard, type AuthContext, CurrentAuth } from './guards.js';
+import { AllowSuspendedOrg, AuthGuard, type AuthContext, CurrentAuth } from './guards.js';
 
 @Controller('v1/auth')
 @UseGuards(RateLimitGuard)
@@ -74,6 +74,7 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(AuthGuard)
+  @AllowSuspendedOrg()
   me(@CurrentAuth() auth: AuthContext): Promise<SessionResponse> {
     return this.auth.me(auth.userId, auth.orgId);
   }

@@ -20,6 +20,7 @@ import {
 } from '../auth/token.service.js';
 import { unauthorized } from '../common/api-error.js';
 import { DbService, type Tx } from '../db/db.service.js';
+import { orgOpenForCandidates } from '../platform/org-policy.service.js';
 
 /** Vida máxima de la sesión del candidato; nunca pasa de la expiración del link. */
 export const CANDIDATE_SESSION_MAX_SECONDS = 8 * 60 * 60;
@@ -199,6 +200,12 @@ export class CandidatePortalService {
       });
       if (interview === null) return null;
       await ctx.set({ lookupHash: undefined, orgId: interview.organizationId });
+      // F8: empresa suspendida o demo vencida -> el mismo estado neutro que un link inválido.
+      const org = await tx.organization.findUnique({
+        where: { id: interview.organizationId },
+        select: { suspendedAt: true, isDemo: true, demoExpiresAt: true },
+      });
+      if (!orgOpenForCandidates(org, now)) return null;
       const access = await checkAccess(tx, interview, now, { allowClosed: true });
       if (!access.ok) return null;
       return { interview, view: await loadView(tx, interview.id) };

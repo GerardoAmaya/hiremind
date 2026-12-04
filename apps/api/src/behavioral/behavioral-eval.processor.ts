@@ -20,6 +20,8 @@ import {
 import { audit } from '../audit/audit.js';
 import { isRetryableAiFailure } from '../candidates/cv-profile.processor.js';
 import { DbService } from '../db/db.service.js';
+import { DEMO_AI, fixtureBehavioralEvaluation } from '../demo/demo-ai.js';
+import { OrgPolicyService } from '../platform/org-policy.service.js';
 import { JobQueue } from '../queue/job-queue.js';
 import { verifyEvaluation, type VerifiableSegment } from './evidence.js';
 
@@ -77,6 +79,7 @@ export class BehavioralEvalProcessor implements OnModuleInit {
     private readonly quota: AiQuotaService,
     @Inject(AI_SERVICE) private readonly ai: AiService,
     @Inject(AI_REQUESTS) private readonly requests: AiRequestBuilders,
+    private readonly policy: OrgPolicyService,
   ) {}
 
   onModuleInit(): void {
@@ -155,6 +158,19 @@ export class BehavioralEvalProcessor implements OnModuleInit {
         provider: 'none',
         model: 'none',
         promptRef: promptRef(behavioralEvalPrompt),
+      });
+      return;
+    }
+
+    // F8 · Demo sin gasto: la ronda en vivo de la demo se evalúa sin IA (citas reales, niveles fijos).
+    if (await this.policy.isDemo(job.organizationId)) {
+      const verified = verifyEvaluation(fixtureBehavioralEvaluation(input), input.segments);
+      await this.save(job, {
+        evaluation: verified.evaluation,
+        discarded: verified.discarded,
+        provider: DEMO_AI.provider,
+        model: DEMO_AI.model,
+        promptRef: 'fixture:demo-behavioral',
       });
       return;
     }

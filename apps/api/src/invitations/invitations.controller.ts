@@ -32,6 +32,7 @@ import {
 import { RateLimit, RateLimitGuard } from '../common/rate-limit/rate-limit.guard.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { API_ENV } from '../config.js';
+import { OrgPolicyService } from '../platform/org-policy.service.js';
 import { InvitationsService } from './invitations.service.js';
 
 /**
@@ -46,6 +47,7 @@ export class OrgInvitationsController {
   constructor(
     private readonly invitations: InvitationsService,
     @Inject(API_ENV) private readonly env: ApiEnv,
+    private readonly policy: OrgPolicyService,
   ) {}
 
   @Post()
@@ -55,6 +57,8 @@ export class OrgInvitationsController {
     @CurrentAuth() auth: AuthContext,
     @Body(new ZodValidationPipe(createInvitationRequestSchema)) body: CreateInvitationRequest,
   ): Promise<CreateInvitationResult> {
+    // F8: desde una demo no se invita a nadie (sería un correo a una persona real).
+    await this.policy.assertNotDemo(auth.orgId);
     const { invitation, token } = await this.invitations.create(auth, body);
     return this.env.NODE_ENV === 'production' ? invitation : { ...invitation, devOnlyToken: token };
   }

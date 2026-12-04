@@ -17,6 +17,7 @@ import {
 } from '@hiremind/ai';
 import {
   BEHAVIORAL_MAX_SECONDS,
+  DEMO_LIVE_ROUND_SECONDS,
   clientControlMessageSchema,
   DEFENSE_HIGHLIGHTS_MAX,
   SHOW_CODE_TOOL,
@@ -34,6 +35,7 @@ import {
 import { checkHighlight } from '../defense/highlight-guard.js';
 import { capabilitiesOf, type VoiceEngineSelector } from '../engine/engine-selector.js';
 import {
+  InternalApiError,
   InternalApiUnauthorizedError,
   type InternalApiClient,
 } from '../internal-api/internal-api.client.js';
@@ -335,6 +337,10 @@ export class VoiceConnectionHandler {
       if (error instanceof InternalApiUnauthorizedError) {
         this.deps.logger.warn(`voice connection ${this.connectionId} ticket rejected`);
         this.reject('unauthorized', 'Invalid or expired ticket', CLOSE_UNAUTHORIZED);
+      } else if (error instanceof InternalApiError && error.status === 409) {
+        // F8: la API rechazó la sesión por su tope (p. ej. la ronda en vivo de la demo ya se usó).
+        this.deps.logger.warn(`voice connection ${this.connectionId} session limit reached`);
+        this.reject('session_limit', 'No live sessions left', CLOSE_UNAUTHORIZED);
       } else {
         this.deps.logger.warn(
           `voice connection ${this.connectionId} redeem failed: ${error instanceof Error ? error.name : 'UnknownError'}`,
@@ -345,7 +351,13 @@ export class VoiceConnectionHandler {
     }
 
     this.redeem = redeem;
-    this.limitMs = Math.min(redeem.maxSeconds, this.cfg.maxSessionSeconds) * 1000;
+    // F8: una sesión de demo pública nunca pasa de su tope propio (ni del de la plataforma),
+    // aunque la API devolviera un maxSeconds mayor por error.
+    const demoCapSeconds =
+      redeem.demo === undefined
+        ? Number.POSITIVE_INFINITY
+        : Math.min(redeem.demo.maxSeconds, DEMO_LIVE_ROUND_SECONDS);
+    this.limitMs = Math.min(redeem.maxSeconds, this.cfg.maxSessionSeconds, demoCapSeconds) * 1000;
     this.timeline = new RecordingTimeline(this.limitMs + RECORDING_SLACK_MS);
     // A partir de aquí la sesión existe en la API: todo camino termina en `end` (un reporte).
     this.startedAt = this.now();

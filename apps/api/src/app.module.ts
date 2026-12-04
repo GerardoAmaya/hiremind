@@ -99,6 +99,8 @@ import {
 import { ReportProcessor } from './report/report.processor.js';
 import { ReportService } from './report/report.service.js';
 import { RetentionService } from './report/retention.service.js';
+import { OrgRoutedDefenseAi, OrgRoutedGradingAi, OrgRoutedReportAi } from './demo/demo-routing.js';
+import { OrgPolicyService } from './platform/org-policy.service.js';
 
 export interface AppModuleOverrides extends AiProviderOverrides {
   /** Permite inyectar otro limitador (Redis en F8, o uno sin límites en tests). */
@@ -170,6 +172,7 @@ export class AppModule {
         { provide: RateLimiter, useValue: overrides.rateLimiter ?? new InMemoryRateLimiter() },
         { provide: APP_FILTER, useClass: AllExceptionsFilter },
         DbService,
+        OrgPolicyService,
         PasswordService,
         TokenService,
         SessionService,
@@ -231,32 +234,41 @@ export class AppModule {
         GitHubSignatureGuard,
         VoiceSessionSweeper,
         // F5 · Calificación. IA real (cuota, tope y AiCall) o, en local, salidas de demo sin IA.
+        // F8: con IA real, la empresa demo igual usa la implementación fixture (OrgRoutedGradingAi).
+        ServiceGradingAi,
+        FixtureGradingAi,
         {
           provide: GradingAi,
           useClass:
             env.GRADING_AI_SOURCE === 'fixture' && env.NODE_ENV !== 'production'
               ? FixtureGradingAi
-              : ServiceGradingAi,
+              : OrgRoutedGradingAi,
         },
         GradingService,
         // F6 · Defensa. IA real (cuota, tope y AiCall) o, en local, bancos y evaluaciones de demo.
+        // F8: con IA real, la empresa demo igual usa la implementación fixture (OrgRoutedDefenseAi).
+        ServiceDefenseAi,
+        FixtureDefenseAi,
         {
           provide: DefenseAi,
           useClass:
             env.DEFENSE_AI_SOURCE === 'fixture' && env.NODE_ENV !== 'production'
               ? FixtureDefenseAi
-              : ServiceDefenseAi,
+              : OrgRoutedDefenseAi,
         },
         DefenseBankProcessor,
         DefenseEvalProcessor,
         DefenseService,
         // F7 · Informe. IA real (cuota, tope y AiCall) o, en local, narrativas de demo sin IA.
+        // F8: con IA real, la empresa demo igual usa la implementación fixture (OrgRoutedReportAi).
+        ServiceReportAi,
+        FixtureReportAi,
         {
           provide: ReportAi,
           useClass:
             env.REPORT_AI_SOURCE === 'fixture' && env.NODE_ENV !== 'production'
               ? FixtureReportAi
-              : ServiceReportAi,
+              : OrgRoutedReportAi,
         },
         ReportProcessor,
         ReportService,

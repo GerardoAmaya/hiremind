@@ -1,4 +1,4 @@
-import { voiceCompleteRequestSchema } from '@hiremind/shared';
+import { DEMO_LIVE_ROUND_SECONDS, voiceCompleteRequestSchema } from '@hiremind/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VoiceEngineSelector } from '../engine/engine-selector.js';
 import { InternalApiError } from '../internal-api/internal-api.client.js';
@@ -120,6 +120,15 @@ describe('VoiceConnectionHandler', () => {
   });
 
   describe('ticket flow', () => {
+    it('refuses a second live demo round with session_limit (F8)', async () => {
+      api.redeemError = new InternalApiError('status', 409);
+      await start();
+      expect(socket.ofType('error')).toEqual([expect.objectContaining({ code: 'session_limit' })]);
+      expect(socket.closedWith?.code).toBe(CLOSE_UNAUTHORIZED);
+      expect(provider.lastOptions).toBeUndefined();
+      expect(api.completed).toHaveLength(0);
+    });
+
     it('requires start {ticket} as the first message', async () => {
       await handler.onMessage(json({ type: 'stop' }), false);
       expect(socket.ofType('error')).toEqual([expect.objectContaining({ code: 'bad_message' })]);
@@ -436,6 +445,25 @@ describe('VoiceConnectionHandler', () => {
       expect(report.durationMs).toBe(120_000);
       // la nota de cierre se manda una sola vez
       expect(provider.texts).toHaveLength(2);
+    });
+
+    it('ends a public demo session at its demo limit, not the round limit (F8)', async () => {
+      api.response = redeemResponse({ maxSeconds: 1200, demo: { maxSeconds: 90 } });
+      await start();
+      vi.advanceTimersByTime(90_000);
+      expect(socket.ofType('closed')).toEqual([{ type: 'closed', reason: 'time_limit' }]);
+      const { report } = await finished();
+      expect(report.endReason).toBe('time_limit');
+      expect(report.durationMs).toBe(90_000);
+    });
+
+    it('never lets a demo session exceed DEMO_LIVE_ROUND_SECONDS (F8)', async () => {
+      api.response = redeemResponse({ maxSeconds: 1200, demo: { maxSeconds: 600 } });
+      await start();
+      vi.advanceTimersByTime(15_000);
+      expect(socket.ofType('time')).toEqual([
+        { type: 'time', remainingSeconds: DEMO_LIVE_ROUND_SECONDS - 15 },
+      ]);
     });
 
     it('computes time marks', () => {

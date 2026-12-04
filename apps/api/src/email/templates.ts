@@ -161,3 +161,59 @@ export function teamInvitationEmail(input: TeamInvitationInput): EmailMessage {
   );
   return { to: input.to, subject, text, html };
 }
+
+export interface AiBudgetAlertInput {
+  to: string;
+  language: Locale;
+  organizationName: string;
+  /** warning = 80 % del tope; exceeded = 100 % (la IA de la empresa queda cortada). */
+  level: 'warning' | 'exceeded';
+  percent: number;
+  capUsd: number;
+  settingsUrl: string;
+}
+
+/** F8: aviso a los OWNER al 80 % y al 100 % del tope mensual de IA (una vez por mes). */
+export function aiBudgetAlertEmail(input: AiBudgetAlertInput): EmailMessage {
+  const org = input.organizationName;
+  const cap = `US$${input.capUsd.toFixed(2)}`;
+  const percent = String(Math.max(0, Math.min(999, Math.round(input.percent))));
+  if (input.language === 'es') {
+    const subject = oneLine(
+      input.level === 'exceeded'
+        ? `${org}: se alcanzó el tope mensual de IA`
+        : `${org}: ya usaron el ${percent} % del tope mensual de IA`,
+    );
+    const lines = [
+      input.level === 'exceeded'
+        ? `${org} llegó al 100 % de su tope mensual de IA (${cap}). Las tareas de IA quedan en pausa hasta el próximo mes o hasta que se amplíe el tope.`
+        : `${org} ya usó el ${percent} % de su tope mensual de IA (${cap}). Al llegar al 100 % las tareas de IA se pausan.`,
+      'Las entrevistas en curso no se pierden: lo que dependa de la IA queda pendiente.',
+    ];
+    const text = [...lines, '', input.settingsUrl].join('\n');
+    const html = layout(
+      lines.map((l) => escapeHtml(l)),
+      { label: 'Abrir HireMind', url: input.settingsUrl },
+      'Recibes este aviso porque eres OWNER de la empresa. Llega una vez por mes.',
+    );
+    return { to: input.to, subject, text, html };
+  }
+  const subject = oneLine(
+    input.level === 'exceeded'
+      ? `${org}: monthly AI budget reached`
+      : `${org}: ${percent}% of the monthly AI budget used`,
+  );
+  const lines = [
+    input.level === 'exceeded'
+      ? `${org} reached 100% of its monthly AI budget (${cap}). AI tasks are paused until next month or until the budget is raised.`
+      : `${org} has used ${percent}% of its monthly AI budget (${cap}). AI tasks pause at 100%.`,
+    'Interviews in progress are not lost: anything that depends on AI stays pending.',
+  ];
+  const text = [...lines, '', input.settingsUrl].join('\n');
+  const html = layout(
+    lines.map((l) => escapeHtml(l)),
+    { label: 'Open HireMind', url: input.settingsUrl },
+    'You receive this notice because you are an OWNER of the organization. It is sent once a month.',
+  );
+  return { to: input.to, subject, text, html };
+}

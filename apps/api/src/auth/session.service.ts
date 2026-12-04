@@ -21,18 +21,40 @@ export class SessionService {
     // Secuencial: una transacción interactiva usa una sola conexión.
     const user = await tx.user.findUnique({
       where: { id: userId },
-      select: { id: true, email: true, name: true, locale: true },
+      select: { id: true, email: true, name: true, locale: true, isPlatformAdmin: true },
     });
     const organization = await tx.organization.findUnique({
       where: { id: orgId },
-      select: { id: true, name: true, slug: true },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        suspendedAt: true,
+        isDemo: true,
+        demoExpiresAt: true,
+      },
     });
     const membership = await tx.membership.findUnique({
       where: { organizationId_userId: { organizationId: orgId, userId } },
       select: { role: true },
     });
     if (user === null || organization === null || membership === null) throw unauthorized();
-    return { user, organization, role: membership.role };
+    const { isPlatformAdmin, ...publicUser } = user;
+    return {
+      // F8: la bandera solo viaja cuando es true (para mostrar /admin); la API la re-verifica.
+      user: isPlatformAdmin ? { ...publicUser, isPlatformAdmin: true } : publicUser,
+      organization: {
+        id: organization.id,
+        name: organization.name,
+        slug: organization.slug,
+        status: organization.suspendedAt === null ? 'ACTIVE' : 'SUSPENDED',
+        demo:
+          organization.isDemo && organization.demoExpiresAt !== null
+            ? { expiresAt: organization.demoExpiresAt.toISOString() }
+            : null,
+      },
+      role: membership.role,
+    };
   }
 
   /** Crea un refresh token (nueva familia o rotación de una existente) y firma el access token. */
@@ -42,6 +64,13 @@ export class SessionService {
   ): Promise<IssuedSession> {
     const refreshToken = generateOpaqueToken();
     const refreshTokenId = randomUUID();
+    const session = await this.describe(tx, params.userId, params.orgId);
+    // F8: en una demo, la sesión no sobrevive a la empresa (vence con ella).
+    const defaultExpiry = Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000;
+    const demoExpiry = session.organization.demo?.expiresAt;
+    const expiresAt = new Date(
+      demoExpiry === undefined ? defaultExpiry : Math.min(defaultExpiry, Date.parse(demoExpiry)),
+    );
     await tx.refreshToken.create({
       data: {
         id: refreshTokenId,
@@ -49,10 +78,9 @@ export class SessionService {
         familyId: params.familyId ?? randomUUID(),
         userId: params.userId,
         organizationId: params.orgId,
-        expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000),
+        expiresAt,
       },
     });
-    const session = await this.describe(tx, params.userId, params.orgId);
     const accessToken = await this.tokens.signAccess({
       userId: params.userId,
       orgId: params.orgId,

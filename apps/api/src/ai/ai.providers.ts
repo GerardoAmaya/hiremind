@@ -61,6 +61,8 @@ import type {
 } from '@hiremind/shared';
 import { API_ENV } from '../config.js';
 import { DbService } from '../db/db.service.js';
+import { DemoAwareAiService } from '../demo/demo-ai.js';
+import { OrgPolicyService } from '../platform/org-policy.service.js';
 
 /** Fachada de IA (`AiService` de packages/ai): elige proveedor, aplica el tope global y registra. */
 export const AI_SERVICE = Symbol('AI_SERVICE');
@@ -215,9 +217,15 @@ export class AiQuotaService {
   constructor(
     private readonly db: DbService,
     @Inject(API_ENV) private readonly env: ApiEnv,
+    private readonly policy: OrgPolicyService,
   ) {}
 
+  /**
+   * F8: además de la cuota diaria, la empresa no puede estar suspendida y su gasto del mes debe
+   * estar por debajo de su tope (alerta al 80 %, corte al 100 %; ver OrgPolicyService).
+   */
   async assertAvailable(orgId: string): Promise<void> {
+    await this.policy.assertAiAvailable(orgId);
     const now = new Date();
     const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
     const used = await this.db.asOrg(orgId, (tx) =>
@@ -287,9 +295,13 @@ export function aiProviders(overrides: AiProviderOverrides = {}): Provider[] {
     { provide: AI_CALL_RECORDER, useClass: PrismaAiCallRecorder },
     {
       provide: AI_SERVICE,
-      inject: [API_ENV, AI_CALL_RECORDER],
-      useFactory: (env: ApiEnv, recorder: AiCallRecorder) =>
-        overrides.aiService ?? createConfiguredAiService(env, recorder),
+      inject: [API_ENV, AI_CALL_RECORDER, OrgPolicyService],
+      // F8: toda llamada de una empresa demo se queda en el modo demo (nunca llega al proveedor).
+      useFactory: (env: ApiEnv, recorder: AiCallRecorder, policy: OrgPolicyService) =>
+        new DemoAwareAiService(
+          overrides.aiService ?? createConfiguredAiService(env, recorder),
+          (id) => policy.isDemo(id),
+        ),
     },
     {
       provide: AI_REQUESTS,

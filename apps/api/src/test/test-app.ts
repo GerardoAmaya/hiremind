@@ -62,6 +62,12 @@ export function testEnv(overrides: Partial<ApiEnv> = {}): ApiEnv {
     // las entrevistas que llegan a DEFENSE no gasten la cuota diaria de IA de otros tests.
     DEFENSE_AI_SOURCE: 'fixture',
     REPORT_AI_SOURCE: 'fixture',
+    // F8: cuotas por empresa holgadas (los tests de cuotas fijan las suyas) y demo encendido.
+    ORG_INTERVIEWS_PER_DAY: 500,
+    ORG_AI_MONTHLY_BUDGET_USD: 100,
+    DEMO_ENABLED: true,
+    DEMO_MAX_PER_IP_PER_DAY: 1000,
+    DEMO_MAX_PER_DAY: 10_000,
     ...overrides,
   };
 }

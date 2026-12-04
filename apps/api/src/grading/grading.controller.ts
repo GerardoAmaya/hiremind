@@ -28,6 +28,7 @@ import {
 import { RateLimit, RateLimitGuard } from '../common/rate-limit/rate-limit.guard.js';
 import { UuidParamPipe } from '../common/uuid-param.pipe.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
+import { OrgPolicyService } from '../platform/org-policy.service.js';
 import { GradingService } from './grading.service.js';
 
 /**
@@ -73,7 +74,10 @@ export class GradingController {
 @UseGuards(AuthGuard, OrgAccessGuard, RolesGuard)
 @Roles('OWNER', 'RECRUITER')
 export class GradingSettingsController {
-  constructor(private readonly grading: GradingService) {}
+  constructor(
+    private readonly grading: GradingService,
+    private readonly policy: OrgPolicyService,
+  ) {}
 
   @Get()
   get(): Promise<GradingSettings> {
@@ -82,10 +86,12 @@ export class GradingSettingsController {
 
   @Put()
   @Roles('OWNER')
-  update(
+  async update(
     @CurrentAuth() auth: AuthContext,
     @Body(new ZodValidationPipe(gradingSettingsSchema)) body: GradingSettings,
   ): Promise<GradingSettings> {
+    // F8: publicar el review como PR toca GitHub: apagado en una demo.
+    await this.policy.assertNotDemo(auth.orgId);
     return this.grading.updateSettings(auth, body);
   }
 }

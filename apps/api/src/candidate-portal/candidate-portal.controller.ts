@@ -27,7 +27,9 @@ import { unauthorized } from '../common/api-error.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit/rate-limit.guard.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { API_ENV } from '../config.js';
+import { DbService } from '../db/db.service.js';
 import { getTenantStore } from '../db/tenant-context.js';
+import { orgOpenForCandidates } from '../platform/org-policy.service.js';
 import { CandidatePortalService, type CandidateInterviewView } from './candidate-portal.service.js';
 
 // La web llega por el rewrite /api/* -> API: la cookie solo viaja a las rutas del candidato.
@@ -39,7 +41,10 @@ export const CANDIDATE_COOKIE_PATH = '/api/v1/candidate';
  */
 @Injectable()
 export class CandidateSessionGuard implements CanActivate {
-  constructor(private readonly tokens: TokenService) {}
+  constructor(
+    private readonly tokens: TokenService,
+    private readonly db: DbService,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<Request>();
@@ -51,6 +56,19 @@ export class CandidateSessionGuard implements CanActivate {
     if (store === undefined) throw new Error('Tenant context middleware is not installed');
     store.orgId = claims.orgId;
     store.candidate = { interviewId: claims.interviewId, linkHashPrefix: claims.linkHashPrefix };
+    // F8: si la empresa fue suspendida (o la demo venció) después de entrar, la sesión del
+    // candidato deja de servir con el mismo mensaje neutro que una sesión vencida.
+    const org = await this.db.asOrg(claims.orgId, (tx) =>
+      tx.organization.findUnique({
+        where: { id: claims.orgId },
+        select: { suspendedAt: true, isDemo: true, demoExpiresAt: true },
+      }),
+    );
+    if (!orgOpenForCandidates(org)) {
+      store.orgId = undefined;
+      store.candidate = undefined;
+      throw unauthorized('Invalid or expired session');
+    }
     return true;
   }
 }

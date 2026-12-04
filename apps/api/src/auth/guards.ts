@@ -8,7 +8,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { AUTH_COOKIES, type Role } from '@hiremind/shared';
 import type { Request } from 'express';
-import { forbidden, unauthorized } from '../common/api-error.js';
+import { forbidden, orgSuspended, unauthorized } from '../common/api-error.js';
 import { DbService } from '../db/db.service.js';
 import { getTenantStore } from '../db/tenant-context.js';
 import { readCookie } from './cookies.js';
@@ -20,6 +20,13 @@ export interface AuthContext {
   role: Role;
 }
 
+const ALLOW_SUSPENDED_KEY = 'hm:allow-suspended-org';
+/**
+ * F8: la ruta sigue respondiendo aunque la empresa esté suspendida (solo GET /v1/auth/me, para que
+ * la web muestre el estado). Toda otra ruta autenticada responde 403 org_suspended.
+ */
+export const AllowSuspendedOrg = () => SetMetadata(ALLOW_SUSPENDED_KEY, true);
+
 /**
  * Verifica el access token de la cookie y que la membresía siga vigente en la base (un miembro
  * removido pierde acceso de inmediato, sin esperar a que expire el JWT). Completa el contexto de empresa.
@@ -29,6 +36,7 @@ export class AuthGuard implements CanActivate {
   constructor(
     private readonly tokens: TokenService,
     private readonly db: DbService,
+    private readonly reflector: Reflector,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -46,15 +54,32 @@ export class AuthGuard implements CanActivate {
     const membership = await this.db.tenant((tx) =>
       tx.membership.findUnique({
         where: { organizationId_userId: { organizationId: claims.orgId, userId: claims.userId } },
-        select: { role: true },
+        select: {
+          role: true,
+          organization: { select: { suspendedAt: true, isDemo: true, demoExpiresAt: true } },
+        },
       }),
     );
-    if (membership === null) {
+    // F8: una demo vencida es una sesión terminada (el barrido la borra después).
+    const demoExpired =
+      membership?.organization.isDemo === true &&
+      (membership.organization.demoExpiresAt?.getTime() ?? 0) <= Date.now();
+    if (membership === null || demoExpired) {
       store.orgId = undefined;
       store.userId = undefined;
       throw unauthorized('Invalid or expired session');
     }
     store.role = membership.role;
+    // F8: empresa suspendida por la plataforma -> 403 en toda ruta autenticada de la empresa
+    // (/v1/orgs/:orgId/*, /v1/github/*, demo...). GET /v1/auth/me (AllowSuspendedOrg) y la salida
+    // siguen funcionando para que la web muestre el estado.
+    if (membership.organization.suspendedAt !== null) {
+      const allowed = this.reflector.getAllAndOverride<boolean | undefined>(ALLOW_SUSPENDED_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
+      if (allowed !== true) throw orgSuspended();
+    }
     return true;
   }
 }
