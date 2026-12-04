@@ -29,7 +29,7 @@ export function GradeOverview({ grade }: { grade: GradeView }) {
 
   return (
     <div className="space-y-3">
-      <div className="grid gap-px border border-border bg-border lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-px border border-border bg-border lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]">
         <HudFrame className="space-y-4 border-0 p-5">
           <ScoreReadout
             score={grade.score}

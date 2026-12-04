@@ -26,7 +26,7 @@ export function CaseKeyResults({ score }: { score: CaseScore }) {
   const missed = score.items.filter((i) => !i.found);
   return (
     <div className="space-y-6">
-      <div className="grid gap-px border border-border bg-border md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-px border border-border bg-border md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
         <div className="space-y-2 bg-panel p-5">
           <p className="label-mono text-text-3">{t('keyScore')}</p>
           <p className="font-condensed text-5xl font-semibold tabular-nums text-amber-text">
@@ -96,7 +96,7 @@ export function CaseKeyResults({ score }: { score: CaseScore }) {
         />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="space-y-2">
           <TableTitle text={t('missed', { n: missed.length })} tone="fail" />
           <DataTable<CaseItem>

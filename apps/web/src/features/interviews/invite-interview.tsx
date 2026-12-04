@@ -181,7 +181,7 @@ function InviteForm({
   };
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
       <HudFrame className="p-6 sm:p-8">
         <form noValidate onSubmit={(e) => void onSubmit(e)} className="space-y-6">
           {apiError ? (

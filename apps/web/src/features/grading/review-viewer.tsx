@@ -237,7 +237,7 @@ export function CodeReviewViewer({
             {review.dimensions.map((d) => (
               <li
                 key={d.key}
-                className="grid gap-x-6 gap-y-2 px-4 py-3 md:grid-cols-[12rem_minmax(0,1fr)]"
+                className="grid grid-cols-1 gap-x-6 gap-y-2 px-4 py-3 md:grid-cols-[12rem_minmax(0,1fr)]"
               >
                 <div className="space-y-2">
                   <p className="font-medium">{td(d.key)}</p>
@@ -358,7 +358,7 @@ export function CodeReviewViewer({
             <Notice tone="warn">{t('truncated')}</Notice>
           ) : null}
 
-          <div className="grid gap-px border border-border bg-border lg:grid-cols-[15rem_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-px border border-border bg-border lg:grid-cols-[15rem_minmax(0,1fr)]">
             <nav aria-label={t('fileTree')} className="max-h-[70vh] overflow-y-auto bg-panel py-2">
               <Tree
                 nodes={tree}

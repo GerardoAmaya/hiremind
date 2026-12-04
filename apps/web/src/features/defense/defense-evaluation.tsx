@@ -95,7 +95,7 @@ export function DefenseEvaluation({
       ) : null}
 
       {result.strengths.length > 0 || result.concerns.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Bullets
             title={te('strengths')}
             items={result.strengths}
@@ -159,7 +159,7 @@ function QuestionEvaluation({
       <div className="space-y-5 px-4 py-4">
         <p className="text-sm text-text-2">{question.summary}</p>
 
-        <dl className="grid gap-px border border-border bg-border sm:grid-cols-2 xl:grid-cols-4">
+        <dl className="grid grid-cols-1 gap-px border border-border bg-border sm:grid-cols-2 xl:grid-cols-4">
           {DIMENSIONS.map((d) => {
             const dim = question[d];
             return (

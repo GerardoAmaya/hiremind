@@ -86,7 +86,7 @@ export function GradeTerminal({
   return (
     <div
       data-theme="dark"
-      className="grid gap-px border border-border bg-border lg:grid-cols-[17rem_minmax(0,1fr)]"
+      className="grid grid-cols-1 gap-px border border-border bg-border lg:grid-cols-[17rem_minmax(0,1fr)]"
     >
       <div className="space-y-4 bg-code px-4 py-4 text-code-foreground">
         <div className="space-y-2">

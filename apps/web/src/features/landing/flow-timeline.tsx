@@ -154,7 +154,7 @@ function StagePanel({ stage }: { stage: Stage }) {
     return (
       <>
         {head}
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
           <ol className="divide-y divide-border border border-border">
             {stories.map((s) => (
               <li key={s.id} className="flex items-baseline gap-3 px-3 py-2.5 text-sm">
@@ -238,7 +238,7 @@ function StagePanel({ stage }: { stage: Stage }) {
     return (
       <>
         {head}
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_12rem]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_12rem]">
           <Code className="py-2">
             {/* Banda del entrevistador: salta entre líneas como en la sala de defensa real. */}
             <span
@@ -270,7 +270,7 @@ function StagePanel({ stage }: { stage: Stage }) {
   return (
     <>
       {head}
-      <div className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
         <HudFrame className="space-y-2 p-5">
           <p className="label-mono text-text-3">{t('report.score')}</p>
           <p className="font-condensed text-6xl font-semibold leading-none tabular-nums">82</p>
@@ -316,7 +316,7 @@ function BehavioralStage() {
     t('behavioral.a'),
   );
   return (
-    <div className="grid gap-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
       <LuciaLoop bars={10} className="w-36" frameClassName="w-full" onTime={onTime} />
       <ol className="space-y-3 text-sm">
         <li className="border-l-2 border-amber pl-3">

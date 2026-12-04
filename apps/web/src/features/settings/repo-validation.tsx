@@ -183,7 +183,7 @@ function IssueCard({
             {issue.issues.map((detail, index) => (
               <div
                 key={`${detail.path.join('.')}-${index}`}
-                className="grid gap-1 px-3 py-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:gap-3"
+                className="grid grid-cols-1 gap-1 px-3 py-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:gap-3"
               >
                 <dt className="text-amber-text">
                   {issuePath(detail.path) ?? ti('invalid_config.wholeFile')}
@@ -293,7 +293,7 @@ function Requirements({ open, showExample }: { open: boolean; showExample: boole
           {FIELDS.map((field) => (
             <div
               key={field}
-              className="grid gap-1 px-3 py-2 text-sm sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4"
+              className="grid grid-cols-1 gap-1 px-3 py-2 text-sm sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4"
             >
               <dt className="font-mono text-xs leading-5 text-amber-text">
                 {field}

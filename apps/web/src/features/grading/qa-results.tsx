@@ -135,7 +135,7 @@ export function QaResults({ qa }: { qa: QaPart }) {
         </div>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section aria-labelledby="qa-math-title" className="space-y-3">
           <h3 id="qa-math-title" className="label-mono text-text-3">
             {t('math')}
@@ -245,7 +245,7 @@ export function BugReportMatches({ qa }: { qa: QaPart }) {
             .map((m) => (
               <li
                 key={m.row}
-                className="grid items-start gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[4rem_10rem_minmax(0,1fr)]"
+                className="grid grid-cols-1 items-start gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[4rem_10rem_minmax(0,1fr)]"
               >
                 <span className="font-mono text-xs text-text-3">{t('row', { n: m.row + 1 })}</span>
                 <span>

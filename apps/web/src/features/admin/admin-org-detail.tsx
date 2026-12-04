@@ -150,7 +150,7 @@ function DetailBody({
         <h2 id="admin-org-usage-title" className="label-mono text-text-3">
           {t('usage.title')}
         </h2>
-        <div className="grid gap-px border border-border bg-border lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-px border border-border bg-border lg:grid-cols-3">
           <div className="space-y-3 bg-panel p-5">
             <p className="label-mono text-text-3">{t('usage.interviewsToday')}</p>
             <p className="font-condensed text-3xl font-semibold tabular-nums">
@@ -206,7 +206,7 @@ function DetailBody({
         />
       </section>
 
-      <div className="grid gap-8 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
         <section aria-labelledby="admin-org-tasks" className="space-y-3">
           <h2 id="admin-org-tasks" className="label-mono text-text-3">
             {t('tasks.title')}

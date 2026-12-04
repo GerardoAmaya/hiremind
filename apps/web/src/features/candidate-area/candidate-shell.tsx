@@ -20,9 +20,16 @@ export async function CandidateShell({ children }: { children: ReactNode }) {
         {t('skip')}
       </a>
       <header className="border-b border-border bg-background">
-        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-4 px-4 sm:px-6">
-          <MonoLabel className="text-amber-text">HireMind // {t('area')}</MonoLabel>
-          <div className="flex items-center gap-3">
+        {/* En pantallas muy angostas (< 360 px) los controles bajan a una segunda fila. */}
+        <div className="mx-auto flex min-h-14 max-w-3xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 sm:px-6">
+          <MonoLabel className="text-amber-text">
+            HireMind
+            <span className="hidden min-[400px]:inline">
+              {' // '}
+              {t('area')}
+            </span>
+          </MonoLabel>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <ThemePreferenceSwitch />
             <LocaleSwitch />
           </div>

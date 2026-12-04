@@ -145,7 +145,7 @@ export function AuditSummary({ draft }: { draft: AuditCaseAnswersDraft }) {
                   <Tag tone={riskTone[finding.risk]}>{t(`risks.${finding.risk}`)}</Tag>
                 ) : null}
               </p>
-              <dl className="grid gap-3 sm:grid-cols-2">
+              <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {FINDING_FIELDS.map((field) => (
                   <div key={field} className="space-y-0.5">
                     <dt className="label-mono text-text-3">{t(`fields.${field}`)}</dt>

@@ -72,7 +72,7 @@ export function SampleReplay() {
     <div
       ref={rootRef}
       tabIndex={-1}
-      className="grid border border-border bg-panel focus-visible:outline-offset-0 lg:grid-cols-[minmax(0,1fr)_18rem]"
+      className="grid grid-cols-1 border border-border bg-panel focus-visible:outline-offset-0 lg:grid-cols-[minmax(0,1fr)_18rem]"
     >
       <div className="min-w-0 border-b border-border lg:border-b-0 lg:border-r">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">

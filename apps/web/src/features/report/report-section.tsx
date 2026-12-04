@@ -297,13 +297,13 @@ function ReportBody({
       </section>
 
       {view.narrative ? (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <FindingList kind="strengths" findings={view.narrative.strengths} />
           <FindingList kind="concerns" findings={view.narrative.concerns} />
         </div>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <section aria-labelledby="report-history" className="space-y-3">
           <h3 id="report-history" className="label-mono text-text-3">
             {t('history.title')}{' '}

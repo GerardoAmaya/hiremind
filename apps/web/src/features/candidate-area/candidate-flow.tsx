@@ -345,7 +345,7 @@ function Consent({
         {sections.map((key, index) => (
           <div
             key={key}
-            className="grid gap-2 px-5 py-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-6"
+            className="grid grid-cols-1 gap-2 px-5 py-4 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-6"
           >
             <dt className="label-mono text-text-3">
               <span aria-hidden className="text-amber-text">

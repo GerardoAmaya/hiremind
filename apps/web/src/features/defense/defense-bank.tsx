@@ -221,7 +221,7 @@ function QuestionCard({
           ) : null}
         </span>
       </header>
-      <div className="grid gap-4 px-4 py-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-4 px-4 py-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-2">
           <MonoLabel className="text-text-3">{t('anchor')}</MonoLabel>
           {anchor.kind === 'code' ? (

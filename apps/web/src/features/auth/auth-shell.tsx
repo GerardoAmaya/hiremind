@@ -39,7 +39,7 @@ export async function AuthShell({ step, headline, lede, children }: AuthShellPro
   ];
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 min-h-screen lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <a
         href="#auth-form"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:bg-amber focus:px-3 focus:py-2 focus:text-on-amber"

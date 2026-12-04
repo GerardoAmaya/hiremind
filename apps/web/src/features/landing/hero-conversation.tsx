@@ -38,10 +38,8 @@ export function SpokenText({ words, shown }: { words: readonly string[]; shown: 
         <span
           // Las palabras se repiten en el mismo orden en cada vuelta: el índice es estable.
           key={i}
-          className={cn(
-            'transition-opacity duration-200 ease-hm-out',
-            i < shown ? 'opacity-100' : 'opacity-0',
-          )}
+          // Sin fundido: como subtítulos en vivo, y axe nunca mide una palabra a medio aparecer.
+          className={i < shown ? 'opacity-100' : 'opacity-0'}
         >
           {word}
           {i < words.length - 1 ? ' ' : ''}

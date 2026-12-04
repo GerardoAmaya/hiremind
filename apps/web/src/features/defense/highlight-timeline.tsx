@@ -39,7 +39,7 @@ export function HighlightTimeline({
           {t('empty')}
         </p>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
           <ol aria-label={t('title', { n: highlights.length })} className="space-y-1">
             {highlights.map((h) => {
               const active = h.seq === current?.seq;

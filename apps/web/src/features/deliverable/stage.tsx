@@ -297,7 +297,7 @@ export function WorkspaceShell({
           </div>
         ) : null}
 
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <aside
             aria-label={asideLabel}
             tabIndex={0}

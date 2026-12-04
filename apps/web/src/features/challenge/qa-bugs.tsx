@@ -60,7 +60,7 @@ export function QaBugs({ bugs }: { bugs: readonly SeededBugView[] }) {
           {sorted.map((bug) => (
             <li
               key={bug.key}
-              className="grid gap-x-4 gap-y-2 px-4 py-4 sm:grid-cols-[4.5rem_minmax(0,1fr)_9rem]"
+              className="grid grid-cols-1 gap-x-4 gap-y-2 px-4 py-4 sm:grid-cols-[4.5rem_minmax(0,1fr)_9rem]"
             >
               <span className="font-mono text-xs leading-6 text-amber-text">{bug.key}</span>
               <div className="min-w-0 space-y-2">

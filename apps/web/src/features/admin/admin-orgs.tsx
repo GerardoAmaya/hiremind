@@ -85,7 +85,7 @@ export function AdminOrgs() {
         role="search"
         aria-label={t('filters')}
         data-tour="admin-org-filters"
-        className="grid gap-4 border border-border bg-panel p-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] md:items-end"
+        className="grid grid-cols-1 gap-4 border border-border bg-panel p-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] md:items-end"
         onSubmit={(event) => {
           event.preventDefault();
           lastPushed.current = query;

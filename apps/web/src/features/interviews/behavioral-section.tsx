@@ -50,7 +50,7 @@ export function BehavioralSection({
             {t('loading')}
           </p>
           <Skeleton className="h-16" />
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
             <Skeleton className="h-96" />
             <Skeleton className="h-96" />
           </div>
@@ -182,7 +182,7 @@ function RoundView({
         <Notice tone="fail">{apiErrorText(requeue)}</Notice>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <RecordingPlayer
           ref={playerRef}
           loadRecording={loadRecording}

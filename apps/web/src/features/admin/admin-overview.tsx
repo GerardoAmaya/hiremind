@@ -98,7 +98,7 @@ function OverviewBody({ data }: { data: PlatformOverview }) {
         ))}
       </dl>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <BudgetPanel budget={data.platformBudget} />
         <section aria-labelledby="admin-voice" className="border border-border bg-panel p-5">
           <h2 id="admin-voice" className="label-mono text-text-3">
