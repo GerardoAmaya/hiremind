@@ -34,7 +34,26 @@ export const GITHUB_COOKIE_PATH = '/api/v1/github';
 
 const b64url43 = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const UUID = z.uuid();
-const stateClaimsSchema = z.object({ st: b64url43, org: UUID, usr: UUID });
+const INSTALLATION_ID = z.string().regex(/^[1-9]\d{0,15}$/);
+/**
+ * inst: solo en la segunda vuelta (ver completeSetup). Lo firma la API tras la primera vuelta,
+ * así que viaja protegido; la propiedad de la instalación se sigue comprobando con OAuth.
+ */
+const stateClaimsSchema = z.object({
+  st: b64url43,
+  org: UUID,
+  usr: UUID,
+  inst: INSTALLATION_ID.optional(),
+});
+
+/** Resultado del callback: o se muestra un resultado en la web, o hace falta autorizar en GitHub. */
+export type GithubSetupOutcome =
+  | { readonly kind: 'result'; readonly result: GithubSetupResult }
+  | { readonly kind: 'authorize'; readonly url: string; readonly cookie: string };
+
+type UserInstallation = Awaited<ReturnType<GitHubUserAuth['listUserInstallations']>>[number];
+
+const done = (result: GithubSetupResult): GithubSetupOutcome => ({ kind: 'result', result });
 
 /** Lista blanca de lo que se usa del callback (el resto de la query se ignora). */
 const setupQuerySchema = z.object({
@@ -42,10 +61,7 @@ const setupQuerySchema = z.object({
     .string()
     .regex(/^[A-Za-z0-9_-]{1,100}$/)
     .optional(),
-  installation_id: z
-    .string()
-    .regex(/^[1-9]\d{0,15}$/)
-    .optional(),
+  installation_id: INSTALLATION_ID.optional(),
   setup_action: z.enum(['install', 'update', 'request']).optional(),
   state: z.string().max(128).optional(),
 });
@@ -149,22 +165,36 @@ export class GithubConnectionService {
   async completeSetup(
     rawQuery: unknown,
     stateCookie: string | undefined,
-  ): Promise<GithubSetupResult> {
-    if (!this.enabled) return 'unavailable';
+  ): Promise<GithubSetupOutcome> {
+    if (!this.enabled) return done('unavailable');
     const claims = await this.tokens.verifyPurpose(
       'github_install',
       stateCookie,
       stateClaimsSchema,
     );
     const query = setupQuerySchema.safeParse(rawQuery);
-    if (claims === null || !query.success) return 'invalid_state';
+    if (claims === null || !query.success) return done('invalid_state');
     // state en tiempo constante: liga la vuelta de GitHub al navegador que empezó la instalación.
     if (query.data.state === undefined || !safeEqual(query.data.state, claims.st)) {
-      return 'invalid_state';
+      return done('invalid_state');
     }
-    const { code, installation_id: installationRaw, setup_action: action } = query.data;
-    if (action === 'request' || code === undefined || installationRaw === undefined) {
-      return 'cancelled';
+    const { code, setup_action: action } = query.data;
+    if (action === 'request') return done('cancelled');
+    if (
+      claims.inst !== undefined &&
+      query.data.installation_id !== undefined &&
+      query.data.installation_id !== claims.inst
+    ) {
+      return done('invalid_state');
+    }
+    const installationRaw = query.data.installation_id ?? claims.inst;
+    if (installationRaw === undefined) return done('cancelled');
+    if (code === undefined) {
+      // Si la App ya estaba instalada, GitHub vuelve como "update" y sin código OAuth. Pedimos
+      // autorizar (una sola vez: si ya lo intentamos, se da por cancelado) para poder comprobar
+      // igual que el usuario administra esa instalación.
+      if (claims.inst !== undefined) return done('cancelled');
+      return this.authorizeRound(claims.org, claims.usr, installationRaw);
     }
     const installationId = Number(installationRaw);
 
@@ -175,7 +205,7 @@ export class GithubConnectionService {
         select: { role: true },
       }),
     );
-    if (owner?.role !== 'OWNER') return 'not_authorized';
+    if (owner?.role !== 'OWNER') return done('not_authorized');
 
     let installation;
     try {
@@ -190,11 +220,43 @@ export class GithubConnectionService {
       this.logger.warn(
         `Installation ownership check failed (${error instanceof GitHubError ? error.reason : 'unknown'})`,
       );
-      return error instanceof GitHubError && error.retryable ? 'unavailable' : 'not_authorized';
+      return done(
+        error instanceof GitHubError && error.retryable ? 'unavailable' : 'not_authorized',
+      );
     }
-    if (installation === undefined) return 'not_authorized';
+    if (installation === undefined) return done('not_authorized');
 
     const found = installation;
+    return done(await this.bindInstallation(claims.org, claims.usr, found));
+  }
+
+  /** Segunda vuelta: estado nuevo (con la instalación firmada) y URL de autorización OAuth. */
+  private async authorizeRound(
+    org: string,
+    usr: string,
+    inst: string,
+  ): Promise<GithubSetupOutcome> {
+    const clientId = this.env.GITHUB_APP_CLIENT_ID;
+    if (clientId === undefined) return done('unavailable');
+    const state = randomBytes(32).toString('base64url');
+    const cookie = await this.tokens.signPurpose(
+      'github_install',
+      { st: state, org, usr, inst },
+      GITHUB_INSTALL_TTL_SECONDS,
+    );
+    const url = new URL('https://github.com/login/oauth/authorize');
+    url.searchParams.set('client_id', clientId);
+    url.searchParams.set('redirect_uri', `${this.env.WEB_BASE_URL}${GITHUB_COOKIE_PATH}/setup`);
+    url.searchParams.set('state', state);
+    return { kind: 'authorize', url: url.toString(), cookie };
+  }
+
+  private bindInstallation(
+    orgId: string,
+    userId: string,
+    found: UserInstallation,
+  ): Promise<GithubSetupResult> {
+    const claims = { org: orgId, usr: userId };
     return this.db.authFlow(async (tx, ctx): Promise<GithubSetupResult> => {
       await ctx.set({
         orgId: claims.org,
