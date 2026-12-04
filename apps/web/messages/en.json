@@ -51,7 +51,8 @@
     "demo_capacity_reached": "The demo reached today's capacity. Watch the sample interview or come back tomorrow.",
     "demo_feature_disabled": "This action is disabled in the demo.",
     "demo_live_round_used": "You already used your live round. You can watch the sample recording.",
-    "captcha_failed": "We couldn't verify you're a person. Please try again."
+    "captcha_failed": "We couldn't verify you're a person. Please try again.",
+    "account_suspended": "Your account is suspended. Contact HireMind support."
   },
   "shell": {
     "panelLabel": "Identity system status",
@@ -136,7 +137,8 @@
       "google_unverified": "Your Google email is not verified. Verify it with Google or use your email.",
       "google_cancelled": "You cancelled the Google sign-in. You can try again any time.",
       "google_disabled": "Google sign-in is not available right now. Use your email and password.",
-      "google_invite": "The invitation was already used, expired or is for another email. Ask your team for a new one."
+      "google_invite": "The invitation was already used, expired or is for another email. Ask your team for a new one.",
+      "google_suspended": "Your account is suspended. Contact HireMind support."
     },
     "register": {
       "metaTitle": "Create organization with Google",
@@ -3683,6 +3685,40 @@
         }
       }
     },
+    "adminUsers": {
+      "name": "People",
+      "steps": {
+        "counts": {
+          "title": "Accounts at a glance",
+          "body": "Totals, active, suspended and admins. Ephemeral demo accounts are kept apart."
+        },
+        "filters": {
+          "title": "Search and filter",
+          "body": "By name or email, status, admins and with or without demos."
+        },
+        "table": {
+          "title": "Every person",
+          "body": "Their companies and role, how they sign in and when they were last active. Open one to suspend it."
+        }
+      }
+    },
+    "adminUserDetail": {
+      "name": "Person detail",
+      "steps": {
+        "access": {
+          "title": "Access",
+          "body": "Sign-in methods, last activity and live sessions. Never passwords or tokens."
+        },
+        "orgs": {
+          "title": "Companies",
+          "body": "Where they are a member and with which role."
+        },
+        "suspend": {
+          "title": "Suspend",
+          "body": "Cuts access and closes their sessions right away, with a required reason. Saved in the audit log."
+        }
+      }
+    },
     "adminAudit": {
       "name": "Platform audit log",
       "steps": {
@@ -3720,16 +3756,18 @@
       "paletteButton": "Search or run…",
       "paletteLabel": "Panel command palette",
       "palettePlaceholder": "Type a section or an action",
-      "paletteEmpty": "No matches. Try “organizations” or “audit”.",
+      "paletteEmpty": "No matches. Try “companies”, “people” or “audit”.",
       "console": "Back to the console",
       "items": {
         "overview": "Overview",
         "orgs": "Organizations",
+        "users": "People",
         "audit": "Audit log"
       },
       "keywords": {
         "overview": "overview resumen cost ai spend platform",
         "orgs": "organizations empresas orgs quotas suspend",
+        "users": "people users personas accounts suspend access",
         "audit": "audit log bitácora changes",
         "console": "console app company"
       }
@@ -3930,17 +3968,125 @@
         "reason": "Write a reason between 10 and 500 characters."
       }
     },
+    "users": {
+      "metaTitle": "People",
+      "eyebrow": "02 // Platform",
+      "title": "People",
+      "lede": "Every account with access: companies, role, how they sign in and last activity. Open one to suspend or reactivate it.",
+      "filters": "Filter people",
+      "search": "Search",
+      "searchPlaceholder": "Name or email",
+      "status": "Status",
+      "statusAll": "All",
+      "statuses": {
+        "ACTIVE": "Active",
+        "SUSPENDED": "Suspended"
+      },
+      "admin": "Admins",
+      "adminAll": "All accounts",
+      "adminOnly": "Platform admins only",
+      "adminNone": "No platform admins",
+      "includeDemo": "Include ephemeral demo accounts",
+      "loading": "Loading people",
+      "sortBy": "Sort by {column}",
+      "tableCaption": "Platform people",
+      "columns": {
+        "name": "Person",
+        "status": "Status",
+        "orgs": "Companies · role",
+        "access": "Access",
+        "lastActive": "Last active",
+        "createdAt": "Created"
+      },
+      "counts": {
+        "total": "Accounts",
+        "active": "Active",
+        "suspended": "Suspended",
+        "platformAdmins": "Admins"
+      },
+      "adminTag": "Platform admin",
+      "demoTag": "demo",
+      "noOrgs": "No company",
+      "moreOrgs": "+{n} more",
+      "never": "Never",
+      "empty": "No accounts yet.",
+      "emptyFiltered": "No people match these filters.",
+      "pagination": "People pages",
+      "methods": {
+        "password": "Password",
+        "GOOGLE": "Google",
+        "none": "Invite only"
+      }
+    },
+    "userDetail": {
+      "metaTitle": "Person detail",
+      "notFound": "That account does not exist or was deleted.",
+      "back": "Back to people",
+      "loading": "Loading person",
+      "eyebrow": "Person",
+      "lede": "{email} · created {date} · {orgs, plural, one {# company} other {# companies}}",
+      "suspend": "Suspend",
+      "reactivate": "Reactivate",
+      "locked": {
+        "self": "This is your account",
+        "admin": "Admins are managed by CLI"
+      },
+      "notice": {
+        "suspended": "Account suspended. Their sessions were closed and they can no longer sign in.",
+        "reactivated": "Account reactivated. They can sign in again."
+      },
+      "suspendedSince": "Suspended since {at}.",
+      "access": {
+        "title": "Access",
+        "methods": "Signs in with",
+        "lastActive": "Last active",
+        "sessions": "Live sessions",
+        "sessionsDetail": "not revoked or expired"
+      },
+      "orgs": {
+        "title": "Companies",
+        "empty": "Not a member of any company.",
+        "since": "Member since {date}"
+      },
+      "audit": {
+        "title": "Platform actions",
+        "all": "See in the audit log",
+        "empty": "No platform actions on this account."
+      }
+    },
+    "userSuspend": {
+      "reason": "Reason",
+      "reasonHint": "Between {min} and {max} characters: letters, numbers and common punctuation. Saved in the audit log.",
+      "reasonError": "Write a reason of at least {min} characters, without special symbols.",
+      "confirm": "Type {email} to confirm",
+      "confirmError": "The email does not match.",
+      "cancel": "Back",
+      "suspend": {
+        "title": "Suspend {name}",
+        "body": "All their sessions close right away and they cannot sign in any way (password, Google or invitations). Their companies keep working. This can be undone.",
+        "submit": "Suspend account",
+        "conflict": "Could not suspend: it is already suspended, it is your account or another platform admin."
+      },
+      "reactivate": {
+        "title": "Reactivate {name}",
+        "body": "They can sign in again with their usual methods.",
+        "submit": "Reactivate account",
+        "conflict": "Could not reactivate: the account is not suspended."
+      }
+    },
     "audit": {
       "metaTitle": "Platform audit log",
-      "eyebrow": "02 // Platform",
+      "eyebrow": "03 // Platform",
       "title": "Audit log",
-      "lede": "Suspensions, quota changes and spend alerts across every company.",
+      "lede": "Company and account suspensions, quota changes and spend alerts.",
       "action": "Action",
       "actionAll": "All actions",
       "actions": {
         "platform_org_suspended": "Suspended",
         "platform_org_unsuspended": "Reactivated",
         "platform_org_quotas_updated": "Quotas",
+        "platform_user_suspended": "Account suspended",
+        "platform_user_reactivated": "Account reactivated",
         "org_ai_budget_warning": "AI at 80 %",
         "org_ai_budget_exceeded": "AI at 100 %",
         "org_interview_quota_exceeded": "Daily quota"
@@ -3948,6 +4094,9 @@
       "orgFilter": "Company: {name}",
       "openOrg": "Open company",
       "clearOrg": "Clear filter",
+      "userFilter": "Person: {name}",
+      "openUser": "Open person",
+      "clearUser": "Clear filter",
       "loading": "Loading audit log",
       "empty": "No entries with these filters.",
       "pagination": "Audit log pages",
@@ -3955,7 +4104,7 @@
       "columns": {
         "when": "When",
         "action": "Action",
-        "org": "Company",
+        "org": "Target",
         "actor": "Who",
         "detail": "Reason and changes"
       },

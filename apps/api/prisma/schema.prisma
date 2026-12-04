@@ -102,13 +102,22 @@ model User {
   isPlatformAdmin Boolean  @default(false)
   createdAt       DateTime @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+  // F8 · Personas: suspensión de la cuenta desde el panel de la plataforma (solo la escribe el rol
+  // hiremind_platform). Suspendida = no entra por ninguna vía y pierde sus sesiones.
+  suspendedAt     DateTime? @db.Timestamptz(3)
+  suspendedReason String?
+  // Espejo de `passwordHash IS NOT NULL` que mantiene un trigger de la base (ver la migración
+  // 20270304000100_admin_people_rls): el panel sabe si hay contraseña sin poder leer el hash.
+  // La app nunca lo escribe a mano.
+  hasPassword     Boolean  @default(false)
 
   memberships     Membership[]
   refreshTokens   RefreshToken[]
   auditLogs       AuditLog[]
   oauthIdentities OAuthIdentity[]
   scoreOverrides  ScoreOverride[]
-  platformAudits  PlatformAuditLog[]
+  platformAudits  PlatformAuditLog[] @relation("PlatformAuditActor")
+  platformTargets PlatformAuditLog[] @relation("PlatformAuditTarget")
 }
 
 // Cuenta externa vinculada (OpenID Connect). `subject` es el `sub` del proveedor: estable, a
@@ -1063,19 +1072,24 @@ model GithubConnection {
 // la app solo puede INSERTAR alertas del sistema de la empresa del contexto. Solo de agregar.
 model PlatformAuditLog {
   id             String   @id @default(uuid(7)) @db.Uuid
-  organizationId String   @db.Uuid
+  // F8 · Personas: null en las acciones sobre una cuenta (no son de una empresa).
+  organizationId String?  @db.Uuid
   actorId        String?  @db.Uuid
+  // F8 · Personas: cuenta sobre la que se actuó (suspender / reactivar).
+  targetUserId   String?  @db.Uuid
   action         String
   reason         String?
   before         Json?
   after          Json?
   createdAt      DateTime @default(now()) @db.Timestamptz(3)
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  actor        User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor        User?         @relation("PlatformAuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  targetUser   User?         @relation("PlatformAuditTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
 
   @@index([createdAt])
   @@index([organizationId, createdAt])
+  @@index([targetUserId, createdAt])
 }
 
 // Demos iniciadas (límite por IP y día y tope global). Sin datos personales: la IP va en HMAC

@@ -29,7 +29,8 @@ export const AllowSuspendedOrg = () => SetMetadata(ALLOW_SUSPENDED_KEY, true);
 
 /**
  * Verifica el access token de la cookie y que la membresía siga vigente en la base (un miembro
- * removido pierde acceso de inmediato, sin esperar a que expire el JWT). Completa el contexto de empresa.
+ * removido o una cuenta suspendida pierde acceso de inmediato, sin esperar a que expire el JWT).
+ * Completa el contexto de empresa.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -57,6 +58,7 @@ export class AuthGuard implements CanActivate {
         select: {
           role: true,
           organization: { select: { suspendedAt: true, isDemo: true, demoExpiresAt: true } },
+          user: { select: { suspendedAt: true } },
         },
       }),
     );
@@ -64,7 +66,9 @@ export class AuthGuard implements CanActivate {
     const demoExpired =
       membership?.organization.isDemo === true &&
       (membership.organization.demoExpiresAt?.getTime() ?? 0) <= Date.now();
-    if (membership === null || demoExpired) {
+    // F8 · Personas: una cuenta suspendida pierde el acceso en la siguiente petición, aunque su
+    // access token (15 min) siga vigente: esta consulta corre en cada request autenticado.
+    if (membership === null || demoExpired || membership.user.suspendedAt !== null) {
       store.orgId = undefined;
       store.userId = undefined;
       throw unauthorized('Invalid or expired session');

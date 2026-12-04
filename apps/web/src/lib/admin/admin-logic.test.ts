@@ -126,12 +126,14 @@ describe('org list URL state', () => {
   it('parses the audit filters and ignores a non-UUID orgId', () => {
     expect(parseAuditState(new URLSearchParams('orgId=../x&action=nope&page=2'))).toEqual({
       orgId: null,
+      userId: null,
       action: null,
       page: 2,
     });
     expect(
       auditStateToSearch({
         orgId: '00000000-0000-4000-8000-000000000101',
+        userId: null,
         action: 'org.ai_budget.warning',
         page: 1,
       }),

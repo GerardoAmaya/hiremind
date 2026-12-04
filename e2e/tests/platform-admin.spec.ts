@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { grantPlatformAdmin } from '../support/db.js';
-import { msg, muteTours, registerOrg, uniqueEmail } from '../support/helpers.js';
+import { msg, muteTours, PASSWORD, registerOrg, uniqueEmail } from '../support/helpers.js';
 
 const t = (key: string, values?: Record<string, string>) => msg('es', key, values);
 
@@ -69,5 +69,78 @@ test('platform admin: hidden for members, suspends an org, member sees the suspe
   ).toBeVisible();
 
   await memberContext.close();
+  await adminContext.close();
+});
+
+/**
+ * Journey 4b · Personas: el admin suspende una cuenta desde /admin/users con motivo; la persona ya
+ * no entra con su contraseña (ve el aviso de cuenta suspendida) y, al reactivarla, vuelve a entrar.
+ */
+test('platform admin: suspends a person (login blocked) and reactivates them', async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const personContext = await browser.newContext({ locale: 'es-ES' });
+  await muteTours(personContext);
+  const person = await personContext.newPage();
+  const personEmail = uniqueEmail('person');
+  const target = await registerOrg(person.request, {
+    organizationName: `Persona ${Date.now().toString(36)}`,
+    name: 'Pablo Persona',
+    email: personEmail,
+  });
+
+  const adminContext = await browser.newContext({ locale: 'es-ES' });
+  await muteTours(adminContext);
+  const admin = await adminContext.newPage();
+  const adminEmail = uniqueEmail('people-admin');
+  await registerOrg(admin.request, {
+    organizationName: `Plataforma P ${Date.now().toString(36)}`,
+    name: 'Ada Admin',
+    email: adminEmail,
+  });
+  expect(grantPlatformAdmin(adminEmail)).toContain('updated');
+
+  // Buscar en la lista y abrir el detalle.
+  await admin.goto('/admin/users');
+  await expect(
+    admin.getByRole('heading', { level: 1, name: t('admin.users.title') }),
+  ).toBeVisible();
+  await admin.getByRole('searchbox', { name: t('admin.users.search') }).fill(personEmail);
+  await admin.getByRole('link', { name: 'Pablo Persona' }).click();
+  await expect(admin).toHaveURL(new RegExp(`/admin/users/${target.user.id}$`));
+
+  const reason = 'Prueba E2E: actividad sospechosa en la cuenta';
+  const act = async (button: string, submit: string) => {
+    await admin.getByRole('button', { name: button, exact: true }).click();
+    const dialog = admin.getByRole('dialog');
+    await dialog.getByRole('textbox', { name: t('admin.userSuspend.reason') }).fill(reason);
+    await dialog
+      .getByRole('textbox', { name: t('admin.userSuspend.confirm', { email: personEmail }) })
+      .fill(personEmail);
+    await dialog.getByRole('button', { name: submit }).click();
+  };
+  await act(t('admin.userDetail.suspend'), t('admin.userSuspend.suspend.submit'));
+  await expect(admin.getByText(t('admin.userDetail.notice.suspended'))).toBeVisible();
+
+  // La sesión abierta ya no sirve y el login con contraseña queda bloqueado.
+  expect((await person.request.get('/api/v1/auth/me')).status()).toBe(401);
+  await personContext.clearCookies();
+  const login = async () => {
+    await person.goto('/login');
+    await person.getByRole('textbox', { name: t('login.email') }).fill(personEmail);
+    await person.getByLabel(t('login.password'), { exact: true }).fill(PASSWORD);
+    await person.getByRole('button', { name: t('login.submit'), exact: true }).click();
+  };
+  await login();
+  await expect(person.getByText(t('apiError.account_suspended'))).toBeVisible();
+
+  // Reactivar: vuelve a entrar.
+  await act(t('admin.userDetail.reactivate'), t('admin.userSuspend.reactivate.submit'));
+  await expect(admin.getByText(t('admin.userDetail.notice.reactivated'))).toBeVisible();
+  await login();
+  await expect(person).toHaveURL(/\/app/);
+
+  await personContext.close();
   await adminContext.close();
 });

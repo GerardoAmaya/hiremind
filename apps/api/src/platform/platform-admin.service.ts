@@ -95,7 +95,7 @@ function aiUsage(row: AiRow): AiUsage {
 }
 
 /** Escape de comodines para ILIKE (la búsqueda es texto literal). */
-function likePattern(q: string): string {
+export function likePattern(q: string): string {
   return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
@@ -324,13 +324,16 @@ export class PlatformAdminService {
   // Bitácora
   // -------------------------------------------------------------------------------------------
 
-  private async auditEntries(
+  /** Entradas de la bitácora (también las usa Personas para el detalle de una cuenta). */
+  async auditEntries(
     db: Db,
-    query: Pick<PlatformAuditQuery, 'orgId' | 'action' | 'page' | 'pageSize'>,
+    query: Pick<PlatformAuditQuery, 'orgId' | 'userId' | 'action' | 'page' | 'pageSize'>,
   ): Promise<PlatformAuditList> {
     const conditions: Prisma.Sql[] = [];
     if (query.orgId !== undefined)
       conditions.push(Prisma.sql`p."organizationId" = ${query.orgId}::uuid`);
+    if (query.userId !== undefined)
+      conditions.push(Prisma.sql`p."targetUserId" = ${query.userId}::uuid`);
     if (query.action !== undefined) conditions.push(Prisma.sql`p."action" = ${query.action}`);
     const where =
       conditions.length === 0
@@ -346,8 +349,11 @@ export class PlatformAdminService {
         reason: string | null;
         before: unknown;
         after: unknown;
-        orgId: string;
-        orgName: string;
+        orgId: string | null;
+        orgName: string | null;
+        targetId: string | null;
+        targetName: string | null;
+        targetEmail: string | null;
         actorId: string | null;
         actorName: string | null;
         actorEmail: string | null;
@@ -355,9 +361,11 @@ export class PlatformAdminService {
     >`
       SELECT p."id"::text AS id, p."createdAt", p."action", p."reason", p."before", p."after",
         o."id"::text AS "orgId", o."name" AS "orgName",
+        tu."id"::text AS "targetId", tu."name" AS "targetName", tu."email" AS "targetEmail",
         u."id"::text AS "actorId", u."name" AS "actorName", u."email" AS "actorEmail"
       FROM "PlatformAuditLog" p
-      JOIN "Organization" o ON o."id" = p."organizationId"
+      LEFT JOIN "Organization" o ON o."id" = p."organizationId"
+      LEFT JOIN "User" tu ON tu."id" = p."targetUserId"
       LEFT JOIN "User" u ON u."id" = p."actorId"
       ${where}
       ORDER BY p."createdAt" DESC, p."id" DESC
@@ -370,7 +378,11 @@ export class PlatformAdminService {
           id: r.id,
           createdAt: r.createdAt.toISOString(),
           action: action.data,
-          organization: { id: r.orgId, name: r.orgName },
+          organization: r.orgId === null ? null : { id: r.orgId, name: r.orgName ?? '' },
+          targetUser:
+            r.targetId === null
+              ? null
+              : { id: r.targetId, name: r.targetName ?? '', email: r.targetEmail ?? '' },
           actor:
             r.actorId === null
               ? null

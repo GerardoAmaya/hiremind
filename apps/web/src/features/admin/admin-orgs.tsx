@@ -51,6 +51,8 @@ export function AdminOrgs() {
     if (query === lastPushed.current) return;
     const timer = setTimeout(() => {
       lastPushed.current = query;
+      // Si ya se abrió una empresa (la transición aún no desmontó la lista), no se vuelve atrás.
+      if (window.location.pathname.startsWith(`${BASE}/`)) return;
       router.replace(`${BASE}${orgStateToSearch({ ...state, q: query, page: 1 })}`, {
         scroll: false,
       });
@@ -190,7 +192,7 @@ function OrgTable({
         aria-label={t('tableCaption')}
         tabIndex={0}
         data-tour="admin-org-table"
-        className="overflow-x-auto border border-border bg-panel"
+        className="relative overflow-x-auto border border-border bg-panel"
       >
         <table className="w-full border-collapse text-left text-sm">
           <caption className="sr-only">{t('tableCaption')}</caption>
