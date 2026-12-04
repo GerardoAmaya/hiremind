@@ -116,3 +116,21 @@ export {
 export { BalanceCheck, isBalanced, type BalanceCheckProps } from './components/balance-check';
 export { TokenInput, splitTokens, type TokenInputProps } from './components/token-input';
 export { TargetSum, type TargetSumProps } from './components/target-sum';
+export {
+  TabStrip,
+  tabId,
+  tabPanelId,
+  type TabItem,
+  type TabStripProps,
+} from './components/tab-strip';
+export { LevelScale, type LevelScaleProps } from './components/level-scale';
+export { QuoteChip, type QuoteChipProps } from './components/quote-chip';
+export { CellBar, type CellBarProps } from './components/cell-bar';
+export {
+  DIFF_GRID,
+  DiffHunkHeader,
+  DiffLineRow,
+  type DiffLineKind,
+  type DiffLineRowProps,
+} from './components/diff-view';
+export { usePrefersReducedMotion } from './components/use-reduced-motion';
