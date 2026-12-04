@@ -348,6 +348,7 @@ export class CandidateChallengeService implements OnModuleInit {
               language: true,
               challengeMinutes: true,
               aiAllowed: true,
+              evaluationMode: true,
               challenge: {
                 select: {
                   type: true,
@@ -366,6 +367,8 @@ export class CandidateChallengeService implements OnModuleInit {
         },
       });
       const challenge = row.job.challenge;
+      // Modo TECHNICAL_INTERVIEW: la vacante no tiene reto (aunque alguien haya generado uno).
+      if (row.job.evaluationMode !== 'CHALLENGE') throw conflict('This job has no challenge');
       if (challenge?.type !== 'CODE') throw notFound('No challenge for this interview yet');
       const repo = await tx.candidateRepo.findUnique({
         where: { interviewId: interview.id },
@@ -534,7 +537,12 @@ export class CandidateChallengeService implements OnModuleInit {
       });
       assertTransition('BEHAVIORAL', 'CHALLENGE');
       const moved = await tx.interview.updateMany({
-        where: { id: repo.interviewId, status: 'BEHAVIORAL' },
+        where: {
+          id: repo.interviewId,
+          status: 'BEHAVIORAL',
+          // Una vacante en modo TECHNICAL_INTERVIEW nunca tiene reto.
+          job: { evaluationMode: 'CHALLENGE' },
+        },
         data: { status: 'CHALLENGE' },
       });
       if (moved.count !== 1)

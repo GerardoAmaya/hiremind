@@ -15,6 +15,7 @@ import {
   contributions,
   formatScore,
   PART_KEYS,
+  partKeysFor,
   splitReasons,
   VERDICT_TONE,
   verdictBands,
@@ -25,12 +26,14 @@ const PART_TONE: Record<(typeof PART_KEYS)[number], DistributionTone> = {
   tests: 'amber',
   review: 'text',
   defense: 'muted',
+  technical: 'amber',
 };
 const SWATCH: Record<(typeof PART_KEYS)[number], string> = {
   behavioral: 'bg-candidate',
   tests: 'bg-amber',
   review: 'bg-foreground/80',
   defense: 'bg-text-3',
+  technical: 'bg-amber',
 };
 const VERDICT_TEXT = {
   pass: 'text-pass',
@@ -52,10 +55,11 @@ export function ScoreHero({ view, onAdjust }: { view: ReportView; onAdjust: OnAd
   const tv = useTranslations('report.verdicts');
   const tr = useTranslations('report.reasons');
   const points = contributions(view.parts);
+  const keys = partKeysFor(view.evaluationMode);
   const adjustedTotal = view.score !== view.computedScore;
   const { blocking, info } = splitReasons(view.reviewReasons);
   const [whole, decimal] = formatScore(view.score).split('.');
-  const composition = PART_KEYS.map((k) => `${tp(k)} ${formatScore(points[k])}`).join(', ');
+  const composition = keys.map((k) => `${tp(k)} ${formatScore(points[k])}`).join(', ');
   const verdictTone = view.verdict ? VERDICT_TONE[view.verdict] : 'amber';
 
   return (
@@ -121,7 +125,7 @@ export function ScoreHero({ view, onAdjust }: { view: ReportView; onAdjust: OnAd
               summary: composition,
               score: formatScore(view.score),
             })}
-            parts={PART_KEYS.map((key) => ({
+            parts={keys.map((key) => ({
               key,
               label: tp(key),
               value: Math.round(points[key]),
@@ -129,7 +133,7 @@ export function ScoreHero({ view, onAdjust }: { view: ReportView; onAdjust: OnAd
             }))}
           />
           <ul className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[0.6875rem] text-text-2">
-            {PART_KEYS.map((key) => (
+            {keys.map((key) => (
               <li key={key} className="flex items-center gap-1.5">
                 <span aria-hidden className={cn('inline-block size-2', SWATCH[key])} />
                 {tp(key)} <span className="tabular-nums">+{formatScore(points[key])}</span>
@@ -226,9 +230,9 @@ export function PartsLedger({ view, onAdjust }: { view: ReportView; onAdjust: On
   const t = useTranslations('report.ledger');
   const tp = useTranslations('report.parts');
   const points = contributions(view.parts);
-  const parts = PART_KEYS.map((k) => view.parts.find((p) => p.key === k)).filter(
-    (p): p is ReportView['parts'][number] => p !== undefined,
-  );
+  const parts = partKeysFor(view.evaluationMode)
+    .map((k) => view.parts.find((p) => p.key === k))
+    .filter((p): p is ReportView['parts'][number] => p !== undefined);
   return (
     <div
       role="region"

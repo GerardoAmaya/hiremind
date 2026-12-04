@@ -3,6 +3,12 @@ import { localeSchema } from './auth.js';
 import { challengeTemplateKeySchema, type ChallengeTemplateKey } from './challenge.js';
 import { GRADE_WEIGHTS, type GradePartKey, type GradePartSummary } from './grading.js';
 import { interviewStatusSchema, jobLevelSchema, type RoundWeights } from './hiring.js';
+import {
+  DEFAULT_EVALUATION_MODE,
+  DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
+  evaluationModeSchema,
+  type TechnicalInterviewWeights,
+} from './technical-interview-protocol.js';
 
 const count = z.number().int().nonnegative();
 const isoDate = z.iso.datetime();
@@ -129,8 +135,18 @@ export const REDACTED_QUOTE = '[removed]';
 // Partes, pesos y puntaje determinista
 // ---------------------------------------------------------------------------------------------
 
-/** Las 4 partes del informe: mismas claves que los pesos de la vacante (roundWeightsSchema). */
-export const reportPartKeySchema = z.enum(['behavioral', 'tests', 'review', 'defense']);
+/**
+ * Partes del informe: mismas claves que los pesos de la vacante. Modo CHALLENGE: behavioral, tests,
+ * review y defense (roundWeightsSchema). Modo TECHNICAL_INTERVIEW: behavioral y technical
+ * (technicalInterviewWeightsSchema); un informe solo trae las partes de su modo.
+ */
+export const reportPartKeySchema = z.enum([
+  'behavioral',
+  'tests',
+  'review',
+  'defense',
+  'technical',
+]);
 export type ReportPartKey = z.infer<typeof reportPartKeySchema>;
 
 /**
@@ -206,6 +222,7 @@ export function weightedReportScore(
     tests: 0,
     review: 0,
     defense: 0,
+    technical: 0,
   };
   const missing = parts.filter((p) => p.weight > 0 && p.score === null).map((p) => p.key);
   const scored = parts.filter((p) => p.weight > 0 && p.score !== null);
@@ -229,6 +246,20 @@ export function reportWeights(weights: RoundWeights): Record<ReportPartKey, numb
     tests: weights.tests,
     review: weights.review,
     defense: weights.defense,
+    technical: 0,
+  };
+}
+
+/** Pesos del modo TECHNICAL_INTERVIEW en el orden de las partes del informe. */
+export function technicalReportWeights(
+  weights: TechnicalInterviewWeights,
+): Record<ReportPartKey, number> {
+  return {
+    behavioral: weights.behavioral,
+    tests: 0,
+    review: 0,
+    defense: 0,
+    technical: weights.technical,
   };
 }
 
@@ -320,6 +351,12 @@ export const reportEvidenceRefSchema = z.discriminatedUnion('kind', [
     segmentIndex: z.number().int().nonnegative(),
     quote,
   }),
+  // Modo TECHNICAL_INTERVIEW: cita de la entrevista técnica por voz.
+  z.object({
+    kind: z.literal('technical_quote'),
+    segmentIndex: z.number().int().nonnegative(),
+    quote,
+  }),
   z.object({
     kind: z.literal('test_criterion'),
     storyKey: z.string().min(1).max(40),
@@ -345,6 +382,7 @@ export const resolvedEvidenceSchema = z.object({
       quote: z.string(),
     }),
     z.object({ kind: z.literal('defense_quote'), segmentIndex: count, quote: z.string() }),
+    z.object({ kind: z.literal('technical_quote'), segmentIndex: count, quote: z.string() }),
     z.object({ kind: z.literal('test_criterion'), storyKey: z.string(), criterionKey: z.string() }),
     z.object({ kind: z.literal('review_comment'), commentId: z.uuid() }),
     z.object({ kind: z.literal('rubric_criterion'), key: z.string() }),
@@ -464,6 +502,8 @@ export const reportViewSchema = z.object({
   attempt: z.number().int().positive(),
   language: localeSchema,
   template: challengeTemplateKeySchema.nullable(),
+  /** Modo de evaluación de la vacante: decide qué partes trae el informe. */
+  evaluationMode: evaluationModeSchema.default(DEFAULT_EVALUATION_MODE),
   candidate: z.object({ id: z.uuid(), name: z.string() }),
   job: z.object({ id: z.uuid(), title: z.string(), level: jobLevelSchema }),
   parts: z.array(reportPartSchema),
@@ -584,6 +624,11 @@ export const jobComparisonSchema = z.object({
     review: z.number(),
     defense: z.number(),
   }),
+  /** Modo de evaluación de la vacante y sus pesos (conductual + técnica) si es TECHNICAL_INTERVIEW. */
+  evaluationMode: evaluationModeSchema.default(DEFAULT_EVALUATION_MODE),
+  technicalWeights: z
+    .object({ behavioral: z.number(), technical: z.number() })
+    .default(DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS),
   /** Ordenado por puntaje (desc, sin puntaje al final). Máximo 200. */
   items: z.array(jobComparisonItemSchema).max(200),
 });
