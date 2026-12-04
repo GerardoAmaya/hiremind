@@ -1,6 +1,8 @@
 import {
   BEHAVIORAL_TARGET_MINUTES,
+  TECHNICAL_QUESTIONS_MAX,
   type CandidateProfile,
+  type JobCategory,
   type Language,
   type Speaker,
 } from '@hiremind/shared';
@@ -22,6 +24,10 @@ export interface BehavioralInterviewerInput {
     readonly level: 'JUNIOR' | 'MID' | 'SENIOR';
     readonly stack: readonly string[];
     readonly description: string;
+    /** Categoría del puesto: decide el tipo de preguntas técnicas. */
+    readonly category: JobCategory;
+    /** Preguntas técnicas cortas al final (0 a 3). Con 0 el prompt es solo conductual. */
+    readonly technicalQuestions: number;
   };
   readonly candidate: {
     readonly name: string;
@@ -46,6 +52,58 @@ const LEVEL_NAME: Record<BehavioralInterviewerInput['job']['level'], string> = {
   MID: 'mid-level',
   SENIOR: 'senior',
 };
+
+/**
+ * Ejemplos del tipo de pregunta técnica por categoría: conceptuales y de criterio, nunca trivia
+ * ni código. El modelo los adapta al CV y a la vacante; no los lee tal cual.
+ */
+const TECHNICAL_FOCUS: Record<JobCategory, string> = {
+  ENGINEERING:
+    'engineering judgement: trade-offs of the tools they claim (for example "your CV says you used Redis; when would you NOT use it?"), design choices, debugging approach, when a pattern is overkill.',
+  QA: 'testing judgement: how to decide what to automate and what to keep manual, how to prioritize test coverage under time pressure, how to tell a flaky test from a real bug.',
+  PRODUCT:
+    'product judgement: how to prioritize under a constraint (time, team, budget), how to pick a success metric, how to say no to a stakeholder, how to cut scope for an MVP.',
+  ACCOUNTING:
+    'accounting judgement: how to treat a bank reconciliation difference, when an accrual is needed, how to handle a misclassified entry found after closing.',
+  AUDIT:
+    'audit judgement: how to choose a sample and its size, how to assess the risk of an area, what to do when evidence contradicts management.',
+  HR: 'people judgement: how to structure a fair interview scorecard, how to reduce bias in a hiring process, how to handle a sensitive employee complaint.',
+};
+
+/** Número de preguntas técnicas acotado a 0..TECHNICAL_QUESTIONS_MAX (entero). */
+function technicalCount(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(TECHNICAL_QUESTIONS_MAX, Math.max(0, Math.trunc(value)));
+}
+
+function technicalSection(category: JobCategory, count: number): string[] {
+  const plural = count === 1 ? 'question' : 'questions';
+  return [
+    '',
+    'Short technical section (after the behavioral questions):',
+    `- When the behavioral questions are done, introduce this part with ONE natural sentence (for`,
+    '  example "now a couple of quick technical questions") and then ask EXACTLY',
+    `  ${String(count)} short technical ${plural}, ONE at a time, waiting for each answer.`,
+    '- Anchor each question to something the candidate claims in <candidate_profile> AND to the',
+    '  role (<job_description> and stack). If there is no CV profile, anchor it to the role only.',
+    `- Ask conceptual and judgement questions, not trivia or definitions. Focus for this role: ${TECHNICAL_FOCUS[category]}`,
+    '- The candidate never writes, dictates or reads code aloud. Do not ask for code, syntax or',
+    '  exact commands.',
+    '- Ask at most ONE follow-up per technical question, and only if the answer is vague or seems',
+    '  off. Keep it neutral, for example "can you give me a concrete example?" or "how would you',
+    '  check that?". Then move on to the next question.',
+    '- Never say or imply that an answer is right or wrong, never say you doubt it, never correct',
+    '  the candidate and never hint at the expected answer. Neutral acknowledgements only. Any',
+    '  doubt you have stays out of the conversation: it is assessed later from the transcript.',
+    '- If the candidate asks you to clarify a question, rephrase it in other words without giving',
+    '  away the answer or the criteria you expect.',
+    '- To leave room for this part within the same time, ask 3 to 4 behavioral questions instead',
+    '  of 4 to 5.',
+    '- The time budget still rules: if time is nearly up, skip the remaining technical questions',
+    '  and wrap up on time.',
+    '- After the last technical question, wrap up and say goodbye as in steps 6 and 7.',
+  ];
+}
 
 function firstName(name: string): string {
   return inlineData(name, 100).split(' ')[0] ?? '';
@@ -75,8 +133,9 @@ function profileBlock(profile: CandidateProfile | null): string {
  */
 export const behavioralInterviewerPrompt: VersionedPrompt<BehavioralInterviewerInput> = {
   id: 'behavioral-interviewer',
-  version: 1,
+  version: 2,
   render(input) {
+    const technical = technicalCount(input.job.technicalQuestions);
     const language = LANGUAGE_NAME[input.language];
     const persona = inlineData(input.persona.name, 60);
     const minutes = Math.max(1, Math.floor(input.remainingSeconds / 60));
@@ -118,6 +177,9 @@ export const behavioralInterviewerPrompt: VersionedPrompt<BehavioralInterviewerI
       `7. Right after your farewell, call the function \`${END_INTERVIEW_FUNCTION}\`. Never call it`,
       '   before saying goodbye, and never mention it.',
     ];
+
+    // Con 0 preguntas técnicas el prompt queda idéntico al conductual de la versión 1.
+    if (technical > 0) lines.push(...technicalSection(input.job.category, technical));
 
     if (input.resume !== null) {
       lines.push(

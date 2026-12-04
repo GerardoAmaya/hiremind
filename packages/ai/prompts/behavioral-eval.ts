@@ -1,6 +1,7 @@
 import {
   behavioralEvaluationSchema,
   type BehavioralEvaluation,
+  type JobCategory,
   type Language,
   type Speaker,
 } from '@hiremind/shared';
@@ -20,6 +21,10 @@ export interface BehavioralEvalInput {
     readonly level: 'JUNIOR' | 'MID' | 'SENIOR';
     readonly stack: readonly string[];
     readonly description: string;
+    /** Categoría del puesto (contexto para juzgar las preguntas técnicas). */
+    readonly category: JobCategory;
+    /** Preguntas técnicas configuradas en la vacante (0 a 3). */
+    readonly technicalQuestions: number;
   };
   /** Transcripción completa de la ronda, ordenada. El índice de cada segmento es su posición. */
   readonly segments: readonly BehavioralEvalSegment[];
@@ -38,7 +43,7 @@ const LANGUAGE_NAME: Record<Language, string> = {
  */
 export const behavioralEvalPrompt: VersionedPrompt<LanguageInput> = {
   id: 'behavioral-eval',
-  version: 1,
+  version: 2,
   render({ language }) {
     return [
       'You are a rigorous, fair behavioral interview assessor. You evaluate the transcript of a',
@@ -94,6 +99,26 @@ export const behavioralEvalPrompt: VersionedPrompt<LanguageInput> = {
       '- summary: 3 to 5 sentences for the recruiter.',
       '- recommendation: strong_yes, yes, mixed or no, consistent with the scores.',
       '',
+      'Technical signal (separate from the behavioral assessment):',
+      '- <job_context> says how many short technical questions were configured. After the',
+      '  behavioral part the interviewer may have asked them (conceptual or judgement questions',
+      '  anchored to the CV and the role, for example how to decide what to automate in QA).',
+      '- If the configured number is 0, or no technical question was actually asked, omit the',
+      '  `technical` field entirely.',
+      '- Otherwise fill `technical`: asked = how many technical questions were actually asked;',
+      '  items = one per technical question answered (max 3) with the question (short paraphrase),',
+      '  evidenceQuote and assessment (what the answer shows about their judgement, 1 to 3',
+      '  sentences); signal = STRONG, ADEQUATE or WEAK for the overall technical judgement shown,',
+      '  or NOT_ASSESSED if the answers give too little to judge; summary = 1 to 3 sentences.',
+      '- evidenceQuote follows the same evidence rules: an EXACT, contiguous substring of one',
+      '  candidate segment, never the interviewer, never paraphrased. Items whose quote cannot be',
+      '  found verbatim are discarded automatically.',
+      '- Judge reasoning and trade-offs, not vocabulary. A confident but vague answer is WEAK; an',
+      '  honest "I don\'t know, but I would check X" can be ADEQUATE.',
+      '- The technical answers NEVER change the behavioral competency scores, the stories or the',
+      '  recommendation, and technical questions are not STAR stories.',
+      `- Write question, assessment and summary in ${LANGUAGE_NAME[language]}.`,
+      '',
       'Answer only with the JSON object that matches the requested schema.',
     ].join('\n');
   },
@@ -113,6 +138,8 @@ export function buildBehavioralEvalRequest(
     `Title: ${inlineData(input.job.title, 120)}`,
     `Level: ${input.job.level}`,
     `Stack: ${input.job.stack.map((s) => inlineData(s, 40)).join(', ')}`,
+    `Category: ${input.job.category}`,
+    `Technical questions configured: ${String(Math.min(3, Math.max(0, Math.trunc(input.job.technicalQuestions))))}`,
     'Description:',
     blockData(input.job.description, 4_000),
     '</job_context>',
