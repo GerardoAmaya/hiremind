@@ -184,6 +184,13 @@ function SheetGlyph() {
   );
 }
 
+/** Navegación a la URL firmada (objeto para poder simularla en las pruebas: jsdom no navega). */
+export const downloads = {
+  open(url: string) {
+    window.location.assign(url);
+  },
+};
+
 /**
  * Descarga del Excel del caso: pide una URL firmada y corta a la API en el momento del clic (nunca
  * se guarda) y navega a ella; el archivo se descarga sin salir de la página. La URL solo se usa si
@@ -222,7 +229,7 @@ export function WorkbookButton({
       if (parsed.protocol !== 'https:' && !(local && parsed.protocol === 'http:')) {
         throw new Error('unsafe url');
       }
-      window.location.assign(parsed.toString());
+      downloads.open(parsed.toString());
     } catch (error) {
       if (!onError?.(error)) setFailed(true);
     } finally {

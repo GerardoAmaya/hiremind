@@ -300,7 +300,16 @@ export function validateAccounting(
     }
   });
 
-  const result = accountingCaseAnswersSchema.safeParse(draft);
+  // En la entrega el contrato pide Debe y Haber numéricos: el lado vacío de cada línea vale 0.
+  const result = accountingCaseAnswersSchema.safeParse({
+    ...draft,
+    adjustingEntries: draft.adjustingEntries?.map((line) => ({
+      account: line.account,
+      debit: line.debit ?? 0,
+      credit: line.credit ?? 0,
+      memo: line.memo,
+    })),
+  });
   if (!result.success) {
     const mapped = issuesToErrors(result.error.issues, (path) => {
       const [head, index, field] = path;
