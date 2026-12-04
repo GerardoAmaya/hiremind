@@ -42,6 +42,7 @@ import {
 import type { AudioEncoder } from '../recording/audio-encoder.js';
 import type { RecordingStore } from '../recording/recording-store.js';
 import { RECORDING_SAMPLE_RATE, RecordingTimeline } from '../recording/timeline.js';
+import { captureUnexpected } from '../observability/sentry.js';
 import { LatencyMeter } from '../session/latency.js';
 import { SpeechDetector } from '../session/speech-detector.js';
 import { TranscriptAggregator, type TranscriptMessage } from '../session/transcript-aggregator.js';
@@ -345,6 +346,7 @@ export class VoiceConnectionHandler {
         this.deps.logger.warn(
           `voice connection ${this.connectionId} redeem failed: ${error instanceof Error ? error.name : 'UnknownError'}`,
         );
+        captureUnexpected(error);
         this.reject('provider_unavailable', 'Voice service unavailable', CLOSE_PROVIDER);
       }
       return;
@@ -967,6 +969,7 @@ export class VoiceConnectionHandler {
       this.deps.logger.warn(
         `voice session ${id} completion report failed: ${error instanceof Error ? error.name : 'UnknownError'}`,
       );
+      captureUnexpected(error);
     }
     this.deps.logger.log(
       `voice session ${id} ended reason=${reason} durationMs=${body.durationMs} segments=${segments.length} latencyP50=${latency.p50Ms ?? 'n/a'} latencyP95=${latency.p95Ms ?? 'n/a'} recording=${recording ? 'yes' : 'no'}`,

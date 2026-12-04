@@ -8,6 +8,7 @@ import {
 import { AiError } from '@hiremind/ai';
 import { InvalidTransitionError, type HiringErrorCode as ErrorCode } from '@hiremind/shared';
 import type { Response } from 'express';
+import { captureUnexpected } from '../observability/sentry.js';
 import { OrgAiBudgetError } from '../platform/org-policy.errors.js';
 import {
   ApiError,
@@ -110,6 +111,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
         `${err?.name ?? 'UnknownError'}${typeof code === 'string' ? ` (${code})` : ''}`,
         frames,
       );
+      // F8: a Sentry (si está configurado) con el limpiador de PII; nunca al cliente.
+      captureUnexpected(exception);
       status = 500;
       body = { error: 'internal', message: DEFAULT_MESSAGES.internal };
     }
