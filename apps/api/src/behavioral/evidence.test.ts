@@ -122,3 +122,43 @@ describe('verifyEvaluation (anti-hallucination)', () => {
     expect(input.competencies[3]?.evidence).toHaveLength(1);
   });
 });
+
+describe('verifyEvaluation (technical signal)', () => {
+  const technical = (items: { evidenceQuote: string }[], signal = 'STRONG' as const) => ({
+    asked: 2,
+    signal,
+    summary: 's',
+    items: items.map((i) => ({ question: 'q', assessment: 'a', ...i })),
+  });
+
+  it('leaves evaluations without `technical` untouched', () => {
+    expect(verifyEvaluation(evaluation(), segments).evaluation.technical).toBeUndefined();
+  });
+
+  it('keeps verbatim candidate quotes and discards interviewer quotes and paraphrases', () => {
+    const { evaluation: verified, discarded } = verifyEvaluation(
+      evaluation({
+        technical: technical([
+          { evidenceQuote: 'Lideré la migración de pagos a PostgreSQL' },
+          { evidenceQuote: 'cómo manejaste el conflicto' },
+          { evidenceQuote: 'usé Redis como caché distribuida' },
+        ]),
+      }),
+      segments,
+    );
+    expect(verified.technical?.items.map((i) => i.evidenceQuote)).toEqual([
+      'Lideré la migración de pagos a PostgreSQL',
+    ]);
+    expect(verified.technical?.signal).toBe('STRONG');
+    // 4 de la parte conductual + 2 técnicas.
+    expect(discarded).toBe(6);
+  });
+
+  it('downgrades the signal to NOT_ASSESSED when no technical quote survives', () => {
+    const { evaluation: verified } = verifyEvaluation(
+      evaluation({ technical: technical([{ evidenceQuote: 'inventado por el modelo' }]) }),
+      segments,
+    );
+    expect(verified.technical).toMatchObject({ signal: 'NOT_ASSESSED', items: [] });
+  });
+});

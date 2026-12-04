@@ -8,6 +8,7 @@ import {
   speakerSchema,
   type BehavioralEvaluation,
   type EvaluateRoundJob,
+  type JobCategory,
   type Language,
 } from '@hiremind/shared';
 import {
@@ -52,7 +53,14 @@ function emptyEvaluation(language: Language): BehavioralEvaluation {
 
 interface EvaluationInput {
   language: Language;
-  job: { title: string; level: 'JUNIOR' | 'MID' | 'SENIOR'; stack: string[]; description: string };
+  job: {
+    title: string;
+    level: 'JUNIOR' | 'MID' | 'SENIOR';
+    stack: string[];
+    description: string;
+    category: JobCategory;
+    technicalQuestions: number;
+  };
   segments: VerifiableSegment[];
 }
 
@@ -108,6 +116,8 @@ export class BehavioralEvalProcessor implements OnModuleInit {
                   stack: true,
                   description: true,
                   language: true,
+                  category: true,
+                  technicalQuestions: true,
                 },
               },
             },
@@ -155,7 +165,13 @@ export class BehavioralEvalProcessor implements OnModuleInit {
     // AiService ya validó con el esquema; se revalida porque aquí se decide qué se guarda.
     const parsed = behavioralEvaluationSchema.safeParse(result.data);
     if (!parsed.success) throw new AiError('invalid_output', 'Evaluation failed validation');
-    const verified = verifyEvaluation(parsed.data, input.segments);
+    // Sin preguntas técnicas configuradas no hay señal técnica que guardar, aunque el modelo la traiga.
+    const { technical, ...behavioralOnly } = parsed.data;
+    const evaluation =
+      input.job.technicalQuestions > 0 && technical !== undefined
+        ? { ...behavioralOnly, technical }
+        : behavioralOnly;
+    const verified = verifyEvaluation(evaluation, input.segments);
     await this.save(job, {
       evaluation: verified.evaluation,
       discarded: verified.discarded,

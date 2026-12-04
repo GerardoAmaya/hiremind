@@ -213,7 +213,7 @@ describe('behavioral voice round (e2e)', () => {
         organizationId: orgId,
         interviewId: fixture.interviewId,
         language: 'es',
-        promptRef: 'behavioral-interviewer@1',
+        promptRef: 'behavioral-interviewer@2',
         voiceName: 'Kore',
         maxSeconds: BEHAVIORAL_MAX_SECONDS,
         resumed: false,
@@ -223,8 +223,11 @@ describe('behavioral voice round (e2e)', () => {
       expect(prompt).toContain('You are Lucía');
       expect(prompt).toContain('Backend Engineer');
       expect(prompt).toContain('end_interview');
+      // La vacante usa el default de 2 preguntas técnicas, de ingeniería.
+      expect(prompt).toContain('EXACTLY\n  2 short technical questions');
+      expect(prompt).toContain('trade-offs of the tools they claim');
       // La inyección del CV solo aparece dentro del bloque de datos.
-      const instructions = prompt.slice(0, prompt.indexOf('<job_description>'));
+      const instructions = prompt.slice(0, prompt.indexOf('\n<job_description>\n'));
       expect(instructions).not.toContain(INJECTION);
       const profile = prompt.slice(
         prompt.indexOf('<candidate_profile>'),

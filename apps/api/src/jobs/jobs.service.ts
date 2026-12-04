@@ -86,6 +86,7 @@ export function toJob(row: JobRow): Job {
     behavioralPersonaId: row.behavioralPersonaId,
     defensePersonaId: row.defensePersonaId,
     status: row.status,
+    technicalQuestions: row.technicalQuestions,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
