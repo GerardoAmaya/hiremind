@@ -53,6 +53,11 @@ export const RATE_LIMITS = {
   gradeRetry: { limit: 10, windowSeconds: 60 * 60, by: 'org' },
   gradeEvents: { limit: 240, windowSeconds: 60, by: 'org' },
   githubWebhook: { limit: 600, windowSeconds: 60 },
+  // F4.6: conexión de la GitHub App de la empresa. Inicio y elección de repo por empresa (después
+  // del AuthGuard); el callback de GitHub (sin sesión obligatoria) por IP.
+  githubInstall: { limit: 10, windowSeconds: 15 * 60, by: 'org' },
+  githubSetup: { limit: 20, windowSeconds: 15 * 60 },
+  githubRepoSelect: { limit: 30, windowSeconds: 60 * 60, by: 'org' },
   // F6: regenerar el banco de la defensa (vuelve a gastar IA), por empresa; snapshot del
   // candidato durante su sesión (el editor lo pide al abrir y al reconectar), por IP.
   defenseBankRegenerate: { limit: 5, windowSeconds: 60 * 60, by: 'org' },

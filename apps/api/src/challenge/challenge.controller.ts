@@ -18,6 +18,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   CASE_EVIDENCE_MAX_BYTES,
+  challengeGenerateRequestSchema,
   githubUsernameRequestSchema,
   INTERNAL_SIGNATURE_HEADER,
   runnerResultSchema,
@@ -46,6 +47,7 @@ import {
   CurrentCandidate,
 } from '../candidate-portal/candidate-portal.controller.js';
 import { badRequest, unauthorized } from '../common/api-error.js';
+import { parseOrBadRequest } from '../common/zod-validation.pipe.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit/rate-limit.guard.js';
 import { UuidParamPipe } from '../common/uuid-param.pipe.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
@@ -81,8 +83,15 @@ export class ChallengeController {
   generate(
     @CurrentAuth() auth: AuthContext,
     @Param('jobId', UuidParamPipe) jobId: string,
+    // F4.6: cuerpo opcional (sin cuerpo = plantilla builtin de la vacante), en lista blanca.
+    @Body() body: unknown,
   ): Promise<ChallengeDetailWithRoles> {
-    return this.challenges.generate(auth, jobId);
+    const isEmpty =
+      body === undefined ||
+      body === null ||
+      (typeof body === 'object' && Object.keys(body).length === 0);
+    const request = parseOrBadRequest(challengeGenerateRequestSchema, isEmpty ? {} : body);
+    return this.challenges.generate(auth, jobId, request);
   }
 
   @Post('publish')

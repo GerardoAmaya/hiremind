@@ -4,6 +4,7 @@ import {
   githubUsernameSchema,
   type ChallengeTemplateKey,
 } from '@hiremind/shared';
+import { isSafeRepoPath } from '../org-repo/tarball.js';
 
 /** Repo de GitHub `owner/name` (validado antes de armar cualquier URL). */
 export const REPO_FULL_NAME = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
@@ -22,6 +23,32 @@ export interface CreatedRepo {
   fullName: string;
   htmlUrl: string;
   defaultBranch: string;
+  /** F4.6: id numérico del repo (el webhook de push se asocia también por id). */
+  id?: number;
+}
+
+/** F4.6: repo visible para una instalación (lista blanca de lo que se usa). */
+export interface InstallationRepo {
+  id: number;
+  fullName: string;
+  private: boolean;
+  defaultBranch: string;
+}
+
+/** F4.6: archivo del snapshot del repo base que se sube al repo del candidato. */
+export interface SnapshotFile {
+  path: string;
+  content: Buffer;
+  /** 100755 = ejecutable (scripts); el resto 100644. */
+  executable: boolean;
+}
+
+/** F4.6: tamaño del árbol de un commit (validación de topes sin descargar el repo). */
+export interface TreeStats {
+  files: number;
+  bytes: number;
+  /** GitHub recortó el árbol (más de 100 000 entradas o 7 MB): se trata como demasiado grande. */
+  truncated: boolean;
 }
 
 /** Archivo de la API de compare (F5): `patch` es null en binarios o diffs demasiado grandes. */
@@ -84,6 +111,16 @@ export function assertRepoPath(value: string): void {
   if (!REPO_PATH.test(value) || value.length > 200) throw new GitHubError('invalid_path', false);
 }
 
+/**
+ * F4.6: ruta de un archivo del snapshot del repo de la empresa (admite espacios y Unicode, como
+ * GitHub), sin `..`, `\\`, segmentos vacíos ni caracteres de control.
+ */
+export function assertSnapshotPath(value: string): void {
+  if (!isSafeRepoPath(value) || /^\.git(?:\/|$)/.test(value)) {
+    throw new GitHubError('invalid_path', false);
+  }
+}
+
 /** Rama de git: segmentos simples, sin `..` (la usa la API de Git Data en la ruta del ref). */
 export function assertBranch(value: string): void {
   if (!REPO_PATH.test(value) || value.length > 100) throw new GitHubError('invalid_branch', false);
@@ -108,6 +145,17 @@ export abstract class GitHubGateway {
   abstract readonly org: string;
   /** true si es la App real (los runners de GitHub Actions solo funcionan con ella). */
   abstract readonly isReal: boolean;
+  /**
+   * F4.6: instalación cuyo token usa esta instancia. null = la instalación por defecto de la
+   * organización de retos (GITHUB_APP_INSTALLATION_ID).
+   */
+  abstract readonly installationId: number | null;
+
+  /**
+   * F4.6: la misma App con el token de otra instalación (la de una empresa), con `owner` como
+   * organización. Los tokens se cachean por instalación y se renuevan antes de vencer.
+   */
+  abstract forInstallation(installationId: number, owner: string): GitHubGateway;
 
   /** Usuario público de GitHub, o null si no existe. */
   abstract getUser(username: string): Promise<GitHubUser | null>;
@@ -163,6 +211,34 @@ export abstract class GitHubGateway {
     pullNumber: number,
     input: { commitId: string; body: string; comments: readonly ReviewCommentInput[] },
   ): Promise<{ id: number }>;
+
+  // ---------- F4.6: repo base propio de la empresa ----------
+
+  /** Repos que ve la instalación (paginado, máx. 100 por página). */
+  abstract listInstallationRepos(
+    page: number,
+    perPage: number,
+  ): Promise<{ repos: InstallationRepo[]; hasMore: boolean }>;
+  /** Repo por id, o null si la instalación ya no lo ve. */
+  abstract getRepoById(repoId: number): Promise<InstallationRepo | null>;
+  /** SHA de la HEAD de una rama. */
+  abstract getBranchHead(repo: string, branch: string): Promise<string>;
+  /** Cantidad de archivos y bytes del árbol de un commit (API de árboles, recursiva). */
+  abstract getTreeStats(repo: string, sha: string): Promise<TreeStats>;
+  /** Tarball (gzip) del commit, con tope de bytes al descargarlo (stream cortado al pasarse). */
+  abstract downloadTarball(repo: string, sha: string, maxBytes: number): Promise<Buffer>;
+  /** Crea un repo privado (con un commit inicial) en `org`. Idempotente si ya existe. */
+  abstract createRepo(name: string): Promise<CreatedRepo>;
+  /**
+   * Reemplaza la rama por UN commit raíz (sin historial) con exactamente estos archivos. Devuelve
+   * el SHA del commit.
+   */
+  abstract pushSnapshot(
+    repo: string,
+    branch: string,
+    files: readonly SnapshotFile[],
+    message: string,
+  ): Promise<string>;
 }
 
 /**
@@ -184,12 +260,13 @@ export const BUILTIN_TEMPLATE_REPOS: Record<RepoTemplateKey, string> = {
 };
 
 /**
- * Único punto que decide de qué repo sale el del candidato. Hoy solo plantillas curadas
- * (`builtin`); el origen `org_repo` (repo base propio de la empresa) se agregará aquí.
+ * Repo plantilla curado del que sale el del candidato (`builtin`). Los retos `org_repo` (F4.6) no
+ * usan plantilla: el repo del candidato se arma con el snapshot del commit fijado (ver
+ * OrgRepoSnapshotService).
  */
 export function resolveTemplateRepo(challenge: { templateSource: unknown }, org: string): string {
-  // Hoy la unión solo tiene `builtin`; al sumar `org_repo` aquí se agrega su rama (fullName + ref).
   const source = challengeTemplateSourceSchema.parse(challenge.templateSource);
+  if (source.kind !== 'builtin') throw new GitHubError('no_template_repo', false);
   if (!isRepoTemplate(source.key)) throw new GitHubError('no_template_repo', false);
   return `${org}/${BUILTIN_TEMPLATE_REPOS[source.key]}`;
 }
