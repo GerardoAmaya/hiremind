@@ -6,6 +6,7 @@ import {
   type CandidateFeedbackView,
   type DataDeletionRequest,
   type DataDeletionStatus,
+  type JobCandidateComparison,
   type JobComparison,
   type PrivacySettings,
   type ReportAdjustmentList,
@@ -104,6 +105,22 @@ export class JobComparisonController {
   @Get()
   comparison(@Param('jobId', UuidParamPipe) jobId: string): Promise<JobComparison> {
     return this.reports.comparison(jobId);
+  }
+}
+
+/**
+ * Reclutador: comparar candidatos lado a lado (solo informes READY; lee lo ya calculado, sin IA).
+ * Otra empresa recibe 404 (la vacante no existe en su contexto RLS).
+ */
+@Controller('v1/orgs/:orgId/jobs/:jobId/compare')
+@UseGuards(AuthGuard, OrgAccessGuard, RolesGuard)
+@Roles('OWNER', 'RECRUITER')
+export class JobCompareController {
+  constructor(private readonly reports: ReportService) {}
+
+  @Get()
+  compare(@Param('jobId', UuidParamPipe) jobId: string): Promise<JobCandidateComparison> {
+    return this.reports.compare(jobId);
   }
 }
 

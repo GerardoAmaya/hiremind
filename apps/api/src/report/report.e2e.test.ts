@@ -5,6 +5,7 @@ import { AiError } from '@hiremind/ai';
 import {
   candidateFeedbackViewSchema,
   dataDeletionStatusSchema,
+  jobCandidateComparisonSchema,
   jobComparisonSchema,
   privacySettingsSchema,
   reportAdjustmentListSchema,
@@ -387,6 +388,57 @@ describe('report (e2e, fixture mode)', () => {
       reportStatus: 'READY',
     });
     expect((await s.owner.get(`/v1/orgs/${s.orgId}/jobs/${randomUUID()}/comparison`)).status).toBe(
+      404,
+    );
+  });
+
+  it('compare: only READY reports of the job, copied from the report, anti-BOLA', async () => {
+    const a = await completedProduct(s);
+    const b = await completedProduct(s);
+    // Una segunda entrevista con informe en la MISMA vacante (la del fixture crea una vacante nueva).
+    await sql(`UPDATE "Interview" SET "jobId" = $1 WHERE id = $2`, [a.jobId, b.interviewId]);
+    // Y una tercera sin informe: no entra en la comparación.
+    const pending = await setupRoleCandidate(s.t, s.owner, s.orgId, 'PRODUCT');
+    await sql(`UPDATE "Interview" SET "jobId" = $1 WHERE id = $2`, [a.jobId, pending.interviewId]);
+    const callsBefore = s.t.ai.calls.length;
+
+    const url = `/v1/orgs/${s.orgId}/jobs/${a.jobId}/compare`;
+    const data = jobCandidateComparisonSchema.parse(await json(await s.owner.get(url)));
+    expect(data.job.id).toBe(a.jobId);
+    expect(data.items.map((i) => i.interviewId).sort()).toEqual(
+      [a.interviewId, b.interviewId].sort(),
+    );
+    // Lo mismo que el informe completo: partes, total y veredicto (nada recalculado).
+    for (const item of data.items) {
+      const report = await getReport(s.owner, s.orgId, item.interviewId);
+      expect(item.parts).toEqual(report.parts);
+      expect(item.score).toBe(report.score);
+      expect(item.verdict).toBe(report.verdict);
+      expect(item.strengthCount).toBe(report.narrative?.strengths.length ?? 0);
+      const first = item.strengths[0];
+      if (first) {
+        expect(first.title).toBe(report.narrative?.strengths[0]?.title);
+        expect(first.evidence[0]?.evidence).toEqual(report.narrative?.strengths[0]?.evidence[0]);
+      }
+    }
+    // Ordenado por puntaje (desc).
+    const scores = data.items.map((i) => i.score ?? -1);
+    expect(scores).toEqual([...scores].sort((x, y) => y - x));
+    // Sin IA: la comparación solo lee.
+    expect(s.t.ai.calls.length).toBe(callsBefore);
+
+    // RECRUITER también puede; otra empresa recibe 404 (y 403 con su propio token en la ruta ajena).
+    const recruiter = await invite(s.t, s.owner, s.orgId);
+    expect((await recruiter.get(url)).status).toBe(200);
+    const other = await registerOrg(s.t.baseUrl, `Compare Intruder ${randomUUID().slice(0, 6)}`);
+    const otherOrg = other.session.organization.id;
+    expect((await other.client.get(`/v1/orgs/${otherOrg}/jobs/${a.jobId}/compare`)).status).toBe(
+      404,
+    );
+    expect((await other.client.get(url)).status).toBe(403);
+    expect((await new HttpClient(s.t.baseUrl).get(url)).status).toBe(401);
+    expect((await s.owner.get(`/v1/orgs/${s.orgId}/jobs/not-a-uuid/compare`)).status).toBe(404);
+    expect((await s.owner.get(`/v1/orgs/${s.orgId}/jobs/${randomUUID()}/compare`)).status).toBe(
       404,
     );
   });

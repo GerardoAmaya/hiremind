@@ -29,6 +29,7 @@ import { tourCommands } from '@/features/tour/tour-commands';
 import { authApi } from '@/lib/api/auth';
 import { hiringApi } from '@/lib/api/hiring';
 import { isApiError, ORG_SUSPENDED_EVENT, type ApiErrorCode } from '@/lib/api/errors';
+import { jobIdFromPath } from '@/lib/report/compare';
 import { APP_TOURS, demoTour } from '@/lib/tour/tours';
 import { SessionProvider } from './session-context';
 import { SuspendedOrg } from './suspended-org';
@@ -213,6 +214,8 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
   const interviews = usePaletteInterviews(session.organization.id, paletteOpen);
   const themeCommands = useThemeCommands();
 
+  const currentJobId = jobIdFromPath(pathname);
+
   const commands = useMemo<Command[]>(() => {
     const go = t('groupGo');
     const act = t('groupActions');
@@ -258,6 +261,21 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
           router.push('/app/interviews/new');
         },
       },
+      // En una vacante: comparar sus candidatos lado a lado.
+      ...(currentJobId === null
+        ? []
+        : [
+            {
+              id: 'compare-candidates',
+              label: t('actions.compareCandidates'),
+              group: act,
+              hint: `/app/jobs/${currentJobId}/compare`,
+              keywords: [t('keywords.compareCandidates')],
+              onSelect: () => {
+                router.push(`/app/jobs/${currentJobId}/compare`);
+              },
+            },
+          ]),
       ...interviews.map((interview) => ({
         id: `interview-${interview.id}`,
         label: t('interviewCommand', { name: interview.candidateName }),
@@ -296,7 +314,17 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
         },
       },
     ];
-  }, [t, tt, router, logout, interviews, session.user.isPlatformAdmin, tours, themeCommands]);
+  }, [
+    t,
+    tt,
+    router,
+    logout,
+    interviews,
+    session.user.isPlatformAdmin,
+    tours,
+    themeCommands,
+    currentJobId,
+  ]);
 
   const navLinks = (variant: 'rail' | 'bar') =>
     NAV.map((item, index) => {
@@ -428,7 +456,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
         <nav
           aria-label={t('label')}
           data-tour="nav"
-          className="overflow-x-auto border-t border-border [scrollbar-width:none]"
+          className="relative overflow-x-auto border-t border-border [scrollbar-width:none]"
         >
           <ul className="flex">{navLinks('bar')}</ul>
         </nav>

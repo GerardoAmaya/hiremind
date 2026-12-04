@@ -7,6 +7,7 @@ import {
   isTerminalStatus,
   reportNarrativeSchema,
   reportReviewReasonSchema,
+  COMPARE_MAX_ITEMS,
   REPORT_MAX_ATTEMPTS,
   roundWeightsSchema,
   verdictSchema,
@@ -14,6 +15,7 @@ import {
   type CandidateFeedbackView,
   type DataDeletionRequest,
   type DataDeletionStatus,
+  type JobCandidateComparison,
   type JobComparison,
   type PrivacySettings,
   type ReportAdjustmentList,
@@ -27,6 +29,7 @@ import type { CandidateClaims } from '../auth/token.service.js';
 import { loadInterviewForSession } from '../candidate-portal/candidate-portal.service.js';
 import { badRequest, conflict, notFound, unauthorized } from '../common/api-error.js';
 import { DbService, type Tx } from '../db/db.service.js';
+import { sortCompareItems, toCompareItem } from './report-compare.js';
 import { storedParts } from './report-data.js';
 import { ReportProcessor } from './report.processor.js';
 import { resolveVerdict, withTotals } from './report-scoring.js';
@@ -484,6 +487,50 @@ export class ReportService {
       weights: weights.success ? weights.data : DEFAULT_ROUND_WEIGHTS,
       items,
     };
+  }
+
+  /**
+   * Comparar candidatos lado a lado: entrevistas de la vacante con informe READY y lo que ese
+   * informe ya calculó (partes, total, veredicto, primeros hallazgos con evidencia). Sin IA.
+   */
+  async compare(jobId: string): Promise<JobCandidateComparison> {
+    const data = await this.db.tenant(async (tx) => {
+      const job = await tx.job.findUnique({
+        where: { id: jobId },
+        select: { id: true, title: true, level: true },
+      });
+      if (job === null) return null;
+      const interviews = await tx.interview.findMany({
+        where: { jobId, report: { is: { status: 'READY' } } },
+        orderBy: { createdAt: 'desc' },
+        take: COMPARE_MAX_ITEMS,
+        select: {
+          id: true,
+          status: true,
+          dataPurgedAt: true,
+          candidate: { select: { id: true, name: true } },
+          report: {
+            select: {
+              score: true,
+              computedScore: true,
+              verdict: true,
+              verdictAdjusted: true,
+              needsHumanReview: true,
+              renormalized: true,
+              parts: true,
+              narrative: true,
+              generatedAt: true,
+            },
+          },
+        },
+      });
+      return { job, interviews };
+    });
+    if (data === null) throw notFound('Job not found');
+    const items = data.interviews.flatMap((i) =>
+      i.report === null ? [] : [toCompareItem({ ...i, report: i.report })],
+    );
+    return { job: data.job, items: sortCompareItems(items) };
   }
 
   async privacySettings(): Promise<PrivacySettings> {

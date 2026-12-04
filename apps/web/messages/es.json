@@ -243,13 +243,15 @@
       "inviteInterview": "invitar entrevista magic link invite",
       "interviewDetail": "entrevista detalle conductual grabación",
       "integrations": "github integraciones integrations repo settings ajustes",
-      "admin": "admin plataforma platform super empresas orgs"
+      "admin": "admin plataforma platform super empresas orgs",
+      "compareCandidates": "comparar candidatos matriz ranking vacante lado a lado"
     },
     "actions": {
       "newJob": "Nueva vacante",
       "uploadCandidate": "Subir candidato",
       "inviteInterview": "Invitar a entrevista",
-      "logout": "Cerrar sesión"
+      "logout": "Cerrar sesión",
+      "compareCandidates": "Comparar candidatos"
     },
     "interviewCommand": "Entrevista de {name}",
     "groupInterviews": "Entrevistas"
@@ -2915,6 +2917,73 @@
     "description": "Entrevistas técnicas conducidas por IA: ronda por voz con avatar 3D, reto con tests ocultos, code review, defensa sobre tu propio código e informe con evidencia.",
     "ogAlt": "HireMind AI: la entrevista técnica completa, conducida por IA, con evidencia en cada puntaje."
   },
+  "compare": {
+    "metaTitle": "Comparar candidatos",
+    "eyebrow": "Vacante · comparar",
+    "title": "Comparar candidatos",
+    "lede": "Lado a lado, con lo que ya calcularon los informes.",
+    "count": "{n, plural, one {# informe listo} other {# informes listos}}",
+    "back": "Volver a la vacante",
+    "backJobs": "Volver a vacantes",
+    "notFound": "No encontramos esta vacante",
+    "loading": "Cargando comparación…",
+    "retry": "Reintentar",
+    "emptyTitle": "Faltan informes para comparar",
+    "emptyBody": "{n, plural, =0 {Todavía no hay informes listos en esta vacante.} one {Solo hay # informe listo en esta vacante.} other {Hay # informes listos en esta vacante.}} Se necesitan al menos {min} para compararlos lado a lado.",
+    "pick": {
+      "legend": "Candidatos en la matriz",
+      "count": "{n} de {max} en la matriz",
+      "max": "Caben {max} candidatos a la vez: quita uno para agregar otro.",
+      "min": "Elige al menos {min} candidatos en el ranking para compararlos.",
+      "remove": "Quitar a {name} de la matriz"
+    },
+    "matrix": {
+      "title": "Matriz lado a lado",
+      "region": "Matriz de comparación (se desplaza en horizontal)",
+      "caption": "Comparación de {n} candidatos: cada fila es un atributo y cada columna un candidato. La marca Mejor señala el valor más alto de la fila.",
+      "attribute": "Atributo",
+      "verdict": "Veredicto",
+      "noVerdict": "Sin veredicto",
+      "score": "Puntaje ponderado",
+      "scoreDetail": "Con los pesos de la vacante",
+      "weight": "Peso {weight} %",
+      "renormalized": "Pesos renormalizados (faltó una parte)",
+      "partStatus": {
+        "partial": "Parcial",
+        "missing": "Sin puntaje"
+      },
+      "adjusted": "Ajustado",
+      "strengths": "Fortalezas",
+      "concerns": "Riesgos",
+      "none": "Ninguno registrado",
+      "narrativeMissing": "Sin narrativa (la IA no estuvo disponible)",
+      "more": "+{n} más en el informe",
+      "status": "Estado",
+      "review": "Requiere revisión",
+      "purged": "Datos borrados",
+      "openReport": "Abrir informe",
+      "best": "Mejor",
+      "legend": "★ Mejor = el valor más alto de la fila (los empates se marcan todos; sin marca si todos empatan). Las evidencias abren el informe completo en ese punto."
+    },
+    "ranking": {
+      "title": "Ranking de la vacante",
+      "region": "Ranking de candidatos (se desplaza en horizontal)",
+      "caption": "Candidatos con informe, ordenados por {column}, {direction}.",
+      "help": "Marca la casilla para llevar a un candidato a la matriz.",
+      "full": "La matriz está llena ({max}): quita a alguien para agregar otro.",
+      "inMatrix": "Matriz",
+      "toggle": "Comparar a {name}",
+      "sortBy": "Ordenar por {column}",
+      "name": "Candidato",
+      "score": "Final",
+      "verdict": "Veredicto",
+      "noVerdict": "Sin veredicto",
+      "direction": {
+        "ascending": "ascendente",
+        "descending": "descendente"
+      }
+    }
+  },
   "comparison": {
     "title": "Comparador de candidatos",
     "count": "{n, plural, one {# candidato} other {# candidatos}}",
@@ -2940,7 +3009,8 @@
       "FAILED": "Informe fallido",
       "none": "En curso"
     },
-    "review": "Revisar"
+    "review": "Revisar",
+    "compareLink": "Comparar lado a lado"
   },
   "report": {
     "title": "Informe",

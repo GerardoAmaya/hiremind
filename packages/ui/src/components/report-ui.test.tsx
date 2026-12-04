@@ -70,4 +70,15 @@ describe('EvidenceChip', () => {
     fireEvent.click(button);
     expect(onSelect).toHaveBeenCalled();
   });
+
+  it('becomes a link with href, with its action label for screen readers', () => {
+    render(
+      <EvidenceChip kind="TEST" href="/app/interviews/1?ev=s.0.0#report" actionLabel="Open">
+        Criterion
+      </EvidenceChip>,
+    );
+    const link = screen.getByRole('link', { name: /Criterion.*Open/ });
+    expect(link.getAttribute('href')).toBe('/app/interviews/1?ev=s.0.0#report');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
 });
