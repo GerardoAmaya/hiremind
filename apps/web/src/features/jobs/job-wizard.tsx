@@ -447,12 +447,14 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
 
   return (
     <div className="space-y-8">
-      <Stepper
-        label={t('stepsLabel')}
-        current={step}
-        onSelect={goTo}
-        steps={STEPS.map((id) => ({ id, label: t(`steps.${id}`) }))}
-      />
+      <div data-tour="wizard-steps">
+        <Stepper
+          label={t('stepsLabel')}
+          current={step}
+          onSelect={goTo}
+          steps={STEPS.map((id) => ({ id, label: t(`steps.${id}`) }))}
+        />
+      </div>
 
       <section aria-labelledby="wizard-step-title" className="space-y-6">
         <div className="space-y-1">

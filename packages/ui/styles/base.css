@@ -101,6 +101,44 @@
 }
 
 /*
+ * Recorrido guiado (Tour). El foco de luz es un recuadro con una sombra enorme que oscurece el
+ * resto: no captura clics (la página sigue usable) y su posición se fija por CSSOM.
+ */
+@layer components {
+  .hm-tour-spot {
+    position: fixed;
+    z-index: 65;
+    pointer-events: none;
+    outline: 2px solid var(--hm-amber);
+    outline-offset: 0;
+    box-shadow: 0 0 0 9999px color-mix(in srgb, var(--hm-bg) 72%, transparent);
+    transition:
+      top var(--hm-duration-base) var(--hm-ease-out),
+      left var(--hm-duration-base) var(--hm-ease-out),
+      width var(--hm-duration-base) var(--hm-ease-out),
+      height var(--hm-duration-base) var(--hm-ease-out);
+  }
+  .hm-tour-spot-bare {
+    box-shadow: none;
+  }
+  .hm-tour-dim {
+    position: fixed;
+    inset: 0;
+    z-index: 65;
+    pointer-events: none;
+    background: color-mix(in srgb, var(--hm-bg) 60%, transparent);
+  }
+  .hm-tour-card {
+    animation: hm-rise 260ms var(--hm-ease-out) both;
+  }
+  .hm-tour[data-reduced-motion] .hm-tour-spot,
+  .hm-tour[data-reduced-motion] .hm-tour-card {
+    transition: none;
+    animation: none;
+  }
+}
+
+/*
  * View Transitions entre secciones de /app (React <ViewTransition enter="hm-page-in" exit="hm-page-out">).
  * Salida rápida, entrada que sube un poco: la nueva sección "llega" a la consola.
  */

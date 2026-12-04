@@ -87,6 +87,7 @@ export function InterviewDetail({ interviewId }: { interviewId: string }) {
             />
             <nav
               aria-label={t('sections')}
+              data-tour="interview-sections"
               className="-mt-4 flex flex-wrap gap-x-1 border-b border-border font-mono text-xs uppercase tracking-[0.12em]"
             >
               {[
