@@ -201,6 +201,10 @@ const apiEnvObject = z.object({
   // (apps/runner/fixtures), deterministas y sin gastar IA, para demos y E2E locales. Solo
   // fuera de producción: allí la imagen no trae las muestras y la validación lo rechaza.
   CHALLENGE_GEN_SOURCE: z.preprocess(blankAsUndefined, z.enum(['ai', 'fixture']).optional()),
+  // F5 · Origen de las partes con IA de la calificación (code review, rúbricas, BUGS.md): `ai`
+  // (por defecto) o `fixture` = salidas deterministas construidas desde el propio texto del
+  // candidato (citas reales), sin gastar IA, para demos locales. Prohibido en producción.
+  GRADING_AI_SOURCE: z.preprocess(blankAsUndefined, z.enum(['ai', 'fixture']).optional()),
 });
 
 export const apiEnvSchema = apiEnvObject.superRefine((env, ctx) => {
@@ -217,6 +221,13 @@ export const apiEnvSchema = apiEnvObject.superRefine((env, ctx) => {
     ctx.addIssue({
       code: 'custom',
       path: ['CHALLENGE_GEN_SOURCE'],
+      message: 'fixture is not allowed in production',
+    });
+  }
+  if (env.NODE_ENV === 'production' && env.GRADING_AI_SOURCE === 'fixture') {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['GRADING_AI_SOURCE'],
       message: 'fixture is not allowed in production',
     });
   }

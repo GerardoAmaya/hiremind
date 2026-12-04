@@ -6,3 +6,5 @@ export * from './behavioral.js';
 export * from './challenge.js';
 export * from './roles.js';
 export * from './cases.js';
+export * from './grading-signals.js';
+export * from './grading.js';

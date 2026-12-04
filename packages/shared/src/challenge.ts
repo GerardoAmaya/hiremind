@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { localeSchema } from './auth.js';
+import { staticSignalsSchema } from './grading-signals.js';
 
 /**
  * Contrato de F4 · Motor de retos.
@@ -58,6 +59,9 @@ import { localeSchema } from './auth.js';
  *
  * Runner -> API (firma HMAC como INTERNAL_SIGNATURE_HEADER pero con RUNNER_SHARED_SECRET):
  * - POST /internal/v1/runner/runs/:runId/result body runnerResult -> 202 (idempotente)
+ *
+ * F5 (calificación, ver grading.ts): GRADE suma `baseSha`, `referenceAppUrl` (QA) y, en el
+ * resultado, `staticSignals`. Todo opcional y aditivo.
  */
 
 // ---------------------------------------------------------------------------------------------
@@ -264,8 +268,24 @@ export const runnerRequestSchema = z.object({
   ]),
   hiddenTestsUrl: z.url(),
   callbackUrl: z.url(),
-  /** Solo VALIDATE_QA: variantes a probar además de la app del workspace. */
+  /**
+   * VALIDATE_QA: variantes a probar además de la app del workspace. GRADE de QA (F5): una variante
+   * por falla sola (sin ALL_BUGS), contra las que corren los tests del candidato.
+   */
   variants: z.array(runnerVariantSchema).max(10).optional(),
+  /**
+   * F5, solo GRADE: commit de la App con CHALLENGE.md (CandidateRepo.baseSha). El historial de
+   * commits de `staticSignals` es baseSha..sha.
+   */
+  baseSha: z
+    .string()
+    .regex(/^[0-9a-f]{40}$/)
+    .optional(),
+  /**
+   * F5, solo GRADE de QA: URL firmada de R2 con el paquete de la app de referencia
+   * (encodeBundle). La app y sus variantes salen de aquí, nunca del repo del candidato.
+   */
+  referenceAppUrl: z.url().optional(),
 });
 export type RunnerRequest = z.infer<typeof runnerRequestSchema>;
 
@@ -298,7 +318,10 @@ export const runnerResultSchema = z.object({
   tests: z.array(testCaseResultSchema).max(200),
   durationMs: z.number().int().nonnegative(),
   logTail: z.string().max(RUNNER_LOG_TAIL_MAX_CHARS),
-  /** Solo VALIDATE_QA: resultado por variante (`tests` de arriba es el de la referencia). */
+  /**
+   * VALIDATE_QA y GRADE de QA: resultado por variante (`tests` de arriba es el de la referencia;
+   * en GRADE de QA son los tests del candidato).
+   */
   variants: z
     .array(
       z.object({
@@ -312,6 +335,8 @@ export const runnerResultSchema = z.object({
     )
     .max(10)
     .optional(),
+  /** F5, solo GRADE de API/FULLSTACK/QA: señales estáticas del repo (ver grading-signals.ts). */
+  staticSignals: staticSignalsSchema.optional(),
 });
 export type RunnerResult = z.infer<typeof runnerResultSchema>;
 
