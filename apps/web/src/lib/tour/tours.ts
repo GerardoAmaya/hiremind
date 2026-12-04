@@ -211,10 +211,11 @@ export const ADMIN_TOURS: readonly TourDef[] = [
   },
   {
     id: 'adminOrgs',
-    version: 1,
+    version: 2,
     match: exact('/admin/orgs'),
     trigger: ROUTE,
     steps: [
+      { id: 'create', target: tour('admin-org-create') },
       { id: 'filters', target: tour('admin-org-filters') },
       { id: 'table', target: tour('admin-org-table') },
       { id: 'pagination', target: tour('admin-org-pagination') },
@@ -222,12 +223,13 @@ export const ADMIN_TOURS: readonly TourDef[] = [
   },
   {
     id: 'adminOrgDetail',
-    version: 1,
+    version: 2,
     match: detailOf('/admin/orgs'),
     trigger: ROUTE,
     steps: [
       { id: 'usage', target: tour('admin-org-usage') },
       { id: 'models', target: tour('admin-org-models') },
+      { id: 'invites', target: tour('admin-org-invites') },
       { id: 'quotas', target: tour('admin-org-quotas') },
       { id: 'suspend', target: tour('admin-org-suspend') },
     ],
