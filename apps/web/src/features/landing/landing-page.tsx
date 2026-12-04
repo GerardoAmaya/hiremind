@@ -33,7 +33,7 @@ const STACK = [
   'NestJS',
   'PostgreSQL · Neon',
   'Prisma',
-  'Redis · BullMQ',
+  'Cloud Tasks',
   'Gemini Live',
   'Groq',
   'Claude',
