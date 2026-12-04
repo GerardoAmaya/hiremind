@@ -1,0 +1,7 @@
+# Cómo instala, arranca y comprueba HireMind esta API (F4.6 · Repo base propio).
+version: 1
+runtime: node22
+install: npm ci --no-audit --no-fund
+start: npm start
+port: 3000
+health: /health

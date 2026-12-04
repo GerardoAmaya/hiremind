@@ -1,0 +1,84 @@
+{
+  "title": "Bookstore restock endpoint",
+  "businessContext": "Acme's bookstore tracks its inventory with a small HTTP API. Store managers can list and add books, but when a supplier delivery arrives they still edit stock by hand. They need an endpoint to restock a book safely: add a positive quantity, reject bad input, and never touch books that do not exist.",
+  "stories": [
+    {
+      "key": "HU-1",
+      "title": "Restock a book",
+      "narrative": "As a store manager, I want to add the units of a delivery to a book's stock so that the inventory matches what is on the shelves.",
+      "difficulty": "EASY",
+      "criteria": [
+        {
+          "key": "AC-1",
+          "given": "a book with some stock",
+          "when": "I POST /books/{id}/restock with a positive integer quantity",
+          "then": "I get 200 with the book and its stock increased by that quantity"
+        },
+        {
+          "key": "AC-2",
+          "given": "I restocked a book twice",
+          "when": "I GET /books/{id}",
+          "then": "the stock includes both quantities"
+        }
+      ]
+    },
+    {
+      "key": "HU-2",
+      "title": "Reject invalid quantities",
+      "narrative": "As a store manager, I want invalid quantities to be rejected so that a typo never corrupts the inventory.",
+      "difficulty": "MEDIUM",
+      "criteria": [
+        {
+          "key": "AC-1",
+          "given": "a book",
+          "when": "I restock it with a missing, zero, negative, decimal, non-numeric, boolean or larger than 1000 quantity",
+          "then": "I get 400 with {\"error\":\"validation_failed\"}"
+        },
+        {
+          "key": "AC-2",
+          "given": "a restock was rejected",
+          "when": "I GET /books/{id}",
+          "then": "the stock is unchanged"
+        }
+      ]
+    },
+    {
+      "key": "HU-3",
+      "title": "Unknown books",
+      "narrative": "As a store manager, I want restocking an unknown book to fail clearly so that deliveries are never booked against the wrong id.",
+      "difficulty": "EASY",
+      "criteria": [
+        {
+          "key": "AC-1",
+          "given": "no book has the id",
+          "when": "I POST /books/{id}/restock",
+          "then": "I get 404 with {\"error\":\"not_found\"}"
+        }
+      ]
+    }
+  ],
+  "contract": [
+    {
+      "method": "POST",
+      "path": "/books/{id}/restock",
+      "summary": "Adds a quantity (integer 1..1000) to a book's stock.",
+      "storyKeys": ["HU-1", "HU-2", "HU-3"],
+      "requestExample": "{ \"quantity\": 5 }",
+      "responses": [
+        {
+          "status": 200,
+          "description": "The updated book",
+          "example": "{ \"id\": 1, \"title\": \"Cien años de soledad\", \"author\": \"Gabriel García Márquez\", \"stock\": 9 }"
+        },
+        {
+          "status": 400,
+          "description": "Invalid quantity: { \"error\": \"validation_failed\" }"
+        },
+        {
+          "status": 404,
+          "description": "Unknown book: { \"error\": \"not_found\" }"
+        }
+      ]
+    }
+  ]
+}

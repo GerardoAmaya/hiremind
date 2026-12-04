@@ -1,0 +1,7 @@
+# Cómo instala, arranca y comprueba HireMind esta API (F4.6 · Repo base propio).
+version: 1
+runtime: python3.12
+install: pip install --user --no-warn-script-location --require-hashes -r requirements.txt
+start: python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+port: 8000
+health: /health
