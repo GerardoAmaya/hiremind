@@ -2,7 +2,8 @@
 
 import { useTranslations } from 'next-intl';
 import type { RubricPart } from '@hiremind/shared';
-import { cn, LevelScale, Notice, QuoteChip, Tag } from '@hiremind/ui';
+import { cn, evidenceTargetClass, LevelScale, Notice, QuoteChip, Tag } from '@hiremind/ui';
+import { rubricCriterionDomId } from '@/lib/report/report';
 
 /** Rúbrica con IA: cada criterio en una escala de 4 escalones, justificación y citas textuales. */
 export function RubricCriteria({ rubric, idPrefix }: { rubric: RubricPart; idPrefix: string }) {
@@ -31,7 +32,12 @@ export function RubricCriteria({ rubric, idPrefix }: { rubric: RubricPart; idPre
           {rubric.criteria.map((c) => (
             <li
               key={c.key}
-              className="grid gap-x-6 gap-y-3 px-4 py-4 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]"
+              id={rubricCriterionDomId(idPrefix, c.key)}
+              tabIndex={-1}
+              className={cn(
+                'grid gap-x-6 gap-y-3 px-4 py-4 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]',
+                evidenceTargetClass,
+              )}
             >
               <div className="space-y-3">
                 <p className="font-medium">

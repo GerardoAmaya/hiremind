@@ -1,5 +1,11 @@
 import { z } from 'zod';
 import { showCodeMessageSchema, showEvidenceMessageSchema } from './defense-protocol.js';
+import {
+  engineMessageSchema,
+  playbackControlMessageSchema,
+  speakMessageSchema,
+  vadControlMessageSchema,
+} from './voice-engine-protocol.js';
 
 /**
  * Protocolo entre el navegador y el gateway de voz (apps/voice).
@@ -24,6 +30,9 @@ export const clientControlMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('start'), ticket: z.string().min(32).max(2048) }),
   z.strictObject({ type: z.literal('stop') }),
   z.strictObject({ type: z.literal('finish') }),
+  // F7 · Cascada de respaldo (ver voice-engine-protocol.ts).
+  vadControlMessageSchema,
+  playbackControlMessageSchema,
 ]);
 export type ClientControlMessage = z.infer<typeof clientControlMessageSchema>;
 
@@ -64,6 +73,9 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
    */
   showCodeMessageSchema,
   showEvidenceMessageSchema,
+  /** F7 · Motor activo y frases para sintetizar en el navegador (ver voice-engine-protocol.ts). */
+  engineMessageSchema,
+  speakMessageSchema,
   z.object({ type: z.literal('turn_complete') }),
   /** `reason` es un VoiceEndReason (behavioral.ts) o 'error'. */
   z.object({ type: z.literal('closed'), reason: z.string() }),

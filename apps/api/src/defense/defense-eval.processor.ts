@@ -1,4 +1,4 @@
-import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { AiError, defenseEvalPrompt, promptRef, type DefenseEvalInput } from '@hiremind/ai';
 import {
   defenseEvaluationSchema,
@@ -18,6 +18,7 @@ import { audit } from '../audit/audit.js';
 import { isRetryableAiFailure } from '../candidates/cv-profile.processor.js';
 import { DbService } from '../db/db.service.js';
 import { JobQueue } from '../queue/job-queue.js';
+import { ReportProcessor } from '../report/report.processor.js';
 import { selectedQuestions } from './anchors.js';
 import { DefenseAi } from './defense-ai.js';
 import {
@@ -46,6 +47,7 @@ export function anchorLabel(q: DefenseQuestion): string {
 }
 
 interface EvalContext {
+  interviewId: string;
   language: Language;
   aiAllowed: boolean;
   bankPromptRef: string | null;
@@ -62,10 +64,13 @@ interface EvalContext {
  */
 @Injectable()
 export class DefenseEvalProcessor implements OnModuleInit {
+  private readonly logger = new Logger('DefenseEval');
+
   constructor(
     private readonly db: DbService,
     private readonly queue: JobQueue,
     private readonly ai: DefenseAi,
+    private readonly reports: ReportProcessor,
   ) {}
 
   onModuleInit(): void {
@@ -177,6 +182,7 @@ export class DefenseEvalProcessor implements OnModuleInit {
       });
       const j = round.interview.job;
       return {
+        interviewId: round.interviewId,
         language: j.language,
         aiAllowed: j.aiAllowed,
         bankPromptRef: bank.promptRef,
@@ -210,12 +216,12 @@ export class DefenseEvalProcessor implements OnModuleInit {
     },
   ): Promise<void> {
     const score = defenseScore(outcome.evaluation);
-    await this.db.asOrg(job.organizationId, async (tx) => {
+    const interviewId = await this.db.asOrg(job.organizationId, async (tx) => {
       const existing = await tx.evaluation.findUnique({
         where: { roundId: job.roundId },
         select: { id: true },
       });
-      if (existing !== null) return;
+      if (existing !== null) return undefined;
       await tx.evaluation.create({
         data: {
           organizationId: job.organizationId,
@@ -243,17 +249,28 @@ export class DefenseEvalProcessor implements OnModuleInit {
           bankPromptRef: ctx.bankPromptRef,
         },
       });
+      return ctx.interviewId;
+    });
+    if (interviewId !== undefined) await this.startReport(job.organizationId, interviewId);
+  }
+
+  /** F7: con la defensa evaluada (o fallida) se arma el informe de la entrevista. */
+  private async startReport(organizationId: string, interviewId: string): Promise<void> {
+    await this.reports.ensureReport(organizationId, interviewId).catch((error: unknown) => {
+      this.logger.error(
+        `Could not start the report (${error instanceof Error ? error.name : 'UnknownError'})`,
+      );
     });
   }
 
   private async markFailed(job: EvaluateRoundJob, error: unknown): Promise<void> {
     const reason = error instanceof AiError ? error.code : 'internal_error';
-    await this.db.asOrg(job.organizationId, async (tx) => {
+    const interviewId = await this.db.asOrg(job.organizationId, async (tx) => {
       const updated = await tx.round.updateMany({
         where: { id: job.roundId, status: { in: ['COMPLETED', 'EVALUATING'] } },
         data: { status: 'FAILED' },
       });
-      if (updated.count === 0) return;
+      if (updated.count === 0) return undefined;
       await audit(tx, {
         organizationId: job.organizationId,
         actorId: null,
@@ -262,6 +279,13 @@ export class DefenseEvalProcessor implements OnModuleInit {
         targetId: job.roundId,
         after: { type: 'DEFENSE', status: 'FAILED', reason },
       });
+      const round = await tx.round.findUniqueOrThrow({
+        where: { id: job.roundId },
+        select: { interviewId: true },
+      });
+      return round.interviewId;
     });
+    // F7: el informe se arma igual, con la defensa como parte faltante (renormalizada).
+    if (interviewId !== undefined) await this.startReport(job.organizationId, interviewId);
   }
 }

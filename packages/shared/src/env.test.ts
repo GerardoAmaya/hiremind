@@ -96,6 +96,15 @@ describe('F4 challenge engine env', () => {
       parseEnv(apiEnvSchema, { ...validApi, NODE_ENV: 'production', DEFENSE_AI_SOURCE: 'fixture' }),
     ).toThrow(/DEFENSE_AI_SOURCE/);
   });
+
+  it('allows the fixture report AI source only outside production (F7)', () => {
+    expect(
+      parseEnv(apiEnvSchema, { ...validApi, REPORT_AI_SOURCE: 'fixture' }).REPORT_AI_SOURCE,
+    ).toBe('fixture');
+    expect(() =>
+      parseEnv(apiEnvSchema, { ...validApi, NODE_ENV: 'production', REPORT_AI_SOURCE: 'fixture' }),
+    ).toThrow(/REPORT_AI_SOURCE/);
+  });
 });
 
 describe('parseEnv', () => {

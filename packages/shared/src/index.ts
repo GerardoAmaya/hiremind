@@ -1,5 +1,6 @@
 export * from './env.js';
 export * from './voice-protocol.js';
+export * from './voice-engine-protocol.js';
 export * from './auth.js';
 export * from './hiring.js';
 export * from './behavioral.js';
@@ -10,3 +11,4 @@ export * from './grading-signals.js';
 export * from './grading.js';
 export * from './defense-protocol.js';
 export * from './defense.js';
+export * from './report.js';

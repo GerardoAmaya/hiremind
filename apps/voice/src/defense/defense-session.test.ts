@@ -10,6 +10,7 @@ import {
   VALID_TICKET,
 } from '../gateway/fakes.test-utils.js';
 import { script, ScriptedVoiceProvider } from '../gateway/scripted-provider.js';
+import { VoiceEngineSelector } from '../engine/engine-selector.js';
 import { checkHighlight } from './highlight-guard.js';
 
 const CODE_DEFENSE: VoiceRedeemDefense = {
@@ -165,7 +166,7 @@ describe('scripted defense session (no Gemini)', () => {
     return new VoiceConnectionHandler(
       socket,
       {
-        provider,
+        engines: VoiceEngineSelector.single(provider),
         internalApi: api,
         encoder: new FakeEncoder(),
         store: new FakeStore(),

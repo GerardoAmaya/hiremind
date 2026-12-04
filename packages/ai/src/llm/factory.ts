@@ -62,5 +62,8 @@ export function routesForProviders(
     // F6: banco de la defensa y su evaluación (otro modelo que el entrevistador de Gemini Live).
     defense_bank: claude,
     defense_eval: claude,
+    // F7: veredicto y resumen para el candidato (texto de alto valor sobre toda la entrevista).
+    report_verdict: claude,
+    candidate_feedback: claude,
   };
 }

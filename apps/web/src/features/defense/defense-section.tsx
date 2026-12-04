@@ -16,8 +16,9 @@ import {
   roundTone,
   shouldPoll,
 } from '@/lib/behavioral/detail';
-import { sortSegments } from '@/lib/behavioral/transcript-sync';
+import { seekSecondsForSegment, sortSegments } from '@/lib/behavioral/transcript-sync';
 import { linesLabel, nextBankPollDelay, shouldPollBank } from '@/lib/defense/detail';
+import { revealElement, useEvidenceRequest } from '@/features/report/evidence-nav';
 import { DefenseBank } from './defense-bank';
 import { DefenseEvaluation } from './defense-evaluation';
 import { HighlightTimeline } from './highlight-timeline';
@@ -53,6 +54,10 @@ export function DefenseSection({
   );
   const bankData = bank.state.status === 'ready' ? bank.state.data : null;
   const loading = bank.state.status === 'loading' || round.state.status === 'loading';
+  // Evidencia del informe sin ronda que mostrar: al menos lleva a la sección.
+  useEvidenceRequest('defense', !loading && round.state.status !== 'ready', () => {
+    revealElement(document.getElementById('defense-title'), false);
+  });
 
   return (
     <section id={DEFENSE_ANCHOR} aria-labelledby="defense-title" className="scroll-mt-24 space-y-5">
@@ -165,6 +170,15 @@ function RoundView({
   const seek = (seconds: number) => {
     playerRef.current?.seek(seconds);
   };
+
+  // Evidencia del informe: salta al segundo citado y enfoca el segmento en la transcripción.
+  useEvidenceRequest('defense', true, (target) => {
+    const seconds =
+      target.startMs !== null
+        ? target.startMs / 1000
+        : (seekSecondsForSegment(segments, target.segmentIndex) ?? 0);
+    playerRef.current?.reveal(target.segmentIndex, seconds);
+  });
 
   return (
     <div className="space-y-6">

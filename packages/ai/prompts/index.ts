@@ -16,4 +16,6 @@ export * from './match-bug-report.js';
 export * from './defense-interviewer.js';
 export * from './defense-bank.js';
 export * from './defense-eval.js';
+export * from './verdict.js';
+export * from './candidate-feedback.js';
 export { codeData } from './untrusted.js';

@@ -57,6 +57,12 @@ export const RATE_LIMITS = {
   // candidato durante su sesión (el editor lo pide al abrir y al reconectar), por IP.
   defenseBankRegenerate: { limit: 5, windowSeconds: 60 * 60, by: 'org' },
   defenseSnapshot: { limit: 60, windowSeconds: 15 * 60 },
+  // F7: regenerar la narrativa del informe (vuelve a gastar IA) y exportar el PDF (CPU), por
+  // empresa; resumen del candidato (puede encolar IA una vez) y "borrar mis datos", por IP.
+  reportRegenerate: { limit: 5, windowSeconds: 60 * 60, by: 'org' },
+  reportPdf: { limit: 30, windowSeconds: 60 * 60, by: 'org' },
+  candidateFeedback: { limit: 60, windowSeconds: 15 * 60 },
+  candidateDataDeletion: { limit: 5, windowSeconds: 60 * 60 },
 } as const satisfies Record<string, RateLimitPolicyRule>;
 
 /** Bloqueo tras intentos fallidos de login, por cuenta (además del límite por IP). */

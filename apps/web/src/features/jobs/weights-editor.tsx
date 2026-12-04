@@ -1,8 +1,8 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import type { RoundWeights } from '@hiremind/shared';
-import { Button, cn, WeightDistribution, type DistributionTone } from '@hiremind/ui';
+import type { ChallengeTemplateKey, RoundWeights } from '@hiremind/shared';
+import { Button, cn, TargetSum, WeightDistribution, type DistributionTone } from '@hiremind/ui';
 import {
   balanceWeights,
   checkWeights,
@@ -37,16 +37,27 @@ export function WeightsEditor({
   onChange,
   lastEdited,
   onEdit,
+  template,
 }: {
   weights: RoundWeights;
   onChange: (weights: RoundWeights) => void;
   lastEdited: RoundKey;
   onEdit: (key: RoundKey) => void;
+  /** Plantilla del reto: "tests" y "review" significan cosas distintas según el rol. */
+  template?: ChallengeTemplateKey | undefined;
 }) {
   const t = useTranslations('jobWizard.weights');
   const check = checkWeights(weights);
   const balanced = check.ok ? null : balanceWeights(weights, lastEdited);
-  const summary = ROUND_KEYS.map((key) => `${t(`rounds.${key}`)} ${weights[key]} %`).join(', ');
+  const label = (key: RoundKey) =>
+    template && (key === 'tests' || key === 'review')
+      ? t(`byTemplate.${template}.${key}`)
+      : t(`rounds.${key}`);
+  const detail = (key: RoundKey) =>
+    template && (key === 'tests' || key === 'review')
+      ? t(`byTemplate.${template}.${key}Detail`)
+      : t(`details.${key}`);
+  const summary = ROUND_KEYS.map((key) => `${label(key)} ${weights[key]} %`).join(', ');
 
   const update = (key: RoundKey, value: number) => {
     onEdit(key);
@@ -60,7 +71,7 @@ export function WeightsEditor({
           label={t('barLabel', { summary, total: check.total })}
           parts={ROUND_KEYS.map((key) => ({
             key,
-            label: t(`rounds.${key}`),
+            label: label(key),
             value: weights[key],
             tone: TONES[key],
           }))}
@@ -84,10 +95,10 @@ export function WeightsEditor({
               <div className="min-w-0">
                 <label htmlFor={id} className="block text-sm font-medium">
                   <span className="mr-2 font-mono text-[0.6875rem] text-text-3">R{index + 1}</span>
-                  {t(`rounds.${key}`)}
+                  {label(key)}
                 </label>
                 <p id={`${id}-detail`} className="text-xs text-text-3">
-                  {t(`details.${key}`)}
+                  {detail(key)}
                 </p>
               </div>
               <input
@@ -96,7 +107,7 @@ export function WeightsEditor({
                 max={100}
                 step={1}
                 value={weights[key]}
-                aria-label={t('sliderLabel', { round: t(`rounds.${key}`) })}
+                aria-label={t('sliderLabel', { round: label(key) })}
                 aria-describedby={`${id}-detail`}
                 onChange={(event) => {
                   update(key, Number(event.target.value));
@@ -128,24 +139,23 @@ export function WeightsEditor({
       </ul>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p
-          id="weights-total"
-          role="status"
-          aria-live="polite"
-          className={cn('font-mono text-sm', check.ok ? 'text-pass' : 'text-fail')}
-        >
-          <span className="font-medium">{check.ok ? '✓ OK' : '✗ ERR'}</span>{' '}
-          {t('total', { total: check.total })}
-          {check.ok
-            ? null
-            : ` · ${
-                check.reason === 'under'
+        <div id="weights-total">
+          <TargetSum
+            total={check.total}
+            target={100}
+            unit="%"
+            label={t('sumLabel')}
+            status={
+              check.ok
+                ? t('balanced')
+                : check.reason === 'under'
                   ? t('under', { n: 100 - check.total })
                   : check.reason === 'over'
                     ? t('over', { n: check.total - 100 })
                     : t('invalid')
-              }`}
-        </p>
+            }
+          />
+        </div>
         <div className="flex flex-wrap gap-2">
           {balanced ? (
             <Button

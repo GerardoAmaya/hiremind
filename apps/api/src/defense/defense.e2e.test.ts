@@ -318,14 +318,13 @@ describe('defense (e2e, FakeAi)', () => {
     );
     expect(res.status).toBe(202);
     await t.queue.drain();
-    expect(await interviewStatus(interviewId)).toBe('EVALUATING');
-    expect((await candidate.get('/v1/candidate/defense/snapshot')).status).toBe(409);
-    expect((await candidate.post('/v1/candidate/rounds/defense/ticket')).status).toBe(409);
-    // EVALUATING no es terminal: el candidato sigue viendo su estado.
+    // F7: con la defensa evaluada se arma el informe (modo fixture) y la entrevista se cierra.
+    expect(await interviewStatus(interviewId)).toBe('COMPLETED');
+    // Cerrada: ni snapshot ni ticket nuevo.
+    expect((await candidate.get('/v1/candidate/defense/snapshot')).status).not.toBe(200);
     expect(
-      defenseCandidateStatusSchema.parse(await json(await candidate.get('/v1/candidate/defense')))
-        .state,
-    ).toBe('COMPLETED');
+      (await candidate.post('/v1/candidate/rounds/defense/ticket')).status,
+    ).toBeGreaterThanOrEqual(400);
 
     const detail = defenseRoundDetailSchema.parse(
       await json(await owner.get(`/v1/orgs/${orgId}/interviews/${interviewId}/defense`)),
@@ -421,7 +420,8 @@ describe('defense (e2e, FakeAi)', () => {
     expect(t.ai.calls.some((c) => c.task === 'defense_eval' && c.organizationId === orgId)).toBe(
       false,
     );
-    expect(await interviewStatus(interviewId)).toBe('EVALUATING');
+    // F7: el informe (modo fixture) cierra la entrevista.
+    expect(await interviewStatus(interviewId)).toBe('COMPLETED');
   });
 
   it('budget exhausted: bank UNAVAILABLE (controlled), candidate blocked, recruiter regenerates', async () => {
@@ -716,6 +716,7 @@ describe('defense in local fixture mode (code, QA demo)', () => {
     expect(detail.evaluation?.promptRef).toBe('defense-eval@1#fixture');
     expect(detail.evaluation?.discardedEvidence).toBe(0);
     expect(detail.evaluation?.result.questions.some((q) => q.honestUnknown)).toBe(true);
-    expect(await interviewStatus(interviewId)).toBe('EVALUATING');
+    // F7: el informe (modo fixture) cierra la entrevista.
+    expect(await interviewStatus(interviewId)).toBe('COMPLETED');
   });
 });

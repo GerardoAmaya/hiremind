@@ -1,4 +1,4 @@
-import type { Language, Speaker } from '@hiremind/shared';
+import type { Language, Speaker, VoiceTtsTarget } from '@hiremind/shared';
 
 /** Proveedores de voz soportados (coincide con `provider` del reporte de cierre). */
 export type VoiceProviderName = 'gemini-live' | 'cascade';
@@ -26,6 +26,11 @@ export type VoiceEvent =
       readonly name: string;
       readonly args?: Readonly<Record<string, unknown>>;
     }
+  /**
+   * F7 · Cascada con voz del navegador: frase del entrevistador que el navegador debe sintetizar.
+   * El texto también llega como `transcript` (los subtítulos no dependen de esto).
+   */
+  | { readonly type: 'speak'; readonly text: string }
   | { readonly type: 'interrupted' }
   | { readonly type: 'turn_complete' }
   | { readonly type: 'closed'; readonly reason: string }
@@ -52,7 +57,26 @@ export interface VoiceSessionOptions {
    * - 'manual': el gateway marca `activityStart`/`activityEnd` con su propio detector.
    */
   readonly turnDetection?: 'provider' | 'manual';
+  /**
+   * F7 · Conversación previa de ESTA sesión (cambio de motor a mitad de la ronda). La cascada la
+   * usa como historial; Gemini Live la recibe como contexto de texto. Datos del candidato: no se
+   * registran nunca.
+   */
+  readonly history?: readonly { readonly speaker: Speaker; readonly text: string }[];
 }
+
+/** F7 · Lo que el gateway necesita saber de un motor para adaptar la sala. */
+export interface VoiceProviderCapabilities {
+  /** Dónde se sintetiza la voz: 'server' (audio PCM) o 'browser' (eventos `speak`). */
+  readonly tts: VoiceTtsTarget;
+  /** true si los turnos del candidato los marca el navegador (o el gateway), nunca el proveedor. */
+  readonly clientTurns: boolean;
+}
+
+export const GEMINI_LIVE_CAPABILITIES: VoiceProviderCapabilities = {
+  tts: 'server',
+  clientTurns: false,
+};
 
 /** Sesión de voz a voz en curso (patrón Strategy: Gemini Live o cascada). */
 export interface VoiceSession {
@@ -80,6 +104,8 @@ export interface VoiceProvider {
   readonly name: VoiceProviderName;
   /** Modelo concreto, para trazabilidad en el reporte de la sesión. */
   readonly model: string;
+  /** F7 · Sin definir = como Gemini Live (audio del servidor, turnos del proveedor o del gateway). */
+  readonly capabilities?: VoiceProviderCapabilities;
   connect(
     options: VoiceSessionOptions,
     onEvent: (event: VoiceEvent) => void,

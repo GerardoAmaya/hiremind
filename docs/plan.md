@@ -31,7 +31,7 @@ Todo corre con capas gratuitas; la capa de IA es intercambiable para poder pasar
 | Costos | Capas gratuitas; la API de Claude (token propio, de pago por uso) solo para tareas de texto de alto valor, con tope de gasto |
 | Auth | Hecha a mano en NestJS: Argon2, JWT de acceso + refresh con rotación |
 | Aislamiento | `organizationId` en cada tabla + filtro en Prisma + RLS en PostgreSQL |
-| Voz | Gemini Live (voz a voz) como principal; cascada Groq Whisper + LLM + Kokoro como respaldo |
+| Voz | Gemini Live (voz a voz) como principal; cascada Groq Whisper + LLM + voz del navegador como respaldo |
 | Avatares | Semi-realistas con Avaturn (GLB con blendshapes ARKit y visemas), sobre TalkingHead / Three.js |
 | Grabación | Sí, en el servidor, Opus a Cloudflare R2, con consentimiento y retención configurable |
 | Sandbox | GitHub Actions (una máquina desechable por ejecución) |
@@ -99,6 +99,8 @@ Meta: menos de 1 segundo entre que el candidato termina de hablar y el avatar re
 **Implementación principal: Gemini Live.** Voz a voz nativa en una sola conexión, con detección de turnos, interrupciones (si el candidato habla, el avatar se calla), transcripción y uso de herramientas. Los modelos de audio nativo están en preview y disponibles en la capa gratuita de la Gemini Developer API; hay que revisar sus límites al implementar.
 
 **Respaldo: cascada.** Detección de voz en el navegador, Groq Whisper (capa gratuita sin tarjeta), un LLM en streaming y Kokoro (TTS open source con español e inglés). Es la ruta para usar Claude más adelante.
+
+> Decisión F7: la voz del respaldo es la del navegador (`speechSynthesis`, español e inglés en todos los sistemas, costo cero). Kokoro no cabe en la capa gratuita: en el navegador son unos 90 MB, su API solo trae voces en inglés y arrastra eSpeak-NG (GPL-3); en el servidor pide un servicio de 2 GB con arranques en frío de 10 a 30 s. Queda detrás de `TtsProvider` para cambiarlo después. El LLM del respaldo es un modelo de Groq de la capa gratuita (`GROQ_CHAT_MODEL`).
 
 **Gateway `apps/voice`.** El navegador nunca habla directo con el proveedor:
 

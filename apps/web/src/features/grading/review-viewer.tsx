@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { DiffFile, GradeDiff, ReviewPart, ReviewSeverity } from '@hiremind/shared';
 import {
   Button,
@@ -49,9 +49,12 @@ function isTypingTarget(target: EventTarget | null): boolean {
 export function CodeReviewViewer({
   review,
   diff,
+  focusComment,
 }: {
   review: ReviewPart | null;
   diff: GradeDiff | null;
+  /** Evidencia del informe: lleva a este comentario (nonce nuevo = volver a ir). */
+  focusComment?: { id: string; nonce: number } | null;
 }) {
   const t = useTranslations('grade.review');
   const ts = useTranslations('grade.severity');
@@ -115,6 +118,18 @@ export function CodeReviewViewer({
     },
     [files, ensureLine, lineDomId],
   );
+
+  // Desde el informe: muestra todas las severidades (el filtro podría ocultarlo) y va al comentario.
+  const handledFocus = useRef(0);
+  useEffect(() => {
+    if (!focusComment || handledFocus.current === focusComment.nonce) return;
+    handledFocus.current = focusComment.nonce;
+    const comment = placed.find((c) => c.id === focusComment.id);
+    if (!comment) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- navegación pedida desde fuera, una vez por nonce
+    setSeverities([...REVIEW_SEVERITIES]);
+    goToComment(comment);
+  }, [focusComment, placed, goToComment]);
 
   const activeIndex = visible.findIndex((c) => c.id === activeId);
   const move = useCallback(

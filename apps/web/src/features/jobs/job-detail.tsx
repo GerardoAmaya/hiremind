@@ -28,6 +28,7 @@ import { hiringApi } from '@/lib/api/hiring';
 import { ApiError, isApiError, type ApiErrorCode } from '@/lib/api/errors';
 import { jobTone } from '@/lib/hiring/status';
 import { ROUND_KEYS } from '@/lib/hiring/weights';
+import { JobComparisonPanel } from '@/features/report/job-comparison';
 
 // El panel del reto (terminal en vivo, HUs, contrato) se carga aparte: no pesa en la ficha.
 const JobChallengePanel = dynamic(
@@ -274,6 +275,8 @@ function Detail({
           </section>
         </aside>
       </div>
+
+      <JobComparisonPanel orgId={organization.id} jobId={job.id} />
 
       <JobChallengePanel orgId={organization.id} jobId={job.id} template={job.template} />
     </div>

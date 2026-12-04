@@ -209,6 +209,10 @@ const apiEnvObject = z.object({
   // `fixture` = bancos y evaluaciones deterministas desde la calificación y la transcripción,
   // sin gastar IA, para demos locales y E2E. Prohibido en producción.
   DEFENSE_AI_SOURCE: z.preprocess(blankAsUndefined, z.enum(['ai', 'fixture']).optional()),
+  // F7 · Origen de la narrativa del informe (veredicto) y del resumen para el candidato: `ai`
+  // (por defecto) o `fixture` = salidas deterministas desde el catálogo de evidencia de la
+  // entrevista, sin gastar IA, para demos locales y E2E. Prohibido en producción.
+  REPORT_AI_SOURCE: z.preprocess(blankAsUndefined, z.enum(['ai', 'fixture']).optional()),
 });
 
 export const apiEnvSchema = apiEnvObject.superRefine((env, ctx) => {
@@ -239,6 +243,13 @@ export const apiEnvSchema = apiEnvObject.superRefine((env, ctx) => {
     ctx.addIssue({
       code: 'custom',
       path: ['DEFENSE_AI_SOURCE'],
+      message: 'fixture is not allowed in production',
+    });
+  }
+  if (env.NODE_ENV === 'production' && env.REPORT_AI_SOURCE === 'fixture') {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['REPORT_AI_SOURCE'],
       message: 'fixture is not allowed in production',
     });
   }
@@ -275,6 +286,23 @@ export const voiceEnvSchema = z.object({
   // margen VOICE_TURN_HANGOVER_MS, no corta pausas para pensar); 'provider' = VAD del proveedor.
   VOICE_TURN_DETECTION: z.enum(['manual', 'provider']).default('manual'),
   VOICE_TURN_HANGOVER_MS: z.coerce.number().int().min(500).max(3000).default(1300),
+
+  // F7 · Cascada de respaldo (Groq Whisper + LLM de Groq; la voz la sintetiza el navegador).
+  // Sin GROQ_API_KEY la cascada queda desactivada: el gateway arranca igual y lo dice en el log.
+  GROQ_API_KEY: optionalString(20),
+  GROQ_STT_MODEL: z.string().min(1).max(100).default('whisper-large-v3-turbo'),
+  GROQ_CHAT_MODEL: z.string().min(1).max(100).default('openai/gpt-oss-120b'),
+  // Orden de los motores: el primero disponible (cortacircuitos cerrado) gana.
+  VOICE_ENGINE_ORDER: z
+    .string()
+    .default('gemini,cascade')
+    .transform((value) => value.split(',').map((item) => item.trim()))
+    .pipe(
+      z
+        .array(z.enum(['gemini', 'cascade']))
+        .min(1)
+        .refine((items) => new Set(items).size === items.length, 'engines must not repeat'),
+    ),
 
   // F3 · Canje de tickets y cierre de sesiones contra la API (firma HMAC, ver behavioral.ts).
   API_INTERNAL_URL: z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, '')),

@@ -60,6 +60,7 @@ export function testEnv(overrides: Partial<ApiEnv> = {}): ApiEnv {
     // F6: el banco de la defensa se arma sin IA salvo en los tests que la piden ('ai'), para que
     // las entrevistas que llegan a DEFENSE no gasten la cuota diaria de IA de otros tests.
     DEFENSE_AI_SOURCE: 'fixture',
+    REPORT_AI_SOURCE: 'fixture',
     ...overrides,
   };
 }

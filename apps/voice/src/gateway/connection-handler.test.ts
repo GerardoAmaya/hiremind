@@ -1,5 +1,6 @@
 import { voiceCompleteRequestSchema } from '@hiremind/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { VoiceEngineSelector } from '../engine/engine-selector.js';
 import { InternalApiError } from '../internal-api/internal-api.client.js';
 import {
   CLOSE_BAD_MESSAGE,
@@ -71,7 +72,7 @@ describe('VoiceConnectionHandler', () => {
     handler = new VoiceConnectionHandler(
       socket,
       {
-        provider,
+        engines: VoiceEngineSelector.single(provider),
         internalApi: api,
         encoder,
         store,
@@ -182,6 +183,12 @@ describe('VoiceConnectionHandler', () => {
         turnDetection: 'provider',
       });
       expect(socket.json()[0]).toEqual({
+        type: 'engine',
+        name: 'gemini-live',
+        tts: 'server',
+        clientTurns: false,
+      });
+      expect(socket.json()[1]).toEqual({
         type: 'ready',
         sessionId: redeemResponse().voiceSessionId,
         language: 'es',

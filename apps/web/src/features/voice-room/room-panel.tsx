@@ -11,6 +11,7 @@ import {
   MonoLabel,
   SegmentedMeter,
   SpeakerLine,
+  Tag,
 } from '@hiremind/ui';
 import type { Caption } from '@/lib/voice/captions';
 import type { RoomState } from '@/lib/voice/room';
@@ -71,9 +72,19 @@ export function RoomPanel({
       <div className="grid gap-4 border border-border bg-panel p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-3">
-            <MonoLabel className={muted ? 'text-amber-text' : 'text-candidate'}>
-              {muted ? t('muted') : t('micOn')}
-            </MonoLabel>
+            <span className="flex items-center gap-2">
+              <MonoLabel className={muted ? 'text-amber-text' : 'text-candidate'}>
+                {muted ? t('muted') : t('micOn')}
+              </MonoLabel>
+              {/* F7 · Gemini Live no está disponible: la ronda sigue con la cascada de respaldo. */}
+              <span aria-live="polite">
+                {state.engine === 'cascade' && (
+                  <Tag tone="amber" title={t('backupVoiceHint')}>
+                    {t('backupVoice')}
+                  </Tag>
+                )}
+              </span>
+            </span>
             <span className="hidden items-center gap-1.5 text-xs text-text-3 sm:flex">
               <Kbd>M</Kbd> {t('shortcutMute')}
             </span>

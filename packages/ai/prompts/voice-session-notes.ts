@@ -57,3 +57,24 @@ export const voiceWrapUpNote: VersionedPrompt<VoiceWrapUpInput> = {
     ].join(' ');
   },
 };
+
+export interface VoiceEngineSwitchInput {
+  readonly language: Language;
+}
+
+/**
+ * F7 · El gateway cambió de motor de voz a mitad de la sesión (p. ej. Gemini Live -> cascada).
+ * El nuevo motor recibe la conversación previa como historial; esta nota le pide retomar.
+ */
+export const voiceEngineSwitchNote: VersionedPrompt<VoiceEngineSwitchInput> = {
+  id: 'voice-engine-switch-note',
+  version: 1,
+  render({ language }) {
+    return [
+      '[System note, not said by the candidate] The call audio was briefly interrupted and is back.',
+      'Apologise in one short sentence and continue the interview exactly where it stopped,',
+      'using the conversation so far. Do not repeat questions the candidate already answered.',
+      `Speak in ${languageName(language)}.`,
+    ].join(' ');
+  },
+};

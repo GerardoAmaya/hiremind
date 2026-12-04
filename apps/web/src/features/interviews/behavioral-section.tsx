@@ -12,6 +12,7 @@ import { canReevaluate, formatDuration, isLiveRound, roundTone } from '@/lib/beh
 import { seekSecondsForSegment, sortSegments } from '@/lib/behavioral/transcript-sync';
 import { EvaluationSummary, StarStories, TechnicalSignalBlock } from './evaluation-panel';
 import { RecordingPlayer, type PlayerHandle } from './recording-player';
+import { revealElement, useEvidenceRequest } from '@/features/report/evidence-nav';
 import { useBehavioralDetail } from './use-behavioral-detail';
 
 /** Ancla de la sección (la cabecera del detalle enlaza aquí). */
@@ -29,6 +30,10 @@ export function BehavioralSection({
   const apiErrorText = useApiErrorText();
   const { organization } = useSession();
   const { state, reload } = useBehavioralDetail(organization.id, interviewId);
+  // Evidencia del informe sin ronda que mostrar: al menos lleva a la sección.
+  useEvidenceRequest('behavioral', state.status === 'missing' || state.status === 'error', () => {
+    revealElement(document.getElementById('behavioral-title'), false);
+  });
 
   return (
     <section
@@ -116,6 +121,15 @@ function RoundView({
   const seek = (seconds: number) => {
     playerRef.current?.seek(seconds);
   };
+
+  // Evidencia del informe: salta al segundo citado y enfoca el segmento en la transcripción.
+  useEvidenceRequest('behavioral', true, (target) => {
+    const seconds =
+      target.startMs !== null
+        ? target.startMs / 1000
+        : (seekSecondsForSegment(segments, target.segmentIndex) ?? 0);
+    playerRef.current?.reveal(target.segmentIndex, seconds);
+  });
 
   const reevaluate = async () => {
     setRequeue('busy');
