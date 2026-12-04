@@ -237,6 +237,78 @@ describe('F4.6 company repo via the GitHub App (e2e)', () => {
       expect((await connection(owner)).connection).toBeNull();
     });
 
+    it('asks for OAuth when the App was already installed (setup_action=update without a code)', async () => {
+      const registered = await registerOrg(t.baseUrl, 'Gh Update Org');
+      const owner = registered.client;
+      const repo = fakeInstallation(`acme-${randomUUID().slice(0, 8)}`);
+      const visible = [
+        { id: repo.installationId, accountLogin: repo.owner, accountType: 'Organization' as const },
+      ];
+      const start = await owner.get('/v1/github/install');
+      const firstState =
+        new URL(start.headers.get('location') ?? '').searchParams.get('state') ?? '';
+
+      // 1ª vuelta: GitHub "Configure" -> update, sin code. La API pide autorizar en GitHub.
+      const update = await owner.get(
+        `/v1/github/setup?${new URLSearchParams({
+          installation_id: String(repo.installationId),
+          setup_action: 'update',
+          state: firstState,
+        }).toString()}`,
+      );
+      expect(update.status).toBe(302);
+      const authorize = new URL(update.headers.get('location') ?? '');
+      expect(authorize.origin + authorize.pathname).toBe(
+        'https://github.com/login/oauth/authorize',
+      );
+      expect(authorize.searchParams.get('client_id')).toBe('Iv1.testclientid');
+      expect(authorize.searchParams.get('redirect_uri')).toBe(`${TEST_ORIGIN}/api/v1/github/setup`);
+      const secondState = authorize.searchParams.get('state') ?? '';
+      expect(secondState).not.toBe(firstState);
+      expect(owner.cookies.has('hm_gh_state')).toBe(true);
+
+      // 2ª vuelta: OAuth devuelve code + state, sin installation_id (va firmado en la cookie).
+      const code = `code${randomUUID().replaceAll('-', '')}`;
+      t.githubUserAuth.codes.set(code, visible);
+      const back = await owner.get(
+        `/v1/github/setup?${new URLSearchParams({ code, state: secondState }).toString()}`,
+      );
+      expect(back.headers.get('location')).toBe(`${TEST_ORIGIN}/settings/github?result=connected`);
+      expect(owner.cookies.has('hm_gh_state')).toBe(false);
+      expect((await connection(owner)).connection?.status).toBe('ACTIVE');
+    });
+
+    it('does not loop or accept a swapped installation on the OAuth round', async () => {
+      const registered = await registerOrg(t.baseUrl, 'Gh Update Reject Org');
+      const owner = registered.client;
+      const repo = fakeInstallation(`acme-${randomUUID().slice(0, 8)}`);
+      const round = async (): Promise<string> => {
+        const start = await owner.get('/v1/github/install');
+        const state = new URL(start.headers.get('location') ?? '').searchParams.get('state') ?? '';
+        const update = await owner.get(
+          `/v1/github/setup?${new URLSearchParams({
+            installation_id: String(repo.installationId),
+            setup_action: 'update',
+            state,
+          }).toString()}`,
+        );
+        return new URL(update.headers.get('location') ?? '').searchParams.get('state') ?? '';
+      };
+      // Sin code otra vez en la 2ª vuelta: cancelado, no otra redirección a GitHub.
+      const again = await owner.get(`/v1/github/setup?state=${await round()}`);
+      expect(again.headers.get('location')).toContain('result=cancelled');
+      // Un installation_id distinto al firmado: estado inválido.
+      const swapped = await owner.get(
+        `/v1/github/setup?${new URLSearchParams({
+          code: 'codeswapped',
+          installation_id: String(repo.installationId + 1),
+          state: await round(),
+        }).toString()}`,
+      );
+      expect(swapped.headers.get('location')).toContain('result=invalid_state');
+      expect((await connection(owner)).connection).toBeNull();
+    });
+
     it('refuses an installation already bound to another organization', async () => {
       const first = await connectedOrg('Gh Bound Org A');
       const second = await registerOrg(t.baseUrl, 'Gh Bound Org B');
