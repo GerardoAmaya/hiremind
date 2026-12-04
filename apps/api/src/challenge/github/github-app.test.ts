@@ -279,3 +279,117 @@ describe('template source and repo names', () => {
     expect(candidateRepoName('!!!')).toMatch(/^ch-[0-9a-f]{10}$/);
   });
 });
+
+describe('HttpGitHubGateway · F4.6 per-installation tokens and tarballs', () => {
+  interface Seen {
+    url: string;
+    authorization: string;
+    redirect: RequestInit['redirect'];
+  }
+
+  function setup(tarball: (url: URL) => Response) {
+    const seen: Seen[] = [];
+    const fetchFn = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const headers = new Headers(init?.headers);
+      seen.push({
+        url,
+        authorization: headers.get('authorization') ?? '',
+        redirect: init?.redirect,
+      });
+      const match = /\/app\/installations\/(\d+)\/access_tokens$/.exec(url);
+      if (match !== null) {
+        return Promise.resolve(
+          json(201, { token: `ghs_token_${match[1] ?? ''}`, expires_at: '2030-01-01T00:00:00Z' }),
+        );
+      }
+      return Promise.resolve(tarball(new URL(url)));
+    };
+    const gw = new HttpGitHubGateway({
+      appId: '12345',
+      privateKey: PEM_B64,
+      installationId: '42',
+      org: 'hiremind-challenges',
+      fetch: fetchFn,
+      retryDelayMs: 1,
+    });
+    return { gw, seen };
+  }
+
+  const SHA = 'b'.repeat(40);
+  const redirect = (location: string) => new Response(null, { status: 302, headers: { location } });
+
+  it('uses the token of the company installation and follows only codeload redirects without it', async () => {
+    const body = Buffer.from('gzip-bytes');
+    const { gw, seen } = setup((url) =>
+      url.hostname === 'api.github.com'
+        ? redirect(`https://codeload.github.com/acme/api/legacy.tar.gz/${SHA}?token=x`)
+        : new Response(body, { status: 200 }),
+    );
+    const company = gw.forInstallation(777, 'acme');
+    expect(company.installationId).toBe(777);
+    expect(company.org).toBe('acme');
+    expect(gw.installationId).toBeNull();
+    const data = await company.downloadTarball('acme/api', SHA, 1_000);
+    expect(data.equals(body)).toBe(true);
+    expect(seen.map((s) => new URL(s.url).pathname)).toEqual([
+      '/app/installations/777/access_tokens',
+      `/repos/acme/api/tarball/${SHA}`,
+      `/acme/api/legacy.tar.gz/${SHA}`,
+    ]);
+    expect(seen[1]?.authorization).toBe('Bearer ghs_token_777');
+    expect(seen[1]?.redirect).toBe('manual');
+    // El token nunca viaja al host de descarga.
+    expect(seen[2]?.authorization).toBe('');
+    expect(seen[2]?.redirect).toBe('error');
+  });
+
+  it.each([
+    ['another host', 'https://evil.example.com/x.tar.gz'],
+    ['plain http', 'http://codeload.github.com/x.tar.gz'],
+    ['a custom port', 'https://codeload.github.com:8443/x.tar.gz'],
+    ['a broken location', '::not a url::'],
+  ])('refuses a redirect to %s', async (_label, location) => {
+    const { gw, seen } = setup(() => redirect(location));
+    await expect(
+      gw.forInstallation(5, 'acme').downloadTarball('acme/api', SHA, 1_000),
+    ).rejects.toThrow(GitHubError);
+    expect(seen).toHaveLength(2);
+  });
+
+  it('caps the download by declared and streamed size', async () => {
+    const big = Buffer.alloc(5_000, 1);
+    const declared = setup((url) =>
+      url.hostname === 'api.github.com'
+        ? redirect('https://codeload.github.com/a/b.tar.gz')
+        : new Response(big, { status: 200, headers: { 'content-length': '5000' } }),
+    );
+    await expect(
+      declared.gw.forInstallation(5, 'acme').downloadTarball('acme/api', SHA, 1_000),
+    ).rejects.toMatchObject({ reason: 'tarball_too_large' });
+
+    const streamed = setup((url) =>
+      url.hostname === 'api.github.com'
+        ? redirect('https://codeload.github.com/a/b.tar.gz')
+        : new Response(
+            new ReadableStream({
+              start(controller) {
+                for (let i = 0; i < 5; i += 1) controller.enqueue(new Uint8Array(400));
+                controller.close();
+              },
+            }),
+            { status: 200 },
+          ),
+    );
+    await expect(
+      streamed.gw.forInstallation(5, 'acme').downloadTarball('acme/api', SHA, 1_000),
+    ).rejects.toMatchObject({ reason: 'tarball_too_large' });
+  });
+
+  it('rejects invalid installation ids and owners', () => {
+    const { gw } = setup(() => json(200, {}));
+    expect(() => gw.forInstallation(0, 'acme')).toThrow(GitHubError);
+    expect(() => gw.forInstallation(1.5, 'acme')).toThrow(GitHubError);
+    expect(() => gw.forInstallation(5, 'evil/../x')).toThrow();
+  });
+});

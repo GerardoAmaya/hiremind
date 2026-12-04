@@ -9,15 +9,15 @@ import {
   type StaticSignals,
   type TestCaseResult,
 } from '@hiremind/shared';
-import { decryptHiddenTests } from '@hiremind/shared/node';
 import { postResult, type PostResultOptions } from './callback.js';
 import { collectCommits } from './commits.js';
 import { Docker } from './docker.js';
-import { DownloadError, downloadCapped } from './download.js';
+import { DownloadError } from './download.js';
 import { collectFilesInside, UnsafePathError, writeFilesInside } from './fs-safe.js';
+import { GithubAppError } from './github-app.js';
 import { runStaticAnalysis } from './grade.js';
 import { buildLogTail, createRedactor, type Redactor } from './redact.js';
-import { parseVitestReport, TestsUnreadableError, toCandidateTestCases } from './report.js';
+import { parseVitestReport, toCandidateTestCases } from './report.js';
 import { childEnv, type RunnerEnv } from './request.js';
 import { scanSecrets } from './secrets.js';
 import { auditError, describeSignals, finalizeSignals, parseAuditOutput } from './signals.js';
@@ -30,7 +30,19 @@ import {
   workspaceStepArgs,
   type StepContext,
 } from './steps.js';
-import { strategyFor, type TemplateStrategy } from './strategy.js';
+import {
+  appendAppLogs,
+  AUDIT_TIMEOUT_MS,
+  VARIANT_RESERVE_MS,
+  errorCodeOf,
+  hostUser,
+  loadHiddenTests,
+  LogSink,
+  RunFailure,
+  type ErrorCode,
+} from './run-common.js';
+import { defaultTokenMinter, executeOrgRepoRun, type OrgRunHooks } from './org-run.js';
+import { isOrgRepoRequest, strategyFor, type TemplateStrategy } from './strategy.js';
 import {
   describeVariant,
   prepareVariant,
@@ -39,7 +51,6 @@ import {
   type VariantResult,
 } from './variants.js';
 import {
-  DOWNLOAD_TIMEOUT_MS,
   gitEnv,
   prepareBundleWorkspace,
   prepareWorkspace,
@@ -65,17 +76,6 @@ import {
  * Siempre limpia contenedores, red y temporales.
  */
 
-type ErrorCode = NonNullable<RunnerResult['errorCode']>;
-
-class RunFailure extends Error {
-  constructor(
-    readonly code: ErrorCode,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
 export interface RunOptions {
   /** Raíz de apps/runner (templates/, docker/). */
   runnerHome: string;
@@ -88,15 +88,14 @@ export interface RunOptions {
   progress?: (line: string) => void;
   /** Solo tests de integración: remoto git local en vez de github.com (ver PrepareContext). */
   gitRemote?: (fullName: string) => string;
+  /** F4.6, solo tests: tokens de instalación y snapshot sin GitHub (ver org-run.ts). */
+  org?: OrgRunHooks;
 }
 
-const HIDDEN_TESTS_MAX_BYTES = 1024 * 1024;
-const LOG_MAX_CHARS = 64 * 1024;
-/** Margen final para limpiar y entregar el callback: ninguna variante empieza dentro de él. */
-export const VARIANT_RESERVE_MS = 30_000;
+// VARIANT_RESERVE_MS y AUDIT_TIMEOUT_MS viven en run-common.ts (también los usa org-run.ts).
+export { AUDIT_TIMEOUT_MS, VARIANT_RESERVE_MS } from './run-common.js';
 /** Con menos presupuesto que esto una variante no se intenta (queda en `timeout`). */
 export const VARIANT_MIN_BUDGET_MS = 15_000;
-export const AUDIT_TIMEOUT_MS = 90_000;
 /** Tests del candidato que se copian en GRADE de QA (`tests/` de su repo). */
 export const CANDIDATE_TESTS_LIMITS = {
   maxFiles: 50,
@@ -120,28 +119,6 @@ const deadline = Date.now() + Number(process.argv[1]);
 })();
 `;
 
-class LogSink {
-  private text = '';
-  section(name: string): void {
-    this.append(`\n== ${name} ==\n`);
-  }
-  append(chunk: string): void {
-    if (!chunk) return;
-    this.text += chunk.endsWith('\n') ? chunk : `${chunk}\n`;
-    if (this.text.length > LOG_MAX_CHARS) this.text = this.text.slice(-LOG_MAX_CHARS);
-  }
-  toString(): string {
-    return this.text;
-  }
-}
-
-function hostUser(): string {
-  // En Linux (Actions) npm ci escribe node_modules con el usuario del host, así se puede borrar.
-  const uid = process.getuid?.();
-  const gid = process.getgid?.();
-  return uid === undefined || gid === undefined ? '1000:1000' : `${uid}:${gid}`;
-}
-
 interface PreparedVariant {
   key: string;
   index: number;
@@ -156,9 +133,16 @@ export async function executeRun(
   processEnv: NodeJS.ProcessEnv,
   options: RunOptions,
 ): Promise<RunnerResult> {
+  // F4.6: repos propios de empresa (cualquier runtime) van por su propia orquestación.
+  if (isOrgRepoRequest(req)) return executeOrgRepoRun(req, env, processEnv, options);
   const started = Date.now();
   const progress = options.progress ?? (() => undefined);
-  const envSecrets = [env.HIDDEN_TESTS_KEY, env.RUNNER_SHARED_SECRET, env.GITHUB_TOKEN];
+  const envSecrets = [
+    env.HIDDEN_TESTS_KEY,
+    env.RUNNER_SHARED_SECRET,
+    env.GITHUB_TOKEN,
+    env.GITHUB_APP_PRIVATE_KEY,
+  ];
   // Se amplía con los valores que encuentra el escaneo de secretos (GRADE): desde ahí, ningún
   // mensaje de tsc, de un test o del log puede repetirlos.
   let redactImpl = createRedactor(envSecrets);
@@ -219,9 +203,24 @@ export async function executeRun(
 
     step('workspace');
     try {
+      // F4.6: repo de candidato en la organización de una empresa -> token de esa instalación.
+      const installationId =
+        req.workspace.kind === 'repo' ? req.workspace.installationId : undefined;
+      const githubToken =
+        installationId !== undefined && req.workspace.kind === 'repo' && !options.gitRemote
+          ? await (options.org?.mintToken ?? defaultTokenMinter(env))(
+              installationId,
+              req.workspace.fullName,
+              signal,
+            ).then((token) => {
+              envSecrets.push(token);
+              redactImpl = createRedactor(envSecrets);
+              return token;
+            })
+          : env.GITHUB_TOKEN;
       const ctx: PrepareContext = {
         runnerHome: options.runnerHome,
-        githubToken: env.GITHUB_TOKEN,
+        githubToken,
         env: childEnv(processEnv),
         signal,
         log: (l) => {
@@ -255,7 +254,11 @@ export async function executeRun(
       checkAborted();
       if (err instanceof UnsafePathError)
         throw new RunFailure('internal', 'workspace: unsafe path');
-      if (err instanceof WorkspaceError || err instanceof DownloadError) {
+      if (
+        err instanceof WorkspaceError ||
+        err instanceof DownloadError ||
+        err instanceof GithubAppError
+      ) {
         throw new RunFailure('internal', `workspace: ${err.message}`);
       }
       throw new RunFailure('internal', 'workspace: invalid bundle');
@@ -515,45 +518,6 @@ export async function executeRun(
   return result;
 }
 
-async function loadHiddenTests(
-  req: RunnerRequest,
-  env: RunnerEnv,
-  hidden: string,
-  signal: AbortSignal,
-  checkAborted: () => void,
-  log: LogSink,
-): Promise<void> {
-  let blob: Buffer;
-  try {
-    blob = await downloadCapped(req.hiddenTestsUrl, {
-      maxBytes: HIDDEN_TESTS_MAX_BYTES,
-      timeoutMs: DOWNLOAD_TIMEOUT_MS,
-      signal,
-    });
-  } catch (err) {
-    checkAborted();
-    throw new RunFailure('internal', `hidden tests: ${(err as Error).message}`);
-  }
-  try {
-    const files = decryptHiddenTests(blob.toString('utf8'), env.HIDDEN_TESTS_KEY, req.challengeId);
-    // La IA puede nombrarlos `hidden-tests/x.test.ts` o `x.test.ts` (o `.spec.ts`): ambos van a la raíz.
-    const normalized = files.map((f) => ({
-      path: f.path.replace(/^(hidden-tests|reference-tests)\//, ''),
-      content: f.content,
-    }));
-    await writeFilesInside(hidden, normalized);
-    log.append(`hidden tests: ${normalized.length} file(s)`);
-  } catch {
-    throw new RunFailure('tests_unreadable', 'hidden tests: cannot decrypt or decode');
-  }
-}
-
-function errorCodeOf(err: unknown): ErrorCode {
-  if (err instanceof RunFailure) return err.code;
-  if (err instanceof TestsUnreadableError) return 'tests_unreadable';
-  return 'internal';
-}
-
 /**
  * Valida que la plantilla sepa correr el propósito pedido y que los campos opcionales cuadren:
  * - `variants`: solo VALIDATE_QA (sobre un paquete) y GRADE de QA (sobre un repo).
@@ -737,12 +701,6 @@ async function startAndTest(
     throw new RunFailure('tests_unreadable', 'the tests did not write a report');
   }
   return ctx.parseReport(raw);
-}
-
-async function appendAppLogs(docker: Docker, name: string, log: LogSink): Promise<void> {
-  const logs = await docker.exec(['logs', '--tail', '200', name], 15_000, 64 * 1024);
-  log.section('app logs');
-  log.append(logs.stdout + logs.stderr);
 }
 
 export interface RunAndReportResult {

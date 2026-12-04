@@ -9,6 +9,7 @@ import {
   generatedAuditCaseSchema,
   generatedChallengeSchema,
   generatedHrCaseSchema,
+  generatedOrgRepoChallengeSchema,
   generatedProductCaseSchema,
   generatedQaChallengeSchema,
   type ApiEnv,
@@ -19,8 +20,11 @@ import {
   type GeneratedAuditCase,
   type GeneratedChallenge,
   type GeneratedFile,
+  type GeneratedOrgRepoChallenge,
   type GeneratedProductCase,
   type GeneratedQaChallenge,
+  type OrgRepoTemplateSource,
+  type RunnerOrgRepo,
   type RunnerPurpose,
   type RunnerRequest,
   type RunnerVariant,
@@ -77,6 +81,16 @@ import {
 import { validateGeneratedProductCase } from './product-case.js';
 import { applyBugs, qaBugViews, qaVariants, validateGeneratedQaChallenge } from './qa-challenge.js';
 import { TestRunner } from './runner/test-runner.js';
+import { GitHubError } from './github/github.gateway.js';
+import { GithubConnectionService } from './org-repo/github-connection.service.js';
+import {
+  loadSampleOrgRepoChallenge,
+  ORG_REPO_SAMPLE,
+  OrgRepoSnapshotService,
+} from './org-repo/org-repo-snapshot.service.js';
+import { validateOrgRepoChallenge, validateReferenceWrites } from './org-repo/reference-files.js';
+import { buildRepoContext } from './org-repo/repo-context.js';
+import { SnapshotError, type SnapshotEntry } from './org-repo/tarball.js';
 
 export const GENERATE_CHALLENGE_JOB = 'generate_challenge';
 /** Ruta de Cloud Tasks: POST /internal/v1/jobs/generate-challenge. */
@@ -190,6 +204,8 @@ interface BuiltCase {
 interface DispatchPlan {
   runs: { id: string; purpose: RunnerPurpose; bundleKey: string; variants?: RunnerVariant[] }[];
   testsKey: string;
+  /** F4.6: snapshot del repo de la empresa que el runner descarga en vez de la plantilla. */
+  orgRepo?: RunnerOrgRepo;
 }
 
 /** Diagnóstico de reglas semánticas rotas, para regenerar. */
@@ -220,6 +236,8 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
     private readonly quota: AiQuotaService,
     private readonly storage: StorageService,
     private readonly runner: TestRunner,
+    private readonly connections: GithubConnectionService,
+    private readonly snapshots: OrgRepoSnapshotService,
     @Inject(AI_SERVICE) private readonly ai: AiService,
     @Inject(AI_REQUESTS) private readonly requests: AiRequestBuilders,
     @Inject(API_ENV) private readonly env: ApiEnv,
@@ -284,13 +302,25 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
       }
       const source = challengeTemplateSourceSchema.parse(row.templateSource);
       return {
-        template: source.key,
-        attempt: row.attempt,
-        lastFeedback: row.lastFeedback,
-        job: row.job,
-      } satisfies GenerationInput;
+        input: {
+          // org_repo (F4.6) solo existe para vacantes API: usa su arnés de tests.
+          template: source.kind === 'builtin' ? source.key : ('API' as const),
+          attempt: row.attempt,
+          lastFeedback: row.lastFeedback,
+          job: row.job,
+        } satisfies GenerationInput,
+        source,
+      };
     });
     if (input === null) return;
+    if (input.source.kind === 'org_repo') {
+      await this.processOrgRepo(job, input.input, input.source);
+      return;
+    }
+    return this.processBuiltin(job, input.input);
+  }
+
+  private async processBuiltin(job: GenerateChallengeJob, input: GenerationInput): Promise<void> {
     const { template } = input;
     if (template === 'QA') return this.processQa(job, { ...input, template });
     if (template === 'PRODUCT') return this.processProduct(job, { ...input, template });
@@ -400,6 +430,204 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
     );
     if (plan === null) return;
     await this.dispatchRuns(job, input.template, plan);
+  }
+
+  /**
+   * F4.6 · Reto sobre el repo propio de la empresa (solo HTTP API). Snapshot del commit fijado con
+   * el token de su instalación, contexto acotado para la IA (o la muestra en modo fixture), reglas
+   * semánticas y de rutas, y la misma validación que builtin: el runner descarga el snapshot él
+   * mismo y la referencia debe pasar todo y el snapshot tal cual fallar cada test de HU.
+   */
+  private async processOrgRepo(
+    job: GenerateChallengeJob,
+    input: GenerationInput,
+    source: OrgRepoTemplateSource,
+  ): Promise<void> {
+    const connection = await this.db.asOrg(job.organizationId, (tx) =>
+      this.connections.activeById(tx, source.connectionId),
+    );
+    if (connection === null) {
+      await this.failGeneration(job, 'org_repo_unavailable');
+      return;
+    }
+    let snapshot: SnapshotEntry[];
+    try {
+      snapshot = await this.snapshots.load({
+        installationId: Number(connection.installationId),
+        owner: connection.accountLogin,
+        repoFullName: source.repoFullName,
+        commitSha: source.commitSha,
+      });
+    } catch (error) {
+      if (error instanceof SnapshotError) {
+        await this.failGeneration(job, `snapshot_${error.code}`);
+        return;
+      }
+      if (error instanceof GitHubError && !error.retryable) {
+        await this.failGeneration(job, 'org_repo_unavailable');
+        return;
+      }
+      throw error;
+    }
+
+    let produced: Produced<GeneratedOrgRepoChallenge> | null;
+    if (this.useSamples) {
+      produced = {
+        generated: await loadSampleOrgRepoChallenge(),
+        promptRef: `fixture:${ORG_REPO_SAMPLE}`,
+        provider: 'fixture',
+        model: ORG_REPO_SAMPLE,
+      };
+    } else {
+      const context = buildRepoContext(snapshot);
+      produced = await this.runAi(
+        job,
+        this.requests.orgRepoChallengeGen({
+          language: input.job.language,
+          durationMinutes: input.job.challengeMinutes,
+          aiAllowed: input.job.aiAllowed,
+          job: this.jobBrief(input),
+          repo: {
+            fullName: source.repoFullName,
+            runtime: source.runtime,
+            config: source.config,
+            tree: context.tree,
+            files: context.files,
+          },
+          previousFailure: input.lastFeedback,
+        }),
+        generatedOrgRepoChallengeSchema,
+      );
+    }
+    if (produced === null) return;
+    const { generated, promptRef: usedPromptRef, model, provider } = produced;
+    const errors = [
+      ...validateOrgRepoChallenge(generated),
+      ...validateReferenceWrites(
+        generated.referenceSolution,
+        snapshot.map((e) => e.path),
+      ),
+    ];
+    if (errors.length > 0) {
+      await this.retryOrFail(job, 'semantic_validation_failed', semanticFeedback(errors));
+      return;
+    }
+
+    const hiddenKey = this.env.HIDDEN_TESTS_KEY;
+    if (hiddenKey === undefined) throw new Error('HIDDEN_TESTS_KEY is not configured');
+    const keys = challengeArtifactKeys(job.organizationId, job.challengeId, job.generation);
+    // Primero R2 (llaves nuevas por generación, nada se pisa) y luego la base. La referencia y los
+    // tests se guardan cifrados/empaquetados como en builtin; el código de la empresa no se copia.
+    await this.storage.put({
+      key: keys.tests,
+      body: Buffer.from(encryptHiddenTests(generated.hiddenTests, hiddenKey, job.challengeId)),
+      contentType: 'text/plain',
+    });
+    await this.storage.put({
+      key: keys.reference,
+      body: encodeBundle(generated.referenceSolution),
+      contentType: 'application/gzip',
+    });
+    await this.storage.put({
+      key: keys.template,
+      body: encodeBundle([]),
+      contentType: 'application/gzip',
+    });
+    const orgRepo: RunnerOrgRepo = {
+      runtime: source.runtime,
+      config: source.config,
+      source: {
+        installationId: Number(connection.installationId),
+        repoFullName: source.repoFullName,
+        commitSha: source.commitSha,
+      },
+    };
+
+    const plan = await this.db.asOrg(
+      job.organizationId,
+      async (tx): Promise<DispatchPlan | null> => {
+        await lockChallenge(tx, job.challengeId);
+        const current = await tx.challenge.findUnique({
+          where: { id: job.challengeId },
+          select: { status: true, generation: true },
+        });
+        if (current?.generation !== job.generation || current.status !== 'GENERATING') return null;
+        const names = hiddenTestNames(generated.hiddenTests);
+        await tx.challenge.update({
+          where: { id: job.challengeId },
+          data: {
+            status: 'VALIDATING',
+            title: generated.title,
+            businessContext: generated.businessContext,
+            stories: generated.stories,
+            contract: generated.contract,
+            hiddenTestNames: names.map((n) => ({ ...n })),
+            testsKey: keys.tests,
+            referenceKey: keys.reference,
+            templateKey: keys.template,
+            promptVersion: usedPromptRef,
+            model: `${provider}:${model}`,
+            failureReason: null,
+          },
+        });
+        const runs = [];
+        for (const [purpose, bundleKey] of [
+          ['VALIDATE_REFERENCE', keys.reference],
+          ['VALIDATE_TEMPLATE', keys.template],
+        ] as const) {
+          const run = await tx.challengeRun.create({
+            data: {
+              organizationId: job.organizationId,
+              challengeId: job.challengeId,
+              purpose,
+              generation: job.generation,
+            },
+            select: { id: true },
+          });
+          runs.push({ id: run.id, purpose, bundleKey });
+        }
+        await audit(tx, {
+          organizationId: job.organizationId,
+          actorId: null,
+          action: 'challenge.generated',
+          targetType: 'Challenge',
+          targetId: job.challengeId,
+          after: {
+            generation: job.generation,
+            attempt: input.attempt,
+            tests: names.length,
+            promptRef: usedPromptRef,
+            model,
+            source: 'org_repo',
+            commitSha: source.commitSha,
+            snapshotFiles: snapshot.length,
+          },
+        });
+        return { runs, testsKey: keys.tests, orgRepo };
+      },
+    );
+    if (plan === null) return;
+    await this.dispatchRuns(job, 'API', plan);
+  }
+
+  /** Fallo sin reintento con un motivo controlado (la conexión o el snapshot no sirven). */
+  private async failGeneration(job: GenerateChallengeJob, reason: string): Promise<void> {
+    await this.db.asOrg(job.organizationId, async (tx) => {
+      await lockChallenge(tx, job.challengeId);
+      const updated = await tx.challenge.updateMany({
+        where: { id: job.challengeId, generation: job.generation, status: 'GENERATING' },
+        data: { status: 'FAILED', failureReason: reason },
+      });
+      if (updated.count === 0) return;
+      await audit(tx, {
+        organizationId: job.organizationId,
+        actorId: null,
+        action: 'challenge.failed',
+        targetType: 'Challenge',
+        targetId: job.challengeId,
+        after: { reason },
+      });
+    });
   }
 
   /** ¿Retos de muestra en vez de IA? Solo fuera de producción (el env ya lo exige). */
@@ -902,6 +1130,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
           hiddenTestsUrl,
           callbackUrl: `${this.callbackBase()}/internal/v1/runner/runs/${run.id}/result`,
           ...(run.variants === undefined ? {} : { variants: run.variants }),
+          ...(plan.orgRepo === undefined ? {} : { orgRepo: plan.orgRepo }),
         };
         await this.runner.dispatch(request);
       }

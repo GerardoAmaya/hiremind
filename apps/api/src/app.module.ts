@@ -76,6 +76,14 @@ import { GradingService } from './grading/grading.service.js';
 import { GitHubWebhookService } from './challenge/github-webhook.service.js';
 import { GitHubGateway } from './challenge/github/github.gateway.js';
 import { TestRunner } from './challenge/runner/test-runner.js';
+import { GithubConnectionController } from './challenge/org-repo/github-connection.controller.js';
+import { GithubConnectionService } from './challenge/org-repo/github-connection.service.js';
+import {
+  FakeGitHubUserAuth,
+  GitHubUserAuth,
+  HttpGitHubUserAuth,
+} from './challenge/org-repo/github-user-auth.js';
+import { OrgRepoSnapshotService } from './challenge/org-repo/org-repo-snapshot.service.js';
 import { DefenseAi, FixtureDefenseAi, ServiceDefenseAi } from './defense/defense-ai.js';
 import { DefenseBankProcessor } from './defense/defense-bank.processor.js';
 import { DefenseEvalProcessor } from './defense/defense-eval.processor.js';
@@ -106,6 +114,19 @@ export interface AppModuleOverrides extends AiProviderOverrides {
   /** F4: GitHub App y runner de tests ocultos (dobles en memoria en los tests). */
   github?: GitHubGateway;
   testRunner?: TestRunner;
+  /** F4.6: canje OAuth de la instalación de la empresa (doble sin red en los tests). */
+  githubUserAuth?: GitHubUserAuth;
+}
+
+/** OAuth real de la App si está configurada; si no, un doble (la función queda desactivada). */
+function createGitHubUserAuth(env: ApiEnv): GitHubUserAuth {
+  if (env.GITHUB_APP_CLIENT_ID !== undefined && env.GITHUB_APP_CLIENT_SECRET !== undefined) {
+    return new HttpGitHubUserAuth({
+      clientId: env.GITHUB_APP_CLIENT_ID,
+      clientSecret: env.GITHUB_APP_CLIENT_SECRET,
+    });
+  }
+  return new FakeGitHubUserAuth();
 }
 
 @Module({})
@@ -134,6 +155,7 @@ export class AppModule {
         CandidateCaseController,
         InternalRunnerController,
         GitHubWebhookController,
+        GithubConnectionController,
         GradingController,
         GradingSettingsController,
         CandidateDefenseController,
@@ -193,6 +215,12 @@ export class AppModule {
           useFactory: (github: GitHubGateway) =>
             overrides.testRunner ?? createTestRunner(env, github),
         },
+        {
+          provide: GitHubUserAuth,
+          useValue: overrides.githubUserAuth ?? createGitHubUserAuth(env),
+        },
+        GithubConnectionService,
+        OrgRepoSnapshotService,
         ChallengeGenerationProcessor,
         ChallengeService,
         CandidateChallengeService,

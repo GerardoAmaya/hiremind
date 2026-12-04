@@ -15,15 +15,31 @@ export class UnsafePathError extends Error {
 
 const SEGMENT = /^[A-Za-z0-9._-]+$/;
 
+/**
+ * Segmento de una ruta dentro de un tarball de repo (F4.6): un repo real puede tener espacios,
+ * `@`, `[id]`, acentos... Se aceptan, pero nunca caracteres de control, `/`, `\\` ni `:`.
+ */
+// eslint-disable-next-line no-control-regex -- se rechazan justamente los de control
+export const ARCHIVE_SEGMENT = /^[^\u0000-\u001f\u007f/\\:]{1,255}$/;
+
+export interface ResolveOptions {
+  /** Lista blanca de cada segmento (por defecto letras, dígitos, `.`, `_` y `-`). */
+  segment?: RegExp;
+  /** Largo máximo de la ruta relativa (por defecto 200). */
+  maxLength?: number;
+}
+
 /** Resuelve `rel` dentro de `root` o lanza UnsafePathError. No toca el disco. */
-export function resolveInside(root: string, rel: string): string {
-  if (rel.length === 0 || rel.length > 200 || rel.includes('\0') || rel.includes('\\')) {
+export function resolveInside(root: string, rel: string, opts: ResolveOptions = {}): string {
+  const segmentRe = opts.segment ?? SEGMENT;
+  const maxLength = opts.maxLength ?? 200;
+  if (rel.length === 0 || rel.length > maxLength || rel.includes('\0') || rel.includes('\\')) {
     throw new UnsafePathError();
   }
   if (path.isAbsolute(rel) || rel.startsWith('/')) throw new UnsafePathError();
   const segments = rel.split('/');
   for (const s of segments) {
-    if (s === '' || s === '.' || s === '..' || !SEGMENT.test(s)) throw new UnsafePathError();
+    if (s === '' || s === '.' || s === '..' || !segmentRe.test(s)) throw new UnsafePathError();
   }
   const base = path.resolve(root);
   const target = path.resolve(base, ...segments);
@@ -31,7 +47,7 @@ export function resolveInside(root: string, rel: string): string {
   return target;
 }
 
-function isInside(base: string, candidate: string): boolean {
+export function isInside(base: string, candidate: string): boolean {
   return candidate === base || candidate.startsWith(base + path.sep);
 }
 

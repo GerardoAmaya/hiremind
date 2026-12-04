@@ -149,3 +149,11 @@ export {
   type EvidenceChipProps,
   type EvidenceChipTone,
 } from './components/evidence-chip';
+export {
+  Combobox,
+  filterOptions,
+  type ComboboxOption,
+  type ComboboxProps,
+} from './components/combobox';
+export { Toast, type ToastProps, type ToastTone } from './components/toast';
+export { CopyBlock, type CopyBlockProps } from './components/copy-block';

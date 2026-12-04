@@ -31,6 +31,8 @@ export const TENANT_MODELS: ReadonlySet<string> = new Set([
   // F7
   'Report',
   'ScoreOverride',
+  // F4.6
+  'GithubConnection',
 ]);
 
 /**

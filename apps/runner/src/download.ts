@@ -27,8 +27,13 @@ export async function downloadCapped(url: string, options: DownloadOptions): Pro
     throw new DownloadError('network');
   }
   if (!res.ok) throw new DownloadError(`status ${res.status}`);
+  return readBodyCapped(res, options.maxBytes);
+}
+
+/** Lee el cuerpo de una respuesta ya validada, cortando al pasar de `maxBytes`. */
+export async function readBodyCapped(res: Response, maxBytes: number): Promise<Buffer> {
   const declared = Number(res.headers.get('content-length') ?? '0');
-  if (declared > options.maxBytes) throw new DownloadError('too_large');
+  if (declared > maxBytes) throw new DownloadError('too_large');
   if (!res.body) throw new DownloadError('empty');
 
   const chunks: Uint8Array[] = [];
@@ -37,7 +42,7 @@ export async function downloadCapped(url: string, options: DownloadOptions): Pro
     // Los tipos de Node dejan el cuerpo como ReadableStream<any>; sus trozos son Uint8Array.
     for await (const chunk of res.body as AsyncIterable<Uint8Array>) {
       size += chunk.byteLength;
-      if (size > options.maxBytes) throw new DownloadError('too_large');
+      if (size > maxBytes) throw new DownloadError('too_large');
       chunks.push(chunk);
     }
   } catch (err) {

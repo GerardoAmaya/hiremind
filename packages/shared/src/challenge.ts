@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { localeSchema } from './auth.js';
 import { staticSignalsSchema } from './grading-signals.js';
+import {
+  commitShaSchema,
+  githubInstallationIdSchema,
+  githubRepoFullNameSchema,
+  hiremindConfigSchema,
+  orgRepoRuntimeSchema,
+} from './hiremind-config.js';
 
 /**
  * Contrato de F4 · Motor de retos.
@@ -122,14 +129,36 @@ export const challengeTemplateKeySchema = z.enum([
 export type ChallengeTemplateKey = z.infer<typeof challengeTemplateKeySchema>;
 
 /**
- * Origen del repo base del reto. Hoy solo `builtin` (plantillas curadas de la organización de
- * retos: template-api, template-fullstack). Queda abierto para `{ kind: 'org_repo', fullName, ref }`
- * cuando una empresa pueda usar su propio repo base (fase futura, sin implementar).
+ * Origen del repo base del reto.
+ * - `builtin`: plantillas curadas de la organización de retos (template-api, template-fullstack...).
+ * - `org_repo` (F4.6): repo propio de la empresa, conectado con la GitHub App. Se fija el commit
+ *   (`commitSha`) y la configuración `hiremind.yml` validada en ese commit al pedir la generación:
+ *   generación, validación, repos de candidatos y calificación usan siempre ese mismo snapshot.
+ *   Solo retos HTTP API en F4.6 (sin Playwright/fullstack).
+ * Las filas viejas (`builtin`) siguen validando igual.
  */
+export const builtinTemplateSourceSchema = z
+  .object({ kind: z.literal('builtin'), key: challengeTemplateKeySchema })
+  .strict();
+export const orgRepoTemplateSourceSchema = z
+  .object({
+    kind: z.literal('org_repo'),
+    /** GithubConnection de la empresa con la que se fijó el repo. */
+    connectionId: z.uuid(),
+    repoFullName: githubRepoFullNameSchema,
+    repoId: z.number().int().positive(),
+    commitSha: commitShaSchema,
+    runtime: orgRepoRuntimeSchema,
+    /** hiremind.yml validado en `commitSha` (lo usa el runner tal cual). */
+    config: hiremindConfigSchema,
+  })
+  .strict();
 export const challengeTemplateSourceSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('builtin'), key: challengeTemplateKeySchema }).strict(),
+  builtinTemplateSourceSchema,
+  orgRepoTemplateSourceSchema,
 ]);
 export type ChallengeTemplateSource = z.infer<typeof challengeTemplateSourceSchema>;
+export type OrgRepoTemplateSource = z.infer<typeof orgRepoTemplateSourceSchema>;
 
 /**
  * Estado del reto de una vacante:
@@ -248,6 +277,32 @@ export type RunnerVariant = z.infer<typeof runnerVariantSchema>;
 export type RunnerPurpose = z.infer<typeof runnerPurposeSchema>;
 
 /**
+ * F4.6 · Repo base propio en el runner. Presente solo en retos `org_repo`:
+ * - VALIDATE_REFERENCE / VALIDATE_TEMPLATE: workspace `bundle`. El runner descarga el snapshot de
+ *   `source` (tarball del commit con un token de la instalación `installationId`, solo lectura de
+ *   contenido) y escribe encima los archivos del paquete (referencia o vacío), en vez de copiar
+ *   una plantilla curada.
+ * - GRADE: workspace `repo` (repo del candidato); `source` queda como referencia del snapshot.
+ * En ambos casos `runtime` elige la imagen y `config` (hiremind.yml fijado al pedir la generación,
+ * nunca el del repo del candidato) da install/start/port/health/workdir. Los tests ocultos son los
+ * mismos de la plantilla API (vitest por HTTP con CHALLENGE_BASE_URL), sea cual sea el runtime.
+ */
+export const runnerOrgRepoSchema = z
+  .object({
+    runtime: orgRepoRuntimeSchema,
+    config: hiremindConfigSchema,
+    source: z
+      .object({
+        installationId: githubInstallationIdSchema,
+        repoFullName: githubRepoFullNameSchema,
+        commitSha: commitShaSchema,
+      })
+      .strict(),
+  })
+  .strict();
+export type RunnerOrgRepo = z.infer<typeof runnerOrgRepoSchema>;
+
+/**
  * Lo que la API le pide al runner. Las URLs son firmadas de R2 (GET, 15 min) o el repo + SHA
  * (solo GRADE). El runner descifra los tests con su propia copia de HIDDEN_TESTS_KEY y responde
  * firmando con RUNNER_SHARED_SECRET. Nunca recibe secretos en los inputs.
@@ -264,6 +319,11 @@ export const runnerRequestSchema = z.object({
       kind: z.literal('repo'),
       fullName: z.string().regex(/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/),
       sha: z.string().regex(/^[0-9a-f]{40}$/),
+      /**
+       * F4.6: instalación de la App dueña del repo (repos de candidatos que viven en la
+       * organización de la empresa). Sin valor: la instalación de la organización de retos.
+       */
+      installationId: githubInstallationIdSchema.optional(),
     }),
   ]),
   hiddenTestsUrl: z.url(),
@@ -286,6 +346,8 @@ export const runnerRequestSchema = z.object({
    * (encodeBundle). La app y sus variantes salen de aquí, nunca del repo del candidato.
    */
   referenceAppUrl: z.url().optional(),
+  /** F4.6: solo retos sobre el repo propio de la empresa (ver runnerOrgRepoSchema). */
+  orgRepo: runnerOrgRepoSchema.optional(),
 });
 export type RunnerRequest = z.infer<typeof runnerRequestSchema>;
 
@@ -377,6 +439,18 @@ export const validationRunSummarySchema = z.object({
   finishedAt: z.iso.datetime().nullable(),
 });
 
+/** F4.6: origen del repo base que ve el reclutador (sin ids internos ni configuración). */
+export const challengeSourceViewSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('builtin') }),
+  z.object({
+    kind: z.literal('org_repo'),
+    repoFullName: githubRepoFullNameSchema,
+    commitSha: commitShaSchema,
+    runtime: orgRepoRuntimeSchema,
+  }),
+]);
+export type ChallengeSourceView = z.infer<typeof challengeSourceViewSchema>;
+
 /** Vista del reclutador. Nunca incluye el código de los tests ni de la solución de referencia. */
 export const challengeDetailSchema = z.object({
   id: z.uuid(),
@@ -398,6 +472,8 @@ export const challengeDetailSchema = z.object({
   promptVersion: z.string().nullable(),
   publishedAt: z.iso.datetime().nullable(),
   updatedAt: z.iso.datetime(),
+  /** F4.6: origen del repo base (opcional: los clientes viejos no lo esperan). */
+  source: challengeSourceViewSchema.optional(),
 });
 export type ChallengeDetail = z.infer<typeof challengeDetailSchema>;
 

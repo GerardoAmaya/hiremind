@@ -14,6 +14,8 @@ import {
   buildProductGradeRequest,
   buildCvProfileRequest,
   buildHrCaseGenRequest,
+  buildOrgRepoChallengeRequest,
+  type OrgRepoChallengeGenInput,
   buildJobDraftRequest,
   buildProductCaseGenRequest,
   buildQaChallengeGenRequest,
@@ -51,6 +53,7 @@ import type {
   GeneratedAuditCase,
   GeneratedChallenge,
   GeneratedHrCase,
+  GeneratedOrgRepoChallenge,
   GeneratedProductCase,
   GeneratedQaChallenge,
   JobDraft,
@@ -82,6 +85,10 @@ export interface AiRequestBuilders {
   accountingCaseGen(input: RoleCaseGenInput): StructuredRequest<GeneratedAccountingCase>;
   auditCaseGen(input: RoleCaseGenInput): StructuredRequest<GeneratedAuditCase>;
   hrCaseGen(input: RoleCaseGenInput): StructuredRequest<GeneratedHrCase>;
+  /** F4.6: reto sobre el repo propio de la empresa. */
+  orgRepoChallengeGen(
+    input: OrgRepoChallengeGenInput,
+  ): StructuredRequest<GeneratedOrgRepoChallenge>;
   /** F5: code review, rúbricas (PRODUCT, HR, redacción de CASE) y BUGS.md de QA. */
   codeReview(input: CodeReviewInput): StructuredRequest<CodeReviewOutput>;
   productGrade(input: ProductGradeInput): StructuredRequest<RubricGradeOutput>;
@@ -133,6 +140,9 @@ export function createUnconfiguredAiRequests(): AiRequestBuilders {
       throw notConfigured();
     },
     hrCaseGen: () => {
+      throw notConfigured();
+    },
+    orgRepoChallengeGen: () => {
       throw notConfigured();
     },
     codeReview: () => {
@@ -256,6 +266,7 @@ export const aiRequestBuilders: AiRequestBuilders = {
   accountingCaseGen: (input) => buildAccountingCaseGenRequest(input),
   auditCaseGen: (input) => buildAuditCaseGenRequest(input),
   hrCaseGen: (input) => buildHrCaseGenRequest(input),
+  orgRepoChallengeGen: (input) => buildOrgRepoChallengeRequest(input),
   codeReview: (input) => buildCodeReviewRequest(input),
   productGrade: (input) => buildProductGradeRequest(input),
   hrGrade: (input) => buildHrGradeRequest(input),

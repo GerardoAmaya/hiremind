@@ -1,9 +1,11 @@
 import { createPrivateKey, sign, type KeyObject } from 'node:crypto';
+import type { ReadableStreamDefaultReader, ReadableStreamReadResult } from 'node:stream/web';
 import { z } from 'zod';
 import {
   assertBranch,
   assertRepoFullName,
   assertSha,
+  assertSnapshotPath,
   assertRepoName,
   assertRepoPath,
   assertUsername,
@@ -13,8 +15,11 @@ import {
   GitHubError,
   GitHubGateway,
   type GitHubUser,
+  type InstallationRepo,
   type PullRequestRef,
   type ReviewCommentInput,
+  type SnapshotFile,
+  type TreeStats,
 } from './github.gateway.js';
 
 /** Base fija de la API de GitHub: nunca se arma una URL con datos del usuario (anti-SSRF). */
@@ -64,6 +69,7 @@ const repoSchema = z.object({
   full_name: z.string().regex(/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/),
   html_url: z.url({ protocol: /^https$/ }),
   default_branch: z.string().min(1).max(255).nullish(),
+  id: z.number().int().positive().optional(),
 });
 const contentSchema = z.object({ sha: z.string().regex(/^[0-9a-f]{40}$/) });
 const putFileSchema = z.object({ commit: z.object({ sha: z.string().regex(/^[0-9a-f]{40}$/) }) });
@@ -109,6 +115,57 @@ const pullSchema = z.object({
   html_url: z.url({ protocol: /^https$/ }),
 });
 const reviewSchema = z.object({ id: z.number().int().positive() });
+
+// F4.6: repos de la instalación, árboles y repos creados.
+const installationRepoSchema = z.object({
+  id: z.number().int().positive(),
+  full_name: z.string().regex(/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/),
+  private: z.boolean(),
+  default_branch: z.string().min(1).max(255).nullish(),
+});
+const installationReposSchema = z.object({
+  total_count: z.number().int().nonnegative(),
+  repositories: z.array(installationRepoSchema).max(100),
+});
+const treeSchema = z.object({
+  truncated: z.boolean(),
+  tree: z
+    .array(
+      z.object({
+        type: z.string().max(20),
+        size: z.number().int().nonnegative().optional(),
+      }),
+    )
+    .max(200_000),
+});
+const createdRepoSchema = repoSchema.extend({ id: z.number().int().positive() });
+/** Host al que GitHub redirige la descarga de tarballs (única redirección que se sigue). */
+const CODELOAD_HOST = 'codeload.github.com';
+/** Tope de una tanda de entradas de árbol con contenido en línea (bytes del contenido). */
+const TREE_CHUNK_BYTES = 2 * 1024 * 1024;
+const TREE_CHUNK_ENTRIES = 300;
+
+function toInstallationRepo(r: z.infer<typeof installationRepoSchema>): InstallationRepo {
+  return {
+    id: r.id,
+    fullName: r.full_name,
+    private: r.private,
+    defaultBranch: r.default_branch ?? 'main',
+  };
+}
+
+/** ¿Texto UTF-8 sin NUL? (va en línea en el árbol; si no, como blob en base64). */
+function isPlainText(content: Buffer): boolean {
+  if (content.includes(0)) return false;
+  return Buffer.from(content.toString('utf8'), 'utf8').equals(content);
+}
+
+/** Estado compartido entre la instancia por defecto y las de otras instalaciones (F4.6). */
+interface SharedAppState {
+  key: KeyObject;
+  /** Token por instalación (se renueva 5 min antes de vencer). */
+  tokens: Map<string, { value: string; refreshAt: number }>;
+}
 /** Tope de un archivo leído con getFileContent (BUGS.md y similares). */
 const FILE_CONTENT_MAX_BYTES = 256 * 1024;
 
@@ -135,20 +192,39 @@ interface CallOptions {
 export class HttpGitHubGateway extends GitHubGateway {
   readonly isReal = true;
   readonly org: string;
+  readonly installationId: number | null;
   private readonly key: KeyObject;
   private readonly fetchFn: typeof fetch;
   private readonly now: () => number;
   private readonly retryDelayMs: number;
-  private token: { value: string; refreshAt: number } | undefined;
+  private readonly shared: SharedAppState;
 
-  constructor(private readonly config: HttpGitHubGatewayConfig) {
+  constructor(
+    private readonly config: HttpGitHubGatewayConfig,
+    shared?: SharedAppState,
+    scoped = false,
+  ) {
     super();
     this.org = config.org;
-    this.key = parseAppPrivateKey(config.privateKey);
+    if (!/^\d{1,16}$/.test(config.installationId)) throw new Error('Invalid installation id');
+    this.shared = shared ?? { key: parseAppPrivateKey(config.privateKey), tokens: new Map() };
+    this.key = this.shared.key;
     this.fetchFn = config.fetch ?? fetch;
     this.now = config.now ?? Date.now;
     this.retryDelayMs = config.retryDelayMs ?? 1_500;
-    if (!/^\d+$/.test(config.installationId)) throw new Error('Invalid installation id');
+    this.installationId = scoped ? Number(config.installationId) : null;
+  }
+
+  forInstallation(installationId: number, owner: string): GitHubGateway {
+    if (!Number.isSafeInteger(installationId) || installationId <= 0) {
+      throw new GitHubError('invalid_installation', false);
+    }
+    assertUsername(owner);
+    return new HttpGitHubGateway(
+      { ...this.config, installationId: String(installationId), org: owner },
+      this.shared,
+      true,
+    );
   }
 
   async getUser(username: string): Promise<GitHubUser | null> {
@@ -190,6 +266,7 @@ export class HttpGitHubGateway extends GitHubGateway {
       fullName: parsed.data.full_name,
       htmlUrl: parsed.data.html_url,
       defaultBranch: parsed.data.default_branch ?? 'main',
+      ...(parsed.data.id === undefined ? {} : { id: parsed.data.id }),
     };
   }
 
@@ -467,9 +544,238 @@ export class HttpGitHubGateway extends GitHubGateway {
     return { id: parsed.data.id };
   }
 
-  /** Token de instalación con caché (se renueva 5 min antes de vencer). */
+  // ---------- F4.6: repo base propio de la empresa ----------
+
+  async listInstallationRepos(
+    page: number,
+    perPage: number,
+  ): Promise<{ repos: InstallationRepo[]; hasMore: boolean }> {
+    if (!Number.isInteger(page) || page < 1 || page > 100) {
+      throw new GitHubError('invalid_page', false);
+    }
+    const size = Math.min(Math.max(Math.trunc(perPage), 1), 100);
+    const res = await this.call(
+      'GET',
+      `/installation/repositories?per_page=${String(size)}&page=${String(page)}`,
+    );
+    const parsed = installationReposSchema.safeParse(await res.json().catch(() => null));
+    if (!parsed.success) throw new GitHubError('repos_response_invalid', false);
+    return {
+      repos: parsed.data.repositories.map(toInstallationRepo),
+      hasMore: page * size < parsed.data.total_count,
+    };
+  }
+
+  async getRepoById(repoId: number): Promise<InstallationRepo | null> {
+    if (!Number.isSafeInteger(repoId) || repoId <= 0) throw new GitHubError('invalid_repo', false);
+    const res = await this.call('GET', `/repositories/${String(repoId)}`, undefined, {
+      accept: [403, 404],
+    });
+    if (res.status === 404 || res.status === 403) return null;
+    const parsed = installationRepoSchema.safeParse(await res.json().catch(() => null));
+    if (!parsed.success) throw new GitHubError('repo_response_invalid', false);
+    return toInstallationRepo(parsed.data);
+  }
+
+  async getBranchHead(repo: string, branch: string): Promise<string> {
+    assertRepoFullName(repo);
+    assertBranch(branch);
+    const ref = `heads/${branch.split('/').map(encodeURIComponent).join('/')}`;
+    const res = await this.call('GET', `/repos/${repoPath(repo)}/git/ref/${ref}`);
+    const parsed = refSchema.safeParse(await res.json().catch(() => null));
+    if (!parsed.success) throw new GitHubError('ref_response_invalid', false);
+    return parsed.data.object.sha;
+  }
+
+  async getTreeStats(repo: string, sha: string): Promise<TreeStats> {
+    assertRepoFullName(repo);
+    assertSha(sha);
+    const res = await this.call('GET', `/repos/${repoPath(repo)}/git/trees/${sha}?recursive=1`);
+    const parsed = treeSchema.safeParse(await res.json().catch(() => null));
+    if (!parsed.success) throw new GitHubError('tree_response_invalid', false);
+    let files = 0;
+    let bytes = 0;
+    for (const entry of parsed.data.tree) {
+      if (entry.type !== 'blob') continue;
+      files += 1;
+      bytes += entry.size ?? 0;
+    }
+    return { files, bytes, truncated: parsed.data.truncated };
+  }
+
+  /**
+   * GitHub responde 302 a codeload.github.com con un token temporal en la URL: solo se sigue esa
+   * redirección (host fijo, https) y sin la cabecera Authorization. El cuerpo se lee en stream y se
+   * corta al pasar `maxBytes`.
+   */
+  async downloadTarball(repo: string, sha: string, maxBytes: number): Promise<Buffer> {
+    assertRepoFullName(repo);
+    assertSha(sha);
+    const token = await this.installationToken();
+    let first: Response;
+    try {
+      first = await this.fetchFn(`${GITHUB_API}/repos/${repoPath(repo)}/tarball/${sha}`, {
+        method: 'GET',
+        headers: {
+          accept: 'application/vnd.github+json',
+          authorization: `Bearer ${token}`,
+          'user-agent': 'hiremind-api',
+          'x-github-api-version': API_VERSION,
+        },
+        redirect: 'manual',
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch {
+      throw new GitHubError('request_failed', true);
+    }
+    if (first.status !== 302) {
+      throw new GitHubError(`status_${String(first.status)}`, first.status >= 500);
+    }
+    let target: URL;
+    try {
+      target = new URL(first.headers.get('location') ?? '');
+    } catch {
+      throw new GitHubError('tarball_redirect_invalid', false);
+    }
+    if (target.protocol !== 'https:' || target.hostname !== CODELOAD_HOST || target.port !== '') {
+      throw new GitHubError('tarball_redirect_invalid', false);
+    }
+    let res: Response;
+    try {
+      res = await this.fetchFn(target.toString(), {
+        method: 'GET',
+        headers: { 'user-agent': 'hiremind-api' },
+        redirect: 'error',
+        signal: AbortSignal.timeout(60_000),
+      });
+    } catch {
+      throw new GitHubError('request_failed', true);
+    }
+    if (!res.ok || res.body === null) {
+      throw new GitHubError(`status_${String(res.status)}`, res.status >= 500);
+    }
+    const declared = Number(res.headers.get('content-length') ?? '0');
+    if (declared > maxBytes) throw new GitHubError('tarball_too_large', false);
+    const chunks: Buffer[] = [];
+    let total = 0;
+    // El tipo global del stream de fetch no se resuelve en el lint: se fija al de node:stream/web.
+    const reader = res.body.getReader() as ReadableStreamDefaultReader<Uint8Array>;
+    for (;;) {
+      const { done, value }: ReadableStreamReadResult<Uint8Array> = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new GitHubError('tarball_too_large', false);
+      }
+      chunks.push(Buffer.from(value));
+    }
+    return Buffer.concat(chunks, total);
+  }
+
+  async createRepo(name: string): Promise<CreatedRepo> {
+    assertRepoName(name);
+    const res = await this.call(
+      'POST',
+      `/orgs/${encodeURIComponent(this.org)}/repos`,
+      // Commit inicial: la API de Git Data no funciona sobre un repo vacío.
+      { name, private: true, auto_init: true, has_issues: false, has_wiki: false },
+      { accept: [422] },
+    );
+    // 422: ya existe (reintento de un inicio a medias). Se reutiliza el repo existente.
+    const repo =
+      res.status === 422
+        ? await this.call('GET', `/repos/${repoPath(`${this.org}/${name}`)}`)
+        : res;
+    const parsed = createdRepoSchema.safeParse(await repo.json().catch(() => null));
+    if (!parsed.success) throw new GitHubError('repo_response_invalid', false);
+    await this.waitForFirstCommit(parsed.data.full_name);
+    return {
+      id: parsed.data.id,
+      fullName: parsed.data.full_name,
+      htmlUrl: parsed.data.html_url,
+      defaultBranch: parsed.data.default_branch ?? 'main',
+    };
+  }
+
+  /**
+   * Un solo commit raíz con el snapshot: árbol armado por tandas (texto en línea, binarios como
+   * blob en base64), commit sin padres y la rama movida con force. Sin historial de la empresa.
+   */
+  async pushSnapshot(
+    repo: string,
+    branch: string,
+    files: readonly SnapshotFile[],
+    message: string,
+  ): Promise<string> {
+    assertRepoFullName(repo);
+    assertBranch(branch);
+    for (const file of files) assertSnapshotPath(file.path);
+    const base = `/repos/${repoPath(repo)}/git`;
+    let treeSha: string | undefined;
+    let chunk: object[] = [];
+    let chunkBytes = 0;
+    const flush = async (): Promise<void> => {
+      if (chunk.length === 0) return;
+      const created = shaSchema.safeParse(
+        await (
+          await this.call('POST', `${base}/trees`, {
+            ...(treeSha === undefined ? {} : { base_tree: treeSha }),
+            tree: chunk,
+          })
+        )
+          .json()
+          .catch(() => null),
+      );
+      if (!created.success) throw new GitHubError('tree_response_invalid', false);
+      treeSha = created.data.sha;
+      chunk = [];
+      chunkBytes = 0;
+    };
+    for (const file of files) {
+      const mode = file.executable ? '100755' : '100644';
+      if (isPlainText(file.content)) {
+        chunk.push({ path: file.path, mode, type: 'blob', content: file.content.toString('utf8') });
+      } else {
+        const blob = shaSchema.safeParse(
+          await (
+            await this.call('POST', `${base}/blobs`, {
+              content: file.content.toString('base64'),
+              encoding: 'base64',
+            })
+          )
+            .json()
+            .catch(() => null),
+        );
+        if (!blob.success) throw new GitHubError('blob_response_invalid', false);
+        chunk.push({ path: file.path, mode, type: 'blob', sha: blob.data.sha });
+      }
+      chunkBytes += file.content.length;
+      if (chunk.length >= TREE_CHUNK_ENTRIES || chunkBytes >= TREE_CHUNK_BYTES) await flush();
+    }
+    await flush();
+    if (treeSha === undefined) throw new GitHubError('empty_snapshot', false);
+    const commit = shaSchema.safeParse(
+      await (
+        await this.call('POST', `${base}/commits`, {
+          message: message.slice(0, 200),
+          tree: treeSha,
+          parents: [],
+        })
+      )
+        .json()
+        .catch(() => null),
+    );
+    if (!commit.success) throw new GitHubError('commit_response_invalid', false);
+    const ref = `heads/${branch.split('/').map(encodeURIComponent).join('/')}`;
+    await this.call('PATCH', `${base}/refs/${ref}`, { sha: commit.data.sha, force: true });
+    return commit.data.sha;
+  }
+
+  /** Token de instalación con caché por instalación (se renueva 5 min antes de vencer). */
   async installationToken(): Promise<string> {
-    if (this.token !== undefined && this.token.refreshAt > this.now()) return this.token.value;
+    const cached = this.shared.tokens.get(this.config.installationId);
+    if (cached !== undefined && cached.refreshAt > this.now()) return cached.value;
     const res = await this.call(
       'POST',
       `/app/installations/${this.config.installationId}/access_tokens`,
@@ -478,11 +784,18 @@ export class HttpGitHubGateway extends GitHubGateway {
     );
     const parsed = tokenSchema.safeParse(await res.json().catch(() => null));
     if (!parsed.success) throw new GitHubError('token_response_invalid', false);
-    this.token = {
+    const token = {
       value: parsed.data.token,
       refreshAt: new Date(parsed.data.expires_at).getTime() - TOKEN_REFRESH_MARGIN_MS,
     };
-    return this.token.value;
+    // Caché acotada: una entrada por instalación activa (las vencidas se descartan al crecer).
+    if (this.shared.tokens.size > 500) {
+      for (const [id, entry] of this.shared.tokens) {
+        if (entry.refreshAt <= this.now()) this.shared.tokens.delete(id);
+      }
+    }
+    this.shared.tokens.set(this.config.installationId, token);
+    return token.value;
   }
 
   private async call(

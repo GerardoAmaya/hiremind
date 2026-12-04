@@ -9,8 +9,11 @@ import {
   isTemplateAllowed,
   SUPPORTED_JOB_CATEGORIES,
   userStorySchema,
+  challengeTemplateSourceSchema,
   type ApiEnv,
   type ChallengeDetailWithRoles,
+  type ChallengeGenerateRequest,
+  type ChallengeSourceView,
   type ChallengeTemplateKey,
   type ChallengeTemplateSource,
   type ChallengeType,
@@ -38,6 +41,7 @@ import { GradingService } from '../grading/grading.service.js';
 import { TestRunner } from './runner/test-runner.js';
 import { StorageService } from '../storage/storage.service.js';
 import { decryptCaseKey } from './case/case-key.js';
+import { GithubConnectionService } from './org-repo/github-connection.service.js';
 
 const hiddenTestNamesSchema = z.array(
   z.object({ storyKey: z.string(), criterionKey: z.string(), name: z.string() }),
@@ -70,8 +74,22 @@ function validationPurposes(template: ChallengeTemplateKey) {
 /** Acción de auditoría que cuenta para la cuota diaria de generaciones. */
 const GENERATION_REQUESTED = 'challenge.generation_requested';
 
+/** F4.6: origen del repo base que ve el reclutador (sin ids internos ni configuración). */
+export function sourceView(templateSource: unknown): ChallengeSourceView | undefined {
+  const parsed = challengeTemplateSourceSchema.safeParse(templateSource);
+  if (!parsed.success) return undefined;
+  if (parsed.data.kind === 'builtin') return { kind: 'builtin' };
+  return {
+    kind: 'org_repo',
+    repoFullName: parsed.data.repoFullName,
+    commitSha: parsed.data.commitSha,
+    runtime: parsed.data.runtime,
+  };
+}
+
 const challengeSelect = {
   id: true,
+  templateSource: true,
   jobId: true,
   type: true,
   template: true,
@@ -171,6 +189,7 @@ async function loadDetail(
   const names = hiddenTestNamesSchema.safeParse(challenge.hiddenTestNames);
   const bugs = qaBugViewsSchema.safeParse(challenge.qaBugs);
   const productCase = generatedProductCaseSchema.safeParse(challenge.productCase);
+  const source = sourceView(challenge.templateSource);
   return {
     id: challenge.id,
     jobId: challenge.jobId,
@@ -197,6 +216,7 @@ async function loadDetail(
     promptVersion: challenge.promptVersion,
     publishedAt: challenge.publishedAt?.toISOString() ?? null,
     updatedAt: challenge.updatedAt.toISOString(),
+    ...(source === undefined ? {} : { source }),
     qa: challenge.template === 'QA' ? { bugs: bugs.success ? bugs.data : [] } : null,
     product: challenge.template === 'PRODUCT' && productCase.success ? productCase.data : null,
     ...roleCaseViews(challenge, hiddenKey),
@@ -216,6 +236,7 @@ export class ChallengeService implements OnModuleInit {
     private readonly runner: TestRunner,
     private readonly storage: StorageService,
     private readonly grading: GradingService,
+    private readonly connections: GithubConnectionService,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
@@ -263,9 +284,31 @@ export class ChallengeService implements OnModuleInit {
    * Pide una generación (nueva o regeneración antes de publicar). 409 si hay una en curso o ya
    * está publicado; 429 si la empresa agotó sus generaciones del día o su cuota de IA.
    */
-  async generate(auth: AuthContext, jobId: string): Promise<ChallengeDetailWithRoles> {
+  async generate(
+    auth: AuthContext,
+    jobId: string,
+    request: ChallengeGenerateRequest = { source: { kind: 'builtin' } },
+  ): Promise<ChallengeDetailWithRoles> {
     await this.quota.assertAvailable(auth.orgId);
     const now = new Date();
+    // F4.6: el repo de la empresa se fija (HEAD + hiremind.yml validado) ANTES de la transacción:
+    // son llamadas a GitHub. Solo vacantes API (retos HTTP; sin Playwright en F4.6).
+    let orgSource: ChallengeTemplateSource | null = null;
+    if (request.source.kind === 'org_repo') {
+      const job = await this.db.tenant((tx) =>
+        tx.job.findUnique({ where: { id: jobId }, select: { template: true } }),
+      );
+      if (job === null) throw notFound('Job not found');
+      if (job.template !== 'API') {
+        throw new ApiError(
+          422,
+          'validation_failed',
+          'Only API jobs can use the company repository as the challenge base',
+        );
+      }
+      if (!this.generator.ready) throw challengeEngineUnavailable();
+      orgSource = await this.connections.pinForGeneration();
+    }
     const result = await this.db.tenant(async (tx) => {
       const job = await tx.job.findUnique({
         where: { id: jobId },
@@ -312,7 +355,13 @@ export class ChallengeService implements OnModuleInit {
         }
         if (locked.status === 'PUBLISHED') throw conflict('The challenge is already published');
       }
-      const templateSource: ChallengeTemplateSource = { kind: 'builtin', key: job.template };
+      const templateSource: ChallengeTemplateSource = orgSource ?? {
+        kind: 'builtin',
+        key: job.template,
+      };
+      if (orgSource !== null && job.template !== 'API') {
+        throw conflict('The job template changed, try again');
+      }
       // Una regeneración limpia el contenido anterior: nada viejo se confunde con lo nuevo.
       const reset = {
         status: 'GENERATING' as const,
@@ -355,7 +404,7 @@ export class ChallengeService implements OnModuleInit {
         action: GENERATION_REQUESTED,
         targetType: 'Challenge',
         targetId: challenge.id,
-        after: { jobId, generation: challenge.generation },
+        after: { jobId, generation: challenge.generation, source: templateSource.kind },
       });
       const detail = await loadDetail(tx, jobId, this.env.HIDDEN_TESTS_KEY);
       if (detail === null) throw notFound('Challenge not found');

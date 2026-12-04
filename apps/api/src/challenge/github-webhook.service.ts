@@ -2,12 +2,19 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { audit } from '../audit/audit.js';
-import { DbService } from '../db/db.service.js';
+import type { RepoValidationResult } from '@hiremind/shared';
+import { DbService, type DbContextHandle, type Tx } from '../db/db.service.js';
 import { pushCutoff } from './candidate-challenge-state.js';
 import { latestOnTimeSha, lockCandidateRepo } from './candidate-challenge.service.js';
 
 /** Eventos que el contrato acepta; cualquier otro se ignora con 204. */
-export const GITHUB_EVENTS = new Set(['push', 'ping', 'installation', 'member']);
+export const GITHUB_EVENTS = new Set([
+  'push',
+  'ping',
+  'installation',
+  'installation_repositories',
+  'member',
+]);
 const EVENT_HEADER = /^[a-z_]{1,50}$/;
 /** X-GitHub-Delivery es un GUID. */
 const DELIVERY_HEADER =
@@ -46,10 +53,43 @@ export const pushPayloadSchema = z.object({
   after: z.string().regex(/^[0-9a-f]{40}$/),
   deleted: z.boolean().optional(),
   repository: z.object({
+    // F4.6: el id del repo se compara con el guardado (un repo borrado y recreado con el mismo
+    // nombre no cuenta).
+    id: z.number().int().positive().optional(),
     full_name: z.string().regex(/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/),
   }),
+  installation: z.object({ id: z.number().int().positive() }).optional(),
   commits: z.array(z.unknown()).max(5000).optional(),
 });
+
+const installationRef = z.object({ id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) });
+
+/** F4.6: ciclo de vida de la instalación (lista blanca: solo la acción y el id). */
+export const installationPayloadSchema = z.object({
+  action: z.string().min(1).max(50),
+  installation: installationRef,
+});
+
+/** F4.6: repos quitados de la instalación (solo los ids). */
+export const installationRepositoriesPayloadSchema = z.object({
+  action: z.string().min(1).max(50),
+  installation: installationRef,
+  repositories_removed: z
+    .array(z.object({ id: z.number().int().positive() }))
+    .max(5000)
+    .optional(),
+});
+
+type ConnectionStatus = 'ACTIVE' | 'SUSPENDED' | 'REVOKED';
+
+/** Acción de `installation` -> estado de la conexión (y desde qué estados aplica). */
+const INSTALLATION_TRANSITIONS: Partial<
+  Record<string, { to: ConnectionStatus; from: readonly ConnectionStatus[] }>
+> = {
+  deleted: { to: 'REVOKED', from: ['ACTIVE', 'SUSPENDED'] },
+  suspend: { to: 'SUSPENDED', from: ['ACTIVE'] },
+  unsuspend: { to: 'ACTIVE', from: ['SUSPENDED'] },
+};
 
 export type WebhookOutcome = 'ignored' | 'duplicate' | 'recorded';
 
@@ -76,6 +116,9 @@ export class GitHubWebhookService {
         skipDuplicates: true,
       });
       if (inserted.count === 0) return 'duplicate';
+      if (event === 'installation' || event === 'installation_repositories') {
+        return this.handleInstallation(tx, ctx, event, body);
+      }
       if (push === null || !push.success || push.data.deleted === true) return 'ignored';
 
       const fullName = push.data.repository.full_name.toLowerCase();
@@ -83,9 +126,20 @@ export class GitHubWebhookService {
       await ctx.set({ lookupRepo: fullName });
       const found = await tx.candidateRepo.findUnique({
         where: { repoFullName: fullName },
-        select: { id: true, organizationId: true },
+        select: { id: true, organizationId: true, repoId: true, installationId: true },
       });
       if (found === null) return 'ignored';
+      // F4.6: el repo y la instalación del evento deben ser los guardados al crear el repo (los
+      // de una empresa viven en SU organización y llegan con SU instalación).
+      if (found.repoId !== null && push.data.repository.id !== Number(found.repoId)) {
+        return 'ignored';
+      }
+      if (
+        found.installationId !== null &&
+        push.data.installation?.id !== Number(found.installationId)
+      ) {
+        return 'ignored';
+      }
       await ctx.set({ lookupRepo: undefined, orgId: found.organizationId });
 
       await lockCandidateRepo(tx, found.id);
@@ -143,5 +197,82 @@ export class GitHubWebhookService {
       }
       return 'recorded';
     });
+  }
+
+  /**
+   * F4.6: la empresa desinstaló, suspendió o reactivó la App, o quitó repos de la instalación.
+   * La conexión se busca por el id exacto de la instalación (RLS) y se actualiza con su empresa.
+   * Desinstalada = REVOKED: no se genera ni se inicia nada más sobre ese repo.
+   */
+  private async handleInstallation(
+    tx: Tx,
+    ctx: DbContextHandle,
+    event: 'installation' | 'installation_repositories',
+    body: unknown,
+  ): Promise<WebhookOutcome> {
+    const parsed =
+      event === 'installation'
+        ? installationPayloadSchema.safeParse(body)
+        : installationRepositoriesPayloadSchema.safeParse(body);
+    if (!parsed.success) return 'ignored';
+    const installationId = parsed.data.installation.id;
+    await ctx.set({ lookupInstallation: String(installationId) });
+    const connection = await tx.githubConnection.findUnique({
+      where: { installationId: BigInt(installationId) },
+      select: { id: true, organizationId: true, status: true, repoId: true },
+    });
+    if (connection === null) return 'ignored';
+    await ctx.set({ lookupInstallation: undefined, orgId: connection.organizationId });
+
+    if (event === 'installation') {
+      const transition = INSTALLATION_TRANSITIONS[parsed.data.action];
+      if (transition === undefined || !transition.from.includes(connection.status)) {
+        return 'ignored';
+      }
+      await tx.githubConnection.update({
+        where: { id: connection.id },
+        data: { status: transition.to },
+      });
+      await audit(tx, {
+        organizationId: connection.organizationId,
+        actorId: null,
+        action: `github.installation_${parsed.data.action}`,
+        targetType: 'GithubConnection',
+        targetId: connection.id,
+        before: { status: connection.status },
+        after: { status: transition.to },
+      });
+      return 'recorded';
+    }
+
+    const removed = installationRepositoriesPayloadSchema.safeParse(body);
+    const removedIds = removed.success ? (removed.data.repositories_removed ?? []) : [];
+    if (
+      parsed.data.action !== 'removed' ||
+      connection.repoId === null ||
+      !removedIds.some((r) => r.id === Number(connection.repoId))
+    ) {
+      return 'ignored';
+    }
+    // El repo elegido ya no es accesible: queda marcado y la próxima generación lo revalida (409).
+    const validation: RepoValidationResult = {
+      ok: false,
+      commitSha: null,
+      issues: [{ code: 'not_accessible' }],
+      checkedAt: new Date().toISOString(),
+    };
+    await tx.githubConnection.update({
+      where: { id: connection.id },
+      data: { lastValidatedSha: null, lastValidation: validation },
+    });
+    await audit(tx, {
+      organizationId: connection.organizationId,
+      actorId: null,
+      action: 'github.repo_removed',
+      targetType: 'GithubConnection',
+      targetId: connection.id,
+      after: { repoId: Number(connection.repoId) },
+    });
+    return 'recorded';
   }
 }

@@ -4,6 +4,7 @@
 // F5: calificación (Grade) y comentarios del code review verificados.
 // F6: banco de preguntas de la defensa (DefenseBank) y resaltados en vivo (DefenseHighlight).
 // F7: informe (Report), ajustes manuales (ScoreOverride, solo de agregar) y retención por empresa.
+// F4.6: conexión de la GitHub App de la empresa (GithubConnection) para usar su propio repo base.
 // Toda tabla de una empresa lleva organizationId: filtro en la extensión de Prisma + RLS en PostgreSQL.
 
 generator client {
@@ -33,16 +34,16 @@ enum OAuthProvider {
 }
 
 model Organization {
-  id             String   @id @default(uuid(7)) @db.Uuid
-  name           String
-  slug           String   @unique
+  id                String   @id @default(uuid(7)) @db.Uuid
+  name              String
+  slug              String   @unique
   // F5: publicar el code review como PR en el repo del candidato (por defecto no).
-  postReviewToPr Boolean  @default(false)
+  postReviewToPr    Boolean  @default(false)
   // F7: días de retención de grabaciones, transcripciones y CV (CHECK 7..730) y resumen al candidato.
   retentionDays     Int      @default(90)
   candidateFeedback Boolean  @default(false)
-  createdAt      DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
 
   memberships       Membership[]
   invitations       Invitation[]
@@ -69,6 +70,7 @@ model Organization {
   defenseHighlights DefenseHighlight[]
   reports           Report[]
   scoreOverrides    ScoreOverride[]
+  githubConnection  GithubConnection?
 }
 
 // Usuario global: puede pertenecer a varias empresas a través de Membership.
@@ -317,21 +319,21 @@ model Candidate {
 
 // Entrevista: solo se guarda el SHA-256 del magic link. Toda transición pasa por assertTransition.
 model Interview {
-  id             String          @id @default(uuid(7)) @db.Uuid
-  organizationId String          @db.Uuid
-  jobId          String          @db.Uuid
-  candidateId    String          @db.Uuid
-  status         InterviewStatus @default(INVITED)
-  magicLinkHash  String          @unique
-  linkExpiresAt  DateTime        @db.Timestamptz(3)
-  consentedAt    DateTime?       @db.Timestamptz(3)
-  consentVersion String?
+  id                      String          @id @default(uuid(7)) @db.Uuid
+  organizationId          String          @db.Uuid
+  jobId                   String          @db.Uuid
+  candidateId             String          @db.Uuid
+  status                  InterviewStatus @default(INVITED)
+  magicLinkHash           String          @unique
+  linkExpiresAt           DateTime        @db.Timestamptz(3)
+  consentedAt             DateTime?       @db.Timestamptz(3)
+  consentVersion          String?
   // F7: "borrar mis datos" (pedido del candidato) y purga ejecutada (retención o pedido).
-  dataDeletionRequestedAt DateTime? @db.Timestamptz(3)
-  dataPurgedAt            DateTime? @db.Timestamptz(3)
-  createdById    String?         @db.Uuid
-  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime        @updatedAt @db.Timestamptz(3)
+  dataDeletionRequestedAt DateTime?       @db.Timestamptz(3)
+  dataPurgedAt            DateTime?       @db.Timestamptz(3)
+  createdById             String?         @db.Uuid
+  createdAt               DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime        @updatedAt @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   // FK compuestas con organizationId: la base rechaza cruzar empresas aunque la app tuviera un bug.
@@ -665,6 +667,12 @@ model CandidateRepo {
   defaultBranch  String?
   // Commit de la App al subir CHALLENGE.md: nunca cuenta como entrega.
   baseSha        String?
+  // F4.6: instalación de la App dueña del repo y su owner. NULL = organización de retos de HireMind;
+  // con valor, el repo vive en la organización de la empresa (candidateRepoHome = ORG).
+  installationId BigInt?
+  owner          String?
+  // F4.6: id numérico del repo en GitHub (el webhook de push se asocia por nombre, id e instalación).
+  repoId         BigInt?
   startedAt      DateTime? @db.Timestamptz(3)
   deadlineAt     DateTime? @db.Timestamptz(3)
   writeRevokedAt DateTime? @db.Timestamptz(3)
@@ -989,4 +997,43 @@ model ScoreOverride {
   actor        User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([reportId, createdAt])
+}
+
+// ---------- F4.6: repo base propio de la empresa ----------
+
+enum GithubConnectionStatus {
+  ACTIVE
+  SUSPENDED
+  REVOKED
+}
+
+enum CandidateRepoHome {
+  HIREMIND
+  ORG
+}
+
+// Instalación de la GitHub App en la cuenta de la empresa, verificada con OAuth (el usuario que
+// autorizó tiene acceso a esa instalación). Una por empresa; una instalación nunca se comparte entre
+// empresas (installationId único global). Nunca guarda tokens.
+model GithubConnection {
+  id                String                 @id @default(uuid(7)) @db.Uuid
+  organizationId    String                 @unique @db.Uuid
+  installationId    BigInt                 @unique
+  accountLogin      String
+  accountType       String
+  status            GithubConnectionStatus @default(ACTIVE)
+  candidateRepoHome CandidateRepoHome      @default(HIREMIND)
+  // Repo elegido como base (null hasta elegirlo) y su última validación (repoValidationResultSchema).
+  repoId            BigInt?
+  repoFullName      String?
+  defaultBranch     String?
+  lastValidatedSha  String?
+  lastValidation    Json?
+  connectedById     String?                @db.Uuid
+  createdAt         DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime               @updatedAt @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, id])
 }

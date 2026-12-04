@@ -53,6 +53,8 @@ export function routesForProviders(
     challenge_gen_accounting: claude,
     challenge_gen_audit: claude,
     challenge_gen_hr: claude,
+    // F4.6: reto sobre el repo propio de la empresa (mismo tipo de tarea que challenge_gen).
+    challenge_gen_org_repo: claude,
     // F5: code review, rúbricas y emparejado de BUGS.md (evaluaciones de alto valor).
     code_review: claude,
     grade_product: claude,

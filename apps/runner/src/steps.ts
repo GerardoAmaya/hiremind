@@ -186,7 +186,15 @@ export function auditArgs(ctx: StepContext, name: string): string[] {
  */
 export function testsArgs(
   strategy: TemplateStrategy,
-  opts: { name: string; network: string; image: string; hiddenDir: string; outDir: string },
+  opts: {
+    name: string;
+    network: string;
+    image: string;
+    hiddenDir: string;
+    outDir: string;
+    /** F4.6: URL de la app si no escucha en APP_PORT (repos de empresa). */
+    baseUrl?: string;
+  },
 ): string[] {
   const t = strategy.tests;
   return [
@@ -208,7 +216,7 @@ export function testsArgs(
     '-v',
     `${opts.outDir}:${t.outMount}`,
     '-e',
-    `CHALLENGE_BASE_URL=${CHALLENGE_BASE_URL}`,
+    `CHALLENGE_BASE_URL=${opts.baseUrl ?? CHALLENGE_BASE_URL}`,
     opts.image,
     ...t.command,
   ];

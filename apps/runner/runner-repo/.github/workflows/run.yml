@@ -57,5 +57,10 @@ jobs:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
           HIDDEN_TESTS_KEY: ${{ secrets.HIDDEN_TESTS_KEY }}
           RUNNER_SHARED_SECRET: ${{ secrets.RUNNER_SHARED_SECRET }}
+          # F4.6: con la llave de la App el CLI emite tokens de instalación de solo lectura, limitados
+          # a un repo, para la instalación que traiga la petición (repo base de una empresa o repo de
+          # candidato en la organización de la empresa). Nunca se imprimen ni llegan a contenedores.
+          GITHUB_APP_ID: ${{ secrets.APP_ID }}
+          GITHUB_APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
         # La petición llega por variable de entorno, nunca interpolada en el script.
         run: node dist/cli.js run --request-b64 "$REQUEST_B64"

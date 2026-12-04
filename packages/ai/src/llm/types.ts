@@ -18,6 +18,8 @@ export type AiTask =
   | 'challenge_gen_accounting'
   | 'challenge_gen_audit'
   | 'challenge_gen_hr'
+  // F4.6: reto sobre el repo propio de la empresa (HUs, tests ocultos y referencia sobre su código).
+  | 'challenge_gen_org_repo'
   // F5: calificación (code review, rúbricas de entregables y casos, BUGS.md de QA).
   | 'code_review'
   | 'grade_product'

@@ -62,6 +62,20 @@ export const runnerEnvSchema = z.object({
   RUNNER_SHARED_SECRET: z.string().min(32),
   /** Token de instalación de la GitHub App; solo hace falta para workspaces `repo`. */
   GITHUB_TOKEN: z.string().min(1).optional(),
+  /**
+   * F4.6: id y llave privada (PEM) de la GitHub App. Con ellas el runner emite tokens de
+   * instalación de solo lectura para el id que traiga la petición (repos de empresa y repos de
+   * candidatos en la organización de la empresa). Nunca se registran ni llegan a los contenedores.
+   */
+  GITHUB_APP_ID: z
+    .string()
+    .regex(/^\d{1,12}$/)
+    .optional(),
+  GITHUB_APP_PRIVATE_KEY: z
+    .string()
+    .min(64)
+    .max(16 * 1024)
+    .optional(),
   /** Solo local/tests: permite URLs http (el servidor de pruebas no tiene TLS). */
   RUNNER_ALLOW_INSECURE_HTTP: z.enum(['0', '1']).optional(),
   /** Binario de Docker (por defecto `docker` del PATH). */

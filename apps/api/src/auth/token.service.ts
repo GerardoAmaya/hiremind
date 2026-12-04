@@ -14,7 +14,8 @@ const CANDIDATE_AUDIENCE = 'hiremind-candidate';
  * Tokens de un solo propósito (cookies de la entrada con Google). Cada propósito tiene su propia
  * audiencia y un claim `pur`: nunca se confunden con un access token ni entre sí.
  */
-export type PurposeToken = 'google_oauth' | 'google_pending';
+// F4.6: github_install = cookie de estado de la instalación de la GitHub App (empresa + usuario).
+export type PurposeToken = 'google_oauth' | 'google_pending' | 'github_install';
 const purposeAudience = (purpose: PurposeToken) => `hiremind-${purpose}`;
 
 const accessClaimsSchema = z.object({ sub: z.uuid(), org: z.uuid() });

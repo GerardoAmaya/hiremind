@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   CHALLENGE_MAX_GENERATION_ATTEMPTS,
   DEFAULT_ORG_CHALLENGE_GENERATIONS_PER_DAY,
@@ -31,6 +31,7 @@ import {
   type ChallengeDetail,
   type ChallengeErrorKind,
 } from '@/lib/api/challenge';
+import { isApiError } from '@/lib/api/errors';
 import {
   displayTestName,
   generationSteps,
@@ -52,6 +53,17 @@ import { WorkbookButton } from './finance-ui';
 import { HrCaseReview } from './hr-case';
 import { ProductCase, ProductRubric } from './product-case';
 import { DetectionMark, QaBugs } from './qa-bugs';
+import {
+  orgRepoAllowed,
+  showsSourceChoice,
+  SourcePicker,
+  SourceSummary,
+  useOrgRepoOption,
+  type SourceKind,
+} from './challenge-source';
+
+/** Errores de acción: los del reto más los de F4.6 al generar sobre el repo propio. */
+type PanelError = ChallengeErrorKind | 'orgRepoConflict' | 'orgRepoUnsupported';
 
 type PanelState =
   | { status: 'loading' }
@@ -88,7 +100,11 @@ export function JobChallengePanel({
   const [nonce, setNonce] = useState(0);
   const [busy, setBusy] = useState<'generate' | 'publish' | null>(null);
   const [confirm, setConfirm] = useState<'publish' | 'regenerate' | null>(null);
-  const [actionError, setActionError] = useState<ChallengeErrorKind | null>(null);
+  const [actionError, setActionError] = useState<PanelError | null>(null);
+  // F4.6: origen del reto (plantilla de HireMind o repo propio validado de la empresa).
+  const [orgRepoNonce, setOrgRepoNonce] = useState(0);
+  const orgRepo = useOrgRepoOption(template, orgRepoNonce);
+  const [sourceChoice, setSourceChoice] = useState<SourceKind | null>(null);
 
   const [sessionLost, setSessionLost] = useState(false);
 
@@ -134,31 +150,65 @@ export function JobChallengePanel({
     };
   }, [state]);
 
+  const detail = state.status === 'ready' ? state.detail : null;
+
+  // La elección solo aparece con un repo propio validado; si no, siempre plantilla de HireMind.
+  // Por defecto se repite el origen del reto actual (al regenerar).
+  const pickerVisible = showsSourceChoice(template, orgRepo);
+  const source: SourceKind =
+    pickerVisible && orgRepoAllowed(template)
+      ? (sourceChoice ?? (detail?.source?.kind === 'org_repo' ? 'org_repo' : 'builtin'))
+      : 'builtin';
+
   const run = async (action: 'generate' | 'publish') => {
     setBusy(action);
     setActionError(null);
     try {
-      const detail =
+      const next =
         action === 'generate'
-          ? await challengeApi.generate(orgId, jobId)
+          ? await challengeApi.generate(
+              orgId,
+              jobId,
+              // Sin elección visible no se manda cuerpo: la API usa la plantilla de la vacante.
+              pickerVisible ? { source: { kind: source } } : undefined,
+            )
           : await challengeApi.publish(orgId, jobId);
-      setState({ status: 'ready', detail });
+      setState({ status: 'ready', detail: next });
     } catch (error) {
       const kind = challengeErrorKind(error);
       if (kind === 'session') {
         setSessionLost(true);
         return;
       }
-      setActionError(kind);
-      // 409: el estado cambió en el servidor; se vuelve a pedir para mostrar el real.
-      if (kind === 'conflict') setNonce((n) => n + 1);
+      const ownRepo = action === 'generate' && source === 'org_repo';
+      if (ownRepo && isApiError(error) && error.status === 422) {
+        setActionError('orgRepoUnsupported');
+      } else if (ownRepo && kind === 'conflict') {
+        // 409 con repo propio: la conexión o la validación cambiaron. Se refrescan ambos.
+        setActionError('orgRepoConflict');
+        setOrgRepoNonce((n) => n + 1);
+        setNonce((n) => n + 1);
+      } else {
+        setActionError(kind);
+        // 409: el estado cambió en el servidor; se vuelve a pedir para mostrar el real.
+        if (kind === 'conflict') setNonce((n) => n + 1);
+      }
     } finally {
       setBusy(null);
       setConfirm(null);
     }
   };
 
-  const detail = state.status === 'ready' ? state.detail : null;
+  const sourcePicker = (name: string) =>
+    pickerVisible ? (
+      <SourcePicker
+        name={name}
+        template={template}
+        orgRepo={orgRepo}
+        value={source}
+        onChange={setSourceChoice}
+      />
+    ) : null;
 
   return (
     <section aria-labelledby="job-challenge" className="space-y-4">
@@ -205,6 +255,7 @@ export function JobChallengePanel({
           template={template}
           busy={busy === 'generate'}
           onGenerate={() => void run('generate')}
+          sourcePicker={sourcePicker('source-new')}
         />
       ) : isGenerating(state.detail.status) ? (
         <LiveView detail={state.detail} />
@@ -213,6 +264,7 @@ export function JobChallengePanel({
           detail={state.detail}
           busy={busy === 'generate'}
           onRegenerate={() => void run('generate')}
+          sourcePicker={sourcePicker('source-failed')}
         />
       ) : (
         <ReviewView
@@ -254,7 +306,10 @@ export function JobChallengePanel({
           setConfirm(null);
         }}
       >
-        {t('confirmRegenerate.body')}
+        <div className="space-y-4">
+          <p>{t('confirmRegenerate.body')}</p>
+          {sourcePicker('source-regenerate')}
+        </div>
       </ConfirmDialog>
     </section>
   );
@@ -295,10 +350,12 @@ function NoneView({
   template,
   busy,
   onGenerate,
+  sourcePicker,
 }: {
   template: ChallengeTemplateKey;
   busy: boolean;
   onGenerate: () => void;
+  sourcePicker: ReactNode;
 }) {
   const t = useTranslations('jobChallenge.none');
   const tc = useTranslations('jobChallenge');
@@ -331,6 +388,7 @@ function NoneView({
           </li>
         ))}
       </ol>
+      {sourcePicker}
       <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-text-3">
           {t('note', { n: DEFAULT_ORG_CHALLENGE_GENERATIONS_PER_DAY })}
@@ -516,10 +574,12 @@ function FailedView({
   detail,
   busy,
   onRegenerate,
+  sourcePicker,
 }: {
   detail: ChallengeDetail;
   busy: boolean;
   onRegenerate: () => void;
+  sourcePicker: ReactNode;
 }) {
   const t = useTranslations('jobChallenge');
   const tl = useTranslations('jobChallenge.live');
@@ -536,6 +596,8 @@ function FailedView({
         {detail.failureReason ?? t('failed.noReason')}
       </Notice>
       <TerminalBlock title={tl('terminalTitle')} label={tl('terminalLabel')} entries={entries} />
+      <SourceSummary source={detail.source} />
+      {sourcePicker}
       <Button onClick={onRegenerate} loading={busy}>
         {busy ? t('regenerating') : t('regenerate')}
       </Button>
@@ -615,6 +677,7 @@ function ReviewView({
           <p className="max-w-prose text-sm text-text-2">
             {published ? t('published.body') : t('review.lede')}
           </p>
+          <SourceSummary source={detail.source} />
         </div>
         {published ? null : (
           <div className="flex flex-col gap-2 lg:items-stretch">

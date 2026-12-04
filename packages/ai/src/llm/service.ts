@@ -54,6 +54,7 @@ export const DEFAULT_AI_ROUTES: Readonly<Record<AiTask, AiRoute>> = {
   challenge_gen_accounting: { provider: 'gemini' },
   challenge_gen_audit: { provider: 'gemini' },
   challenge_gen_hr: { provider: 'gemini' },
+  challenge_gen_org_repo: { provider: 'gemini' },
   code_review: { provider: 'gemini' },
   grade_product: { provider: 'gemini' },
   grade_hr: { provider: 'gemini' },

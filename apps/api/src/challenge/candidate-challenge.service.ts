@@ -1,6 +1,7 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import {
   assertTransition,
+  challengeTemplateSourceSchema,
   closeChallengeJobSchema,
   contractEndpointSchema,
   userStorySchema,
@@ -26,7 +27,13 @@ import {
   GitHubError,
   GitHubGateway,
   resolveTemplateRepo,
+  type SnapshotFile,
 } from './github/github.gateway.js';
+import { GithubConnectionService } from './org-repo/github-connection.service.js';
+import {
+  OrgRepoSnapshotService,
+  type SnapshotSource,
+} from './org-repo/org-repo-snapshot.service.js';
 
 export const CLOSE_CHALLENGE_JOB = 'close_challenge';
 /** Ruta de Cloud Tasks: POST /internal/v1/jobs/close-challenge. */
@@ -55,6 +62,8 @@ const repoSelect = {
   repoUrl: true,
   defaultBranch: true,
   baseSha: true,
+  installationId: true,
+  owner: true,
   startedAt: true,
   deadlineAt: true,
   writeRevokedAt: true,
@@ -165,11 +174,26 @@ async function loadView(tx: Tx, interviewId: string): Promise<CandidateChallenge
   };
 }
 
+/**
+ * F4.6: repo del candidato armado con el snapshot del repo de la empresa (sin historial). `home`
+ * decide dónde vive: HIREMIND = organización de retos (instalación por defecto); ORG = la
+ * organización de la empresa (su instalación). En ORG el código nunca pasa por la de HireMind.
+ */
+interface OrgRepoStart {
+  snapshot: SnapshotSource;
+  home: 'HIREMIND' | 'ORG';
+}
+
 interface StartPlan {
   repoId: string;
   repoName: string;
   username: string;
-  templateRepo: string;
+  /** Repo plantilla curado (builtin); null en retos org_repo. */
+  templateRepo: string | null;
+  orgRepo: OrgRepoStart | null;
+  /** Instalación y owner del repo del candidato (null = organización de retos). */
+  repoInstallationId: number | null;
+  repoOwner: string;
   /** QA (F4.5): paquete en R2 con la app y TODAS sus fallas, que se sube al repo del candidato. */
   appBundleKey: string | null;
   minutes: number;
@@ -192,7 +216,15 @@ export class CandidateChallengeService implements OnModuleInit {
     private readonly storage: StorageService,
     private readonly deliverables: CandidateDeliverableService,
     private readonly grading: GradingService,
+    private readonly connections: GithubConnectionService,
+    private readonly snapshots: OrgRepoSnapshotService,
   ) {}
+
+  /** Gateway del repo del candidato: el de la empresa si vive en su organización (F4.6). */
+  private repoGateway(repo: { installationId: bigint | number | null; owner: string | null }) {
+    if (repo.installationId === null || repo.owner === null) return this.github;
+    return this.github.forInstallation(Number(repo.installationId), repo.owner);
+  }
 
   onModuleInit(): void {
     this.queue.register<CloseChallengeJob>({
@@ -350,13 +382,45 @@ export class CandidateChallengeService implements OnModuleInit {
       });
       if (status !== 'READY') throw conflict('The challenge cannot be started yet');
 
+      // F4.6: retos sobre el repo de la empresa. La conexión debe seguir activa y decide dónde vive
+      // el repo del candidato (se fija al reclamar el nombre y no cambia en los reintentos).
+      const source = challengeTemplateSourceSchema.parse(challenge.templateSource);
+      let orgRepo: OrgRepoStart | null = null;
+      let repoInstallationId: number | null =
+        repo.installationId === null ? null : Number(repo.installationId);
+      let repoOwner = repo.owner ?? this.github.org;
+      if (source.kind === 'org_repo') {
+        const connection = await this.connections.activeById(tx, source.connectionId);
+        if (connection === null) {
+          throw conflict('The company repository for this challenge is not available');
+        }
+        const home = connection.candidateRepoHome;
+        orgRepo = {
+          home,
+          snapshot: {
+            installationId: Number(connection.installationId),
+            owner: connection.accountLogin,
+            repoFullName: source.repoFullName,
+            commitSha: source.commitSha,
+          },
+        };
+        if (repo.repoFullName === null) {
+          repoInstallationId = home === 'ORG' ? Number(connection.installationId) : null;
+          repoOwner = home === 'ORG' ? connection.accountLogin : this.github.org;
+        }
+      }
+
       // Reclamo del nombre (una sola vez): los reintentos usan el mismo repo.
       let repoName = repo.repoFullName?.split('/')[1];
       if (repoName === undefined) {
         repoName = candidateRepoName(row.job.title);
         await tx.candidateRepo.update({
           where: { id: repo.id },
-          data: { repoFullName: `${this.github.org}/${repoName}`.toLowerCase() },
+          data: {
+            repoFullName: `${repoOwner}/${repoName}`.toLowerCase(),
+            installationId: repoInstallationId === null ? null : BigInt(repoInstallationId),
+            owner: repoInstallationId === null ? null : repoOwner,
+          },
         });
       }
       const stories = storiesSchema.safeParse(challenge.stories);
@@ -374,7 +438,10 @@ export class CandidateChallengeService implements OnModuleInit {
         repoId: repo.id,
         repoName,
         username: repo.githubUsername,
-        templateRepo: resolveTemplateRepo(challenge, this.github.org),
+        templateRepo: orgRepo === null ? resolveTemplateRepo(challenge, this.github.org) : null,
+        orgRepo,
+        repoInstallationId,
+        repoOwner,
         appBundleKey: qa ? challenge.templateKey : null,
         minutes: row.job.challengeMinutes,
         markdown: {
@@ -400,29 +467,37 @@ export class CandidateChallengeService implements OnModuleInit {
     let startedAt: Date;
     let deadlineAt: Date;
     try {
-      // QA: la app con fallas sale de R2 (nunca la referencia, la lista de fallas ni los tests).
-      const appFiles =
-        plan.appBundleKey === null ? null : await this.loadAppBundle(plan.appBundleKey);
-      created = await this.github.createRepoFromTemplate(plan.templateRepo, plan.repoName, true);
-      startedAt = new Date();
-      deadlineAt = new Date(startedAt.getTime() + plan.minutes * 60_000);
-      const markdown = renderChallengeMarkdown({ ...plan.markdown, deadlineAt });
-      // QA: app + CHALLENGE.md en un solo commit de la App (baseSha), que nunca cuenta como entrega.
-      baseSha =
-        appFiles === null
-          ? await this.github.putFile(
-              created.fullName,
-              'CHALLENGE.md',
-              markdown,
-              'docs: add CHALLENGE.md',
-            )
-          : await this.github.commitFiles(
-              created.fullName,
-              created.defaultBranch,
-              [...appFiles, { path: 'CHALLENGE.md', content: markdown }],
-              'chore: add the app under test and CHALLENGE.md',
-            );
-      await this.github.addCollaborator(created.fullName, plan.username, 'push');
+      if (plan.orgRepo !== null) {
+        ({ created, baseSha, startedAt, deadlineAt } = await this.provisionOrgRepo(
+          plan,
+          plan.orgRepo,
+        ));
+      } else {
+        if (plan.templateRepo === null) throw new GitHubError('no_template_repo', false);
+        // QA: la app con fallas sale de R2 (nunca la referencia, la lista de fallas ni los tests).
+        const appFiles =
+          plan.appBundleKey === null ? null : await this.loadAppBundle(plan.appBundleKey);
+        created = await this.github.createRepoFromTemplate(plan.templateRepo, plan.repoName, true);
+        startedAt = new Date();
+        deadlineAt = new Date(startedAt.getTime() + plan.minutes * 60_000);
+        const markdown = renderChallengeMarkdown({ ...plan.markdown, deadlineAt });
+        // QA: app + CHALLENGE.md en un solo commit de la App (baseSha), que nunca cuenta como entrega.
+        baseSha =
+          appFiles === null
+            ? await this.github.putFile(
+                created.fullName,
+                'CHALLENGE.md',
+                markdown,
+                'docs: add CHALLENGE.md',
+              )
+            : await this.github.commitFiles(
+                created.fullName,
+                created.defaultBranch,
+                [...appFiles, { path: 'CHALLENGE.md', content: markdown }],
+                'chore: add the app under test and CHALLENGE.md',
+              );
+        await this.github.addCollaborator(created.fullName, plan.username, 'push');
+      }
     } catch (error) {
       this.logger.warn(
         `Could not provision the candidate repo (${error instanceof Error ? error.name : 'UnknownError'})`,
@@ -440,6 +515,7 @@ export class CandidateChallengeService implements OnModuleInit {
           repoUrl: created.htmlUrl,
           defaultBranch: created.defaultBranch,
           baseSha,
+          ...(created.id === undefined ? {} : { repoId: BigInt(created.id) }),
         },
       });
       // Otro inicio concurrente ganó: ya arrancó el reloj.
@@ -471,6 +547,45 @@ export class CandidateChallengeService implements OnModuleInit {
       return true;
     });
     if (started) await this.enqueueClose(claims.orgId, plan.repoId, deadlineAt);
+  }
+
+  /**
+   * F4.6: repo privado nuevo (en la organización de retos o en la de la empresa) con UN commit raíz:
+   * el snapshot del commit fijado + CHALLENGE.md. Ese commit es baseSha (nunca cuenta como
+   * entrega). Luego la invitación con push. Idempotente: createRepo reutiliza el repo si existe.
+   */
+  private async provisionOrgRepo(
+    plan: StartPlan,
+    orgRepo: OrgRepoStart,
+  ): Promise<{
+    created: Awaited<ReturnType<GitHubGateway['createRepo']>>;
+    baseSha: string;
+    startedAt: Date;
+    deadlineAt: Date;
+  }> {
+    const snapshot = await this.snapshots.load(orgRepo.snapshot);
+    const gateway = this.repoGateway({
+      installationId: plan.repoInstallationId,
+      owner: plan.repoInstallationId === null ? null : plan.repoOwner,
+    });
+    const created = await gateway.createRepo(plan.repoName);
+    const startedAt = new Date();
+    const deadlineAt = new Date(startedAt.getTime() + plan.minutes * 60_000);
+    const markdown = renderChallengeMarkdown({ ...plan.markdown, deadlineAt });
+    const files: SnapshotFile[] = [
+      ...snapshot
+        .filter((f) => f.path.toLowerCase() !== 'challenge.md')
+        .map((f) => ({ path: f.path, content: f.content, executable: f.executable })),
+      { path: 'CHALLENGE.md', content: Buffer.from(markdown, 'utf8'), executable: false },
+    ];
+    const baseSha = await gateway.pushSnapshot(
+      created.fullName,
+      created.defaultBranch,
+      files,
+      'chore: challenge base and CHALLENGE.md',
+    );
+    await gateway.addCollaborator(created.fullName, plan.username, 'push');
+    return { created, baseSha, startedAt, deadlineAt };
   }
 
   /** Paquete de la app QA (con todas las fallas) guardado por la generación. */
@@ -548,7 +663,12 @@ export class CandidateChallengeService implements OnModuleInit {
       repo.repoFullName !== null &&
       repo.githubUsername !== null
     ) {
-      await this.github.setCollaboratorPermission(repo.repoFullName, repo.githubUsername, 'pull');
+      // F4.6: con el token de la instalación dueña del repo (la de la empresa si vive en su org).
+      await this.repoGateway(repo).setCollaboratorPermission(
+        repo.repoFullName,
+        repo.githubUsername,
+        'pull',
+      );
     }
     await this.finalize(job, true);
   }

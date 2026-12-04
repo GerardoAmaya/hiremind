@@ -19,6 +19,8 @@ export interface DbContext {
   lookupId?: string | undefined;
   /** owner/name exacto (minúsculas) de un repo de candidato (F4: webhook de GitHub ya verificado). */
   lookupRepo?: string | undefined;
+  /** Id exacto de una instalación de la GitHub App (F4.6: webhook verificado y callback). */
+  lookupInstallation?: string | undefined;
 }
 
 export interface DbContextHandle {
@@ -30,6 +32,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HEX_HASH = /^[0-9a-f]{64}$/;
 const SUBJECT = /^[A-Za-z0-9._-]{1,255}$/;
 const REPO_FULL_NAME = /^[a-z0-9-]{1,39}\/[a-z0-9._-]{1,100}$/;
+const INSTALLATION_ID = /^[1-9]\d{0,15}$/;
 
 export function createPrismaClient(url: string) {
   // Transacciones con sus consultas en fila (ver serialized-adapter.ts).
@@ -58,6 +61,9 @@ async function applyContext(tx: Tx, ctx: DbContext): Promise<void> {
   if (ctx.lookupRepo !== undefined && !REPO_FULL_NAME.test(ctx.lookupRepo)) {
     throw new Error('Invalid lookup repo in context');
   }
+  if (ctx.lookupInstallation !== undefined && !INSTALLATION_ID.test(ctx.lookupInstallation)) {
+    throw new Error('Invalid lookup installation in context');
+  }
   await tx.$executeRaw`SELECT
     set_config('app.current_org', ${ctx.orgId ?? ''}, true),
     set_config('app.current_user', ${ctx.userId ?? ''}, true),
@@ -65,7 +71,8 @@ async function applyContext(tx: Tx, ctx: DbContext): Promise<void> {
     set_config('app.lookup_email', ${ctx.lookupEmail ?? ''}, true),
     set_config('app.lookup_subject', ${ctx.lookupSubject ?? ''}, true),
     set_config('app.lookup_id', ${ctx.lookupId ?? ''}, true),
-    set_config('app.lookup_repo', ${ctx.lookupRepo ?? ''}, true)`;
+    set_config('app.lookup_repo', ${ctx.lookupRepo ?? ''}, true),
+    set_config('app.lookup_installation', ${ctx.lookupInstallation ?? ''}, true)`;
 }
 
 @Injectable()

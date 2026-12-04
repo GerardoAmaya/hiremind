@@ -1,0 +1,152 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Put,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  GITHUB_SETTINGS_PATH,
+  githubRepoListQuerySchema,
+  selectGithubRepoRequestSchema,
+  setCandidateRepoHomeRequestSchema,
+  type ApiEnv,
+  type GithubConnection,
+  type GithubConnectionResponse,
+  type GithubRepoListResponse,
+  type GithubSetupResult,
+  type SelectGithubRepoRequest,
+  type SetCandidateRepoHomeRequest,
+} from '@hiremind/shared';
+import type { CookieOptions, Request, Response } from 'express';
+import type { z } from 'zod';
+import { readCookie } from '../../auth/cookies.js';
+import {
+  AuthGuard,
+  type AuthContext,
+  CurrentAuth,
+  OrgAccessGuard,
+  Roles,
+  RolesGuard,
+} from '../../auth/guards.js';
+import { RateLimit, RateLimitGuard } from '../../common/rate-limit/rate-limit.guard.js';
+import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
+import { API_ENV } from '../../config.js';
+import {
+  GITHUB_COOKIE_PATH,
+  GITHUB_INSTALL_COOKIE,
+  GITHUB_INSTALL_TTL_SECONDS,
+  GithubConnectionService,
+} from './github-connection.service.js';
+
+/**
+ * F4.6 · Conexión de la GitHub App de la empresa (ver packages/shared/src/org-repo.ts). Lectura
+ * para OWNER y RECRUITER; toda escritura solo OWNER. Siempre sobre la empresa de la sesión.
+ */
+@Controller('v1/github')
+export class GithubConnectionController {
+  constructor(
+    private readonly connections: GithubConnectionService,
+    @Inject(API_ENV) private readonly env: ApiEnv,
+  ) {}
+
+  private cookieOptions(maxAgeSeconds?: number): CookieOptions {
+    return {
+      httpOnly: true,
+      secure: this.env.NODE_ENV === 'production',
+      // Lax: la cookie viaja en la navegación de vuelta desde GitHub (GET de nivel superior).
+      sameSite: 'lax',
+      path: GITHUB_COOKIE_PATH,
+      ...(maxAgeSeconds === undefined ? {} : { maxAge: maxAgeSeconds * 1000 }),
+    };
+  }
+
+  private settingsUrl(result: GithubSetupResult): string {
+    return `${this.env.WEB_BASE_URL}${GITHUB_SETTINGS_PATH}?result=${result}`;
+  }
+
+  @Get('connection')
+  @UseGuards(AuthGuard, OrgAccessGuard, RolesGuard)
+  @Roles('OWNER', 'RECRUITER')
+  connection(): Promise<GithubConnectionResponse> {
+    return this.connections.view();
+  }
+
+  @Get('install')
+  @UseGuards(AuthGuard, RolesGuard, RateLimitGuard)
+  @Roles('OWNER')
+  @RateLimit('githubInstall')
+  async install(@CurrentAuth() auth: AuthContext, @Res() res: Response): Promise<void> {
+    const { url, cookie } = await this.connections.startInstall(auth);
+    res.cookie(GITHUB_INSTALL_COOKIE, cookie, this.cookieOptions(GITHUB_INSTALL_TTL_SECONDS));
+    res.redirect(302, url);
+  }
+
+  /**
+   * Callback de GitHub. Sin AuthGuard: la cookie de estado firmada (emitida solo a un OWNER
+   * autenticado, atada a su empresa y usuario) y la prueba OAuth deciden. Siempre redirige a la web.
+   */
+  @Get('setup')
+  @UseGuards(RateLimitGuard)
+  @RateLimit('githubSetup')
+  async setup(@Req() req: Request, @Res() res: Response): Promise<void> {
+    const state = readCookie(req.cookies, GITHUB_INSTALL_COOKIE);
+    // Un solo uso: el estado se descarta pase lo que pase.
+    res.clearCookie(GITHUB_INSTALL_COOKIE, this.cookieOptions());
+    let result: GithubSetupResult;
+    try {
+      result = await this.connections.completeSetup(req.query, state);
+    } catch {
+      result = 'unavailable';
+    }
+    res.redirect(302, this.settingsUrl(result));
+  }
+
+  @Get('repos')
+  @UseGuards(AuthGuard, OrgAccessGuard, RolesGuard)
+  @Roles('OWNER', 'RECRUITER')
+  repos(
+    @Query(new ZodValidationPipe(githubRepoListQuerySchema))
+    query: z.infer<typeof githubRepoListQuerySchema>,
+  ): Promise<GithubRepoListResponse> {
+    return this.connections.listRepos(query.page);
+  }
+
+  @Put('connection/repo')
+  @HttpCode(200)
+  @UseGuards(AuthGuard, OrgAccessGuard, RolesGuard, RateLimitGuard)
+  @Roles('OWNER')
+  @RateLimit('githubRepoSelect')
+  selectRepo(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(selectGithubRepoRequestSchema)) body: SelectGithubRepoRequest,
+  ): Promise<GithubConnection> {
+    return this.connections.selectRepo(auth, body.repoId);
+  }
+
+  @Put('connection/home')
+  @HttpCode(200)
+  @UseGuards(AuthGuard, OrgAccessGuard, RolesGuard)
+  @Roles('OWNER')
+  setHome(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(setCandidateRepoHomeRequestSchema))
+    body: SetCandidateRepoHomeRequest,
+  ): Promise<GithubConnection> {
+    return this.connections.setHome(auth, body.candidateRepoHome);
+  }
+
+  @Delete('connection')
+  @HttpCode(204)
+  @UseGuards(AuthGuard, OrgAccessGuard, RolesGuard)
+  @Roles('OWNER')
+  async disconnect(@CurrentAuth() auth: AuthContext): Promise<void> {
+    await this.connections.disconnect(auth);
+  }
+}

@@ -1,4 +1,9 @@
-import type { ChallengeTemplateKey, RunnerPurpose, TestCaseResult } from '@hiremind/shared';
+import type {
+  ChallengeTemplateKey,
+  RunnerPurpose,
+  RunnerRequest,
+  TestCaseResult,
+} from '@hiremind/shared';
 import { parsePlaywrightReport, playwrightToTestCases } from './playwright-report.js';
 import type { Redactor } from './redact.js';
 import { parseVitestReport, toTestCases } from './report.js';
@@ -131,6 +136,20 @@ export const QA_STRATEGY: TemplateStrategy = {
 };
 
 /**
+ * F4.6 · Repo propio de la empresa (`orgRepo` en la petición). Mismos tests ocultos vitest por
+ * HTTP y mismo reporte que API (el arnés sirve para cualquier runtime); lo que cambia (imagen del
+ * runtime, install/start/port/health de hiremind.yml, snapshot por tarball) vive en org-run.ts.
+ * Sin build aparte (si hace falta, va en `install`) y sin variantes.
+ */
+export const ORG_REPO_STRATEGY: TemplateStrategy = {
+  ...API_STRATEGY,
+  purposes: CODE_PURPOSES,
+  build: null,
+  variants: null,
+  grade: 'static-signals',
+};
+
+/**
  * PRODUCT y HR son entregables en la plataforma (DELIVERABLE) y ACCOUNTING/AUDIT son casos (CASE)
  * validados por código en la API: nunca llegan al runner.
  */
@@ -146,4 +165,16 @@ const STRATEGIES: Readonly<Record<ChallengeTemplateKey, TemplateStrategy | null>
 
 export function strategyFor(template: ChallengeTemplateKey): TemplateStrategy | null {
   return STRATEGIES[template];
+}
+
+/** ¿La petición es sobre el repo propio de una empresa (F4.6)? Decide la ruta en run.ts. */
+export function isOrgRepoRequest(req: Pick<RunnerRequest, 'orgRepo'>): boolean {
+  return req.orgRepo !== undefined;
+}
+
+/** Estrategia de una petición: la de repos de empresa si trae `orgRepo`, si no la de su plantilla. */
+export function strategyForRequest(
+  req: Pick<RunnerRequest, 'orgRepo' | 'template'>,
+): TemplateStrategy | null {
+  return isOrgRepoRequest(req) ? ORG_REPO_STRATEGY : strategyFor(req.template);
 }

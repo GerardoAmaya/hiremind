@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+import { hiremindConfigSchema, ORG_REPO_RUNTIMES } from '@hiremind/shared';
+import { connectionResponse, validationFail } from '@/test/github-fixtures';
+import {
+  EXAMPLE_CONFIGS,
+  issuePath,
+  parseSetupResult,
+  shortSha,
+  stripSetupQuery,
+  toYaml,
+  usableOrgRepo,
+} from './github';
+
+describe('parseSetupResult', () => {
+  it('reads the contract query (?result=)', () => {
+    expect(parseSetupResult({ result: 'connected' })).toEqual({ kind: 'connected' });
+    expect(parseSetupResult({ result: 'already_bound' })).toEqual({
+      kind: 'error',
+      reason: 'already_bound',
+    });
+    expect(parseSetupResult({ result: 'cancelled' })).toEqual({
+      kind: 'error',
+      reason: 'cancelled',
+    });
+  });
+
+  it('tolerates the ?github=…&reason=… form and its aliases', () => {
+    expect(parseSetupResult({ github: 'connected' })).toEqual({ kind: 'connected' });
+    expect(parseSetupResult({ github: 'error', reason: 'state_invalid' })).toEqual({
+      kind: 'error',
+      reason: 'invalid_state',
+    });
+    expect(parseSetupResult({ github: 'error', reason: 'installation_not_owned' })).toEqual({
+      kind: 'error',
+      reason: 'not_authorized',
+    });
+    expect(parseSetupResult({ github: 'error', reason: 'installation_taken' })).toEqual({
+      kind: 'error',
+      reason: 'already_bound',
+    });
+    expect(parseSetupResult({ github: 'error', reason: 'disabled' })).toEqual({
+      kind: 'error',
+      reason: 'unavailable',
+    });
+  });
+
+  it('maps anything unexpected to a fixed unknown error and ignores absent flags', () => {
+    expect(parseSetupResult({})).toBeNull();
+    expect(parseSetupResult({ result: '<script>' })).toEqual({ kind: 'error', reason: 'unknown' });
+    expect(parseSetupResult({ github: 'error', reason: 'x'.repeat(500) })).toEqual({
+      kind: 'error',
+      reason: 'unknown',
+    });
+    expect(parseSetupResult({ github: 'error' })).toEqual({ kind: 'error', reason: 'unknown' });
+    expect(parseSetupResult({ result: ['connected', 'x'] })).toEqual({ kind: 'connected' });
+  });
+});
+
+describe('stripSetupQuery', () => {
+  it('removes only the callback params', () => {
+    expect(stripSetupQuery('/app/settings/github?result=connected')).toBe('/app/settings/github');
+    expect(stripSetupQuery('/app/settings/github?github=error&reason=x&tab=a#top')).toBe(
+      '/app/settings/github?tab=a#top',
+    );
+  });
+});
+
+describe('usableOrgRepo', () => {
+  it('requires an enabled, ACTIVE connection with a validated repo', () => {
+    const ok = connectionResponse();
+    expect(usableOrgRepo(ok)).toEqual({
+      repoFullName: 'acme/orders-api',
+      commitSha: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678',
+      runtime: 'node22',
+    });
+    expect(usableOrgRepo(null)).toBeNull();
+    expect(usableOrgRepo({ ...ok, enabled: false })).toBeNull();
+    expect(usableOrgRepo(connectionResponse({ status: 'SUSPENDED' }))).toBeNull();
+    expect(usableOrgRepo(connectionResponse({ repo: null, lastValidation: null }))).toBeNull();
+    expect(usableOrgRepo(connectionResponse({ lastValidation: validationFail() }))).toBeNull();
+  });
+});
+
+describe('hiremind.yml helpers', () => {
+  it('ships one valid example per supported runtime', () => {
+    for (const runtime of ORG_REPO_RUNTIMES) {
+      const example = EXAMPLE_CONFIGS[runtime];
+      expect(hiremindConfigSchema.parse(example).runtime).toBe(runtime);
+      expect(toYaml(example).split('\n')[0]).toBe('version: 1');
+    }
+    expect(toYaml({ ...EXAMPLE_CONFIGS.node22, workdir: 'services/api' })).toContain(
+      'workdir: services/api',
+    );
+  });
+
+  it('formats issue paths and the short sha', () => {
+    expect(issuePath([])).toBeNull();
+    expect(issuePath(['port'])).toBe('port');
+    expect(issuePath(['services', 0, 'port'])).toBe('services[0].port');
+    expect(shortSha('a1b2c3d4e5f60718293a4b5c6d7e8f9012345678')).toBe('a1b2c3d');
+  });
+});
