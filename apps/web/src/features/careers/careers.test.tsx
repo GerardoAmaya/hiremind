@@ -159,6 +159,7 @@ const application = (overrides: Partial<Application> = {}): Application => ({
   jobId: JOB,
   jobTitle: 'Backend engineer',
   candidateId: UUID(30),
+  candidateArchived: false,
   interviewId: null,
   status: 'NEW',
   name: 'Ana Pérez',
@@ -247,6 +248,74 @@ describe('ApplicationsInbox', () => {
       expect(callsTo(fetch, 'POST', `/orgs/${ORG}/applications/${UUID(20)}/reject`)).toBe(1);
     });
     expect((await screen.findAllByText('Rejected')).length).toBeGreaterThan(0);
+  });
+
+  it('offers "Restore and invite" for an archived candidate, confirmed in a dialog', async () => {
+    const fetch = mockFetch([
+      ...routes([application({ candidateArchived: true })]),
+      {
+        method: 'POST',
+        path: `/orgs/${ORG}/candidates/${UUID(30)}/restore`,
+        status: 200,
+        body: {
+          id: UUID(30),
+          name: 'Ana Pérez',
+          email: 'ana@example.com',
+          hasCv: true,
+          profileStatus: 'READY',
+          profile: null,
+          archivedAt: null,
+          createdAt: '2026-11-01T10:00:00.000Z',
+        },
+      },
+      {
+        method: 'POST',
+        path: `/orgs/${ORG}/applications/${UUID(20)}/invite`,
+        status: 201,
+        body: {
+          application: application({ status: 'INVITED', interviewId: UUID(40) }),
+          interview: {
+            id: UUID(40),
+            jobId: JOB,
+            candidateId: UUID(30),
+            jobTitle: 'Backend engineer',
+            candidateName: 'Ana Pérez',
+            status: 'INVITED',
+            linkExpiresAt: '2026-12-09T10:00:00.000Z',
+            consentedAt: null,
+            decision: 'PENDING',
+            decisionReason: null,
+            decidedAt: null,
+            createdAt: '2026-12-02T10:00:00.000Z',
+          },
+        },
+      },
+      {
+        method: 'GET',
+        path: `/orgs/${ORG}/applications/summary`,
+        status: 200,
+        body: { newCount: 0 },
+      },
+    ]);
+    renderWithIntl(
+      <SessionProvider value={session}>
+        <ApplicationsInbox />
+      </SessionProvider>,
+    );
+    await screen.findByRole('heading', { name: 'Ana Pérez' });
+    expect(screen.getAllByText('Archived').length).toBeGreaterThan(0);
+    // No hay invitación directa que termine en 409: la acción explícita es restaurar e invitar.
+    expect(screen.queryByRole('button', { name: 'Invite' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Restore and invite' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(callsTo(fetch, 'POST', `/orgs/${ORG}/candidates/${UUID(30)}/restore`)).toBe(0);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Restore and invite' }));
+    await waitFor(() => {
+      expect(callsTo(fetch, 'POST', `/orgs/${ORG}/applications/${UUID(20)}/invite`)).toBe(1);
+    });
+    expect(callsTo(fetch, 'POST', `/orgs/${ORG}/candidates/${UUID(30)}/restore`)).toBe(1);
+    expect(await screen.findByText('Interview created. We emailed them the link.')).toBeTruthy();
+    expect(screen.queryAllByText('Archived')).toHaveLength(0);
   });
 
   it('syncs the status filter with the URL', async () => {

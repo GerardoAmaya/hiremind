@@ -5730,7 +5730,7 @@
       "metaTitle": "Empleos en {org}",
       "metaDescription": "{count, plural, =0 {{org} no tiene vacantes abiertas por ahora.} one {{org} tiene # vacante abierta. Aplica en minutos.} other {{org} tiene # vacantes abiertas. Aplica en minutos.}}",
       "kicker": "Empleos",
-      "lede": "Aplica con tu CV en un par de minutos. Si avanzas, la entrevista es una conversación por voz y un ejercicio práctico que haces a tu ritmo.",
+      "lede": "Aplica con tu CV en un par de minutos. Si avanzas, la entrevista es por voz y a tu ritmo; cada vacante te explica sus pasos.",
       "openRoles": "{count, plural, =0 {vacantes abiertas} one {vacante abierta} other {vacantes abiertas}}",
       "rolesTitle": "Vacantes abiertas"
     },
@@ -5961,6 +5961,11 @@
       "cancel": "Cancelar",
       "noneHint": "Publica una vacante abierta desde su ficha para que aparezca en la página.",
       "unavailable": "Las cuentas demo no tienen página pública de empleos."
-    }
+    },
+    "archived": "Archivado",
+    "archivedNotice": "Esta persona ya estaba en tu base y la archivaste. Para invitarla, primero hay que restaurarla.",
+    "restoreAndInvite": "Restaurar e invitar",
+    "restoreTitle": "¿Restaurar a {name} e invitarla?",
+    "restoreBody": "Vuelve a tu lista de candidatos y recibe el correo con su entrevista. Ambas acciones quedan en la auditoría."
   }
 }

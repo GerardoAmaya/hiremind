@@ -5730,7 +5730,7 @@
       "metaTitle": "Jobs at {org}",
       "metaDescription": "{count, plural, =0 {{org} has no open roles right now.} one {{org} has # open role. Apply in minutes.} other {{org} has # open roles. Apply in minutes.}}",
       "kicker": "Jobs",
-      "lede": "Apply with your CV in a couple of minutes. If you move forward, the interview is a voice conversation and a hands-on exercise you do at your own pace.",
+      "lede": "Apply with your CV in a couple of minutes. If you move forward, the interview happens by voice, at your own pace; each opening explains its steps.",
       "openRoles": "{count, plural, =0 {open roles} one {open role} other {open roles}}",
       "rolesTitle": "Open roles"
     },
@@ -5961,6 +5961,11 @@
       "cancel": "Cancel",
       "noneHint": "Publish an open role from its page so it shows up here.",
       "unavailable": "Demo accounts don't have a public jobs page."
-    }
+    },
+    "archived": "Archived",
+    "archivedNotice": "This person was already in your pool and you archived them. Restore them first to invite them.",
+    "restoreAndInvite": "Restore and invite",
+    "restoreTitle": "Restore {name} and invite them?",
+    "restoreBody": "They return to your candidate list and get the email with their interview. Both actions are recorded in the audit log."
   }
 }

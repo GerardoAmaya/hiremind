@@ -462,6 +462,33 @@ describe('public careers page and applications (e2e)', () => {
       expect((await owner.client.get(`/v1/orgs/${orgId}/applications?jobId=bad`)).status).toBe(400);
     });
 
+    it('flags an archived candidate and invites only after an explicit restore', async () => {
+      const a = await applyAndConfirm();
+      expect(a.application.candidateArchived).toBe(false);
+      const candidateId = a.application.candidateId ?? '';
+      const archived = await owner.client.post(
+        `/v1/orgs/${orgId}/candidates/${candidateId}/archive`,
+      );
+      expect(archived.status).toBe(200);
+      const base = `/v1/orgs/${orgId}/applications/${a.application.id}`;
+      expect(((await (await owner.client.get(base)).json()) as Application).candidateArchived).toBe(
+        true,
+      );
+      // Invitar sin restaurar sigue siendo un 409 controlado: la UI ofrece "Restaurar e invitar".
+      const blocked = await owner.client.post(`${base}/invite`);
+      expect(blocked.status).toBe(409);
+      expect(((await blocked.json()) as { error: string }).error).toBe('candidate_archived');
+      expect(
+        (await owner.client.post(`/v1/orgs/${orgId}/candidates/${candidateId}/restore`)).status,
+      ).toBe(200);
+      expect(((await (await owner.client.get(base)).json()) as Application).candidateArchived).toBe(
+        false,
+      );
+      const invited = await owner.client.post(`${base}/invite`);
+      expect(invited.status).toBe(201);
+      expect(((await invited.json()) as ApplicationInvited).application.status).toBe('INVITED');
+    });
+
     it('never lets another organization read or change applications (anti-BOLA)', async () => {
       const a = await applyAndConfirm();
       const otherOrg = other.session.organization.id;

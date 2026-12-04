@@ -234,7 +234,14 @@ function ApplicationRow({
           label={t(`status.${application.status}`)}
         />
       </span>
-      <span className="truncate text-sm text-text-2">{application.jobTitle}</span>
+      <span className="flex min-w-0 items-center gap-2 text-sm text-text-2">
+        <span className="truncate">{application.jobTitle}</span>
+        {application.candidateArchived ? (
+          <span className="shrink-0 border border-border px-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-text-3">
+            {t('archived')}
+          </span>
+        ) : null}
+      </span>
       <span className="flex items-center justify-between gap-3">
         {application.fit ? (
           <FitBadge application={application} compact />
@@ -285,8 +292,9 @@ function ApplicationDetail({
   const apiErrorText = useApiErrorText();
   const dates = useDateFormat();
   const { organization } = useSession();
-  const [busy, setBusy] = useState<'review' | 'invite' | 'reject' | null>(null);
+  const [busy, setBusy] = useState<'review' | 'invite' | 'reject' | 'restore' | null>(null);
   const [confirmReject, setConfirmReject] = useState(false);
+  const [confirmRestore, setConfirmRestore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [invited, setInvited] = useState<{ interviewId: string; devLink: string | null } | null>(
     null,
@@ -297,11 +305,24 @@ function ApplicationDetail({
     if (invited) heading.current?.focus();
   }, [invited]);
 
-  const act = async (kind: 'review' | 'invite' | 'reject') => {
+  const act = async (kind: 'review' | 'invite' | 'reject' | 'restore') => {
     setBusy(kind);
     setError(null);
     try {
-      if (kind === 'invite') {
+      if (kind === 'restore') {
+        // Restaurar e invitar: dos llamadas a los endpoints existentes (cada una auditada). Si la
+        // invitación falla, el candidato ya quedó restaurado y la ficha lo refleja.
+        if (application.candidateId === null) return;
+        await hiringApi.restoreCandidate(organization.id, application.candidateId);
+        onChange({ ...application, candidateArchived: false });
+        setConfirmRestore(false);
+        const result = await careersApi.invite(organization.id, application.id);
+        setInvited({
+          interviewId: result.interview.id,
+          devLink: safeDevLink(result.interview.devOnlyMagicLink),
+        });
+        onChange(result.application);
+      } else if (kind === 'invite') {
         const result = await careersApi.invite(organization.id, application.id);
         setInvited({
           interviewId: result.interview.id,
@@ -317,6 +338,7 @@ function ApplicationDetail({
     } catch (caught) {
       setError(apiErrorText(isApiError(caught) ? caught.code : 'internal'));
       setConfirmReject(false);
+      setConfirmRestore(false);
     } finally {
       setBusy(null);
     }
@@ -324,6 +346,7 @@ function ApplicationDetail({
 
   const profile = application.profile;
   const open = application.status === 'NEW' || application.status === 'REVIEWED';
+  const archived = application.candidateArchived && application.candidateId !== null;
   const matched = new Set(application.fit?.matchedSkills ?? []);
 
   return (
@@ -344,10 +367,13 @@ function ApplicationDetail({
             </h2>
             <p className="break-all font-mono text-xs text-text-3">{application.email}</p>
           </div>
-          <StatusChip
-            tone={STATUS_TONE[application.status]}
-            label={t(`status.${application.status}`)}
-          />
+          <span className="flex flex-wrap gap-2">
+            {archived ? <StatusChip tone="neutral" label={t('archived')} /> : null}
+            <StatusChip
+              tone={STATUS_TONE[application.status]}
+              label={t(`status.${application.status}`)}
+            />
+          </span>
         </div>
         <p className="text-sm text-text-2">
           {t('appliedTo', { job: application.jobTitle, date: dates.date(application.confirmedAt) })}
@@ -369,6 +395,7 @@ function ApplicationDetail({
           ) : null}
         </Notice>
       ) : null}
+      {archived && open ? <Notice tone="info">{t('archivedNotice')}</Notice> : null}
       {error ? (
         <Notice tone="fail" role="alert">
           {error}
@@ -459,14 +486,26 @@ function ApplicationDetail({
       <footer className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
         {open ? (
           <>
-            <Button
-              loading={busy === 'invite'}
-              disabled={busy !== null}
-              onClick={() => void act('invite')}
-            >
-              <Icon name="userCheck" />
-              {t('invite')}
-            </Button>
+            {archived ? (
+              <Button
+                disabled={busy !== null}
+                onClick={() => {
+                  setConfirmRestore(true);
+                }}
+              >
+                <Icon name="userCheck" />
+                {t('restoreAndInvite')}
+              </Button>
+            ) : (
+              <Button
+                loading={busy === 'invite'}
+                disabled={busy !== null}
+                onClick={() => void act('invite')}
+              >
+                <Icon name="userCheck" />
+                {t('invite')}
+              </Button>
+            )}
             {application.status === 'NEW' ? (
               <Button
                 variant="outline"
@@ -524,6 +563,19 @@ function ApplicationDetail({
         }}
       >
         {t('rejectBody')}
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirmRestore}
+        title={t('restoreTitle', { name: application.name })}
+        confirmLabel={t('restoreAndInvite')}
+        cancelLabel={t('cancel')}
+        busy={busy === 'restore'}
+        onConfirm={() => void act('restore')}
+        onCancel={() => {
+          setConfirmRestore(false);
+        }}
+      >
+        {t('restoreBody')}
       </ConfirmDialog>
     </article>
   );

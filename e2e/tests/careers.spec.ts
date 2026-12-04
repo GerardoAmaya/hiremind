@@ -245,6 +245,26 @@ test.describe('public careers page', () => {
     await visitor.addCookies([{ name: 'hm_theme', value: 'dark', url: URLS.web }]);
     await v.goto(`/careers/${slug}`);
     await shot(v, 'company-dark-375');
+    // Filtros sin desbordes en 320–375 px: cada opción de nivel cabe en su celda, los chips de
+    // categoría no se salen de la pantalla y no hay scroll horizontal.
+    for (const width of [1440, 375, 320]) {
+      await v.setViewportSize({ width, height: 812 });
+      const overflow = await v.evaluate(() => ({
+        clipped: [...document.querySelectorAll('fieldset label')]
+          .filter((label) => label.scrollWidth > label.clientWidth + 1)
+          .map((label) => label.textContent),
+        offscreen: [...document.querySelectorAll('[role="group"] button')]
+          .filter((chip) => chip.getBoundingClientRect().right > window.innerWidth)
+          .map((chip) => chip.textContent),
+        page: document.documentElement.scrollWidth > window.innerWidth,
+      }));
+      expect(overflow, `filters at ${String(width)}px`).toEqual({
+        clipped: [],
+        offscreen: [],
+        page: false,
+      });
+    }
+    await v.setViewportSize({ width: 375, height: 812 });
     await v.goto(`/careers/${slug}/${jobId}`);
     await shot(v, 'job-dark-375');
 

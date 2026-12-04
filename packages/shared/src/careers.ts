@@ -241,6 +241,8 @@ export const applicationSchema = z.object({
   jobId: z.uuid(),
   jobTitle: z.string(),
   candidateId: z.uuid().nullable(),
+  /** El candidato vinculado está archivado (#63): invitar exige restaurarlo antes. */
+  candidateArchived: z.boolean(),
   interviewId: z.uuid().nullable(),
   status: inboxStatusSchema,
   name: z.string(),

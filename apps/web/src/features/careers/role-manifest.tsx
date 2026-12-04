@@ -104,6 +104,7 @@ export function RoleManifest({ slug, jobs, initial }: RoleManifestProps) {
           legend={t('levelFilter')}
           hideLegend
           size="sm"
+          orientation="grid"
           options={levelOptions}
           value={filters.level ?? 'ALL'}
           onChange={(value) => {

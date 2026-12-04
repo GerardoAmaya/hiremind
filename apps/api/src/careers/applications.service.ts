@@ -22,7 +22,7 @@ const applicationNotFound = () => notFound('Application not found');
 
 const applicationInclude = {
   job: { select: { title: true, stack: true, level: true } },
-  candidate: { select: { cvKey: true, profileStatus: true, profile: true } },
+  candidate: { select: { cvKey: true, profileStatus: true, profile: true, archivedAt: true } },
 } as const;
 
 interface ApplicationRow {
@@ -46,6 +46,7 @@ interface ApplicationRow {
     cvKey: string | null;
     profileStatus: Application['profileStatus'];
     profile: unknown;
+    archivedAt: Date | null;
   } | null;
 }
 
@@ -66,6 +67,7 @@ export function toApplication(row: ApplicationRow): Application {
     jobId: row.jobId,
     jobTitle: row.job.title,
     candidateId: row.candidateId,
+    candidateArchived: row.candidate?.archivedAt != null,
     interviewId: row.interviewId,
     status: row.status,
     name: row.name,
