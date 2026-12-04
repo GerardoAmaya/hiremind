@@ -1,0 +1,9 @@
+version: 1
+runtime: node22
+install: npm ci
+start: npm start
+port: 3000
+health: /health
+stories: docs/historias.md
+hidden_tests: hiremind-tests
+test: node --test --test-reporter=junit --test-reporter-destination=$HIREMIND_REPORT_DIR/junit.xml "hiremind-tests/**/*.test.mjs"

@@ -2,7 +2,11 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
-import type { ChallengeSourceView, ChallengeTemplateKey } from '@hiremind/shared';
+import type {
+  ChallengeSourceView,
+  ChallengeTemplateKey,
+  OwnChallengeLevel,
+} from '@hiremind/shared';
 import { ChoiceTiles, MonoLabel } from '@hiremind/ui';
 import { githubApi } from '@/lib/api/github';
 import {
@@ -70,36 +74,68 @@ export function SourcePicker({
 }) {
   const t = useTranslations('jobChallenge.source');
   const allowed = orgRepoAllowed(template);
+  const chosen = allowed ? value : 'builtin';
   return (
-    <ChoiceTiles<SourceKind>
-      name={name}
-      legend={t('legend')}
-      hint={allowed ? t('apiOnly') : t('apiOnlyFullstack')}
-      columns={2}
-      value={allowed ? value : 'builtin'}
-      onChange={onChange}
-      options={[
-        {
-          value: 'builtin',
-          label: t('builtin.label'),
-          description: t('builtin.description', { template }),
-          icon: <span className="font-mono text-xs">HM</span>,
-        },
-        {
-          value: 'org_repo',
-          label: t('orgRepo.label'),
-          description: t('orgRepo.description', {
-            repo: orgRepo.repoFullName,
-            sha: shortSha(orgRepo.commitSha),
-            runtime: orgRepo.runtime,
-          }),
-          icon: <span className="font-mono text-xs">GIT</span>,
-          disabled: !allowed,
-          ...(allowed ? {} : { badge: t('orgRepo.apiOnlyBadge') }),
-        },
-      ]}
-    />
+    <div className="space-y-3">
+      <ChoiceTiles<SourceKind>
+        name={name}
+        legend={t('legend')}
+        hint={allowed ? t('apiOnly') : t('apiOnlyFullstack')}
+        columns={2}
+        value={allowed ? value : 'builtin'}
+        onChange={onChange}
+        options={[
+          {
+            value: 'builtin',
+            label: t('builtin.label'),
+            description: t('builtin.description', { template }),
+            icon: <span className="font-mono text-xs">HM</span>,
+          },
+          {
+            value: 'org_repo',
+            label: t('orgRepo.label'),
+            description: t('orgRepo.description', {
+              repo: orgRepo.repoFullName,
+              sha: shortSha(orgRepo.commitSha),
+              runtime: orgRepo.runtime,
+            }),
+            icon: <span className="font-mono text-xs">GIT</span>,
+            disabled: !allowed,
+            ...(allowed ? {} : { badge: t('orgRepo.apiOnlyBadge') }),
+          },
+        ]}
+      />
+      {chosen === 'org_repo' ? <LevelNote orgRepo={orgRepo} /> : null}
+    </div>
   );
+}
+
+/**
+ * Qué va a pasar con el repo elegido según su hiremind.yml (reto de la IA o reto propio). Región
+ * viva educada: se anuncia al cambiar de origen sin robar el foco.
+ */
+function LevelNote({ orgRepo }: { orgRepo: OrgRepoOption }) {
+  const t = useTranslations('jobChallenge.source');
+  return (
+    <p
+      aria-live="polite"
+      className="border-l-2 border-amber/60 pl-3 text-sm text-text-2"
+      data-testid="org-repo-level"
+    >
+      <MonoLabel className="mr-2 text-amber-text">{levelLabel(orgRepo.level)}</MonoLabel>
+      {orgRepo.level === 'own_tests'
+        ? t('levelOwnTests', { n: orgRepo.storyCount ?? 1 })
+        : orgRepo.level === 'own_stories'
+          ? t('levelOwnStories', { n: orgRepo.storyCount ?? 1 })
+          : t('levelAi')}
+    </p>
+  );
+}
+
+/** Etiqueta corta del modo (mono, igual en ambos idiomas). */
+function levelLabel(level: OwnChallengeLevel): string {
+  if (level === 'own_tests') return 'L2';
+  return level === 'own_stories' ? 'L1' : 'AI';
 }
 
 /** Origen del reto en la revisión del reclutador, con el commit fijado completo. */
@@ -120,6 +156,16 @@ export function SourceSummary({ source }: { source: ChallengeSourceView | undefi
               runtime: source.runtime,
             })}
           </span>
+          {source.level === undefined ? null : (
+            <span className="block text-xs text-text-2">
+              <MonoLabel className="mr-2 text-amber-text">{levelLabel(source.level)}</MonoLabel>
+              {source.level === 'own_tests'
+                ? t('reviewLevelOwnTests')
+                : source.level === 'own_stories'
+                  ? t('reviewLevelOwnStories')
+                  : t('reviewLevelAi')}
+            </span>
+          )}
           <span className="block break-all font-mono text-[0.6875rem] text-text-3">
             {t('fullSha', { sha: source.commitSha })}
           </span>

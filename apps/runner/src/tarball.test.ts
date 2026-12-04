@@ -6,46 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { UnsafePathError } from './fs-safe.js';
 import { execArgs } from './process.js';
 import { ArchiveError, extractRepoTarball, parsePax } from './tarball.js';
-
-/** Arma una entrada tar ustar (cabecera + datos rellenos a 512). */
-function entry(
-  name: string,
-  data: string | Buffer = '',
-  opts: { type?: string; mode?: number; prefix?: string } = {},
-): Buffer {
-  const body = Buffer.isBuffer(data) ? data : Buffer.from(data);
-  const h = Buffer.alloc(512);
-  h.write(name.slice(0, 100), 0, 'utf8');
-  h.write(`${(opts.mode ?? 0o644).toString(8).padStart(7, '0')}\0`, 100, 'ascii');
-  h.write('0000000\0', 108, 'ascii');
-  h.write('0000000\0', 116, 'ascii');
-  h.write(`${body.length.toString(8).padStart(11, '0')}\0`, 124, 'ascii');
-  h.write('00000000000\0', 136, 'ascii');
-  h.write('        ', 148, 'ascii');
-  h.write(opts.type ?? '0', 156, 'ascii');
-  h.write('ustar\0', 257, 'ascii');
-  h.write('00', 263, 'ascii');
-  if (opts.prefix) h.write(opts.prefix, 345, 'utf8');
-  let sum = 0;
-  for (const b of h) sum += b;
-  h.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148, 'ascii');
-  const pad = Buffer.alloc((512 - (body.length % 512)) % 512);
-  return Buffer.concat([h, body, pad]);
-}
-
-function pax(records: Record<string, string>, type: 'x' | 'g'): Buffer {
-  const lines = Object.entries(records).map(([k, v]) => {
-    const rest = ` ${k}=${v}\n`;
-    let len = rest.length + 1;
-    while (`${String(len)}${rest}`.length !== len) len = `${String(len)}${rest}`.length;
-    return `${String(len)}${rest}`;
-  });
-  return entry('pax_header', lines.join(''), { type });
-}
-
-function tarGz(...entries: Buffer[]): Buffer {
-  return gzipSync(Buffer.concat([...entries, Buffer.alloc(1024)]));
-}
+import { entry, pax, tarGz } from './testing/tar.js';
 
 const LIMITS = { maxExtractedBytes: 10 * 1024 * 1024, maxFiles: 100 };
 const SHA = 'c'.repeat(40);
@@ -96,6 +57,23 @@ describe('extractRepoTarball', () => {
     const res = await extractRepoTarball(gz, dest, LIMITS);
     expect(res.skippedLinks).toBe(2);
     expect((await readdir(dest)).sort()).toEqual(['ok.txt']);
+  });
+
+  it('writes only the included paths but validates every entry', async () => {
+    const include = (rel: string): boolean => rel === 'keep' || rel.startsWith('keep/');
+    const gz = tarGz(
+      entry('r/keep/', '', { type: '5' }),
+      entry('r/keep/a.txt', 'a'),
+      entry('r/drop/', '', { type: '5' }),
+      entry('r/drop/b.txt', 'b'),
+    );
+    const res = await extractRepoTarball(gz, dest, LIMITS, undefined, { include });
+    expect(res.files).toBe(1);
+    expect(await readdir(dest)).toEqual(['keep']);
+    const evil = tarGz(entry('r/keep/a.txt', 'a'), entry('r/../../evil', 'x'));
+    await expect(
+      extractRepoTarball(evil, path.join(tmp, 'other'), LIMITS, undefined, { include }),
+    ).rejects.toThrow(UnsafePathError);
   });
 
   it('rejects traversal, absolute names and odd segments', async () => {

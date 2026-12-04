@@ -7,6 +7,7 @@ import {
   githubRepoFullNameSchema,
   hiremindConfigSchema,
   orgRepoRuntimeSchema,
+  ownChallengeLevelSchema,
 } from './hiremind-config.js';
 
 /**
@@ -188,8 +189,13 @@ export const gherkinCriterionSchema = z.object({
   then: z.string().min(1).max(400),
 });
 
+/**
+ * HU de un reto. Las generadas por la IA son siempre 3 (CHALLENGE_STORY_COUNT); las del "reto
+ * propio" de la empresa (F4.6, `stories` en hiremind.yml) van de 1 a 5, por eso la clave admite
+ * HU-1..HU-5.
+ */
 export const userStorySchema = z.object({
-  key: z.string().regex(/^HU-[1-3]$/),
+  key: z.string().regex(/^HU-[1-5]$/),
   title: z.string().min(3).max(120),
   narrative: z.string().min(10).max(600),
   difficulty: storyDifficultySchema,
@@ -207,7 +213,7 @@ export const contractEndpointSchema = z.object({
     .regex(/^\/[A-Za-z0-9/_:{}-]*$/)
     .max(120),
   summary: z.string().min(3).max(200),
-  storyKeys: z.array(z.string().regex(/^HU-[1-3]$/)).min(1),
+  storyKeys: z.array(z.string().regex(/^HU-[1-5]$/)).min(1),
   requestExample: z.string().max(2000).optional(),
   responses: z
     .array(
@@ -356,7 +362,7 @@ export const testCaseStatusSchema = z.enum(['passed', 'failed', 'skipped']);
 export const testCaseResultSchema = z.object({
   storyKey: z
     .string()
-    .regex(/^HU-[1-3]$/)
+    .regex(/^HU-[1-5]$/)
     .nullable(),
   criterionKey: z
     .string()
@@ -439,6 +445,16 @@ export const validationRunSummarySchema = z.object({
   finishedAt: z.iso.datetime().nullable(),
 });
 
+/** Un motivo accionable de fallo del reto propio: a qué HU apunta (o null) y por qué. */
+export const challengeFailureDetailSchema = z.object({
+  storyKey: z
+    .string()
+    .regex(/^HU-[1-5]$/)
+    .nullable(),
+  message: z.string().min(1).max(500),
+});
+export type ChallengeFailureDetail = z.infer<typeof challengeFailureDetailSchema>;
+
 /** F4.6: origen del repo base que ve el reclutador (sin ids internos ni configuración). */
 export const challengeSourceViewSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('builtin') }),
@@ -447,6 +463,8 @@ export const challengeSourceViewSchema = z.discriminatedUnion('kind', [
     repoFullName: githubRepoFullNameSchema,
     commitSha: commitShaSchema,
     runtime: orgRepoRuntimeSchema,
+    /** Reto propio detectado de hiremind.yml (opcional: filas y clientes viejos no lo traen). */
+    level: ownChallengeLevelSchema.optional(),
   }),
 ]);
 export type ChallengeSourceView = z.infer<typeof challengeSourceViewSchema>;
@@ -474,6 +492,11 @@ export const challengeDetailSchema = z.object({
   updatedAt: z.iso.datetime(),
   /** F4.6: origen del repo base (opcional: los clientes viejos no lo esperan). */
   source: challengeSourceViewSchema.optional(),
+  /**
+   * Reto propio (F4.6): motivos accionables de un fallo de generación, por historia (p. ej. una HU
+   * de la empresa demasiado ambigua para probarla). Solo con status FAILED y esos motivos.
+   */
+  failureDetail: z.array(challengeFailureDetailSchema).max(20).optional(),
 });
 export type ChallengeDetail = z.infer<typeof challengeDetailSchema>;
 

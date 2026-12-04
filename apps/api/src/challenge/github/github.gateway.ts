@@ -49,6 +49,11 @@ export interface TreeStats {
   bytes: number;
   /** GitHub recortó el árbol (más de 100 000 entradas o 7 MB): se trata como demasiado grande. */
   truncated: boolean;
+  /**
+   * Reto propio nivel 2: archivos regulares (sin symlinks) bajo cada carpeta pedida en `dirs`
+   * (ruta exacta, como la monta el runner). Solo presente si se pidieron carpetas.
+   */
+  dirFiles?: Record<string, number>;
 }
 
 /** Archivo de la API de compare (F5): `patch` es null en binarios o diffs demasiado grandes. */
@@ -224,7 +229,7 @@ export abstract class GitHubGateway {
   /** SHA de la HEAD de una rama. */
   abstract getBranchHead(repo: string, branch: string): Promise<string>;
   /** Cantidad de archivos y bytes del árbol de un commit (API de árboles, recursiva). */
-  abstract getTreeStats(repo: string, sha: string): Promise<TreeStats>;
+  abstract getTreeStats(repo: string, sha: string, dirs?: readonly string[]): Promise<TreeStats>;
   /** Tarball (gzip) del commit, con tope de bytes al descargarlo (stream cortado al pasarse). */
   abstract downloadTarball(repo: string, sha: string, maxBytes: number): Promise<Buffer>;
   /** Crea un repo privado (con un commit inicial) en `org`. Idempotente si ya existe. */
