@@ -9,7 +9,8 @@ import { useSession } from '@/features/shell/session-context';
 import { useResource } from '@/features/shell/use-resource';
 import { hiringApi } from '@/lib/api/hiring';
 import { interviewTone, isLiveStatus } from '@/lib/hiring/status';
-import { BehavioralSection } from './behavioral-section';
+import { GRADE_ANCHOR, GradeSection } from '@/features/grading/grade-section';
+import { BEHAVIORAL_ANCHOR, BehavioralSection } from './behavioral-section';
 
 /**
  * Detalle de una entrevista para la empresa: la cabecera sale de GET /interviews/:id (mismo
@@ -79,7 +80,28 @@ export function InterviewDetail({ interviewId }: { interviewId: string }) {
                 </>
               }
             />
+            <nav
+              aria-label={t('sections')}
+              className="-mt-4 flex flex-wrap gap-x-1 border-b border-border font-mono text-xs uppercase tracking-[0.12em]"
+            >
+              {[
+                { href: `#${BEHAVIORAL_ANCHOR}`, label: t('sectionBehavioral'), n: '01' },
+                { href: `#${GRADE_ANCHOR}`, label: t('sectionGrade'), n: '02' },
+              ].map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className="flex h-10 items-center gap-2 px-3 text-text-2 transition-colors duration-150 hover:text-amber-text"
+                >
+                  <span aria-hidden className="text-text-3">
+                    {item.n}
+                  </span>
+                  {item.label}
+                </a>
+              ))}
+            </nav>
             <BehavioralSection interviewId={interview.id} candidateName={interview.candidateName} />
+            <GradeSection orgId={organization.id} interviewId={interview.id} />
           </div>
         );
       }}
