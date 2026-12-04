@@ -93,7 +93,13 @@ export const DEFAULT_ROUND_WEIGHTS: RoundWeights = {
   defense: 25,
 };
 
-const stack = z.array(z.string().trim().min(1).max(40)).min(1).max(15);
+/** Límites del stack de una vacante: cuántas tecnologías y cuántos caracteres cada una. */
+export const STACK_MAX_ITEMS = 15;
+export const STACK_ITEM_MAX_LENGTH = 80;
+const stack = z
+  .array(z.string().trim().min(1).max(STACK_ITEM_MAX_LENGTH))
+  .min(1)
+  .max(STACK_MAX_ITEMS);
 
 /**
  * Preguntas técnicas cortas al final de la ronda conductual (0 = solo conductual). Conceptuales y
