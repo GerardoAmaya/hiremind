@@ -65,12 +65,37 @@ describe('job contract', () => {
     expect(job.weights).toEqual({ behavioral: 20, tests: 30, review: 25, defense: 25 });
     expect(job.challengeMinutes).toBe(60);
     expect(job.status).toBe('DRAFT');
+    expect(job.technicalQuestions).toBe(2);
+  });
+
+  it('acota las preguntas técnicas a un entero entre 0 y 3', () => {
+    const base = {
+      title: 'Backend Engineer',
+      description: 'Construye APIs en NestJS con PostgreSQL y colas.',
+      level: 'MID',
+      stack: ['NestJS'],
+      language: 'es',
+      template: 'API',
+      behavioralPersonaId: '0b9d1f8e-3c4a-4f5b-9a6d-1e2f3a4b5c6d',
+      defensePersonaId: '1c8e2a9f-4d5b-4a6c-8b7e-2f3a4b5c6d7e',
+    };
+    for (const n of [0, 1, 2, 3]) {
+      expect(jobInputSchema.parse({ ...base, technicalQuestions: n }).technicalQuestions).toBe(n);
+    }
+    for (const n of [-1, 4, 1.5, '2']) {
+      expect(jobInputSchema.safeParse({ ...base, technicalQuestions: n }).success).toBe(false);
+    }
   });
 });
 
 describe('jobPatchSchema', () => {
   it('no aplica defaults: un PATCH parcial no pisa otros campos', () => {
     expect(jobPatchSchema.parse({ title: 'Backend dev' })).toEqual({ title: 'Backend dev' });
+  });
+
+  it('acepta preguntas técnicas 0..3 sin default', () => {
+    expect(jobPatchSchema.parse({ technicalQuestions: 0 })).toEqual({ technicalQuestions: 0 });
+    expect(jobPatchSchema.safeParse({ technicalQuestions: 4 }).success).toBe(false);
   });
 
   it('rechaza campos desconocidos', () => {
