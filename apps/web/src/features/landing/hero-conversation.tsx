@@ -31,7 +31,7 @@ export function wordsSpoken(words: readonly string[], span: readonly [number, nu
 }
 
 /** Texto que se "dice" palabra a palabra; las que faltan ocupan su lugar (sin saltos de layout). */
-function SpokenText({ words, shown }: { words: readonly string[]; shown: number }) {
+export function SpokenText({ words, shown }: { words: readonly string[]; shown: number }) {
   return (
     <>
       {words.map((word, i) => (
@@ -49,6 +49,45 @@ function SpokenText({ words, shown }: { words: readonly string[]; shown: number 
       ))}
     </>
   );
+}
+
+/**
+ * Pregunta de Lucía y respuesta de la candidata palabra por palabra, al reloj del video (pásale
+ * `onTime` a LuciaLoop). Sin video (póster, pausa o movimiento reducido) todo queda visible.
+ * `finished` se enciende la primera vez que termina la respuesta y ya no se apaga.
+ */
+export function useSpokenLines(question: string, answer: string) {
+  const questionWords = useMemo(() => question.split(/\s+/), [question]);
+  const answerWords = useMemo(() => answer.split(/\s+/), [answer]);
+  const [shown, setShown] = useState<{ q: number; a: number } | null>(null);
+  const [finished, setFinished] = useState(false);
+
+  const onTime = useCallback(
+    (t: number | null) => {
+      if (t !== null && t >= ANSWER_SPAN[1]) setFinished(true);
+      const next =
+        t === null
+          ? null
+          : {
+              q: wordsSpoken(questionWords, QUESTION_SPAN, t),
+              a: wordsSpoken(answerWords, ANSWER_SPAN, t),
+            };
+      // Solo re-renderiza cuando cambia el número de palabras visibles.
+      setShown((prev) =>
+        prev === next || (prev && next && prev.q === next.q && prev.a === next.a) ? prev : next,
+      );
+    },
+    [questionWords, answerWords],
+  );
+
+  return {
+    onTime,
+    questionWords,
+    answerWords,
+    q: shown ? shown.q : questionWords.length,
+    a: shown ? shown.a : answerWords.length,
+    finished,
+  };
 }
 
 /**
@@ -84,32 +123,12 @@ export type HeroLabels = Record<
  * candidata dice cada parte. Sin video (póster, pausa o movimiento reducido) se ve todo completo y estático.
  */
 export function HeroConversation({ labels }: { labels: HeroLabels }) {
-  const questionWords = useMemo(() => labels.question.split(/\s+/), [labels.question]);
-  const answerWords = useMemo(() => labels.answer.split(/\s+/), [labels.answer]);
-  const [shown, setShown] = useState<{ q: number; a: number } | null>(null);
-  // Las notas se quedan fijas una vez que salieron todas: no se borran en cada vuelta del video.
-  const [notesKept, setNotesKept] = useState(false);
-
-  const onTime = useCallback(
-    (t: number | null) => {
-      if (t !== null && t >= ANSWER_SPAN[1]) setNotesKept(true);
-      const next =
-        t === null
-          ? null
-          : {
-              q: wordsSpoken(questionWords, QUESTION_SPAN, t),
-              a: wordsSpoken(answerWords, ANSWER_SPAN, t),
-            };
-      // Solo re-renderiza cuando cambia el número de palabras visibles.
-      setShown((prev) =>
-        prev === next || (prev && next && prev.q === next.q && prev.a === next.a) ? prev : next,
-      );
-    },
-    [questionWords, answerWords],
+  const { onTime, questionWords, answerWords, q, a, finished } = useSpokenLines(
+    labels.question,
+    labels.answer,
   );
-
-  const q = shown ? shown.q : questionWords.length;
-  const a = shown ? shown.a : answerWords.length;
+  // Las notas se quedan fijas una vez que salieron todas: no se borran en cada vuelta del video.
+  const notesKept = finished;
   const answered = a / answerWords.length;
   // El resultado "falta" cuando ya terminó la respuesta (o siempre, en la vista estática).
   const answerDone = a === answerWords.length;

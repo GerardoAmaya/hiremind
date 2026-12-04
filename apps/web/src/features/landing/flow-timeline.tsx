@@ -11,6 +11,7 @@ import {
   usePrefersReducedMotion,
   type MissionStage,
 } from '@hiremind/ui';
+import { SpokenText, useSpokenLines } from './hero-conversation';
 import { LuciaLoop } from './lucia-loop';
 
 const STAGES = ['behavioral', 'challenge', 'grading', 'defense', 'report'] as const;
@@ -24,6 +25,12 @@ const TIMES: Record<Stage, string> = {
 };
 /** Igual que la barra CSS hm-stage-progress (base.css). */
 const AUTOPLAY_MS = 6000;
+/**
+ * La etapa conductual dura un bucle completo del video de Lucía (10 s) y un respiro para leer la
+ * respuesta: igual que .hm-stage-progress-long.
+ */
+const LONG_STAGE: Stage = 'behavioral';
+const LONG_AUTOPLAY_MS = 11_000;
 
 /**
  * "Mission timeline" de la landing: las 5 etapas de una entrevista como una línea de tiempo con
@@ -56,10 +63,15 @@ export function FlowTimeline() {
 
   useEffect(() => {
     if (!playing) return;
-    const id = setTimeout(() => {
-      if (document.visibilityState === 'hidden') return;
-      setStage((current) => STAGES[(STAGES.indexOf(current) + 1) % STAGES.length] ?? 'behavioral');
-    }, AUTOPLAY_MS);
+    const id = setTimeout(
+      () => {
+        if (document.visibilityState === 'hidden') return;
+        setStage(
+          (current) => STAGES[(STAGES.indexOf(current) + 1) % STAGES.length] ?? 'behavioral',
+        );
+      },
+      stage === LONG_STAGE ? LONG_AUTOPLAY_MS : AUTOPLAY_MS,
+    );
     return () => {
       clearTimeout(id);
     };
@@ -70,6 +82,7 @@ export function FlowTimeline() {
     time: TIMES[value],
     label: t(`stages.${value}.label`),
     detail: t(`stages.${value}.detail`),
+    long: value === LONG_STAGE,
   }));
 
   return (
@@ -127,26 +140,7 @@ function StagePanel({ stage }: { stage: Stage }) {
     return (
       <>
         {head}
-        <div className="grid gap-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
-          <LuciaLoop bars={10} className="w-36" frameClassName="w-full" />
-          <ol className="space-y-3 text-sm">
-            <li className="border-l-2 border-amber pl-3">
-              <p className="label-mono text-amber-text">{t('behavioral.interviewer')}</p>
-              <p className="text-foreground">{t('behavioral.q')}</p>
-            </li>
-            <li className="border-l-2 border-candidate pl-3">
-              <p className="label-mono text-candidate">{t('behavioral.candidate')}</p>
-              <p className="text-text-2">{t('behavioral.a')}</p>
-            </li>
-            <li className="flex flex-wrap gap-2 font-mono text-[0.6875rem] text-text-3">
-              <span className="border border-border px-2 py-0.5">
-                STAR · {t('behavioral.star')}
-              </span>
-              <span className="border border-border px-2 py-0.5">{t('behavioral.latency')}</span>
-              <span className="border border-border px-2 py-0.5">{t('behavioral.captions')}</span>
-            </li>
-          </ol>
-        </div>
+        <BehavioralStage />
       </>
     );
   }
@@ -311,5 +305,38 @@ function StagePanel({ stage }: { stage: Stage }) {
         </div>
       </div>
     </>
+  );
+}
+
+/** Etapa conductual: Lucía pregunta y la candidata responde palabra por palabra, al ritmo del video. */
+function BehavioralStage() {
+  const t = useTranslations('landing.flow');
+  const { onTime, questionWords, answerWords, q, a } = useSpokenLines(
+    t('behavioral.q'),
+    t('behavioral.a'),
+  );
+  return (
+    <div className="grid gap-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
+      <LuciaLoop bars={10} className="w-36" frameClassName="w-full" onTime={onTime} />
+      <ol className="space-y-3 text-sm">
+        <li className="border-l-2 border-amber pl-3">
+          <p className="label-mono text-amber-text">{t('behavioral.interviewer')}</p>
+          <p className="text-foreground">
+            <SpokenText words={questionWords} shown={q} />
+          </p>
+        </li>
+        <li className="border-l-2 border-candidate pl-3">
+          <p className="label-mono text-candidate">{t('behavioral.candidate')}</p>
+          <p className="text-text-2">
+            <SpokenText words={answerWords} shown={a} />
+          </p>
+        </li>
+        <li className="flex flex-wrap gap-2 font-mono text-[0.6875rem] text-text-3">
+          <span className="border border-border px-2 py-0.5">{t('behavioral.followUp')}</span>
+          <span className="border border-border px-2 py-0.5">{t('behavioral.latency')}</span>
+          <span className="border border-border px-2 py-0.5">{t('behavioral.captions')}</span>
+        </li>
+      </ol>
+    </div>
   );
 }
