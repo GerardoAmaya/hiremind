@@ -4,6 +4,7 @@ import {
   challengeTemplateKeySchema,
   signedUrlSchema,
   type CandidateChallenge as F4CandidateChallenge,
+  type ChallengeGenerateRequest,
   type ChallengeDetailWithRoles,
   type ChallengeTemplateKey,
   type SignedUrl,
@@ -45,10 +46,19 @@ export function createChallengeApi(client: ApiClient = apiClient) {
     detail(orgId: string, jobId: string, signal?: AbortSignal): Promise<ChallengeDetail> {
       return client.json(base(orgId, jobId), { schema: challengeDetailSchema, signal });
     },
-    /** 202: encola la generación. 409 si ya hay una en curso o está publicado; 429 por cuota. */
-    generate(orgId: string, jobId: string): Promise<ChallengeDetail> {
+    /**
+     * 202: encola la generación. 409 si ya hay una en curso o está publicado; 429 por cuota.
+     * F4.6: `request` elige el origen (`builtin` u `org_repo`); sin cuerpo = plantilla builtin. Con
+     * `org_repo`, 409 si la conexión no está ACTIVE o el repo no está validado y 422 si no es API.
+     */
+    generate(
+      orgId: string,
+      jobId: string,
+      request?: ChallengeGenerateRequest,
+    ): Promise<ChallengeDetail> {
       return client.json(`${base(orgId, jobId)}/generate`, {
         method: 'POST',
+        body: request,
         schema: challengeDetailSchema,
       });
     },

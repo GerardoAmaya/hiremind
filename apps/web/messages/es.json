@@ -205,7 +205,8 @@
       "dashboard": "Panel",
       "jobs": "Vacantes",
       "candidates": "Candidatos",
-      "interviews": "Entrevistas"
+      "interviews": "Entrevistas",
+      "integrations": "Integraciones"
     },
     "keywords": {
       "dashboard": "inicio dashboard home",
@@ -215,7 +216,8 @@
       "newJob": "crear vacante new job puesto",
       "uploadCandidate": "subir cv nuevo candidato upload",
       "inviteInterview": "invitar entrevista magic link invite",
-      "interviewDetail": "entrevista detalle conductual grabación"
+      "interviewDetail": "entrevista detalle conductual grabación",
+      "integrations": "github integraciones integrations repo settings ajustes"
     },
     "actions": {
       "newJob": "Nueva vacante",
@@ -1636,7 +1638,27 @@
       "session": "Tu sesión venció. Inicia sesión de nuevo.",
       "network": "No hay conexión con el servidor. Revisa tu red.",
       "github_not_found": "Revisa los datos.",
-      "generic": "Algo falló de nuestro lado. Inténtalo de nuevo."
+      "generic": "Algo falló de nuestro lado. Inténtalo de nuevo.",
+      "orgRepoConflict": "Tu repositorio ya no está listo (la conexión no está activa o su última validación falló). Revisa Integraciones → GitHub.",
+      "orgRepoUnsupported": "Los retos sobre repositorio propio solo están disponibles para puestos API."
+    },
+    "source": {
+      "legend": "Base del reto",
+      "apiOnly": "Los retos sobre repositorio propio son solo de API HTTP en esta fase.",
+      "apiOnlyFullstack": "Los puestos fullstack usan por ahora la plantilla de HireMind: los retos sobre repositorio propio son solo de API HTTP en esta fase.",
+      "builtin": {
+        "label": "Plantilla de HireMind",
+        "description": "Nuestra plantilla curada {template}."
+      },
+      "orgRepo": {
+        "label": "Nuestro repo",
+        "description": "{repo} @ {sha} · {runtime}",
+        "apiOnlyBadge": "Solo API"
+      },
+      "review": "Base",
+      "reviewBuiltin": "Plantilla de HireMind",
+      "reviewOrgRepo": "{repo} @ {sha} · {runtime}",
+      "fullSha": "Commit fijado {sha}"
     }
   },
   "candidateChallenge": {
@@ -3123,6 +3145,212 @@
       "done": "PDF descargado",
       "notReady": "El PDF está disponible cuando el informe esté listo.",
       "rateLimited": "Demasiadas exportaciones en este momento. Intenta en un minuto."
+    }
+  },
+  "githubSettings": {
+    "metaTitle": "Integración con GitHub",
+    "eyebrow": "05 // Integraciones · GitHub",
+    "title": "GitHub",
+    "lede": "Conecta el GitHub de tu empresa para usar tu propio repositorio como base de los retos técnicos.",
+    "loading": "Cargando la conexión con GitHub",
+    "readOnlyLabel": "LECTURA",
+    "readOnly": "Solo el OWNER puede cambiar esta integración. Puedes ver su estado y el repositorio base.",
+    "toast": {
+      "dismiss": "Cerrar aviso",
+      "connected": "GitHub conectado",
+      "connectedBody": "Ahora elige el repositorio base.",
+      "errorTitle": "No se conectó GitHub",
+      "reasons": {
+        "invalid_state": "El enlace de conexión venció o se abrió en otro navegador. Empieza de nuevo desde esta página.",
+        "not_authorized": "Esa instalación no pertenece a la cuenta de GitHub que la aprobó. Instala la app con una cuenta que administre la organización.",
+        "already_bound": "Esa instalación de GitHub ya está conectada a otra organización de HireMind.",
+        "cancelled": "La instalación se canceló en GitHub. No cambió nada.",
+        "unavailable": "La integración con GitHub no está disponible en este servidor por ahora.",
+        "unknown": "Algo falló al conectar GitHub. Inténtalo de nuevo."
+      },
+      "repoValidated": "Repositorio validado",
+      "repoValidatedBody": "{repo} está listo para usarse en retos.",
+      "repoInvalid": "El repositorio necesita cambios",
+      "repoInvalidBody": "{repo} no pasó la validación. Revisa los problemas de abajo.",
+      "homeSaved": "Se guardó dónde viven los repos de los candidatos",
+      "disconnected": "GitHub desconectado",
+      "disconnectedBody": "La app sigue instalada en GitHub; desinstálala allí si ya no la necesitas."
+    },
+    "errors": {
+      "disabled": "La integración con GitHub no está configurada en este servidor.",
+      "conflict": "La conexión cambió mientras tanto. Actualizamos la vista.",
+      "forbidden": "Solo el OWNER puede cambiar esta integración.",
+      "not_found": "La conexión o el repositorio ya no existen. Actualizamos la vista.",
+      "bad_request": "Esa elección no es válida. Elige otro repositorio.",
+      "rate_limited": "Demasiados intentos seguidos. Espera un momento.",
+      "session": "Tu sesión expiró. Vuelve a entrar.",
+      "network": "No hay conexión con el servidor. Revisa tu red.",
+      "generic": "Algo falló de nuestro lado. Inténtalo de nuevo."
+    },
+    "connect": {
+      "title": "Usa tu propio repositorio",
+      "body": "HireMind lee tu repositorio, escribe las historias de usuario y los tests ocultos sobre tu código y los valida en el mismo sandbox aislado que nuestras plantillas.",
+      "stepsLabel": "Cómo funciona",
+      "steps": {
+        "install": "Instala la GitHub App de HireMind en tu organización y dale acceso solo al repositorio que quieres usar.",
+        "config": "Agrega un hiremind.yml en la raíz que diga cómo instalar, arrancar y comprobar la app.",
+        "pick": "Elige el repositorio aquí. Lo validamos al momento.",
+        "generate": "Al generar un reto para un puesto API, elige “Nuestro repo”."
+      },
+      "privacyTitle": "Tu código sigue siendo tuyo",
+      "privacy": "La app solo recibe acceso de lectura a los repositorios que elijas. También puedes dejar el repositorio de cada candidato dentro de tu propia organización.",
+      "privacyQuote": "Su código no sale de su GitHub.",
+      "action": "Conectar GitHub",
+      "actionHint": "Irás a GitHub para aprobar la instalación y volverás aquí.",
+      "ownerOnly": "Solo el OWNER puede conectar GitHub.",
+      "disabledTitle": "OFF",
+      "disabled": "La GitHub App para empresas no está configurada en este servidor (slug, client id y secreto de la app). Pide al administrador de la plataforma que la configure; mientras tanto, las plantillas de HireMind siguen funcionando."
+    },
+    "account": {
+      "title": "Cuenta de GitHub",
+      "types": {
+        "Organization": "Organización",
+        "User": "Cuenta personal"
+      },
+      "statusLabel": "Estado",
+      "statuses": {
+        "ACTIVE": "Activa",
+        "SUSPENDED": "Suspendida",
+        "REVOKED": "Revocada"
+      },
+      "since": "Conectada {date}",
+      "suspended": "La app está suspendida en GitHub, así que HireMind no puede leer el repositorio ni crear los repos de los candidatos. En GitHub abre Settings → GitHub Apps → Installed → HireMind y elige “Unsuspend”. El estado se actualiza aquí solo.",
+      "revoked": "La app se desinstaló de GitHub. Desconecta abajo y vuelve a conectar para seguir usando tu propio repositorio."
+    },
+    "repo": {
+      "title": "Repositorio base",
+      "lede": "El repositorio que HireMind lee para armar los retos. Solo aparecen los repositorios que la app puede ver.",
+      "picker": "Repositorio",
+      "pickerHint": "Escribe para filtrar, muévete con las flechas y elige con Enter. Elegir un repositorio lo valida.",
+      "placeholder": "Buscar dueño/nombre",
+      "empty": "Ningún repositorio coincide. Da acceso a más repositorios a la app en GitHub.",
+      "current": "elegido",
+      "private": "Privado",
+      "branch": "rama {branch}",
+      "loadMore": "Cargar más repositorios",
+      "loadingRepos": "Cargando repositorios",
+      "noRepos": "La app todavía no ve ningún repositorio. En GitHub, da acceso a la app de HireMind al repositorio que quieres.",
+      "none": "Aún no hay un repositorio elegido.",
+      "selected": "Elegido",
+      "revalidate": "Revalidar",
+      "revalidating": "Validando",
+      "validating": "Validando el repositorio…",
+      "inactive": "Los cambios de repositorio están en pausa mientras la conexión no esté activa."
+    },
+    "validation": {
+      "title": "Última validación",
+      "terminalTitle": "hiremind // repo check",
+      "terminalLabel": "Resultado de la validación del repositorio",
+      "command": "hiremind repo check {repo}@{sha}",
+      "commandNoSha": "hiremind repo check {repo}",
+      "checkedAt": "Revisado {date}",
+      "never": "Este repositorio aún no se validó. Revalídalo para comprobarlo.",
+      "lines": {
+        "config": "{file} encontrado y válido",
+        "runtime": "runtime {runtime} · puerto {port} · health {health}",
+        "size": "tamaño del repositorio dentro del tope",
+        "files": "cantidad de archivos dentro del tope",
+        "ready": "listo para retos",
+        "problems": "{n, plural, one {# problema por resolver} other {# problemas por resolver}}"
+      },
+      "meta": {
+        "size": "{size} / {max}",
+        "files": "{files} / {max}"
+      },
+      "pinned": "Al generar un reto, HireMind fija el commit de ese momento; los push posteriores no lo cambian.",
+      "issuesTitle": "Qué corregir",
+      "fix": "Solución",
+      "issues": {
+        "missing_config": {
+          "title": "Falta {file}",
+          "line": "{file} no encontrado",
+          "body": "No hay {file} en la raíz de la rama por defecto ({branch}), o pesa más de 4 KB.",
+          "fix": "Agrega este archivo en la raíz del repositorio, haz commit en {branch} y revalida. Elige tu runtime:"
+        },
+        "invalid_config": {
+          "title": "{file} no cumple el formato",
+          "line": "{file} inválido",
+          "body": "Estos campos de {file} tienen problemas:",
+          "fix": "Corrige los campos, haz commit y revalida. No se permiten campos desconocidos.",
+          "wholeFile": "(archivo completo)"
+        },
+        "too_large": {
+          "title": "El repositorio es demasiado grande",
+          "line": "repositorio demasiado grande",
+          "body": "Pesa {size}; el tope es {max}.",
+          "fix": "Quita artefactos de build, binarios y dependencias copiadas (agrégalos a .gitignore) o elige un repositorio más pequeño."
+        },
+        "too_many_files": {
+          "title": "El repositorio tiene demasiados archivos",
+          "line": "demasiados archivos",
+          "body": "Tiene {files} archivos; el tope es {max}.",
+          "fix": "Quita archivos generados y dependencias copiadas, o elige un repositorio más pequeño."
+        },
+        "unsupported_runtime": {
+          "title": "Runtime no soportado",
+          "line": "runtime no soportado",
+          "body": "{file} pide “{runtime}”. Runtimes soportados: {list}.",
+          "fix": "Cambia runtime a uno de los valores soportados. Sumamos más runtimes bajo demanda."
+        },
+        "not_accessible": {
+          "title": "HireMind no puede leer este repositorio",
+          "line": "repositorio no accesible",
+          "body": "La app ya no lo ve: se quitó de la instalación, se borró o se renombró.",
+          "fix": "En GitHub, abre la configuración de la app de HireMind en {account} y dale acceso a este repositorio, o elige otro."
+        }
+      },
+      "requirements": {
+        "title": "Requisitos de {file}",
+        "lede": "Un archivo YAML pequeño en la raíz del repositorio. Los comandos corren dentro del runner aislado, sin secretos.",
+        "optional": "opcional",
+        "fields": {
+          "version": "Siempre 1.",
+          "runtime": "Uno de: {list}.",
+          "install": "Comando de una sola línea que instala las dependencias. Hasta {installSeconds} s.",
+          "start": "Comando de una sola línea que arranca la app HTTP. El health check debe responder en {startSeconds} s.",
+          "port": "Puerto en el que escucha la app, entre 1024 y 65535.",
+          "health": "Ruta que responde 2xx cuando la app está lista, p. ej. /health.",
+          "workdir": "Carpeta dentro del repositorio donde corren los comandos, p. ej. services/api."
+        }
+      },
+      "example": {
+        "runtime": "Runtime",
+        "copy": "Copiar",
+        "copied": "Copiado al portapapeles",
+        "copyFailed": "No se pudo copiar. Selecciona el texto y cópialo a mano.",
+        "label": "hiremind.yml de ejemplo para {runtime}"
+      }
+    },
+    "home": {
+      "title": "Dónde viven los repos de los candidatos",
+      "note": "Aplica a los repos de candidatos que se creen desde ahora; los existentes no se mueven.",
+      "legend": "Repos de los candidatos",
+      "readOnly": "Elección actual: {choice}.",
+      "saving": "Guardando…",
+      "options": {
+        "HIREMIND": {
+          "label": "Organización de HireMind",
+          "description": "Cada candidato recibe un repositorio privado en la organización de retos de HireMind. No hay nada más que configurar."
+        },
+        "ORG": {
+          "label": "Tu organización ({account})",
+          "description": "Los repositorios se crean en {account}: su código no sale de su GitHub. La app necesita permiso para crear repositorios allí."
+        }
+      }
+    },
+    "disconnect": {
+      "title": "Desconectar",
+      "body": "Los retos nuevos vuelven a usar las plantillas de HireMind. Los retos que ya creaste no se borran.",
+      "action": "Desconectar GitHub",
+      "confirmTitle": "¿Desconectar GitHub?",
+      "confirmBody": "HireMind deja de leer {account}. La app sigue instalada en GitHub hasta que la desinstales allí.",
+      "confirm": "Desconectar",
+      "cancel": "Volver"
     }
   }
 }
