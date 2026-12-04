@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import {
   bugReplacementSchema,
-  challengeDetailSchema,
   contractEndpointSchema,
   gherkinCriterionSchema,
   generatedFileSchema,
@@ -15,7 +14,9 @@ import {
  *   ENGINEERING -> API | FULLSTACK -> CODE        (F4)
  *   QA          -> QA              -> CODE        (repo con fallas sembradas; el candidato escribe tests)
  *   PRODUCT     -> PRODUCT         -> DELIVERABLE (entregable en la plataforma, sin GitHub)
- *   AUDIT, ACCOUNTING, HR          -> próximamente (CASE / DELIVERABLE); la API responde 422.
+ *   ACCOUNTING  -> ACCOUNTING      -> CASE        (F4.5b, Excel con errores sembrados; ver cases.ts)
+ *   AUDIT       -> AUDIT           -> CASE        (F4.5b, Excel con desviaciones sembradas)
+ *   HR          -> HR              -> DELIVERABLE (F4.5b, mismas rutas del entregable que PRODUCT)
  *
  * QA (tipo CODE, plantilla QA):
  * - La IA genera la especificación (3 HUs + contrato), una app de referencia correcta, entre
@@ -65,17 +66,24 @@ export const jobCategorySchema = z.enum([
 ]);
 export type JobCategory = z.infer<typeof jobCategorySchema>;
 
-/** Categorías que ya se pueden publicar. El resto se muestra como "próximamente". */
-export const SUPPORTED_JOB_CATEGORIES: readonly JobCategory[] = ['ENGINEERING', 'QA', 'PRODUCT'];
+/** Categorías que ya se pueden publicar (F4.5b: todas). */
+export const SUPPORTED_JOB_CATEGORIES: readonly JobCategory[] = [
+  'ENGINEERING',
+  'QA',
+  'PRODUCT',
+  'AUDIT',
+  'ACCOUNTING',
+  'HR',
+];
 
 /** Plantillas válidas por categoría (Job.template debe estar en esta lista). */
 export const TEMPLATES_BY_CATEGORY = {
   ENGINEERING: ['API', 'FULLSTACK'],
   QA: ['QA'],
   PRODUCT: ['PRODUCT'],
-  AUDIT: [],
-  ACCOUNTING: [],
-  HR: [],
+  AUDIT: ['AUDIT'],
+  ACCOUNTING: ['ACCOUNTING'],
+  HR: ['HR'],
 } as const satisfies Record<JobCategory, readonly string[]>;
 
 export function isTemplateAllowed(category: JobCategory, template: string): boolean {
@@ -256,28 +264,6 @@ export const candidateProductCaseSchema = generatedProductCaseSchema
     rubric: z.array(z.object({ key: z.string(), title: z.string(), weight: z.number() })),
   });
 
-export const candidateDeliverableSchema = z.object({
-  status: z.enum(['LOCKED', 'READY', 'IN_PROGRESS', 'SUBMITTED']),
-  language: z.enum(['es', 'en']),
-  durationMinutes: z.number().int().positive(),
-  /** Visible solo desde IN_PROGRESS (como las HUs de F4). */
-  case: candidateProductCaseSchema.nullable(),
-  draft: productDeliverableDraftSchema.nullable(),
-  savedAt: z.iso.datetime().nullable(),
-  startedAt: z.iso.datetime().nullable(),
-  deadlineAt: z.iso.datetime().nullable(),
-  submittedAt: z.iso.datetime().nullable(),
-});
-export type CandidateDeliverable = z.infer<typeof candidateDeliverableSchema>;
-
 export const draftSavedResponseSchema = z.object({ savedAt: z.iso.datetime() });
 
-/**
- * Detalle del reto para el reclutador (F4.5): el de F4 más la vista propia de cada plantilla.
- * `qa` solo para plantilla QA, `product` solo para PRODUCT; null en el resto.
- */
-export const challengeDetailWithRolesSchema = challengeDetailSchema.extend({
-  qa: qaChallengeViewSchema.nullable(),
-  product: productCaseViewSchema.nullable(),
-});
-export type ChallengeDetailWithRoles = z.infer<typeof challengeDetailWithRolesSchema>;
+// candidateDeliverableSchema y challengeDetailWithRolesSchema viven en cases.ts (F4.5b los amplía).

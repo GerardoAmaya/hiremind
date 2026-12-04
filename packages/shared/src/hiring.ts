@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { errorCodeSchema, localeSchema } from './auth.js';
 import { roundStatusSchema, roundTypeSchema } from './behavioral.js';
+import { challengeTemplateKeySchema } from './challenge.js';
 import { isTemplateAllowed, jobCategorySchema, SUPPORTED_JOB_CATEGORIES } from './roles.js';
 
 /**
@@ -69,8 +70,8 @@ const title = z.string().trim().min(2).max(120);
 // ---------- Vacantes ----------
 
 export const jobLevelSchema = z.enum(['JUNIOR', 'MID', 'SENIOR']);
-// QA y PRODUCT: F4.5. La combinación categoría/plantilla válida está en roles.ts.
-export const challengeTemplateSchema = z.enum(['API', 'FULLSTACK', 'QA', 'PRODUCT']);
+// QA y PRODUCT: F4.5; ACCOUNTING, AUDIT y HR: F4.5b. La combinación válida está en roles.ts.
+export const challengeTemplateSchema = challengeTemplateKeySchema;
 export const jobStatusSchema = z.enum(['DRAFT', 'OPEN', 'CLOSED']);
 
 /** Pesos de las 4 rondas en %; deben sumar 100. Por defecto 20/30/25/25 (plan). */
