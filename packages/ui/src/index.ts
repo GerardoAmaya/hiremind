@@ -172,3 +172,4 @@ export {
   type MissionTimelineProps,
 } from './components/mission-timeline';
 export { SignalBars, type SignalBarsProps } from './components/signal-bars';
+export { AvatarLoop, type AvatarLoopProps } from './components/avatar-loop';
