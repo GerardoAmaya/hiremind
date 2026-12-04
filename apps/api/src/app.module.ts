@@ -81,6 +81,16 @@ import { DefenseBankProcessor } from './defense/defense-bank.processor.js';
 import { DefenseEvalProcessor } from './defense/defense-eval.processor.js';
 import { CandidateDefenseController, DefenseController } from './defense/defense.controller.js';
 import { DefenseService } from './defense/defense.service.js';
+import { FixtureReportAi, ReportAi, ServiceReportAi } from './report/report-ai.js';
+import {
+  CandidateReportController,
+  JobComparisonController,
+  PrivacySettingsController,
+  ReportController,
+} from './report/report.controller.js';
+import { ReportProcessor } from './report/report.processor.js';
+import { ReportService } from './report/report.service.js';
+import { RetentionService } from './report/retention.service.js';
 
 export interface AppModuleOverrides extends AiProviderOverrides {
   /** Permite inyectar otro limitador (Redis en F8, o uno sin límites en tests). */
@@ -128,6 +138,10 @@ export class AppModule {
         GradingSettingsController,
         CandidateDefenseController,
         DefenseController,
+        ReportController,
+        JobComparisonController,
+        PrivacySettingsController,
+        CandidateReportController,
       ],
       providers: [
         { provide: API_ENV, useValue: env },
@@ -208,6 +222,17 @@ export class AppModule {
         DefenseBankProcessor,
         DefenseEvalProcessor,
         DefenseService,
+        // F7 · Informe. IA real (cuota, tope y AiCall) o, en local, narrativas de demo sin IA.
+        {
+          provide: ReportAi,
+          useClass:
+            env.REPORT_AI_SOURCE === 'fixture' && env.NODE_ENV !== 'production'
+              ? FixtureReportAi
+              : ServiceReportAi,
+        },
+        ReportProcessor,
+        ReportService,
+        RetentionService,
       ],
     };
   }

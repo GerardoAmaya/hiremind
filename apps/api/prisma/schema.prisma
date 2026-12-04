@@ -3,6 +3,7 @@
 // F4: retos (generación validada por el runner), repos de candidatos y pushes (anti-trampa).
 // F5: calificación (Grade) y comentarios del code review verificados.
 // F6: banco de preguntas de la defensa (DefenseBank) y resaltados en vivo (DefenseHighlight).
+// F7: informe (Report), ajustes manuales (ScoreOverride, solo de agregar) y retención por empresa.
 // Toda tabla de una empresa lleva organizationId: filtro en la extensión de Prisma + RLS en PostgreSQL.
 
 generator client {
@@ -37,6 +38,9 @@ model Organization {
   slug           String   @unique
   // F5: publicar el code review como PR en el repo del candidato (por defecto no).
   postReviewToPr Boolean  @default(false)
+  // F7: días de retención de grabaciones, transcripciones y CV (CHECK 7..730) y resumen al candidato.
+  retentionDays     Int      @default(90)
+  candidateFeedback Boolean  @default(false)
   createdAt      DateTime @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime @updatedAt @db.Timestamptz(3)
 
@@ -63,6 +67,8 @@ model Organization {
   reviewComments    CodeReviewComment[]
   defenseBanks      DefenseBank[]
   defenseHighlights DefenseHighlight[]
+  reports           Report[]
+  scoreOverrides    ScoreOverride[]
 }
 
 // Usuario global: puede pertenecer a varias empresas a través de Membership.
@@ -82,6 +88,7 @@ model User {
   refreshTokens   RefreshToken[]
   auditLogs       AuditLog[]
   oauthIdentities OAuthIdentity[]
+  scoreOverrides  ScoreOverride[]
 }
 
 // Cuenta externa vinculada (OpenID Connect). `subject` es el `sub` del proveedor: estable, a
@@ -319,6 +326,9 @@ model Interview {
   linkExpiresAt  DateTime        @db.Timestamptz(3)
   consentedAt    DateTime?       @db.Timestamptz(3)
   consentVersion String?
+  // F7: "borrar mis datos" (pedido del candidato) y purga ejecutada (retención o pedido).
+  dataDeletionRequestedAt DateTime? @db.Timestamptz(3)
+  dataPurgedAt            DateTime? @db.Timestamptz(3)
   createdById    String?         @db.Uuid
   createdAt      DateTime        @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime        @updatedAt @db.Timestamptz(3)
@@ -333,6 +343,7 @@ model Interview {
   deliverables   Deliverable[]
   grade          Grade?
   defenseBank    DefenseBank?
+  report         Report?
 
   // Llave compuesta: una ronda solo puede apuntar a una entrevista de su misma empresa (F3).
   @@unique([organizationId, id])
@@ -896,4 +907,86 @@ model DefenseHighlight {
 
   @@unique([roundId, seq])
   @@index([voiceSessionId])
+}
+
+// ---------- F7: informe y cierre ----------
+
+// PENDING -> GENERATING -> READY | FAILED; regenerar (reclutador) vuelve a PENDING con attempt + 1.
+enum ReportStatus {
+  PENDING
+  GENERATING
+  READY
+  FAILED
+}
+
+// Informe de una entrevista (uno por entrevista). El puntaje es determinista (partes validadas con
+// reportPartSchema); la narrativa de la IA guarda solo evidencia verificada. `version` sube con cada
+// cambio visible (concurrencia optimista de los ajustes). Nunca sale hacia el candidato, salvo el
+// resumen amable (`candidateFeedback`) si la empresa lo activa.
+model Report {
+  id                     String       @id @default(uuid(7)) @db.Uuid
+  organizationId         String       @db.Uuid
+  interviewId            String       @unique @db.Uuid
+  status                 ReportStatus @default(PENDING)
+  attempt                Int          @default(1)
+  version                Int          @default(1)
+  parts                  Json         @default("[]")
+  computedScore          Float?
+  score                  Float?
+  renormalized           Boolean      @default(false)
+  missingParts           String[]     @default([])
+  aiVerdict              String?
+  verdict                String?
+  verdictAdjusted        Boolean      @default(false)
+  verdictClamped         Boolean      @default(false)
+  needsHumanReview       Boolean      @default(false)
+  reviewReasons          String[]     @default([])
+  narrative              Json?
+  narrativeError         String?
+  promptRef              String?
+  provider               String?
+  model                  String?
+  aiCallIds              String[]     @default([])
+  discardedEvidence      Int          @default(0)
+  // Resumen para el candidato (candidateFeedbackContentSchema) y su estado: none | pending | ready | failed.
+  candidateFeedback      Json?
+  candidateFeedbackState String       @default("none")
+  candidateFeedbackRef   String?
+  failureReason          String?
+  // Lease del job: una sola ejecución a la vez arma el informe.
+  leaseUntil             DateTime?    @db.Timestamptz(3)
+  generatedAt            DateTime?    @db.Timestamptz(3)
+  createdAt              DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime     @updatedAt @db.Timestamptz(3)
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  interview    Interview       @relation(fields: [organizationId, interviewId], references: [organizationId, id], onDelete: Cascade)
+  overrides    ScoreOverride[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, interviewId])
+  @@index([organizationId, createdAt])
+}
+
+// Ajuste manual de una parte o del veredicto: quién, de cuánto a cuánto, por qué y cuándo. Solo de
+// agregar (la app no tiene UPDATE ni DELETE sobre la tabla).
+model ScoreOverride {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @db.Uuid
+  reportId       String   @db.Uuid
+  actorId        String?  @db.Uuid
+  target         String
+  fromScore      Float?
+  toScore        Float?
+  fromVerdict    String?
+  toVerdict      String?
+  reason         String
+  reportVersion  Int
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  report       Report       @relation(fields: [organizationId, reportId], references: [organizationId, id], onDelete: Cascade)
+  actor        User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([reportId, createdAt])
 }

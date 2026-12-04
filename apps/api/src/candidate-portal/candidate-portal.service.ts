@@ -32,6 +32,7 @@ const interviewSelect = {
   status: true,
   magicLinkHash: true,
   linkExpiresAt: true,
+  dataDeletionRequestedAt: true,
 } as const;
 
 export interface InterviewState {
@@ -40,6 +41,24 @@ export interface InterviewState {
   status: CandidateInterview['status'];
   magicLinkHash: string;
   linkExpiresAt: Date;
+  dataDeletionRequestedAt: Date | null;
+}
+
+export interface AccessOptions {
+  /**
+   * F7: acepta también la entrevista cerrada que el candidato todavía puede consultar: COMPLETED
+   * (resumen y "borrar mis datos") o CANCELLED por su propio pedido de borrado. Las rutas que
+   * cambian el proceso (voz, reto, defensa) nunca lo usan.
+   */
+  allowClosed?: boolean;
+}
+
+/** Cerrada pero consultable por el candidato (F7). */
+function closedButReadable(interview: InterviewState): boolean {
+  return (
+    interview.status === 'COMPLETED' ||
+    (interview.status === 'CANCELLED' && interview.dataDeletionRequestedAt !== null)
+  );
 }
 
 /** Resultado de validar el acceso: lo vencido se confirma en la base ANTES de responder 401. */
@@ -49,8 +68,18 @@ type Access = { ok: true } | { ok: false; reason: 'expired' | 'invalid' };
  * Link vencido: la entrevista pasa a EXPIRED si la máquina de estados lo permite (INVITED o
  * CONSENTED). Una ya empezada no se expira por el link; solo se niega el acceso.
  */
-async function checkAccess(tx: Tx, interview: InterviewState, now: Date): Promise<Access> {
-  if (isTerminalStatus(interview.status)) return { ok: false, reason: 'invalid' };
+async function checkAccess(
+  tx: Tx,
+  interview: InterviewState,
+  now: Date,
+  options: AccessOptions = {},
+): Promise<Access> {
+  if (isTerminalStatus(interview.status)) {
+    const readable = options.allowClosed === true && closedButReadable(interview);
+    return readable && interview.linkExpiresAt > now
+      ? { ok: true }
+      : { ok: false, reason: 'invalid' };
+  }
   if (interview.linkExpiresAt > now) return { ok: true };
   if (canTransition(interview.status, 'EXPIRED')) {
     assertTransition(interview.status, 'EXPIRED');
@@ -125,6 +154,7 @@ async function loadView(tx: Tx, interviewId: string): Promise<CandidateInterview
 export async function loadInterviewForSession(
   tx: Tx,
   claims: CandidateClaims,
+  options: AccessOptions = {},
 ): Promise<InterviewState | null> {
   const interview = await tx.interview.findUnique({
     where: { id: claims.interviewId },
@@ -132,7 +162,7 @@ export async function loadInterviewForSession(
   });
   if (interview === null) return null;
   if (linkHashPrefix(interview.magicLinkHash) !== claims.linkHashPrefix) return null;
-  const access = await checkAccess(tx, interview, new Date());
+  const access = await checkAccess(tx, interview, new Date(), options);
   return access.ok ? interview : null;
 }
 
@@ -149,7 +179,11 @@ export class CandidatePortalService {
     private readonly tokens: TokenService,
   ) {}
 
-  /** Canjea el magic link (reutilizable hasta vencer o cerrar la entrevista) por la sesión hm_cs. */
+  /**
+   * Canjea el magic link (reutilizable hasta vencer o cerrar la entrevista) por la sesión hm_cs.
+   * F7: una entrevista COMPLETED (o cancelada por pedido de borrado del candidato) sigue
+   * entrando mientras el link no venza, solo para consultar (ver AccessOptions).
+   */
   async exchange(rawToken: string): Promise<CandidateSession> {
     const parsed = opaqueTokenSchema.safeParse(rawToken);
     if (!parsed.success) throw invalidLink();
@@ -165,7 +199,7 @@ export class CandidatePortalService {
       });
       if (interview === null) return null;
       await ctx.set({ lookupHash: undefined, orgId: interview.organizationId });
-      const access = await checkAccess(tx, interview, now);
+      const access = await checkAccess(tx, interview, now, { allowClosed: true });
       if (!access.ok) return null;
       return { interview, view: await loadView(tx, interview.id) };
     });
@@ -187,7 +221,7 @@ export class CandidatePortalService {
 
   async view(claims: CandidateClaims): Promise<CandidateInterviewView> {
     const view = await this.db.asOrg(claims.orgId, async (tx) => {
-      const interview = await loadInterviewForSession(tx, claims);
+      const interview = await loadInterviewForSession(tx, claims, { allowClosed: true });
       return interview === null ? null : loadView(tx, interview.id);
     });
     if (view === null) throw invalidLink();

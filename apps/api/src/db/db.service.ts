@@ -175,6 +175,42 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Empresas con datos vencidos por retención (job diario de F7). Única consulta que cruza
+   * empresas en Organization, Interview y Candidate: activa `app.retention_scan` solo en esta
+   * transacción, ve solo entrevistas sin purgar y candidatos con CV, y devuelve ids de empresa,
+   * nunca filas. La purga va después, empresa por empresa (asOrg).
+   */
+  async retentionDueOrgs(now: Date, graceDays: number, limit: number): Promise<string[]> {
+    return tenantStorage.run({ crossTenant: true }, () =>
+      this.client.$transaction(async (tx) => {
+        await applyContext(tx, {});
+        await tx.$executeRaw`SELECT set_config('app.retention_scan', 'on', true)`;
+        const rows = await tx.$queryRaw<{ organizationId: string }[]>`
+          SELECT DISTINCT due."organizationId"::text AS "organizationId" FROM (
+            SELECT i."organizationId" FROM "Interview" i
+            JOIN "Organization" o ON o."id" = i."organizationId"
+            WHERE i."dataPurgedAt" IS NULL AND (
+              i."dataDeletionRequestedAt" IS NOT NULL
+              OR (i."status" IN ('COMPLETED', 'EXPIRED', 'CANCELLED')
+                  AND i."updatedAt" < ${now}::timestamptz - make_interval(days => o."retentionDays"))
+              OR i."updatedAt" < ${now}::timestamptz - make_interval(days => o."retentionDays" + ${graceDays}::int)
+            )
+            UNION
+            SELECT c."organizationId" FROM "Candidate" c
+            JOIN "Organization" o ON o."id" = c."organizationId"
+            WHERE c."cvKey" IS NOT NULL
+              AND c."createdAt" < ${now}::timestamptz - make_interval(days => o."retentionDays" + ${graceDays}::int)
+              AND NOT EXISTS (
+                SELECT 1 FROM "Interview" i2 WHERE i2."candidateId" = c."id" AND i2."dataPurgedAt" IS NULL
+              )
+          ) due
+          ORDER BY 1 LIMIT ${limit}::int`;
+        return rows.map((r) => r.organizationId).filter((id) => UUID.test(id));
+      }),
+    );
+  }
+
+  /**
    * Transacción para flujos de autenticación que empiezan sin contexto (registro, login, refresh,
    * invitaciones). El filtro de la extensión no aplica; RLS sí, y solo ve lo que permita el
    * contexto que el flujo va fijando con `ctx.set` a medida que verifica cada dato.
