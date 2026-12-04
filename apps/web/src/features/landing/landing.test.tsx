@@ -150,6 +150,38 @@ describe('FlowTimeline', () => {
   });
 });
 
+describe('FlowTimeline roles', () => {
+  it('switches the challenge, grading, defense and report to the chosen role', () => {
+    renderWithIntl(<FlowTimeline />);
+    act(() => {
+      fireEvent.click(screen.getByRole('radio', { name: /QA/ }));
+    });
+    const challenge = screen.getByRole('tab', { name: /Bug hunt · 1 hour/ });
+    expect(challenge.getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByText('Report every bug with steps to reproduce')).toBeTruthy();
+    fireEvent.keyDown(challenge, { key: 'End' });
+    expect(screen.getByText('BUG-2 · step 2')).toBeTruthy();
+    expect(screen.getByText('78')).toBeTruthy();
+  });
+
+  it.each(['es', 'en'] as const)('renders every stage of all six roles in %s', (locale) => {
+    renderWithIntl(<FlowTimeline />, locale);
+    const radios = screen.getAllByRole('radio');
+    expect(radios).toHaveLength(6);
+    for (const radio of radios) {
+      act(() => {
+        fireEvent.click(radio);
+      });
+      for (const tab of screen.getAllByRole('tab')) {
+        act(() => {
+          fireEvent.click(tab);
+        });
+        expect(screen.getByRole('tabpanel')).toBeTruthy();
+      }
+    }
+  });
+});
+
 describe('SampleReplay', () => {
   it('steps through the prerecorded interview to the verdict', () => {
     renderWithIntl(<SampleReplay />);

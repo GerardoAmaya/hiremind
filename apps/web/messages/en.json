@@ -4219,7 +4219,6 @@
       "label": "Page sections",
       "flow": "How it works",
       "sample": "Sample",
-      "roles": "Roles",
       "security": "Security",
       "login": "Log in",
       "console": "Go to console"
@@ -4287,38 +4286,20 @@
     "flow": {
       "eyebrow": "How it works",
       "title": "A modern interview, end to end.",
-      "lede": "Five stages, one timeline. Use the arrow keys to walk through it or let it play.",
+      "lede": "Five stages and six roles. Pick a role and walk the timeline with the arrow keys, or let it play.",
       "label": "Interview stages",
       "stages": {
         "behavioral": {
           "label": "Behavioral voice round",
-          "detail": "3D avatar · STAR · 15 min",
+          "detail": "3D avatar · follow-ups · 15 min",
           "title": "Talk to Lucía, the recruiter.",
           "body": "Voice to voice with a 1 s latency target, captions always on and questions anchored to the CV and the job."
-        },
-        "challenge": {
-          "label": "1-hour challenge",
-          "detail": "3 user stories · hidden tests",
-          "title": "Three user stories, your own IDE.",
-          "body": "A private repo, escalating difficulty and delivery by push. The acceptance tests stay hidden."
-        },
-        "grading": {
-          "label": "Grading and code review",
-          "detail": "Sandbox · verified diff",
-          "title": "Hidden tests live and an AI review.",
-          "body": "Each delivery runs on a disposable machine; the AI reviews the diff and anchors every finding to its line."
-        },
-        "defense": {
-          "label": "Voice defense",
-          "detail": "Your own code",
-          "title": "Jason asks about your code.",
-          "body": "Three questions about what you wrote. The editor follows the avatar and highlights the line being discussed."
         },
         "report": {
           "label": "Report with verdict",
           "detail": "Cited evidence",
           "title": "Verdict, score and evidence.",
-          "body": "Hire, unsure or no hire. Every score cites a line of code or a verified minute of audio."
+          "body": "Hire, unsure or no hire. Every score cites its evidence: a line, a cell, a report or a minute of audio."
         }
       },
       "behavioral": {
@@ -4334,37 +4315,697 @@
         "easy": "Easy",
         "medium": "Medium",
         "hard": "Hard",
-        "hu1": "List orders with filters and pagination",
-        "hu2": "Record a payment with validation",
-        "hu3": "Idempotent payments on retries",
         "clock": "Time left",
-        "pushLabel": "Deliveries received",
-        "webhook": "signed webhook verified",
-        "queued": "grading queued"
+        "pushLabel": "Deliveries received"
       },
       "grading": {
         "terminalLabel": "Live grading",
         "prompt": "waiting for the review",
-        "sandbox": "disposable machine ready",
-        "failing": "retry charges twice",
-        "review": "code review of the diff",
-        "severity": "medium",
-        "comment": "A retry can mark the payment twice: wrap it in a transaction."
+        "severities": {
+          "low": "low",
+          "medium": "medium",
+          "high": "high"
+        }
       },
       "defense": {
-        "interviewer": "Jason · Tech lead",
-        "q": "Why a Map and not a Set on line 2? What happens to ordering?",
         "follows": "The editor follows the avatar"
       },
       "report": {
         "score": "Weighted score",
-        "verdict": "Hire",
         "evidence": "+ 11 citations",
         "parts": {
           "behavioral": "Behavioral",
-          "challenge": "Challenge",
-          "review": "Code review",
           "defense": "Defense"
+        },
+        "verdicts": {
+          "hire": "Hire",
+          "unsure": "Unsure"
+        },
+        "audio": "audio"
+      },
+      "roleLegend": "Job role",
+      "roles": {
+        "engineering": "Engineering",
+        "qa": "QA",
+        "product": "Product",
+        "accounting": "Accounting",
+        "audit": "Audit",
+        "hr": "HR"
+      },
+      "byRole": {
+        "engineering": {
+          "challenge": {
+            "label": "1-hour challenge",
+            "detail": "3 user stories · hidden tests",
+            "title": "Three user stories, your own IDE.",
+            "body": "A private repo, escalating difficulty and delivery by push. The acceptance tests stay hidden.",
+            "tasks": [
+              {
+                "id": "US-1",
+                "title": "List orders with filters and pagination",
+                "level": "easy"
+              },
+              {
+                "id": "US-2",
+                "title": "Record a payment with validation",
+                "level": "medium"
+              },
+              {
+                "id": "US-3",
+                "title": "Idempotent payments on retries",
+                "level": "hard"
+              }
+            ],
+            "log": [
+              {
+                "tag": "git",
+                "text": "push origin main · 3 commits",
+                "status": "ok"
+              },
+              {
+                "tag": "hook",
+                "text": "signed webhook verified",
+                "status": "ok"
+              },
+              {
+                "tag": "queue",
+                "text": "grading queued",
+                "status": "wait"
+              }
+            ]
+          },
+          "grading": {
+            "label": "Grading and code review",
+            "detail": "Sandbox · verified diff",
+            "title": "Hidden tests live and an AI review.",
+            "body": "Each delivery runs on a disposable machine; the AI reviews the diff and anchors every finding to its line.",
+            "log": [
+              {
+                "tag": "gha",
+                "text": "disposable machine ready",
+                "status": "info"
+              },
+              {
+                "tag": "US-1",
+                "text": "acceptance 6/6",
+                "status": "ok"
+              },
+              {
+                "tag": "US-2",
+                "text": "acceptance 5/5",
+                "status": "ok"
+              },
+              {
+                "tag": "US-3",
+                "text": "acceptance 3/4 · retry charges twice",
+                "status": "fail"
+              },
+              {
+                "tag": "review",
+                "text": "code review of the diff",
+                "status": "info"
+              }
+            ],
+            "artifact": {
+              "file": "src/orders/orders.service.ts",
+              "context": "41   const order = await this.repo.find(id);",
+              "removed": "- 42   await this.repo.save({ ...order, paid: true });",
+              "added": "+ 42   await this.tx.run(() => this.markPaid(order));"
+            },
+            "severity": "medium",
+            "comment": "A retry can mark the payment twice: wrap it in a transaction."
+          },
+          "defense": {
+            "label": "Voice defense",
+            "detail": "Your own code",
+            "title": "Jason asks about your code.",
+            "body": "Three questions about what you wrote. The editor follows the avatar and highlights the line being discussed.",
+            "interviewer": "Jason · Tech lead",
+            "q": "Why a Map and not a Set on line 2? What happens to ordering?",
+            "lines": [
+              "export function dedupe(events: Event[]) {",
+              "  const seen = new Map<string, Event>();",
+              "  for (const e of events) {",
+              "    if (!seen.has(e.id)) seen.set(e.id, e);",
+              "  }",
+              "  return [...seen.values()];",
+              "}"
+            ]
+          },
+          "report": {
+            "challenge": "Challenge",
+            "review": "Code review",
+            "scores": ["78", "86", "74", "88"],
+            "score": "82",
+            "verdict": "hire",
+            "audio": "04:12",
+            "artifact": "orders.service.ts:42"
+          }
+        },
+        "qa": {
+          "challenge": {
+            "label": "Bug hunt · 1 hour",
+            "detail": "Seeded bugs · reports",
+            "title": "A real app with seeded bugs.",
+            "body": "You explore a build, reproduce each failure and report it with steps and evidence. You don't know how many bugs there are.",
+            "tasks": [
+              {
+                "id": "T-1",
+                "title": "Explore the checkout end to end",
+                "level": "easy"
+              },
+              {
+                "id": "T-2",
+                "title": "Automate the login flow",
+                "level": "medium"
+              },
+              {
+                "id": "T-3",
+                "title": "Report every bug with steps to reproduce",
+                "level": "hard"
+              }
+            ],
+            "log": [
+              {
+                "tag": "app",
+                "text": "build ready · checkout v2.3",
+                "status": "ok"
+              },
+              {
+                "tag": "report",
+                "text": "BUG-1 total ignores shipping",
+                "status": "ok"
+              },
+              {
+                "tag": "queue",
+                "text": "report validation queued",
+                "status": "wait"
+              }
+            ]
+          },
+          "grading": {
+            "label": "Validation and review",
+            "detail": "Real bugs · false positives",
+            "title": "Every report against the seeded bugs.",
+            "body": "We match your reports against the real bugs and the AI checks whether each one reproduces on the first try.",
+            "log": [
+              {
+                "tag": "ref",
+                "text": "reference build ready",
+                "status": "info"
+              },
+              {
+                "tag": "BUG-1",
+                "text": "confirmed · total without shipping",
+                "status": "ok"
+              },
+              {
+                "tag": "BUG-2",
+                "text": "confirmed · coupon applied twice",
+                "status": "ok"
+              },
+              {
+                "tag": "BUG-3",
+                "text": "false positive · expected behavior",
+                "status": "fail"
+              },
+              {
+                "tag": "review",
+                "text": "review of the reports",
+                "status": "info"
+              }
+            ],
+            "artifact": {
+              "file": "reports/BUG-2.md",
+              "context": "Steps: 1) apply coupon  2) go back to cart",
+              "removed": "- Result: sometimes fails",
+              "added": "+ Result: the discount applies twice (20% → 40%)"
+            },
+            "severity": "low",
+            "comment": "Good catch; add the environment and a screenshot so it reproduces on the first try."
+          },
+          "defense": {
+            "label": "Voice defense",
+            "detail": "Your reports",
+            "title": "Jason asks about your reports.",
+            "body": "Three questions about what you found and what you left out. The report follows the avatar and highlights the line being discussed.",
+            "interviewer": "Jason · QA lead",
+            "q": "Why automate login before checkout? Which risk did you leave uncovered?",
+            "lines": [
+              "BUG-2 · Coupon applied twice",
+              "Severity: high · Priority: P1",
+              "Environment: Chrome 131 · staging",
+              "1. Apply the coupon SUMMER20",
+              "2. Go back to the cart and return",
+              "Expected: 20% discount",
+              "Actual: 40% discount"
+            ]
+          },
+          "report": {
+            "challenge": "Bug hunt",
+            "review": "Review",
+            "scores": ["81", "72", "79", "84"],
+            "score": "78",
+            "verdict": "hire",
+            "audio": "06:40",
+            "artifact": "BUG-2 · step 2"
+          }
+        },
+        "product": {
+          "challenge": {
+            "label": "Prioritization case",
+            "detail": "Real data · 1 hour",
+            "title": "A roadmap with a real constraint.",
+            "body": "Usage data, a small team and three competing initiatives. You choose, justify and put it in writing.",
+            "tasks": [
+              {
+                "id": "P-1",
+                "title": "Read the usage and churn data",
+                "level": "easy"
+              },
+              {
+                "id": "P-2",
+                "title": "Prioritize 3 initiatives with RICE",
+                "level": "medium"
+              },
+              {
+                "id": "P-3",
+                "title": "Write the memo for leadership",
+                "level": "hard"
+              }
+            ],
+            "log": [
+              {
+                "tag": "data",
+                "text": "usage data loaded · 12 weeks",
+                "status": "ok"
+              },
+              {
+                "tag": "memo",
+                "text": "memo delivered · 640 words",
+                "status": "ok"
+              },
+              {
+                "tag": "queue",
+                "text": "evaluation queued",
+                "status": "wait"
+              }
+            ]
+          },
+          "grading": {
+            "label": "Case evaluation",
+            "detail": "Rubric · judgment",
+            "title": "A product rubric and an AI review.",
+            "body": "Every decision is checked against the case data; the AI cites the exact sentence in the memo that supports it.",
+            "log": [
+              {
+                "tag": "rubric",
+                "text": "product rubric loaded",
+                "status": "info"
+              },
+              {
+                "tag": "data",
+                "text": "uses churn to prioritize",
+                "status": "ok"
+              },
+              {
+                "tag": "RICE",
+                "text": "consistent scoring",
+                "status": "ok"
+              },
+              {
+                "tag": "risk",
+                "text": "misses the payments dependency",
+                "status": "fail"
+              },
+              {
+                "tag": "review",
+                "text": "review of the memo",
+                "status": "info"
+              }
+            ],
+            "artifact": {
+              "file": "memo.md · §2",
+              "context": "Priority 1: guided onboarding",
+              "removed": "- Because users ask for it",
+              "added": "+ Because 38% churn in the first week"
+            },
+            "severity": "medium",
+            "comment": "The risk is missing: initiative 2 depends on the payments team."
+          },
+          "defense": {
+            "label": "Voice defense",
+            "detail": "Your decisions",
+            "title": "Jason asks about your decisions.",
+            "body": "Three questions about your prioritization. The memo follows the avatar and highlights the line being discussed.",
+            "interviewer": "Jason · Head of product",
+            "q": "Why onboarding before the mobile app? Which data point would change your mind?",
+            "lines": [
+              "# Memo · third quarter",
+              "Priority 1: guided onboarding",
+              "  RICE 42 · 38% churn in week 1",
+              "Priority 2: payments integration",
+              "  RICE 31 · depends on the payments team",
+              "Priority 3: mobile app",
+              "  RICE 12 · revisited next quarter"
+            ]
+          },
+          "report": {
+            "challenge": "Case",
+            "review": "Memo review",
+            "scores": ["85", "80", "76", "83"],
+            "score": "81",
+            "verdict": "hire",
+            "audio": "03:05",
+            "artifact": "memo.md §2"
+          }
+        },
+        "accounting": {
+          "challenge": {
+            "label": "Reconciliation · 1 hour",
+            "detail": "Spreadsheet · differences",
+            "title": "A reconciliation that doesn't balance.",
+            "body": "A bank statement, the general ledger and a difference to explain. You work in a spreadsheet inside the browser.",
+            "tasks": [
+              {
+                "id": "C-1",
+                "title": "Match deposits against the ledger",
+                "level": "easy"
+              },
+              {
+                "id": "C-2",
+                "title": "Identify items in transit",
+                "level": "medium"
+              },
+              {
+                "id": "C-3",
+                "title": "Explain the $90 difference",
+                "level": "hard"
+              }
+            ],
+            "log": [
+              {
+                "tag": "sheet",
+                "text": "sheet saved · 48 rows",
+                "status": "ok"
+              },
+              {
+                "tag": "balance",
+                "text": "items reconciled 45/48",
+                "status": "ok"
+              },
+              {
+                "tag": "queue",
+                "text": "review queued",
+                "status": "wait"
+              }
+            ]
+          },
+          "grading": {
+            "label": "Reconciliation review",
+            "detail": "Balance · verified cells",
+            "title": "Every cell against the expected balance.",
+            "body": "We check the balances row by row; the AI flags the exact cell where the error is.",
+            "log": [
+              {
+                "tag": "ref",
+                "text": "reference reconciliation ready",
+                "status": "info"
+              },
+              {
+                "tag": "deposits",
+                "text": "12/12 reconciled",
+                "status": "ok"
+              },
+              {
+                "tag": "checks",
+                "text": "in-transit items identified",
+                "status": "ok"
+              },
+              {
+                "tag": "C14",
+                "text": "$90 difference unexplained",
+                "status": "fail"
+              },
+              {
+                "tag": "review",
+                "text": "review of the sheet",
+                "status": "info"
+              }
+            ],
+            "artifact": {
+              "file": "reconciliation.xlsx · Sheet1",
+              "context": "C13   Bank fee                   -90.00",
+              "removed": "- C14   =SUM(C2:C12)           12,430.00",
+              "added": "+ C14   =SUM(C2:C13)           12,340.00"
+            },
+            "severity": "medium",
+            "comment": "The sum leaves out the fee on row 13: that is why it doesn't balance."
+          },
+          "defense": {
+            "label": "Voice defense",
+            "detail": "Your entries",
+            "title": "Jason asks about your entries.",
+            "body": "Three questions about your reconciliation. The sheet follows the avatar and highlights the row being discussed.",
+            "interviewer": "Jason · Controller",
+            "q": "Why treat check 0412 as an item in transit and not as a bank error?",
+            "lines": [
+              "Row  Description           Amount",
+              "  10  Deposit 11/28       2,500.00",
+              "  11  Check 0412           -800.00",
+              "  12  Transfer            1,200.00",
+              "  13  Bank fee              -90.00",
+              "  14  Book balance       12,340.00",
+              "  15  Difference              0.00"
+            ]
+          },
+          "report": {
+            "challenge": "Reconciliation",
+            "review": "Sheet review",
+            "scores": ["74", "88", "82", "79"],
+            "score": "81",
+            "verdict": "hire",
+            "audio": "05:18",
+            "artifact": "reconciliation.xlsx C14"
+          }
+        },
+        "audit": {
+          "challenge": {
+            "label": "Sampling · 1 hour",
+            "detail": "Population · findings",
+            "title": "One population, one sample, your findings.",
+            "body": "You get 1,200 invoices and a risk matrix. You choose the sample, test it and document what you find.",
+            "tasks": [
+              {
+                "id": "A-1",
+                "title": "Set the sample size",
+                "level": "easy"
+              },
+              {
+                "id": "A-2",
+                "title": "Test 25 invoices against their support",
+                "level": "medium"
+              },
+              {
+                "id": "A-3",
+                "title": "Write the findings with their risk",
+                "level": "hard"
+              }
+            ],
+            "log": [
+              {
+                "tag": "sample",
+                "text": "25 invoices · stratified sample",
+                "status": "ok"
+              },
+              {
+                "tag": "papers",
+                "text": "working papers saved",
+                "status": "ok"
+              },
+              {
+                "tag": "queue",
+                "text": "review queued",
+                "status": "wait"
+              }
+            ]
+          },
+          "grading": {
+            "label": "Working paper review",
+            "detail": "Sample · evidence",
+            "title": "Working papers against the evidence.",
+            "body": "We compare your sample with the seeded exceptions; the AI checks that every finding has condition, criteria and effect.",
+            "log": [
+              {
+                "tag": "ref",
+                "text": "reference population ready",
+                "status": "info"
+              },
+              {
+                "tag": "sample",
+                "text": "size justified by risk",
+                "status": "ok"
+              },
+              {
+                "tag": "F-0381",
+                "text": "exception found · no purchase order",
+                "status": "ok"
+              },
+              {
+                "tag": "F-0977",
+                "text": "exception missed · expired approval",
+                "status": "fail"
+              },
+              {
+                "tag": "review",
+                "text": "review of the findings",
+                "status": "info"
+              }
+            ],
+            "artifact": {
+              "file": "findings.docx · F-1",
+              "context": "Condition: 3 invoices without a purchase order",
+              "removed": "- Effect: possible risk",
+              "added": "+ Effect: $14,200 paid without prior approval"
+            },
+            "severity": "medium",
+            "comment": "Quantify the effect and cite the control that failed (C-07)."
+          },
+          "defense": {
+            "label": "Voice defense",
+            "detail": "Your sample",
+            "title": "Jason asks about your sample.",
+            "body": "Three questions about how you chose and what you concluded. The table follows the avatar and highlights the row being discussed.",
+            "interviewer": "Jason · Audit manager",
+            "q": "Why stratify by amount instead of random sampling? What does exception F-0381 tell you?",
+            "lines": [
+              "Stratum          Population  Sample",
+              "> $10,000                 84      10",
+              "$1,000 to $10,000        412      10",
+              "< $1,000                 704       5",
+              "Exceptions: F-0381, F-0412, F-0518",
+              "Projected error: 1.8%",
+              "Conclusion: control C-07 is not effective"
+            ]
+          },
+          "report": {
+            "challenge": "Sampling",
+            "review": "Findings review",
+            "scores": ["79", "70", "75", "77"],
+            "score": "74",
+            "verdict": "unsure",
+            "audio": "07:02",
+            "artifact": "F-1 · condition"
+          }
+        },
+        "hr": {
+          "challenge": {
+            "label": "Scorecard · 1 hour",
+            "detail": "Rubric · bias traps",
+            "title": "A fair scorecard for a real opening.",
+            "body": "You design the rubric for an opening and score three profiles with seeded bias traps.",
+            "tasks": [
+              {
+                "id": "H-1",
+                "title": "Define 5 criteria with evidence",
+                "level": "easy"
+              },
+              {
+                "id": "H-2",
+                "title": "Score 3 profiles with the rubric",
+                "level": "medium"
+              },
+              {
+                "id": "H-3",
+                "title": "Spot and justify the biases",
+                "level": "hard"
+              }
+            ],
+            "log": [
+              {
+                "tag": "rubric",
+                "text": "5 criteria with behavioral anchors",
+                "status": "ok"
+              },
+              {
+                "tag": "profiles",
+                "text": "3 profiles scored",
+                "status": "ok"
+              },
+              {
+                "tag": "queue",
+                "text": "review queued",
+                "status": "wait"
+              }
+            ]
+          },
+          "grading": {
+            "label": "Scorecard review",
+            "detail": "Fairness · consistency",
+            "title": "Your rubric against the seeded traps.",
+            "body": "We check whether the rubric measures behavior rather than affinity; the AI flags the exact criterion where bias slips in.",
+            "log": [
+              {
+                "tag": "ref",
+                "text": "reference profiles ready",
+                "status": "info"
+              },
+              {
+                "tag": "criteria",
+                "text": "measurable and anchored",
+                "status": "ok"
+              },
+              {
+                "tag": "bias",
+                "text": "spots the university preference",
+                "status": "ok"
+              },
+              {
+                "tag": "age",
+                "text": "misses the years-of-experience bias",
+                "status": "fail"
+              },
+              {
+                "tag": "review",
+                "text": "review of the scorecard",
+                "status": "info"
+              }
+            ],
+            "artifact": {
+              "file": "scorecard.xlsx · Criteria",
+              "context": "Criterion 3: Communication",
+              "removed": "- Anchor: “good presence”",
+              "added": "+ Anchor: explains a technical problem to a non-technical person"
+            },
+            "severity": "high",
+            "comment": "“Good presence” is not observable and opens the door to bias."
+          },
+          "defense": {
+            "label": "Voice defense",
+            "detail": "Your rubric",
+            "title": "Jason asks about your rubric.",
+            "body": "Three questions about your criteria and how you scored. The scorecard follows the avatar and highlights the row being discussed.",
+            "interviewer": "Jason · Head of people",
+            "q": "Why weigh communication the same as experience? How do you keep scores from following affinity?",
+            "lines": [
+              "Criterion       Weight  Anchor",
+              "Problem solving    30%  a real case",
+              "Experience         20%  measurable results",
+              "Communication      20%  explains to non-tech",
+              "Collaboration      15%  a resolved conflict",
+              "Learning           15%  something new in 6 months",
+              "Total             100%"
+            ]
+          },
+          "report": {
+            "challenge": "Scorecard",
+            "review": "Review",
+            "scores": ["83", "68", "71", "80"],
+            "score": "74",
+            "verdict": "unsure",
+            "audio": "02:47",
+            "artifact": "scorecard · criterion 3"
+          }
         }
       }
     },
@@ -4426,56 +5067,6 @@
         "e9": {
           "who": "System",
           "text": "Report ready: 82/100, hire. 11 verified citations."
-        }
-      }
-    },
-    "roles": {
-      "eyebrow": "Beyond code",
-      "title": "Every role gets its own challenge.",
-      "lede": "The same interview adapts to the job category: judgment questions by voice and a challenge native to the craft.",
-      "caption": "What changes in the interview by role",
-      "columns": {
-        "role": "Role",
-        "voice": "Technical voice question",
-        "challenge": "Challenge",
-        "signal": "What's assessed"
-      },
-      "items": {
-        "engineering": {
-          "name": "Engineering",
-          "voice": "Design decisions and trade-offs",
-          "challenge": "3 user stories in 1 hour with hidden tests",
-          "signal": "tests · review · defense"
-        },
-        "qa": {
-          "name": "QA",
-          "voice": "What to automate first and why",
-          "challenge": "Hunt seeded bugs and report them",
-          "signal": "coverage · false positives"
-        },
-        "product": {
-          "name": "Product",
-          "voice": "Prioritize under a real constraint",
-          "challenge": "Data-backed prioritization case",
-          "signal": "judgment · communication"
-        },
-        "accounting": {
-          "name": "Accounting",
-          "voice": "Explain a reconciliation difference",
-          "challenge": "Spreadsheet reconciliation",
-          "signal": "accuracy · balance"
-        },
-        "audit": {
-          "name": "Audit",
-          "voice": "How to choose the sample",
-          "challenge": "Sampling and findings",
-          "signal": "risk · evidence"
-        },
-        "hr": {
-          "name": "HR",
-          "voice": "Build a fair scorecard",
-          "challenge": "Scorecard and bias traps",
-          "signal": "fairness · rubric"
         }
       }
     },

@@ -1,15 +1,18 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useMessages, useTranslations } from 'next-intl';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { z } from 'zod';
 import {
   HudFrame,
   MissionTimeline,
+  SegmentedControl,
   SegmentedMeter,
   SignalBars,
   TerminalLog,
   usePrefersReducedMotion,
   type MissionStage,
+  type TerminalLine,
 } from '@hiremind/ui';
 import { SpokenText, useSpokenLines } from './hero-conversation';
 import { LuciaLoop } from './lucia-loop';
@@ -23,6 +26,55 @@ const TIMES: Record<Stage, string> = {
   defense: 'T+01:20',
   report: 'T+01:35',
 };
+/** Los mismos seis roles que admite una vacante; cambian las etapas 02 a 05. */
+const ROLES = ['engineering', 'qa', 'product', 'accounting', 'audit', 'hr'] as const;
+type Role = (typeof ROLES)[number];
+
+const text = z.string().min(1).max(200);
+// Los mensajes solo guardan texto (lo exige messages.test): el puntaje se convierte aquí.
+const score = z
+  .string()
+  .regex(/^\d{1,3}$/)
+  .transform(Number)
+  .pipe(z.number().max(100));
+const logLine = z.object({ tag: text, text, status: z.enum(['ok', 'wait', 'fail', 'info']) });
+const head = { label: text, detail: text, title: text, body: z.string().min(1).max(300) };
+/**
+ * Contenido de un rol (messages: landing.flow.byRole.<rol>). Se lee crudo (useMessages) porque las
+ * líneas de código llevan llaves que el formato ICU interpretaría; el esquema protege la forma.
+ */
+const roleContentSchema = z.object({
+  challenge: z.object({
+    ...head,
+    tasks: z
+      .array(z.object({ id: text, title: text, level: z.enum(['easy', 'medium', 'hard']) }))
+      .length(3),
+    log: z.array(logLine).length(3),
+  }),
+  grading: z.object({
+    ...head,
+    log: z.array(logLine).length(5),
+    artifact: z.object({ file: text, context: text, removed: text, added: text }),
+    severity: z.enum(['low', 'medium', 'high']),
+    comment: text,
+  }),
+  defense: z.object({ ...head, interviewer: text, q: text, lines: z.array(z.string()).length(7) }),
+  report: z.object({
+    challenge: text,
+    review: text,
+    scores: z.array(score).length(4),
+    score,
+    verdict: z.enum(['hire', 'unsure']),
+    audio: text,
+    artifact: text,
+  }),
+});
+type RoleContent = z.infer<typeof roleContentSchema>;
+
+function toLines(prefix: string, log: RoleContent['challenge']['log']): TerminalLine[] {
+  return log.map((line, i) => ({ id: `${prefix}${i}`, ...line }));
+}
+
 /** Igual que la barra CSS hm-stage-progress (base.css). */
 const AUTOPLAY_MS = 6000;
 /**
@@ -42,6 +94,11 @@ export function FlowTimeline() {
   const reduce = usePrefersReducedMotion();
   const rootRef = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<Stage>('behavioral');
+  const [role, setRole] = useState<Role>('engineering');
+  const messages = useMessages();
+  const raw: unknown = messages.landing.flow.byRole[role];
+  // Mensajes del repo: si la forma no cuadra es un error de programación y debe verse en tests.
+  const content = useMemo(() => roleContentSchema.parse(raw), [raw]);
   const [visible, setVisible] = useState(false);
   const [touched, setTouched] = useState(false);
   const playing = visible && !touched && !reduce;
@@ -77,37 +134,56 @@ export function FlowTimeline() {
     };
   }, [playing, stage]);
 
-  const stages: MissionStage<Stage>[] = STAGES.map((value) => ({
-    value,
-    time: TIMES[value],
-    label: t(`stages.${value}.label`),
-    detail: t(`stages.${value}.detail`),
-    long: value === LONG_STAGE,
-  }));
+  const stages: MissionStage<Stage>[] = STAGES.map((value) => {
+    const own = value === 'behavioral' || value === 'report';
+    return {
+      value,
+      time: TIMES[value],
+      label: own ? t(`stages.${value}.label`) : content[value].label,
+      detail: own ? t(`stages.${value}.detail`) : content[value].detail,
+      long: value === LONG_STAGE,
+    };
+  });
 
   return (
-    <div
-      ref={rootRef}
-      onPointerDown={() => {
-        setTouched(true);
-      }}
-      onKeyDown={() => {
-        setTouched(true);
-      }}
-    >
-      <MissionTimeline
-        idPrefix="flow"
-        label={t('label')}
-        stages={stages}
-        value={stage}
-        onChange={setStage}
-        playing={playing}
+    <div ref={rootRef} className="space-y-4">
+      {/* Fuera del área que detiene el autoplay: cambiar de rol salta al reto y sigue corriendo. */}
+      <div className="overflow-x-auto">
+        <SegmentedControl
+          name="flow-role"
+          legend={t('roleLegend')}
+          size="sm"
+          value={role}
+          onChange={(next) => {
+            setRole(next);
+            setStage('challenge');
+          }}
+          options={ROLES.map((value) => ({ value, label: t(`roles.${value}`) }))}
+          className="min-w-max"
+        />
+      </div>
+      <div
+        onPointerDown={() => {
+          setTouched(true);
+        }}
+        onKeyDown={() => {
+          setTouched(true);
+        }}
       >
-        {/* key: al cambiar de etapa las animaciones CSS vuelven a empezar. */}
-        <div key={stage} className="hm-stagger space-y-4">
-          <StagePanel stage={stage} />
-        </div>
-      </MissionTimeline>
+        <MissionTimeline
+          idPrefix="flow"
+          label={t('label')}
+          stages={stages}
+          value={stage}
+          onChange={setStage}
+          playing={playing}
+        >
+          {/* key: al cambiar de etapa las animaciones CSS vuelven a empezar. */}
+          <div key={`${role}-${stage}`} className="hm-stagger space-y-4">
+            <StagePanel stage={stage} role={content} />
+          </div>
+        </MissionTimeline>
+      </div>
     </div>
   );
 }
@@ -132,35 +208,34 @@ function Code({ children, className }: { children: ReactNode; className?: string
   );
 }
 
-function StagePanel({ stage }: { stage: Stage }) {
+function StagePanel({ stage, role }: { stage: Stage; role: RoleContent }) {
   const t = useTranslations('landing.flow');
-  const head = <PanelHead title={t(`stages.${stage}.title`)} body={t(`stages.${stage}.body`)} />;
 
-  if (stage === 'behavioral') {
+  if (stage === 'behavioral' || stage === 'report') {
+    const head = <PanelHead title={t(`stages.${stage}.title`)} body={t(`stages.${stage}.body`)} />;
     return (
       <>
         {head}
-        <BehavioralStage />
+        {stage === 'behavioral' ? <BehavioralStage /> : <ReportStage role={role} />}
       </>
     );
   }
 
+  const content = role[stage];
+  const head = <PanelHead title={content.title} body={content.body} />;
+
   if (stage === 'challenge') {
-    const stories = [
-      { id: 'HU-1', level: t('challenge.easy'), title: t('challenge.hu1') },
-      { id: 'HU-2', level: t('challenge.medium'), title: t('challenge.hu2') },
-      { id: 'HU-3', level: t('challenge.hard'), title: t('challenge.hu3') },
-    ];
+    const { tasks, log } = role.challenge;
     return (
       <>
         {head}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
           <ol className="divide-y divide-border border border-border">
-            {stories.map((s) => (
-              <li key={s.id} className="flex items-baseline gap-3 px-3 py-2.5 text-sm">
-                <span className="font-mono text-xs text-amber-text">{s.id}</span>
-                <span className="flex-1">{s.title}</span>
-                <span className="label-mono text-text-3">{s.level}</span>
+            {tasks.map((task) => (
+              <li key={task.id} className="flex items-baseline gap-3 px-3 py-2.5 text-sm">
+                <span className="font-mono text-xs text-amber-text">{task.id}</span>
+                <span className="flex-1">{task.title}</span>
+                <span className="label-mono text-text-3">{t(`challenge.${task.level}`)}</span>
               </li>
             ))}
           </ol>
@@ -169,142 +244,124 @@ function StagePanel({ stage }: { stage: Stage }) {
             <span className="font-mono text-4xl tabular-nums">47:12</span>
           </div>
         </div>
-        <TerminalLog
-          label={t('challenge.pushLabel')}
-          lines={[
-            { id: 'p1', tag: 'git', text: 'push origin main · 3 commits', status: 'ok' },
-            { id: 'p2', tag: 'hook', text: t('challenge.webhook'), status: 'ok' },
-            { id: 'p3', tag: 'queue', text: t('challenge.queued'), status: 'wait' },
-          ]}
-        />
+        <TerminalLog label={t('challenge.pushLabel')} lines={toLines('c', log)} />
       </>
     );
   }
 
   if (stage === 'grading') {
+    const { log, artifact, severity, comment } = role.grading;
     return (
       <>
         {head}
         <TerminalLog
           label={t('grading.terminalLabel')}
           prompt={t('grading.prompt')}
-          lines={[
-            { id: 'g1', tag: 'gha', text: t('grading.sandbox'), status: 'info' },
-            { id: 'g2', tag: 'HU-1', text: 'acceptance 6/6', status: 'ok' },
-            { id: 'g3', tag: 'HU-2', text: 'acceptance 5/5', status: 'ok' },
-            {
-              id: 'g4',
-              tag: 'HU-3',
-              text: `acceptance 3/4 · ${t('grading.failing')}`,
-              status: 'fail',
-            },
-            { id: 'g5', tag: 'review', text: t('grading.review'), status: 'info' },
-          ]}
+          lines={toLines('g', log)}
         />
         <Code>
           <div className="border-b border-border px-3 py-1 text-code-foreground/60">
-            src/orders/orders.service.ts
+            {artifact.file}
           </div>
-          <div className="px-3">
-            <div className="text-code-foreground/60">
-              41 {'  '}const order = await this.repo.find(id);
-            </div>
-            <div className="bg-fail/10 text-fail">
-              - 42 {'  '}await this.repo.save({'{ ...order, paid: true }'});
-            </div>
-            <div className="bg-pass/10 text-pass">
-              + 42 {'  '}await this.tx.run(() =&gt; this.markPaid(order));
-            </div>
+          <div className="overflow-x-auto px-3">
+            <div className="whitespace-pre text-code-foreground/60">{artifact.context}</div>
+            <div className="whitespace-pre bg-fail/10 text-fail">{artifact.removed}</div>
+            <div className="whitespace-pre bg-pass/10 text-pass">{artifact.added}</div>
           </div>
           <div className="border-t border-amber/40 bg-amber/10 px-3 py-2 text-code-foreground">
-            <span className="text-amber-text">● {t('grading.severity')}</span>{' '}
-            {t('grading.comment')}
+            <span className="text-amber-text">● {t(`grading.severities.${severity}`)}</span>{' '}
+            {comment}
           </div>
         </Code>
       </>
     );
   }
 
-  if (stage === 'defense') {
-    const lines = [
-      'export function dedupe(events: Event[]) {',
-      '  const seen = new Map<string, Event>();',
-      '  for (const e of events) {',
-      '    if (!seen.has(e.id)) seen.set(e.id, e);',
-      '  }',
-      '  return [...seen.values()];',
-      '}',
-    ];
-    return (
-      <>
-        {head}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_12rem]">
-          <Code className="py-2">
-            {/* Banda del entrevistador: salta entre líneas como en la sala de defensa real. */}
-            <span
-              aria-hidden
-              className="hm-follow absolute inset-x-0 top-2 h-6 border-l-2 border-amber bg-amber/15"
-            />
-            <ol className="relative">
-              {lines.map((line, i) => (
-                <li key={i} className="flex gap-3 whitespace-pre px-3">
-                  <span className="w-4 text-right text-code-foreground/50">{i + 1}</span>
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ol>
-          </Code>
-          <div className="space-y-3 border border-border p-3 text-sm">
-            <div className="flex items-center justify-between">
-              <span className="label-mono text-amber-text">{t('defense.interviewer')}</span>
-              <SignalBars tone="amber" bars={8} />
-            </div>
-            <p>{t('defense.q')}</p>
-            <p className="label-mono text-text-3">{t('defense.follows')}</p>
-          </div>
-        </div>
-      </>
-    );
-  }
-
+  const { lines, interviewer, q } = role.defense;
   return (
     <>
       {head}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
-        <HudFrame className="space-y-2 p-5">
-          <p className="label-mono text-text-3">{t('report.score')}</p>
-          <p className="font-condensed text-6xl font-semibold leading-none tabular-nums">82</p>
-          <p className="label-mono text-pass">✓ {t('report.verdict')}</p>
-        </HudFrame>
-        <div className="space-y-3">
-          {(['behavioral', 'challenge', 'review', 'defense'] as const).map((part, i) => (
-            <div key={part} className="space-y-1">
-              <div className="flex justify-between font-mono text-xs">
-                <span className="text-text-2">{t(`report.parts.${part}`)}</span>
-                <span className="tabular-nums">{[78, 86, 74, 88][i]}</span>
-              </div>
-              <SegmentedMeter
-                value={([78, 86, 74, 88][i] ?? 0) / 100}
-                segments={20}
-                tone={i === 0 || i === 3 ? 'candidate' : 'amber'}
-                label={`${t(`report.parts.${part}`)}: ${[78, 86, 74, 88][i]}`}
-              />
-            </div>
-          ))}
-          <p className="flex flex-wrap gap-2 font-mono text-[0.6875rem]">
-            <span className="border border-candidate/60 px-2 py-0.5 text-candidate">
-              ♪ 04:12 STAR
-            </span>
-            <span className="border border-amber/60 px-2 py-0.5 text-amber-text">
-              orders.service.ts:42
-            </span>
-            <span className="border border-border px-2 py-0.5 text-text-2">
-              {t('report.evidence')}
-            </span>
-          </p>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_12rem]">
+        <Code className="py-2">
+          {/* Banda del entrevistador: salta entre líneas como en la sala de defensa real. */}
+          <span
+            aria-hidden
+            className="hm-follow absolute inset-x-0 top-2 h-6 border-l-2 border-amber bg-amber/15"
+          />
+          <ol className="relative overflow-x-auto">
+            {lines.map((line, i) => (
+              <li key={i} className="flex gap-3 whitespace-pre px-3">
+                <span className="w-4 shrink-0 text-right text-code-foreground/50">{i + 1}</span>
+                <span>{line}</span>
+              </li>
+            ))}
+          </ol>
+        </Code>
+        <div className="space-y-3 border border-border p-3 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="label-mono text-amber-text">{interviewer}</span>
+            <SignalBars tone="amber" bars={8} />
+          </div>
+          <p>{q}</p>
+          <p className="label-mono text-text-3">{t('defense.follows')}</p>
         </div>
       </div>
     </>
+  );
+}
+
+function ReportStage({ role }: { role: RoleContent }) {
+  const t = useTranslations('landing.flow');
+  const { report } = role;
+  const parts = [
+    { key: 'behavioral', label: t('report.parts.behavioral'), tone: 'candidate' },
+    { key: 'challenge', label: report.challenge, tone: 'amber' },
+    { key: 'review', label: report.review, tone: 'amber' },
+    { key: 'defense', label: t('report.parts.defense'), tone: 'candidate' },
+  ] as const;
+  const hire = report.verdict === 'hire';
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
+      <HudFrame className="space-y-2 p-5">
+        <p className="label-mono text-text-3">{t('report.score')}</p>
+        <p className="font-condensed text-6xl font-semibold leading-none tabular-nums">
+          {report.score}
+        </p>
+        <p className={hire ? 'label-mono text-pass' : 'label-mono text-amber-text'}>
+          {hire ? '✓' : '?'} {t(`report.verdicts.${report.verdict}`)}
+        </p>
+      </HudFrame>
+      <div className="space-y-3">
+        {parts.map((part, i) => {
+          const score = report.scores[i] ?? 0;
+          return (
+            <div key={part.key} className="space-y-1">
+              <div className="flex justify-between font-mono text-xs">
+                <span className="text-text-2">{part.label}</span>
+                <span className="tabular-nums">{score}</span>
+              </div>
+              <SegmentedMeter
+                value={score / 100}
+                segments={20}
+                tone={part.tone}
+                label={`${part.label}: ${score}`}
+              />
+            </div>
+          );
+        })}
+        <p className="flex flex-wrap gap-2 font-mono text-[0.6875rem]">
+          <span className="border border-candidate/60 px-2 py-0.5 text-candidate">
+            ♪ {report.audio} {t('report.audio')}
+          </span>
+          <span className="border border-amber/60 px-2 py-0.5 text-amber-text">
+            {report.artifact}
+          </span>
+          <span className="border border-border px-2 py-0.5 text-text-2">
+            {t('report.evidence')}
+          </span>
+        </p>
+      </div>
+    </div>
   );
 }
 
