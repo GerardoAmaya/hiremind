@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - e2e
 allowBuilds:
   sharp: false
   unrs-resolver: false

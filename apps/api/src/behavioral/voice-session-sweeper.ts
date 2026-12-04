@@ -125,6 +125,13 @@ export class VoiceSessionSweeper implements OnModuleInit, OnModuleDestroy {
       if (budget <= 0) break;
       try {
         const { expired, stale } = await this.db.asOrg(orgId, async (tx) => {
+          // F8: una empresa suspendida no se toca (cerrar la sesión encolaría su evaluación con
+          // IA); al reactivarla, la siguiente corrida la recoge.
+          const org = await tx.organization.findUnique({
+            where: { id: orgId },
+            select: { suspendedAt: true },
+          });
+          if (org?.suspendedAt != null) return { expired: 0, stale: [] as string[] };
           const issued = await tx.voiceSession.findMany({
             where: { status: 'ISSUED', issuedAt: { lt: issuedBefore } },
             select: { id: true },

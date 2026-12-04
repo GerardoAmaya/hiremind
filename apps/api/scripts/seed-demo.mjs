@@ -3,7 +3,7 @@
  * Semilla del demo: maneja SOLO la API pública por HTTP (sin tocar la base), así que sirve igual en
  * local y en producción. Es idempotente: si el dueño ya existe, inicia sesión y completa lo que falte.
  *
- * Crea: empresa "Acme Demo", un RECRUITER (invitado y aceptado), 2 vacantes OPEN (API en español y
+ * Crea: empresa "TechTeam Solutions", un RECRUITER (invitado y aceptado), 2 vacantes OPEN (API en español y
  * FULLSTACK en inglés), 3 candidatos ficticios con CV en formato Harvard (scripts/demo-cvs.mjs) y sus entrevistas
  * (una INVITED, una CONSENTED por las rutas del candidato y una CANCELLED).
  *
@@ -28,7 +28,7 @@ const ORIGIN = process.env.DEMO_ORIGIN ?? 'http://localhost:3000';
 const OWNER_EMAIL = process.env.DEMO_OWNER_EMAIL?.trim().toLowerCase();
 const OWNER_NAME = process.env.DEMO_OWNER_NAME?.trim().slice(0, 100) || 'Demo Owner';
 const PASSWORD = process.env.DEMO_OWNER_PASSWORD;
-const ORG_NAME = 'Acme Demo';
+const ORG_NAME = 'TechTeam Solutions';
 // Personas globales sembradas por la migración (Lucía conductual y Diego defensa, es/en).
 const PERSONAS = {
   es: {

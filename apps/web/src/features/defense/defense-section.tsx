@@ -22,6 +22,7 @@ import { revealElement, useEvidenceRequest } from '@/features/report/evidence-na
 import { DefenseBank } from './defense-bank';
 import { DefenseEvaluation } from './defense-evaluation';
 import { HighlightTimeline } from './highlight-timeline';
+import { TourButton } from '@/features/tour/tour-button';
 
 /** Ancla de la sección (la cabecera del detalle enlaza aquí). */
 export const DEFENSE_ANCHOR = 'defense-round';
@@ -61,9 +62,12 @@ export function DefenseSection({
 
   return (
     <section id={DEFENSE_ANCHOR} aria-labelledby="defense-title" className="scroll-mt-24 space-y-5">
-      <h2 id="defense-title" className="font-condensed text-2xl font-semibold">
-        {t('title')}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="defense-title" className="font-condensed text-2xl font-semibold">
+          {t('title')}
+        </h2>
+        <TourButton tourId="defense" />
+      </div>
       {loading ? (
         <div aria-busy="true" className="space-y-3">
           <p role="status" className="label-mono text-text-3">

@@ -34,6 +34,8 @@ import {
 import { stripSetupQuery, type SetupNotice } from '@/lib/github/github';
 import { RepoPicker } from './repo-picker';
 import { RepoValidation } from './repo-validation';
+import { DemoLockNotice } from '@/features/demo/demo-banner';
+import { useDemo } from '@/features/demo/demo-context';
 
 type ToastState = { id: string; tone: ToastTone; title: string; body?: string } | null;
 
@@ -151,6 +153,8 @@ function BranchGlyph({ className }: { className?: string }) {
 
 function NotConnected({ enabled, canEdit }: { enabled: boolean; canEdit: boolean }) {
   const t = useTranslations('githubSettings.connect');
+  // En una empresa demo la API bloquea GitHub (demo_feature_disabled): se explica en lugar del botón.
+  const demo = useDemo();
   const steps = ['install', 'config', 'pick', 'generate'] as const;
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
@@ -178,7 +182,14 @@ function NotConnected({ enabled, canEdit }: { enabled: boolean; canEdit: boolean
           </ol>
         </section>
         <div className="space-y-3 border-t border-border pt-5">
-          {!enabled ? (
+          {demo ? (
+            <>
+              <DemoLockNotice feature="github" />
+              <Button size="lg" disabled>
+                {t('action')}
+              </Button>
+            </>
+          ) : !enabled ? (
             <>
               <Notice tone="warn" label={t('disabledTitle')}>
                 {t('disabled')}

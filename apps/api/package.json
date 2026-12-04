@@ -13,7 +13,9 @@
     "test": "vitest run",
     "db:migrate": "prisma migrate deploy",
     "db:setup": "node src/db/setup.cli.ts",
-    "seed:demo": "node scripts/seed-demo.mjs"
+    "seed:demo": "node scripts/seed-demo.mjs",
+    "admin:grant": "node src/platform/admin-grant.cli.ts grant",
+    "admin:revoke": "node src/platform/admin-grant.cli.ts revoke"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1184.0",
@@ -25,6 +27,7 @@
     "@nestjs/platform-express": "^12.6.3",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@sentry/node": "^11.23.0",
     "argon2": "^0.45.2",
     "cookie-parser": "^1.4.7",
     "exceljs": "4.4.0",

@@ -28,8 +28,10 @@ export function buildCsp(options: {
   connectSrc: readonly string[];
   /** Orígenes de audio (URLs firmadas de grabaciones). */
   mediaSrc?: readonly string[];
+  /** Orígenes de iframes permitidos (solo Turnstile si está configurado). Vacío = 'none'. */
+  frameSrc?: readonly string[];
 }): string {
-  const { nonce, isDev, connectSrc, mediaSrc = [] } = options;
+  const { nonce, isDev, connectSrc, mediaSrc = [], frameSrc = [] } = options;
   const directives: Record<string, string[]> = {
     'default-src': ["'self'"],
     // 'strict-dynamic': solo scripts con nonce y los que ellos carguen.
@@ -48,6 +50,7 @@ export function buildCsp(options: {
     // blob: para las texturas que GLTFLoader extrae del propio modelo.
     'connect-src': ["'self'", 'blob:', ...connectSrc],
     'worker-src': ["'self'", 'blob:'],
+    'frame-src': frameSrc.length > 0 ? [...frameSrc] : ["'none'"],
     'object-src': ["'none'"],
     'base-uri': ["'self'"],
     'form-action': ["'self'"],

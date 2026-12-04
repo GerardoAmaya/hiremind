@@ -187,6 +187,11 @@ export const voiceRedeemResponseSchema = z.object({
   roundType: z.enum(['BEHAVIORAL', 'DEFENSE']).optional(),
   /** F6 (aditivo): solo en la defensa. Lista blanca para validar `show_code` / `show_evidence`. */
   defense: voiceRedeemDefenseSchema.optional(),
+  /**
+   * F8 (aditivo): sesión de una empresa demo. El gateway corta la sesión a los
+   * `maxSeconds` de aquí aunque `maxSeconds` (o su propio tope) sea mayor.
+   */
+  demo: z.object({ maxSeconds: z.number().int().positive() }).optional(),
 });
 export type VoiceRedeemResponse = z.infer<typeof voiceRedeemResponseSchema>;
 

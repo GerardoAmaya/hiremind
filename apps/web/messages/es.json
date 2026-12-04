@@ -29,7 +29,15 @@
     "network": "Sin conexión con el servidor. Revisa tu red.",
     "invalid_response": "El servidor respondió algo inesperado. Inténtalo de nuevo.",
     "quota_exceeded": "Se agotó la cuota de IA de tu organización para este periodo.",
-    "ai_unavailable": "La IA no está disponible en este momento. Inténtalo en unos minutos."
+    "ai_unavailable": "La IA no está disponible en este momento. Inténtalo en unos minutos.",
+    "org_suspended": "Tu empresa está suspendida. Contacta al soporte de HireMind.",
+    "interview_quota_exceeded": "Tu empresa alcanzó su cuota de entrevistas por hoy. Vuelve a intentarlo mañana.",
+    "ai_budget_exceeded": "Tu empresa llegó al tope mensual de IA. Las funciones de IA vuelven el próximo mes.",
+    "demo_quota_exceeded": "Ya usaste las demos de hoy desde esta red. Mientras tanto, mira la entrevista de ejemplo.",
+    "demo_capacity_reached": "El demo alcanzó su capacidad de hoy. Mira la entrevista de ejemplo o vuelve mañana.",
+    "demo_feature_disabled": "Esta acción está desactivada en el demo.",
+    "demo_live_round_used": "Ya usaste tu ronda en vivo. Puedes ver la grabación de ejemplo.",
+    "captcha_failed": "No pudimos verificar que eres una persona. Vuelve a intentarlo."
   },
   "shell": {
     "panelLabel": "Estado del sistema de identidad",
@@ -206,7 +214,8 @@
       "jobs": "Vacantes",
       "candidates": "Candidatos",
       "interviews": "Entrevistas",
-      "integrations": "Integraciones"
+      "integrations": "Integraciones",
+      "admin": "Panel de la plataforma"
     },
     "keywords": {
       "dashboard": "inicio dashboard home",
@@ -217,7 +226,8 @@
       "uploadCandidate": "subir cv nuevo candidato upload",
       "inviteInterview": "invitar entrevista magic link invite",
       "interviewDetail": "entrevista detalle conductual grabación",
-      "integrations": "github integraciones integrations repo settings ajustes"
+      "integrations": "github integraciones integrations repo settings ajustes",
+      "admin": "admin plataforma platform super empresas orgs"
     },
     "actions": {
       "newJob": "Nueva vacante",
@@ -2884,34 +2894,8 @@
     }
   },
   "meta": {
-    "description": "Entrevistas técnicas conducidas por IA, con evidencia en cada puntaje."
-  },
-  "landing": {
-    "brand": "HireMind // Mission Control",
-    "build": "Build F7 · Informe",
-    "titleLead": "La entrevista técnica,",
-    "titleAccent": "con evidencia.",
-    "lede": "Avatares por voz, un reto real con tests ocultos y un informe donde cada puntaje cita su línea de código o su minuto de audio.",
-    "rounds": {
-      "r1": {
-        "name": "Conductual",
-        "detail": "Voz con Lucía · STAR"
-      },
-      "r2": {
-        "name": "Reto técnico",
-        "detail": "3 HUs · 60 min · tests ocultos"
-      },
-      "r3": {
-        "name": "Code review",
-        "detail": "Diff verificado línea a línea"
-      },
-      "r4": {
-        "name": "Defensa",
-        "detail": "Voz con Jason · tu propio código"
-      }
-    },
-    "cta": "Entrar a la consola",
-    "latency": "Voz con latencia meta ≤ 1 s"
+    "description": "Entrevistas técnicas conducidas por IA: ronda por voz con avatar 3D, reto con tests ocultos, code review, defensa sobre tu propio código e informe con evidencia.",
+    "ogAlt": "HireMind AI: la entrevista técnica completa, conducida por IA, con evidencia en cada puntaje."
   },
   "comparison": {
     "title": "Comparador de candidatos",
@@ -3352,5 +3336,974 @@
       "confirm": "Desconectar",
       "cancel": "Volver"
     }
+  },
+  "tours": {
+    "ui": {
+      "next": "Siguiente",
+      "back": "Atrás",
+      "skip": "Saltar",
+      "done": "Listo",
+      "progress": "Paso {current} de {total}",
+      "keyboardHint": "para moverte · Esc cierra",
+      "replay": "Ver tour",
+      "replayNamed": "Ver tour: {name}",
+      "paletteCurrent": "Ver el tour de esta sección",
+      "paletteNamed": "Tour: {name}",
+      "paletteGroup": "Ayuda",
+      "paletteReset": "Restablecer tours",
+      "keywords": "tour ayuda guía help recorrido",
+      "resetTitle": "Recorridos guiados",
+      "resetBody": "Cada sección muestra un recorrido corto la primera vez que entras. Puedes volver a verlos todos.",
+      "resetAction": "Restablecer tours",
+      "resetDone": "Listo: los recorridos volverán a salir al entrar a cada sección.",
+      "dismiss": "Cerrar aviso"
+    },
+    "demo": {
+      "name": "Demo guiado",
+      "steps": {
+        "welcome": {
+          "title": "Bienvenido a TechTeam Solutions",
+          "body": "Es una empresa demo con datos ficticios. Aquí ves cuánto tiempo le queda y tu ronda en vivo. En 2 minutos recorres una entrevista completa."
+        },
+        "report": {
+          "title": "El informe del candidato",
+          "body": "Veredicto, puntaje ponderado y evidencia: cada nota cita una línea de código o un minuto de audio."
+        },
+        "recording": {
+          "title": "Entrevista pregrabada",
+          "body": "La ronda conductual por voz con la entrevistadora, con audio y transcripción sincronizada. Esta es la grabación de ejemplo."
+        },
+        "challenge": {
+          "title": "Reto con tests ocultos",
+          "body": "3 historias de usuario en 1 hora. Los tests de aceptación ocultos corren en un sandbox y la IA revisa el diff."
+        },
+        "defense": {
+          "title": "Defensa sobre su propio código",
+          "body": "El jefe técnico pregunta por el código del candidato y lo resalta en pantalla. Puedes reproducir la defensa."
+        },
+        "live": {
+          "title": "Tu ronda en vivo",
+          "body": "Prueba tú una ronda corta por voz como candidato. Tienes una por visita; después puedes ver la grabación de ejemplo."
+        }
+      }
+    },
+    "dashboard": {
+      "name": "Panel",
+      "steps": {
+        "welcome": {
+          "title": "Tu centro de control",
+          "body": "Desde aquí sigues vacantes, candidatos y entrevistas de tu empresa. Te mostramos lo esencial en un minuto."
+        },
+        "stats": {
+          "title": "Lecturas de la operación",
+          "body": "Vacantes abiertas, candidatos listos y entrevistas activas. Cada lectura abre su sección."
+        },
+        "recent": {
+          "title": "Entrevistas recientes",
+          "body": "El estado de cada proceso en vivo: invitado, en ronda, calificando o con informe."
+        },
+        "quick": {
+          "title": "Accesos rápidos",
+          "body": "Crea una vacante, sube un candidato o invita a entrevistar sin buscar en el menú."
+        },
+        "nav": {
+          "title": "Secciones",
+          "body": "Atajos de teclado: G y luego D, J, C, I o S para saltar entre secciones."
+        },
+        "palette": {
+          "title": "Paleta de comandos",
+          "body": "Cmd+K (o Ctrl+K) busca secciones, entrevistas y acciones. También repite este tour."
+        }
+      }
+    },
+    "settings": {
+      "name": "Ajustes de la empresa",
+      "steps": {
+        "invite": {
+          "title": "Invita a tu equipo",
+          "body": "Suma reclutadores u otros OWNER. Reciben un enlace para crear su acceso."
+        },
+        "grading": {
+          "title": "Calificación",
+          "body": "Decide si el code review de la IA se publica como PR en el repo del candidato."
+        },
+        "privacy": {
+          "title": "Retención y feedback",
+          "body": "Cuántos días se guardan grabaciones, transcripciones y CV, y si el candidato ve un resumen amable."
+        },
+        "preferences": {
+          "title": "Tus recorridos",
+          "body": "Vuelve a ver todos los tours cuando quieras desde aquí o con Cmd+K."
+        }
+      }
+    },
+    "jobs": {
+      "name": "Vacantes",
+      "steps": {
+        "list": {
+          "title": "Tus vacantes",
+          "body": "Cada vacante define rondas, pesos, idioma, entrevistadores y la plantilla del reto."
+        },
+        "create": {
+          "title": "Nueva vacante",
+          "body": "El asistente te guía en 4 pasos y valida los tests del reto en vivo."
+        },
+        "next": {
+          "title": "Y después",
+          "body": "Con la vacante abierta, sube candidatos e invítalos con un magic link."
+        }
+      }
+    },
+    "jobWizard": {
+      "name": "Asistente de vacante",
+      "steps": {
+        "steps": {
+          "title": "4 pasos",
+          "body": "Datos, rondas y pesos, reto y entrevistadores. Puedes volver a cualquier paso."
+        },
+        "form": {
+          "title": "Cada paso valida al momento",
+          "body": "Los errores aparecen junto al campo y el foco va al primero que falte."
+        },
+        "tests": {
+          "title": "Tests ocultos del reto",
+          "body": "Las HUs y sus tests de aceptación se generan una vez por vacante y se validan antes de publicarla."
+        }
+      }
+    },
+    "jobDetail": {
+      "name": "Detalle de vacante",
+      "steps": {
+        "spec": {
+          "title": "La vacante",
+          "body": "Categoría, idioma y el reto que recibe cada candidato."
+        },
+        "weights": {
+          "title": "Pesos de las rondas",
+          "body": "Cuánto cuenta cada ronda en el puntaje final."
+        },
+        "comparator": {
+          "title": "Comparador",
+          "body": "Todos los candidatos de la vacante lado a lado. Ordena por puntaje, veredicto o ronda."
+        }
+      }
+    },
+    "candidates": {
+      "name": "Candidatos",
+      "steps": {
+        "list": {
+          "title": "Tus candidatos",
+          "body": "La IA lee el CV y arma un perfil para anclar las preguntas de la entrevista."
+        },
+        "upload": {
+          "title": "Subir candidato",
+          "body": "PDF validado por tipo y tamaño; se guarda con URLs firmadas que expiran."
+        }
+      }
+    },
+    "pipeline": {
+      "name": "Pipeline de entrevistas",
+      "steps": {
+        "lanes": {
+          "title": "El pipeline",
+          "body": "Cada carril es una etapa. Toca uno para filtrar la tabla."
+        },
+        "table": {
+          "title": "Cada entrevista",
+          "body": "Abre el detalle para ver rondas, calificación, defensa e informe. Puedes reenviar o cancelar el link."
+        },
+        "invite": {
+          "title": "Invitar a entrevista",
+          "body": "Elige vacante y candidato; el candidato recibe un magic link de un solo uso."
+        }
+      }
+    },
+    "report": {
+      "name": "Informe del candidato",
+      "steps": {
+        "sections": {
+          "title": "Las 4 rondas",
+          "body": "Salta a informe, conductual, reto o defensa. Los atajos de evidencia te llevan a la cita exacta."
+        },
+        "verdict": {
+          "title": "Veredicto",
+          "body": "Contratar, en duda o no contratar, con puntaje ponderado por los pesos de la vacante."
+        },
+        "evidence": {
+          "title": "Justificación con evidencia",
+          "body": "Cada afirmación cita su fuente verificada: línea de código o minuto de audio."
+        },
+        "history": {
+          "title": "Ajustes con historial",
+          "body": "Puedes corregir una nota con motivo; queda el historial completo."
+        },
+        "behavioral": {
+          "title": "Ronda conductual",
+          "body": "Audio con transcripción sincronizada, método STAR y señal técnica aparte."
+        }
+      }
+    },
+    "challenge": {
+      "name": "Revisión del reto",
+      "steps": {
+        "overview": {
+          "title": "Calificación del reto",
+          "body": "Resultado de los tests ocultos y del code review de la IA sobre la entrega."
+        },
+        "tabs": {
+          "title": "Por historia de usuario",
+          "body": "Cada HU con sus tests de aceptación: PASS o FAIL, nunca solo color."
+        },
+        "hidden": {
+          "title": "Tests ocultos en vivo",
+          "body": "La terminal muestra la corrida en el sandbox, paso a paso."
+        },
+        "review": {
+          "title": "Code review",
+          "body": "Hallazgos de la IA anclados a líneas del diff, con severidad."
+        }
+      }
+    },
+    "defense": {
+      "name": "Repetición de la defensa",
+      "steps": {
+        "overview": {
+          "title": "Defensa",
+          "body": "El jefe técnico hace 3 preguntas sobre el código del propio candidato."
+        },
+        "timeline": {
+          "title": "Línea de tiempo",
+          "body": "Cada momento en que el entrevistador señaló código. Haz clic para saltar al audio."
+        },
+        "bank": {
+          "title": "Banco de preguntas",
+          "body": "Las preguntas preparadas desde su diff y qué se esperaba en cada una."
+        }
+      }
+    },
+    "github": {
+      "name": "Integración con GitHub",
+      "steps": {
+        "why": {
+          "title": "Repos del reto en tu GitHub",
+          "body": "Opcional: los retos pueden vivir en la organización de tu empresa en lugar de la de HireMind."
+        },
+        "steps": {
+          "title": "Cómo se conecta",
+          "body": "Instalas la GitHub App con acceso solo al repo base que elijas."
+        },
+        "privacy": {
+          "title": "Tu código no sale de GitHub",
+          "body": "Permisos mínimos y firma verificada en cada webhook."
+        },
+        "account": {
+          "title": "Cuenta conectada",
+          "body": "La organización o cuenta donde está instalada la app."
+        },
+        "repo": {
+          "title": "Repo base",
+          "body": "La plantilla desde la que se crea el repo privado de cada candidato."
+        }
+      }
+    },
+    "adminOverview": {
+      "name": "Resumen de la plataforma",
+      "steps": {
+        "totals": {
+          "title": "Totales",
+          "body": "Empresas, usuarios, vacantes y entrevistas. Las demos efímeras se cuentan aparte."
+        },
+        "budget": {
+          "title": "Tope global de IA",
+          "body": "Gasto del mes contra el tope de la app. Al 80 % llega la alerta y al 100 % se corta."
+        },
+        "chart": {
+          "title": "Costo por día y proveedor",
+          "body": "Últimos 30 días. La tabla debajo tiene los mismos datos para lectores de pantalla."
+        },
+        "providers": {
+          "title": "Por proveedor",
+          "body": "Llamadas, fallos, tokens, costo y latencias p50/p95 de cada proveedor."
+        },
+        "palette": {
+          "title": "Atajos",
+          "body": "Cmd+K salta entre secciones del panel y repite este tour."
+        }
+      }
+    },
+    "adminOrgs": {
+      "name": "Empresas",
+      "steps": {
+        "filters": {
+          "title": "Buscar y filtrar",
+          "body": "Por nombre o identificador, por estado y con o sin demos."
+        },
+        "table": {
+          "title": "Todas las empresas",
+          "body": "Solo metadatos y agregados; nunca datos de candidatos. Ordena por columna."
+        },
+        "pagination": {
+          "title": "Páginas",
+          "body": "Se pide al servidor de a una página."
+        }
+      }
+    },
+    "adminOrgDetail": {
+      "name": "Detalle de empresa",
+      "steps": {
+        "usage": {
+          "title": "Uso del mes",
+          "body": "Entrevistas, voz y gasto de IA contra sus cuotas."
+        },
+        "models": {
+          "title": "IA por proveedor y modelo",
+          "body": "Costo, tokens y latencias p50/p95 por modelo."
+        },
+        "quotas": {
+          "title": "Cuotas",
+          "body": "Entrevistas por día y tope mensual de IA. Vacío = valor de la plataforma. Todo cambio pide motivo."
+        },
+        "suspend": {
+          "title": "Suspender",
+          "body": "Corta el acceso de sus miembros con motivo obligatorio. Queda en la bitácora."
+        }
+      }
+    },
+    "adminAudit": {
+      "name": "Bitácora de la plataforma",
+      "steps": {
+        "filters": {
+          "title": "Filtrar",
+          "body": "Por empresa o por acción."
+        },
+        "table": {
+          "title": "Cada cambio",
+          "body": "Suspensiones, cuotas y alertas de gasto con actor, motivo y el antes/después."
+        }
+      }
+    }
+  },
+  "notFound": {
+    "code": "404 // Señal perdida",
+    "title": "No encontramos esta página",
+    "body": "El enlace no existe o ya no está disponible.",
+    "home": "Volver al inicio"
+  },
+  "admin": {
+    "metaTitle": "Plataforma",
+    "loading": "Verificando acceso",
+    "retry": "Reintentar",
+    "brand": "HireMind // Plataforma",
+    "title": "Panel de la plataforma",
+    "badge": "Super admin",
+    "common": {
+      "none": "—"
+    },
+    "nav": {
+      "label": "Secciones del panel",
+      "groupGo": "Ir a",
+      "skipToContent": "Saltar al contenido",
+      "paletteButton": "Buscar o ejecutar…",
+      "paletteLabel": "Paleta de comandos del panel",
+      "palettePlaceholder": "Escribe una sección o una acción",
+      "paletteEmpty": "Sin coincidencias. Prueba con «empresas» o «bitácora».",
+      "console": "Volver a la consola",
+      "items": {
+        "overview": "Resumen",
+        "orgs": "Empresas",
+        "audit": "Bitácora"
+      },
+      "keywords": {
+        "overview": "resumen overview costo ia gasto plataforma",
+        "orgs": "empresas organizations orgs cuotas suspender",
+        "audit": "bitácora audit log cambios",
+        "console": "consola app empresa"
+      }
+    },
+    "overview": {
+      "metaTitle": "Resumen de la plataforma",
+      "eyebrow": "00 // Plataforma",
+      "title": "Resumen",
+      "lede": "Agregados de todas las empresas. Sin datos de candidatos.",
+      "loading": "Cargando resumen",
+      "generatedAt": "Datos al {at}",
+      "overBudget": "{n, plural, one {# empresa supera} other {# empresas superan}} el 80 % de su tope de IA este mes.",
+      "overBudgetCta": "Revisar por gasto",
+      "totals": {
+        "organizations": "Empresas",
+        "suspended": "Suspendidas",
+        "demos": "Demos vivas",
+        "users": "Usuarios",
+        "jobs": "Vacantes",
+        "interviews": "Entrevistas",
+        "activeOf": "{n} activas",
+        "suspendedDetail": "acceso cortado",
+        "demosDetail": "efímeras, aparte",
+        "usersDetail": "miembros de empresas",
+        "jobsDetail": "todas las empresas",
+        "today": "{n} hoy"
+      },
+      "voice": {
+        "title": "Voz este mes",
+        "sessions": "Sesiones",
+        "minutes": "Minutos",
+        "p50": "Latencia p50",
+        "p95": "Latencia p95"
+      },
+      "providers": {
+        "title": "IA este mes por proveedor",
+        "caption": "Consumo de IA por proveedor este mes",
+        "provider": "Proveedor",
+        "total": "Total del mes: {calls} llamadas · {cost}"
+      },
+      "chart": {
+        "title": "Costo de IA por día · últimos {days} días",
+        "summary": "Barras apiladas del costo de IA por día en los últimos {days} días, total {total}. Proveedores: {providers}.",
+        "noProviders": "ninguno",
+        "tableCaption": "Costo de IA por día y proveedor",
+        "day": "Día",
+        "total": "Total",
+        "showTable": "Ver tabla de datos",
+        "hideTable": "Ocultar tabla",
+        "empty": "Sin gasto de IA en este periodo."
+      }
+    },
+    "budget": {
+      "title": "Tope mensual de IA",
+      "states": {
+        "OK": "OK",
+        "WARNING": "Alerta 80 %",
+        "EXCEEDED": "Cortado"
+      },
+      "meter": "Gasto de IA: {percent} del tope",
+      "detail": "{percent} del tope usado. Alerta al 80 %, corte al 100 %."
+    },
+    "usage": {
+      "calls": "Llamadas",
+      "failed": "Fallidas",
+      "tokens": "Tokens in / out",
+      "cost": "Costo",
+      "p50": "p50",
+      "p95": "p95",
+      "empty": "Sin llamadas de IA este mes."
+    },
+    "orgs": {
+      "metaTitle": "Empresas",
+      "eyebrow": "01 // Plataforma",
+      "title": "Empresas",
+      "lede": "Metadatos, uso y gasto de cada empresa. Abre una para ajustar cuotas o suspenderla.",
+      "filters": "Filtrar empresas",
+      "search": "Buscar",
+      "searchPlaceholder": "Nombre o identificador",
+      "status": "Estado",
+      "statusAll": "Todos",
+      "statuses": {
+        "ACTIVE": "Activa",
+        "SUSPENDED": "Suspendida",
+        "DEMO": "Demo"
+      },
+      "includeDemo": "Incluir demos efímeras",
+      "loading": "Cargando empresas",
+      "sortBy": "Ordenar por {column}",
+      "tableCaption": "Empresas de la plataforma",
+      "columns": {
+        "name": "Empresa",
+        "status": "Estado",
+        "members": "Miembros · vacantes",
+        "interviews": "Entrevistas",
+        "aiCost": "IA este mes",
+        "createdAt": "Alta"
+      },
+      "empty": "Ninguna empresa coincide con los filtros.",
+      "pagination": "Páginas de empresas",
+      "membersJobs": "{members} · {jobs}",
+      "today": "hoy {n}/{quota}"
+    },
+    "pagination": {
+      "status": "Página {page} de {pages} · {total} en total",
+      "prev": "Anterior",
+      "next": "Siguiente"
+    },
+    "detail": {
+      "metaTitle": "Detalle de empresa",
+      "notFound": "Esa empresa no existe o ya fue borrada.",
+      "back": "Volver a empresas",
+      "loading": "Cargando empresa",
+      "eyebrow": "Empresa // {slug}",
+      "lede": "Alta {date} · {members} miembros · {jobs} vacantes",
+      "suspend": "Suspender",
+      "unsuspend": "Reactivar",
+      "notice": {
+        "suspended": "Empresa suspendida. Sus miembros ya no pueden entrar a la consola.",
+        "unsuspended": "Empresa reactivada."
+      },
+      "suspendedSince": "Suspendida desde el {at}.",
+      "demo": "Empresa demo efímera: se borra el {at}.",
+      "usage": {
+        "title": "Uso del mes",
+        "interviewsToday": "Entrevistas hoy",
+        "quotaMeter": "{n} de {quota} entrevistas de hoy",
+        "interviewsTotal": "{n} en total",
+        "voice": "Voz este mes",
+        "min": "min",
+        "voiceDetail": "{sessions} sesiones · p50 {p50} · p95 {p95}"
+      },
+      "models": {
+        "title": "IA por proveedor y modelo",
+        "caption": "Consumo de IA por modelo este mes",
+        "model": "Modelo"
+      },
+      "tasks": {
+        "title": "IA por tarea",
+        "task": "Tarea",
+        "calls": "Llamadas",
+        "cost": "Costo",
+        "empty": "Sin tareas de IA este mes."
+      },
+      "statuses": {
+        "title": "Entrevistas por estado",
+        "empty": "Todavía no hay entrevistas."
+      },
+      "audit": {
+        "title": "Acciones de la plataforma",
+        "all": "Ver en la bitácora",
+        "empty": "Sin acciones de la plataforma sobre esta empresa."
+      },
+      "activity": {
+        "title": "Actividad reciente",
+        "empty": "Sin actividad reciente.",
+        "actor": {
+          "member": "Miembro",
+          "platform_admin": "Admin de plataforma",
+          "system": "Sistema"
+        }
+      }
+    },
+    "suspend": {
+      "reason": "Motivo",
+      "reasonHint": "Entre {min} y {max} caracteres. Queda en la bitácora de la empresa.",
+      "reasonError": "Escribe un motivo de al menos {min} caracteres.",
+      "confirm": "Escribe {slug} para confirmar",
+      "confirmError": "El identificador no coincide.",
+      "cancel": "Volver",
+      "suspend": {
+        "title": "Suspender {name}",
+        "body": "Sus miembros recibirán un aviso de empresa suspendida en toda la consola y los links de candidatos dejarán de funcionar. Se puede revertir.",
+        "submit": "Suspender empresa",
+        "conflict": "No se pudo suspender: ya está suspendida o eres miembro de esta empresa."
+      },
+      "unsuspend": {
+        "title": "Reactivar {name}",
+        "body": "Sus miembros y los links de candidatos vuelven a funcionar al instante.",
+        "submit": "Reactivar empresa",
+        "conflict": "No se pudo reactivar: la empresa no está suspendida."
+      }
+    },
+    "quotas": {
+      "title": "Cuotas",
+      "lede": "Vacío = valor por defecto de la plataforma.",
+      "interviews": "Entrevistas por día",
+      "budget": "Tope mensual de IA (USD)",
+      "default": "Por defecto",
+      "effective": "Se aplica: {value}",
+      "reason": "Motivo del cambio",
+      "reasonHint": "Entre 10 y 500 caracteres. Queda en la bitácora.",
+      "saved": "Cuotas guardadas.",
+      "submit": "Guardar cuotas",
+      "errors": {
+        "interviews": "Usa un entero entre 0 y {max}, o déjalo vacío.",
+        "budget": "Usa un monto entre 0 y {max} con hasta 2 decimales, o déjalo vacío.",
+        "reason": "Escribe un motivo de entre 10 y 500 caracteres."
+      }
+    },
+    "audit": {
+      "metaTitle": "Bitácora de la plataforma",
+      "eyebrow": "02 // Plataforma",
+      "title": "Bitácora",
+      "lede": "Suspensiones, cambios de cuota y alertas de gasto de todas las empresas.",
+      "action": "Acción",
+      "actionAll": "Todas las acciones",
+      "actions": {
+        "platform_org_suspended": "Suspendida",
+        "platform_org_unsuspended": "Reactivada",
+        "platform_org_quotas_updated": "Cuotas",
+        "org_ai_budget_warning": "IA al 80 %",
+        "org_ai_budget_exceeded": "IA al 100 %",
+        "org_interview_quota_exceeded": "Cuota diaria"
+      },
+      "orgFilter": "Empresa: {name}",
+      "openOrg": "Abrir empresa",
+      "clearOrg": "Quitar filtro",
+      "loading": "Cargando bitácora",
+      "empty": "Sin entradas con estos filtros.",
+      "pagination": "Páginas de la bitácora",
+      "tableCaption": "Bitácora de la plataforma",
+      "columns": {
+        "when": "Cuándo",
+        "action": "Acción",
+        "org": "Empresa",
+        "actor": "Quién",
+        "detail": "Motivo y cambios"
+      },
+      "none": "por defecto",
+      "system": "Sistema",
+      "to": "pasa a"
+    }
+  },
+  "demo": {
+    "banner": {
+      "label": "Demo de HireMind",
+      "eyebrow": "Demo · TechTeam Solutions · datos ficticios",
+      "lede": "Una empresa de ejemplo solo para ti. Nada se envía a correos ni a GitHub reales y todo se borra al vencer.",
+      "timeLeft": "Vence en",
+      "timeLeftLabel": "Tiempo restante del demo",
+      "liveRounds": "Rondas en vivo",
+      "roundsValue": "{remaining} de {total}",
+      "tour": "Tour guiado",
+      "liveRound": "Ronda en vivo ({minutes} min)",
+      "watchSample": "Ver la grabación de ejemplo",
+      "collapse": "Plegar",
+      "expand": "Mostrar el banner del demo",
+      "pill": "Demo",
+      "expired": "La demo venció y sus datos se están borrando.",
+      "backHome": "Volver al inicio"
+    },
+    "locks": {
+      "label": "DEMO",
+      "invites": "En el demo no se invitan correos reales. En tu propia empresa, cada invitación llega por correo con un enlace de acceso.",
+      "github": "En el demo no se conecta GitHub: los retos usan la organización de HireMind. En tu empresa puedes instalar la GitHub App sobre tu propio repo base."
+    }
+  },
+  "suspended": {
+    "eyebrow": "Empresa suspendida",
+    "title": "{organization} está suspendida",
+    "body": "El equipo de la plataforma suspendió el acceso de esta empresa a HireMind. Mientras dure, nadie del equipo puede entrar a la consola.",
+    "dataKept": "Tus vacantes, candidatos e informes se conservan; no se borra nada por la suspensión.",
+    "candidates": "Los links de los candidatos muestran que la entrevista no está disponible, sin dar detalles.",
+    "contact": "Si crees que es un error, escribe al soporte de HireMind desde el correo del OWNER.",
+    "logout": "Cerrar sesión"
+  },
+  "landing": {
+    "skip": "Saltar al contenido",
+    "nav": {
+      "label": "Secciones de la página",
+      "flow": "Cómo funciona",
+      "sample": "Ejemplo",
+      "roles": "Roles",
+      "security": "Seguridad",
+      "login": "Entrar",
+      "console": "Ir a la consola"
+    },
+    "eyebrow": "HireMind AI // Mission Control",
+    "titleLead": "La entrevista técnica completa, conducida por IA.",
+    "titleAccent": "Con evidencia.",
+    "lede": "Voz con avatar, un reto real con tests ocultos, code review, defensa sobre el propio código y un informe donde cada puntaje cita su línea o su minuto de audio.",
+    "facts": {
+      "noSignup": "Sin registro",
+      "fictional": "Empresa y candidatos ficticios",
+      "liveRound": "1 ronda en vivo de 3 min"
+    },
+    "demo": {
+      "cta": "Probar el demo (2 min)",
+      "starting": "Preparando tu demo",
+      "startingDetail": "Creando TechTeam Solutions con datos de ejemplo…",
+      "retry": "Reintentar el demo",
+      "watchSample": "Ver entrevista de ejemplo",
+      "fallback": "Ver la entrevista de ejemplo pregrabada",
+      "problems": {
+        "quota": {
+          "title": "Ya usaste las demos de hoy desde esta red.",
+          "body": "Cada red tiene unas pocas demos por día para que el demo siga siendo gratis. Mañana se renuevan."
+        },
+        "rateLimited": {
+          "title": "Demasiados intentos seguidos.",
+          "body": "Espera un minuto y vuelve a probar."
+        },
+        "capacity": {
+          "title": "El demo llenó su cupo de hoy.",
+          "body": "Hay un tope diario de demos en vivo. La entrevista de ejemplo muestra el recorrido completo."
+        },
+        "disabled": {
+          "title": "El demo en vivo está apagado ahora.",
+          "body": "Puede estar en mantenimiento. La entrevista de ejemplo sigue disponible."
+        },
+        "captcha": {
+          "title": "No pudimos verificar que eres una persona.",
+          "body": "Vuelve a intentarlo; si usas un bloqueador estricto, permite el desafío de Cloudflare."
+        },
+        "retry": {
+          "title": "No pudimos crear tu demo.",
+          "body": "Puede ser tu conexión o nuestro servidor. Inténtalo de nuevo en unos segundos."
+        }
+      }
+    },
+    "hero": {
+      "room": "Sala conductual · ES",
+      "live": "En vivo",
+      "interviewer": "Lucía · RRHH",
+      "question": "Cuéntame de una vez que tuviste que cambiar de plan a mitad de un sprint.",
+      "candidate": "Candidata",
+      "answer": "Teníamos un pago duplicado en producción; pausé la HU, armé el rollback y…",
+      "grading": "hidden-tests run --sandbox",
+      "hu1": "HU-1 checkout · 6/6",
+      "hu2": "HU-3 idempotencia · 3/4",
+      "review": "orders.service.ts:42 · transacción"
+    },
+    "flow": {
+      "eyebrow": "Cómo funciona",
+      "title": "Una entrevista moderna, de punta a punta.",
+      "lede": "Cinco etapas, una sola línea de tiempo. Usa las flechas para recorrerla o déjala correr.",
+      "label": "Etapas de la entrevista",
+      "stages": {
+        "behavioral": {
+          "label": "Ronda conductual por voz",
+          "detail": "Avatar 3D · STAR · 15 min",
+          "title": "Habla con Lucía, la reclutadora.",
+          "body": "Voz a voz con latencia meta de 1 s, subtítulos siempre activos y preguntas ancladas a tu CV y a la vacante."
+        },
+        "challenge": {
+          "label": "Reto de 1 hora",
+          "detail": "3 HUs · tests ocultos",
+          "title": "Tres historias de usuario, tu propio IDE.",
+          "body": "Un repo privado, dificultad escalonada y entrega con push. Los tests de aceptación no se ven."
+        },
+        "grading": {
+          "label": "Calificación y code review",
+          "detail": "Sandbox · diff verificado",
+          "title": "Tests ocultos en vivo y review de la IA.",
+          "body": "Cada entrega corre en una máquina desechable; la IA revisa el diff y ancla cada hallazgo a su línea."
+        },
+        "defense": {
+          "label": "Defensa por voz",
+          "detail": "Tu propio código",
+          "title": "Jason pregunta por tu código.",
+          "body": "Tres preguntas sobre lo que escribiste. El editor sigue al avatar y resalta la línea de la que habla."
+        },
+        "report": {
+          "label": "Informe con veredicto",
+          "detail": "Evidencia citada",
+          "title": "Veredicto, puntaje y evidencia.",
+          "body": "Contratar, en duda o no contratar. Cada nota cita una línea de código o un minuto de audio verificado."
+        }
+      },
+      "behavioral": {
+        "interviewer": "Lucía · RRHH",
+        "q": "¿Qué hiciste cuando el alcance cambió a dos días de la entrega?",
+        "candidate": "Candidata",
+        "a": "Negocié qué salía en esta versión, lo puse por escrito y entregamos lo crítico a tiempo.",
+        "star": "situación · tarea · acción · resultado",
+        "latency": "≤ 1 s de latencia",
+        "captions": "subtítulos"
+      },
+      "challenge": {
+        "easy": "Fácil",
+        "medium": "Media",
+        "hard": "Difícil",
+        "hu1": "Listar pedidos con filtros y paginación",
+        "hu2": "Registrar un pago con validación",
+        "hu3": "Pagos idempotentes ante reintentos",
+        "clock": "Tiempo restante",
+        "pushLabel": "Entregas recibidas",
+        "webhook": "webhook firmado verificado",
+        "queued": "calificación en cola"
+      },
+      "grading": {
+        "terminalLabel": "Calificación en vivo",
+        "prompt": "esperando el review",
+        "sandbox": "máquina desechable lista",
+        "failing": "reintento duplica el cobro",
+        "review": "code review del diff",
+        "severity": "media",
+        "comment": "El reintento puede marcar dos veces el pago: envuélvelo en una transacción."
+      },
+      "defense": {
+        "interviewer": "Jason · Tech lead",
+        "q": "¿Por qué un Map y no un Set en la línea 2? ¿Qué pasa con el orden?",
+        "follows": "El editor sigue al avatar"
+      },
+      "report": {
+        "score": "Puntaje ponderado",
+        "verdict": "Contratar",
+        "evidence": "+ 11 citas",
+        "parts": {
+          "behavioral": "Conductual",
+          "challenge": "Reto",
+          "review": "Code review",
+          "defense": "Defensa"
+        }
+      }
+    },
+    "sample": {
+      "eyebrow": "Entrevista de ejemplo",
+      "title": "Mírala completa, sin gastar nada.",
+      "lede": "Una entrevista pregrabada de TechTeam Solutions con una candidata ficticia: de la primera pregunta al veredicto.",
+      "playing": "Reproduciendo",
+      "paused": "En pausa",
+      "ended": "Terminada",
+      "play": "Reproducir",
+      "pause": "Pausar",
+      "restart": "Repetir",
+      "next": "Siguiente",
+      "transcriptLabel": "Momentos de la entrevista",
+      "summaryLabel": "Resumen de la candidata",
+      "candidate": "Candidata",
+      "candidateName": "Valeria Ríos",
+      "job": "Backend Engineer · NestJS · TechTeam Solutions",
+      "progress": "Avance",
+      "progressLabel": "Momento {n} de {total}",
+      "verdictLabel": "Veredicto",
+      "verdict": "Contratar",
+      "pending": "Pendiente",
+      "fictional": "Persona, empresa y datos ficticios.",
+      "events": {
+        "e1": {
+          "who": "Lucía · RRHH",
+          "text": "Bienvenida, Valeria. Empecemos: cuéntame de un incidente que te tocó resolver."
+        },
+        "e2": {
+          "who": "Valeria",
+          "text": "Un cobro duplicado en producción. Lo contuve con un feature flag y luego hice el postmortem."
+        },
+        "e3": {
+          "who": "Lucía · RRHH",
+          "text": "Pregunta técnica: ¿qué automatizarías primero en ese flujo y por qué?"
+        },
+        "e4": {
+          "who": "Valeria",
+          "text": "Un test de contrato del webhook del banco: ahí se originó el duplicado."
+        },
+        "e5": {
+          "who": "Sistema",
+          "text": "Reto iniciado: 3 HUs, 60 minutos, repo privado creado."
+        },
+        "e6": {
+          "who": "Sistema",
+          "text": "Tests ocultos: HU-1 6/6, HU-2 5/5, HU-3 3/4. Review: 1 hallazgo medio."
+        },
+        "e7": {
+          "who": "Jason · Tech lead",
+          "text": "En orders.service.ts:42, ¿qué pasa si el banco reintenta el webhook?"
+        },
+        "e8": {
+          "who": "Valeria",
+          "text": "Se marcaría dos veces. Lo resolvería con una llave de idempotencia y una transacción."
+        },
+        "e9": {
+          "who": "Sistema",
+          "text": "Informe listo: 82/100, contratar. 11 citas verificadas."
+        }
+      }
+    },
+    "roles": {
+      "eyebrow": "Más allá del código",
+      "title": "Cada rol con su propio reto.",
+      "lede": "La misma entrevista se adapta a la categoría de la vacante: preguntas de criterio por voz y un reto propio del oficio.",
+      "caption": "Qué cambia en la entrevista según el rol",
+      "columns": {
+        "role": "Rol",
+        "voice": "Pregunta técnica por voz",
+        "challenge": "Reto",
+        "signal": "Qué se evalúa"
+      },
+      "items": {
+        "engineering": {
+          "name": "Ingeniería",
+          "voice": "Decisiones de diseño y trade-offs",
+          "challenge": "3 HUs en 1 hora con tests ocultos",
+          "signal": "tests · review · defensa"
+        },
+        "qa": {
+          "name": "QA",
+          "voice": "Qué automatizar primero y por qué",
+          "challenge": "Cazar bugs sembrados y reportarlos",
+          "signal": "cobertura · falsos positivos"
+        },
+        "product": {
+          "name": "Producto",
+          "voice": "Priorizar con una restricción real",
+          "challenge": "Caso de priorización con datos",
+          "signal": "criterio · comunicación"
+        },
+        "accounting": {
+          "name": "Contabilidad",
+          "voice": "Explicar una diferencia de conciliación",
+          "challenge": "Conciliación en hoja de cálculo",
+          "signal": "exactitud · balance"
+        },
+        "audit": {
+          "name": "Auditoría",
+          "voice": "Cómo elegir la muestra",
+          "challenge": "Muestreo y hallazgos",
+          "signal": "riesgo · evidencia"
+        },
+        "hr": {
+          "name": "RRHH",
+          "voice": "Armar un scorecard justo",
+          "challenge": "Scorecard y trampas de sesgo",
+          "signal": "equidad · rúbrica"
+        }
+      }
+    },
+    "security": {
+      "eyebrow": "Seguridad y privacidad",
+      "title": "Hecho para datos de personas reales.",
+      "lede": "OWASP desde la primera línea, aislamiento por empresa en la base de datos y control del candidato sobre sus datos.",
+      "terminalLabel": "Auditoría de seguridad",
+      "prompt": "hiremind audit --security",
+      "items": {
+        "owasp": {
+          "tag": "owasp",
+          "text": "OWASP Top 10 y API Security Top 10 en cada PR"
+        },
+        "isolation": {
+          "tag": "rls",
+          "text": "Aislamiento por empresa: filtro en Prisma + RLS en PostgreSQL"
+        },
+        "auth": {
+          "tag": "auth",
+          "text": "Argon2, tokens cortos y refresh rotado con detección de reuso"
+        },
+        "consent": {
+          "tag": "consent",
+          "text": "Consentimiento explícito antes de grabar"
+        },
+        "delete": {
+          "tag": "erase",
+          "text": "El candidato borra sus datos desde su propio link"
+        },
+        "retention": {
+          "tag": "ttl",
+          "text": "Retención configurable por empresa con borrado automático"
+        },
+        "signed": {
+          "tag": "r2",
+          "text": "Audios y CV solo con URLs firmadas que expiran"
+        },
+        "logs": {
+          "tag": "logs",
+          "text": "Sin secretos ni datos personales en logs; CSP estricta con nonce"
+        }
+      }
+    },
+    "closing": {
+      "title": "Pruébalo como reclutador en 2 minutos.",
+      "body": "Una empresa demo solo para ti, con una entrevista completa lista y una ronda en vivo por voz."
+    },
+    "footer": {
+      "about": "Proyecto de portafolio: un SaaS multi-empresa que simula una entrevista técnica moderna de punta a punta.",
+      "repo": "Código en GitHub",
+      "newTab": "(se abre en otra pestaña)",
+      "stack": "Hecho con",
+      "legal": "Demo con datos ficticios",
+      "privacy": "Privacidad"
+    }
+  },
+  "errorBoundary": {
+    "eyebrow": "ERR · fallo de la página",
+    "title": "Algo falló al mostrar esta página.",
+    "body": "Puedes reintentar o volver al inicio; tus datos no se perdieron.",
+    "reference": "Referencia: {digest}",
+    "retry": "Reintentar",
+    "home": "Volver al inicio"
   }
 }

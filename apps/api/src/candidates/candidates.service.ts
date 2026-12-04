@@ -5,11 +5,13 @@ import {
   type Candidate,
   type CandidateInput,
   type SignedUrl,
+  DEMO_UPLOAD_MAX_BYTES,
 } from '@hiremind/shared';
+import { isDemoSafeEmail, OrgPolicyService } from '../platform/org-policy.service.js';
 import { audit } from '../audit/audit.js';
 import { isUniqueViolation } from '../auth/auth.service.js';
 import type { AuthContext } from '../auth/guards.js';
-import { conflict, notFound } from '../common/api-error.js';
+import { conflict, demoFeatureDisabled, notFound } from '../common/api-error.js';
 import { DbService } from '../db/db.service.js';
 import type { Candidate as CandidateRow } from '../generated/prisma/client.js';
 import { JobQueue } from '../queue/job-queue.js';
@@ -39,6 +41,7 @@ export class CandidatesService {
     private readonly db: DbService,
     private readonly storage: StorageService,
     private readonly queue: JobQueue,
+    private readonly policy: OrgPolicyService,
   ) {}
 
   async list(): Promise<{ items: Candidate[] }> {
@@ -61,6 +64,12 @@ export class CandidatesService {
    * aleatoria; si la fila no se crea, se borra. La extracción del perfil corre en segundo plano.
    */
   async create(auth: AuthContext, input: CandidateInput, cv: Uint8Array): Promise<Candidate> {
+    // F8: en una demo, solo correos de dominio reservado (nunca personas reales) y CV más chico.
+    if (await this.policy.isDemo(auth.orgId)) {
+      if (!isDemoSafeEmail(input.email) || cv.byteLength > DEMO_UPLOAD_MAX_BYTES) {
+        throw demoFeatureDisabled();
+      }
+    }
     const key = candidateCvKey(auth.orgId);
     await this.storage.put({
       key,

@@ -13,6 +13,10 @@
     "test": "turbo run test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "e2e:build": "API_URL=http://localhost:4460 NEXT_PUBLIC_API_URL=http://localhost:4460 NEXT_PUBLIC_VOICE_WS_URL=ws://localhost:4461 turbo run build --filter=@hiremind/web --filter=@hiremind/api --filter=@hiremind/voice",
+    "e2e": "pnpm e2e:build && pnpm --filter @hiremind/e2e all",
+    "e2e:journeys": "pnpm --filter @hiremind/e2e e2e",
+    "e2e:security": "pnpm --filter @hiremind/e2e security",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down"
   },

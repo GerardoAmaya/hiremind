@@ -14,9 +14,9 @@ import { getTenantStore } from '../../db/tenant-context.js';
 import { clientIp, clientIpOptions } from '../client-ip.js';
 import { type RateLimitRule, RateLimiter } from './rate-limiter.js';
 
-/** Regla con el criterio de conteo: por IP (por defecto) o por empresa autenticada. */
+/** Regla con el criterio de conteo: por IP (por defecto), por empresa o por usuario autenticado. */
 export interface RateLimitPolicyRule extends RateLimitRule {
-  by?: 'ip' | 'org';
+  by?: 'ip' | 'org' | 'user';
 }
 
 /** Políticas por endpoint sensible. */
@@ -68,6 +68,13 @@ export const RATE_LIMITS = {
   reportPdf: { limit: 30, windowSeconds: 60 * 60, by: 'org' },
   candidateFeedback: { limit: 60, windowSeconds: 15 * 60 },
   candidateDataDeletion: { limit: 5, windowSeconds: 60 * 60 },
+  // F8: demo pública (sin sesión, por IP; el cupo diario real vive en DemoStart), sesión y link
+  // de la ronda en vivo (por empresa demo) y panel de la plataforma (por IP, además del guard).
+  demoStart: { limit: 5, windowSeconds: 60 * 60 },
+  demoSession: { limit: 120, windowSeconds: 15 * 60, by: 'org' },
+  demoLiveLink: { limit: 10, windowSeconds: 15 * 60, by: 'org' },
+  platformAdmin: { limit: 120, windowSeconds: 60, by: 'user' },
+  platformAdminWrite: { limit: 20, windowSeconds: 15 * 60, by: 'user' },
 } as const satisfies Record<string, RateLimitPolicyRule>;
 
 /** Bloqueo tras intentos fallidos de login, por cuenta (además del límite por IP). */
@@ -106,6 +113,12 @@ export class RateLimitGuard implements CanActivate {
       const orgId = getTenantStore()?.orgId;
       if (orgId === undefined) throw new Error('Org rate limit used without an authenticated org');
       subject = `org:${orgId}`;
+    } else if (rule.by === 'user') {
+      // Igual: el usuario viene del JWT ya verificado por el AuthGuard.
+      const userId = getTenantStore()?.userId;
+      if (userId === undefined)
+        throw new Error('User rate limit used without an authenticated user');
+      subject = `user:${userId}`;
     } else {
       // Nunca req.ip: clientIp ignora el X-Forwarded-For que manda el cliente (anti suplantación).
       subject = clientIp(req, clientIpOptions(this.env));

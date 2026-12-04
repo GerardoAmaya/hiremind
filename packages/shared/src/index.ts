@@ -14,3 +14,6 @@ export * from './grading.js';
 export * from './defense-protocol.js';
 export * from './defense.js';
 export * from './report.js';
+export * from './platform-admin.js';
+export * from './demo.js';
+export * from './sentry-scrub.js';

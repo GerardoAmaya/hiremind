@@ -1,6 +1,6 @@
 import { errorResponseSchema } from '@hiremind/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createTestApp, HttpClient, type TestApp } from './test/test-app.js';
+import { createTestApp, HttpClient, TEST_ORIGIN, type TestApp } from './test/test-app.js';
 
 describe('api (e2e)', () => {
   let t: TestApp;
@@ -45,6 +45,22 @@ describe('api (e2e)', () => {
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('x-powered-by')).toBeNull();
+    // F8: CSP que no deja cargar nada ni embeber la API, y HSTS.
+    const csp = res.headers.get('content-security-policy') ?? '';
+    expect(csp).toContain("default-src 'none'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(res.headers.get('strict-transport-security')).toContain('max-age=');
+  });
+
+  it('rejects JSON bodies over the general 32 KB limit with 413 (no stack trace)', async () => {
+    const res = await fetch(`${t.baseUrl}/v1/auth/login`, {
+      method: 'POST',
+      headers: { origin: TEST_ORIGIN, 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'a@example.com', password: 'x'.repeat(40_000) }),
+    });
+    expect(res.status).toBe(413);
+    const text = await res.text();
+    expect(text).not.toMatch(/at .+\.(js|ts):\d+/);
   });
 
   it('rejects state-changing requests without an allowed Origin', async () => {

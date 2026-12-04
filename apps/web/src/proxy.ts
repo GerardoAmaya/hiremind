@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { loginRedirectFor } from './lib/auth/redirect';
 import { buildCsp, mediaOrigins } from './lib/csp';
+import { TURNSTILE_ORIGIN } from './lib/demo/turnstile';
 import { apiRequestHeaders } from './lib/edge-headers';
+import { parseSentryDsn } from './lib/sentry/dsn';
 
 export function proxy(request: NextRequest) {
   // /api/* lo reescribe next.config hacia la API: sin HTML ni CSP, solo las cabeceras de borde
@@ -23,13 +25,20 @@ export function proxy(request: NextRequest) {
   }
 
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
+  // Sentry: solo el origen del ingest del DSN válido. Turnstile: su iframe solo con site key.
+  const sentry = parseSentryDsn(process.env.NEXT_PUBLIC_SENTRY_DSN);
+  const turnstile = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
   const csp = buildCsp({
     nonce,
     isDev: process.env.NODE_ENV === 'development',
-    connectSrc: [process.env.NEXT_PUBLIC_API_URL, process.env.NEXT_PUBLIC_VOICE_WS_URL].filter(
-      (url): url is string => Boolean(url),
-    ),
+    connectSrc: [
+      process.env.NEXT_PUBLIC_API_URL,
+      process.env.NEXT_PUBLIC_VOICE_WS_URL,
+      sentry?.origin,
+      turnstile ? TURNSTILE_ORIGIN : undefined,
+    ].filter((url): url is string => Boolean(url)),
     mediaSrc: mediaOrigins(process.env.MEDIA_SRC_ORIGINS),
+    frameSrc: turnstile ? [TURNSTILE_ORIGIN] : [],
   });
 
   const requestHeaders = new Headers(request.headers);

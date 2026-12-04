@@ -99,6 +99,16 @@ import {
 import { ReportProcessor } from './report/report.processor.js';
 import { ReportService } from './report/report.service.js';
 import { RetentionService } from './report/retention.service.js';
+import { DemoController } from './demo/demo.controller.js';
+import { DemoSweepService } from './demo/demo-sweep.service.js';
+import { DemoService } from './demo/demo.service.js';
+import { TurnstileVerifier } from './demo/turnstile.js';
+import { PlatformAdminController } from './platform/platform-admin.controller.js';
+import { PlatformAdminGuard } from './platform/platform-admin.guard.js';
+import { PlatformAdminService } from './platform/platform-admin.service.js';
+import { PlatformDbService } from './platform/platform-db.service.js';
+import { OrgRoutedDefenseAi, OrgRoutedGradingAi, OrgRoutedReportAi } from './demo/demo-routing.js';
+import { OrgPolicyService } from './platform/org-policy.service.js';
 
 export interface AppModuleOverrides extends AiProviderOverrides {
   /** Permite inyectar otro limitador (Redis en F8, o uno sin límites en tests). */
@@ -116,6 +126,8 @@ export interface AppModuleOverrides extends AiProviderOverrides {
   testRunner?: TestRunner;
   /** F4.6: canje OAuth de la instalación de la empresa (doble sin red en los tests). */
   githubUserAuth?: GitHubUserAuth;
+  /** F8: verificador de Turnstile de la demo (doble sin red en los tests). */
+  turnstile?: TurnstileVerifier;
 }
 
 /** OAuth real de la App si está configurada; si no, un doble (la función queda desactivada). */
@@ -164,12 +176,15 @@ export class AppModule {
         JobComparisonController,
         PrivacySettingsController,
         CandidateReportController,
+        DemoController,
+        PlatformAdminController,
       ],
       providers: [
         { provide: API_ENV, useValue: env },
         { provide: RateLimiter, useValue: overrides.rateLimiter ?? new InMemoryRateLimiter() },
         { provide: APP_FILTER, useClass: AllExceptionsFilter },
         DbService,
+        OrgPolicyService,
         PasswordService,
         TokenService,
         SessionService,
@@ -231,36 +246,53 @@ export class AppModule {
         GitHubSignatureGuard,
         VoiceSessionSweeper,
         // F5 · Calificación. IA real (cuota, tope y AiCall) o, en local, salidas de demo sin IA.
+        // F8: con IA real, la empresa demo igual usa la implementación fixture (OrgRoutedGradingAi).
+        ServiceGradingAi,
+        FixtureGradingAi,
         {
           provide: GradingAi,
           useClass:
             env.GRADING_AI_SOURCE === 'fixture' && env.NODE_ENV !== 'production'
               ? FixtureGradingAi
-              : ServiceGradingAi,
+              : OrgRoutedGradingAi,
         },
         GradingService,
         // F6 · Defensa. IA real (cuota, tope y AiCall) o, en local, bancos y evaluaciones de demo.
+        // F8: con IA real, la empresa demo igual usa la implementación fixture (OrgRoutedDefenseAi).
+        ServiceDefenseAi,
+        FixtureDefenseAi,
         {
           provide: DefenseAi,
           useClass:
             env.DEFENSE_AI_SOURCE === 'fixture' && env.NODE_ENV !== 'production'
               ? FixtureDefenseAi
-              : ServiceDefenseAi,
+              : OrgRoutedDefenseAi,
         },
         DefenseBankProcessor,
         DefenseEvalProcessor,
         DefenseService,
         // F7 · Informe. IA real (cuota, tope y AiCall) o, en local, narrativas de demo sin IA.
+        // F8: con IA real, la empresa demo igual usa la implementación fixture (OrgRoutedReportAi).
+        ServiceReportAi,
+        FixtureReportAi,
         {
           provide: ReportAi,
           useClass:
             env.REPORT_AI_SOURCE === 'fixture' && env.NODE_ENV !== 'production'
               ? FixtureReportAi
-              : ServiceReportAi,
+              : OrgRoutedReportAi,
         },
         ReportProcessor,
         ReportService,
         RetentionService,
+        // F8 · Demo pública efímera y su barrido.
+        { provide: TurnstileVerifier, useValue: overrides.turnstile ?? new TurnstileVerifier() },
+        DemoService,
+        DemoSweepService,
+        // F8 · Panel de la plataforma (rol de base propio; apagado sin PLATFORM_DATABASE_URL).
+        PlatformDbService,
+        PlatformAdminGuard,
+        PlatformAdminService,
       ],
     };
   }

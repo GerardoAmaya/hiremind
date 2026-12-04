@@ -38,6 +38,7 @@ import {
 import { RateLimit, RateLimitGuard } from '../../common/rate-limit/rate-limit.guard.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 import { API_ENV } from '../../config.js';
+import { OrgPolicyService } from '../../platform/org-policy.service.js';
 import {
   GITHUB_COOKIE_PATH,
   GITHUB_INSTALL_COOKIE,
@@ -54,6 +55,7 @@ export class GithubConnectionController {
   constructor(
     private readonly connections: GithubConnectionService,
     @Inject(API_ENV) private readonly env: ApiEnv,
+    private readonly policy: OrgPolicyService,
   ) {}
 
   private cookieOptions(maxAgeSeconds?: number): CookieOptions {
@@ -83,6 +85,8 @@ export class GithubConnectionController {
   @Roles('OWNER')
   @RateLimit('githubInstall')
   async install(@CurrentAuth() auth: AuthContext, @Res() res: Response): Promise<void> {
+    // F8: sin GitHub real desde una demo.
+    await this.policy.assertNotDemo(auth.orgId);
     const { url, cookie } = await this.connections.startInstall(auth);
     res.cookie(GITHUB_INSTALL_COOKIE, cookie, this.cookieOptions(GITHUB_INSTALL_TTL_SECONDS));
     res.redirect(302, url);

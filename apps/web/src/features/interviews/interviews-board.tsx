@@ -109,21 +109,23 @@ function Board({
 
   return (
     <div className="space-y-6">
-      <PipelineStrip
-        label={t('pipelineLabel')}
-        selected={lane}
-        onSelect={(id) => {
-          setLane(id as LaneId | null);
-        }}
-        shareLabel={(l, total) => t('share', { n: l.count, total })}
-        lanes={INTERVIEW_LANES.map((l) => ({
-          id: l.id,
-          label: t(`lanes.${l.id}`),
-          tone: l.tone,
-          count: items.filter((i) => laneOf(i.status) === l.id).length,
-          detail: l.statuses.map((s) => ts(s)).join(' · '),
-        }))}
-      />
+      <div data-tour="pipeline">
+        <PipelineStrip
+          label={t('pipelineLabel')}
+          selected={lane}
+          onSelect={(id) => {
+            setLane(id as LaneId | null);
+          }}
+          shareLabel={(l, total) => t('share', { n: l.count, total })}
+          lanes={INTERVIEW_LANES.map((l) => ({
+            id: l.id,
+            label: t(`lanes.${l.id}`),
+            tone: l.tone,
+            count: items.filter((i) => laneOf(i.status) === l.id).length,
+            detail: l.statuses.map((s) => ts(s)).join(' · '),
+          }))}
+        />
+      </div>
 
       <div aria-live="polite">
         {outcome?.kind === 'ok' ? (
@@ -157,112 +159,117 @@ function Board({
         ) : null}
       </div>
 
-      <DataTable<Interview>
-        caption={t('tableCaption')}
-        rows={rows}
-        rowKey={(i) => i.id}
-        empty={
-          items.length === 0 ? (
-            <span className="space-y-3">
-              <span className="block">{t('empty')}</span>
-              <Link
-                href="/app/interviews/new"
-                className="font-mono text-xs text-amber-text underline"
-              >
-                {t('emptyCta')}
-              </Link>
-            </span>
-          ) : (
-            t('emptyLane')
-          )
-        }
-        columns={[
-          {
-            id: 'candidate',
-            header: t('columns.candidate'),
-            rowHeader: true,
-            cell: (i) => (
-              <Link href={`/app/interviews/${i.id}`} className="font-medium hover:text-amber-text">
-                {i.candidateName}
-              </Link>
-            ),
-          },
-          {
-            id: 'job',
-            header: t('columns.job'),
-            cell: (i) => (
-              <Link href={`/app/jobs/${i.jobId}`} className="text-text-2 hover:text-amber-text">
-                {i.jobTitle}
-              </Link>
-            ),
-          },
-          {
-            id: 'status',
-            header: t('columns.status'),
-            cell: (i) => (
-              <StatusChip
-                tone={interviewTone(i.status)}
-                label={ts(i.status)}
-                live={isLiveStatus(i.status)}
-              />
-            ),
-          },
-          {
-            id: 'expires',
-            header: t('columns.expires'),
-            className: 'hidden md:table-cell whitespace-nowrap font-mono text-xs text-text-3',
-            cell: (i) => (i.status === 'INVITED' ? dates.dateTime(i.linkExpiresAt) : '—'),
-          },
-          {
-            id: 'created',
-            header: t('columns.created'),
-            className: 'hidden lg:table-cell whitespace-nowrap font-mono text-xs text-text-3',
-            cell: (i) => dates.date(i.createdAt),
-          },
-          {
-            id: 'actions',
-            header: t('columns.actions'),
-            className: 'text-right whitespace-nowrap',
-            cell: (i) => (
-              <span className="inline-flex gap-2">
+      <div data-tour="interviews-table">
+        <DataTable<Interview>
+          caption={t('tableCaption')}
+          rows={rows}
+          rowKey={(i) => i.id}
+          empty={
+            items.length === 0 ? (
+              <span className="space-y-3">
+                <span className="block">{t('empty')}</span>
+                <Link
+                  href="/app/interviews/new"
+                  className="font-mono text-xs text-amber-text underline"
+                >
+                  {t('emptyCta')}
+                </Link>
+              </span>
+            ) : (
+              t('emptyLane')
+            )
+          }
+          columns={[
+            {
+              id: 'candidate',
+              header: t('columns.candidate'),
+              rowHeader: true,
+              cell: (i) => (
                 <Link
                   href={`/app/interviews/${i.id}`}
-                  aria-label={t('openFor', { name: i.candidateName })}
-                  className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                  className="font-medium hover:text-amber-text"
                 >
-                  {t('open')}
+                  {i.candidateName}
                 </Link>
-                {canResend(i.status) ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label={t('resendFor', { name: i.candidateName })}
-                    onClick={() => {
-                      setOutcome(null);
-                      setPending({ kind: 'resend', interview: i });
-                    }}
+              ),
+            },
+            {
+              id: 'job',
+              header: t('columns.job'),
+              cell: (i) => (
+                <Link href={`/app/jobs/${i.jobId}`} className="text-text-2 hover:text-amber-text">
+                  {i.jobTitle}
+                </Link>
+              ),
+            },
+            {
+              id: 'status',
+              header: t('columns.status'),
+              cell: (i) => (
+                <StatusChip
+                  tone={interviewTone(i.status)}
+                  label={ts(i.status)}
+                  live={isLiveStatus(i.status)}
+                />
+              ),
+            },
+            {
+              id: 'expires',
+              header: t('columns.expires'),
+              className: 'hidden md:table-cell whitespace-nowrap font-mono text-xs text-text-3',
+              cell: (i) => (i.status === 'INVITED' ? dates.dateTime(i.linkExpiresAt) : '—'),
+            },
+            {
+              id: 'created',
+              header: t('columns.created'),
+              className: 'hidden lg:table-cell whitespace-nowrap font-mono text-xs text-text-3',
+              cell: (i) => dates.date(i.createdAt),
+            },
+            {
+              id: 'actions',
+              header: t('columns.actions'),
+              className: 'text-right whitespace-nowrap',
+              cell: (i) => (
+                <span className="inline-flex gap-2">
+                  <Link
+                    href={`/app/interviews/${i.id}`}
+                    aria-label={t('openFor', { name: i.candidateName })}
+                    className={buttonVariants({ variant: 'ghost', size: 'sm' })}
                   >
-                    {t('resend')}
-                  </Button>
-                ) : null}
-                {canCancel(i.status) ? (
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    aria-label={t('cancelFor', { name: i.candidateName })}
-                    onClick={() => {
-                      setOutcome(null);
-                      setPending({ kind: 'cancel', interview: i });
-                    }}
-                  >
-                    {t('cancel')}
-                  </Button>
-                ) : null}
-              </span>
-            ),
-          },
-        ]}
-      />
+                    {t('open')}
+                  </Link>
+                  {canResend(i.status) ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={t('resendFor', { name: i.candidateName })}
+                      onClick={() => {
+                        setOutcome(null);
+                        setPending({ kind: 'resend', interview: i });
+                      }}
+                    >
+                      {t('resend')}
+                    </Button>
+                  ) : null}
+                  {canCancel(i.status) ? (
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      aria-label={t('cancelFor', { name: i.candidateName })}
+                      onClick={() => {
+                        setOutcome(null);
+                        setPending({ kind: 'cancel', interview: i });
+                      }}
+                    >
+                      {t('cancel')}
+                    </Button>
+                  ) : null}
+                </span>
+              ),
+            },
+          ]}
+        />
+      </div>
 
       <ConfirmDialog
         open={pending !== null}

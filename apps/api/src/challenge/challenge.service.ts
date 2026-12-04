@@ -21,6 +21,7 @@ import {
   type SignedUrl,
 } from '@hiremind/shared';
 import { z } from 'zod';
+import { OrgPolicyService } from '../platform/org-policy.service.js';
 import { AiQuotaService } from '../ai/ai.providers.js';
 import { audit } from '../audit/audit.js';
 import type { AuthContext } from '../auth/guards.js';
@@ -238,6 +239,7 @@ export class ChallengeService implements OnModuleInit {
     private readonly grading: GradingService,
     private readonly connections: GithubConnectionService,
     @Inject(API_ENV) private readonly env: ApiEnv,
+    private readonly policy: OrgPolicyService,
   ) {}
 
   onModuleInit(): void {
@@ -289,6 +291,8 @@ export class ChallengeService implements OnModuleInit {
     jobId: string,
     request: ChallengeGenerateRequest = { source: { kind: 'builtin' } },
   ): Promise<ChallengeDetailWithRoles> {
+    // F8: la demo trae sus retos ya publicados; generar uno gastaría IA y runner.
+    await this.policy.assertNotDemo(auth.orgId);
     await this.quota.assertAvailable(auth.orgId);
     const now = new Date();
     // F4.6: el repo de la empresa se fija (HEAD + hiremind.yml validado) ANTES de la transacción:

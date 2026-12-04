@@ -25,7 +25,7 @@ describe.skipIf(smtpPort === undefined || mailpitUrl === undefined)(
             to,
             language: 'es',
             candidateName: 'Ana Ejemplo',
-            organizationName: 'Acme Demo',
+            organizationName: 'TechTeam Solutions',
             jobTitle: 'Backend Engineer',
             link: 'http://localhost:3000/i/integration-token',
             expiresAt: new Date(Date.now() + 86_400_000),
@@ -40,7 +40,9 @@ describe.skipIf(smtpPort === undefined || mailpitUrl === undefined)(
       expect(res.status).toBe(200);
       const body = (await res.json()) as { messages: { Subject: string }[] };
       expect(body.messages).toHaveLength(1);
-      expect(body.messages[0]?.Subject).toBe('Tu entrevista para Backend Engineer en Acme Demo');
+      expect(body.messages[0]?.Subject).toBe(
+        'Tu entrevista para Backend Engineer en TechTeam Solutions',
+      );
     });
   },
 );

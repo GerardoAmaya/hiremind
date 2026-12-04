@@ -34,7 +34,11 @@ export function CodeExcerpt({
           {caption}
         </figcaption>
       ) : null}
-      <pre className="hm-code max-h-80 overflow-auto py-2 font-mono text-[0.75rem] leading-5">
+      {/* Con scroll propio: enfocable para recorrerlo con el teclado (WCAG 2.1.1). */}
+      <pre
+        tabIndex={0}
+        className="hm-code max-h-80 overflow-auto py-2 font-mono text-[0.75rem] leading-5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      >
         <code className="block min-w-max">
           {lines.map((text, i) => {
             const n = startLine + i;

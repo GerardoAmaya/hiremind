@@ -11,6 +11,7 @@ import {
 } from '@hiremind/shared';
 import { decodeBundle } from '@hiremind/shared/node';
 import { z } from 'zod';
+import { OrgPolicyService } from '../platform/org-policy.service.js';
 import { audit } from '../audit/audit.js';
 import type { CandidateClaims } from '../auth/token.service.js';
 import { loadInterviewForSession } from '../candidate-portal/candidate-portal.service.js';
@@ -218,6 +219,7 @@ export class CandidateChallengeService implements OnModuleInit {
     private readonly grading: GradingService,
     private readonly connections: GithubConnectionService,
     private readonly snapshots: OrgRepoSnapshotService,
+    private readonly policy: OrgPolicyService,
   ) {}
 
   /** Gateway del repo del candidato: el de la empresa si vive en su organización (F4.6). */
@@ -331,6 +333,8 @@ export class CandidateChallengeService implements OnModuleInit {
    * retoma con el mismo nombre (todas las operaciones de GitHub son idempotentes).
    */
   async start(claims: CandidateClaims): Promise<CandidateChallenge> {
+    // F8: sin efectos en GitHub desde una demo (ni repos ni invitaciones reales).
+    await this.policy.assertNotDemo(claims.orgId);
     const plan = await this.db.asOrg(claims.orgId, async (tx): Promise<StartPlan | null> => {
       const interview = await loadInterviewForSession(tx, claims);
       if (interview === null) throw invalidSession();

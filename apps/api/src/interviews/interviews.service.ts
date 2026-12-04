@@ -12,11 +12,12 @@ import {
 import { audit } from '../audit/audit.js';
 import type { AuthContext } from '../auth/guards.js';
 import { generateOpaqueToken, hashToken } from '../auth/token.service.js';
-import { conflict, notFound } from '../common/api-error.js';
+import { ApiError, conflict, notFound } from '../common/api-error.js';
 import { API_ENV } from '../config.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { EmailService } from '../email/email.service.js';
 import { candidateInvitationEmail } from '../email/templates.js';
+import { OrgPolicyService } from '../platform/org-policy.service.js';
 
 const interviewNotFound = () => notFound('Interview not found');
 
@@ -92,6 +93,8 @@ export interface IssuedInterview {
   interview: Interview;
   /** Link en claro: solo existe en memoria para enviarlo por correo (y en dev, en la respuesta). */
   magicLink: string;
+  /** F8: empresa demo (el correo no sale; el link vuelve en la respuesta). */
+  demo: boolean;
 }
 
 @Injectable()
@@ -102,6 +105,7 @@ export class InterviewsService {
     private readonly db: DbService,
     private readonly email: EmailService,
     @Inject(API_ENV) private readonly env: ApiEnv,
+    private readonly policy: OrgPolicyService,
   ) {}
 
   magicLinkUrl(token: string): string {
@@ -184,58 +188,77 @@ export class InterviewsService {
   /** Crea la entrevista (vacante OPEN y candidato de la misma empresa) y envía el magic link. */
   async create(auth: AuthContext, input: InterviewInput): Promise<IssuedInterview> {
     const link = newMagicLink();
-    const { interview, mail } = await this.db.tenant(async (tx) => {
-      // La extensión filtra por empresa: una vacante o candidato de otra empresa no existe (404).
-      const job = await tx.job.findUnique({
-        where: { id: input.jobId },
-        select: { status: true },
+    const created = await this.db
+      .tenant(async (tx) => {
+        // F8: cuota de entrevistas por día de la empresa (dentro de la transacción).
+        await this.policy.assertInterviewQuota(tx, auth.orgId);
+        return this.createInTx(tx, auth, input, link);
+      })
+      .catch(async (error: unknown) => {
+        if (error instanceof ApiError && error.code === 'interview_quota_exceeded') {
+          await this.policy.recordInterviewQuotaHit(auth.orgId);
+        }
+        throw error;
       });
-      if (job === null) throw notFound('Job not found');
-      if (job.status !== 'OPEN') throw conflict('The job is not open');
-      const candidate = await tx.candidate.findUnique({
-        where: { id: input.candidateId },
-        select: { id: true },
-      });
-      if (candidate === null) throw notFound('Candidate not found');
-
-      const active = await tx.interview.findFirst({
-        where: {
-          jobId: input.jobId,
-          candidateId: input.candidateId,
-          status: { notIn: ['COMPLETED', 'EXPIRED', 'CANCELLED'] },
-        },
-        select: { id: true },
-      });
-      if (active !== null) {
-        throw conflict('This candidate already has an active interview for this job');
-      }
-
-      const created = await tx.interview.create({
-        data: {
-          organizationId: auth.orgId,
-          jobId: input.jobId,
-          candidateId: input.candidateId,
-          status: 'INVITED',
-          magicLinkHash: link.hash,
-          linkExpiresAt: link.expiresAt,
-          createdById: auth.userId,
-        },
-        include: interviewInclude,
-      });
-      await audit(tx, {
-        organizationId: auth.orgId,
-        actorId: auth.userId,
-        action: 'interview.created',
-        targetType: 'Interview',
-        targetId: created.id,
-        after: { status: created.status, jobId: input.jobId, candidateId: input.candidateId },
-      });
-      return { interview: toInterview(created), mail: await loadInvitationMail(tx, created.id) };
-    });
-
+    const { interview, mail } = created;
     const magicLink = this.magicLinkUrl(link.token);
-    await this.sendInvitation(mail, magicLink, link.expiresAt);
-    return { interview, magicLink };
+    const demo = await this.policy.isDemo(auth.orgId);
+    await this.sendInvitation(mail, magicLink, link.expiresAt, demo);
+    return { interview, magicLink, demo };
+  }
+
+  private async createInTx(
+    tx: Tx,
+    auth: AuthContext,
+    input: InterviewInput,
+    link: ReturnType<typeof newMagicLink>,
+  ): Promise<{ interview: Interview; mail: InvitationMail }> {
+    // La extensión filtra por empresa: una vacante o candidato de otra empresa no existe (404).
+    const job = await tx.job.findUnique({
+      where: { id: input.jobId },
+      select: { status: true },
+    });
+    if (job === null) throw notFound('Job not found');
+    if (job.status !== 'OPEN') throw conflict('The job is not open');
+    const candidate = await tx.candidate.findUnique({
+      where: { id: input.candidateId },
+      select: { id: true },
+    });
+    if (candidate === null) throw notFound('Candidate not found');
+
+    const active = await tx.interview.findFirst({
+      where: {
+        jobId: input.jobId,
+        candidateId: input.candidateId,
+        status: { notIn: ['COMPLETED', 'EXPIRED', 'CANCELLED'] },
+      },
+      select: { id: true },
+    });
+    if (active !== null) {
+      throw conflict('This candidate already has an active interview for this job');
+    }
+
+    const created = await tx.interview.create({
+      data: {
+        organizationId: auth.orgId,
+        jobId: input.jobId,
+        candidateId: input.candidateId,
+        status: 'INVITED',
+        magicLinkHash: link.hash,
+        linkExpiresAt: link.expiresAt,
+        createdById: auth.userId,
+      },
+      include: interviewInclude,
+    });
+    await audit(tx, {
+      organizationId: auth.orgId,
+      actorId: auth.userId,
+      action: 'interview.created',
+      targetType: 'Interview',
+      targetId: created.id,
+      after: { status: created.status, jobId: input.jobId, candidateId: input.candidateId },
+    });
+    return { interview: toInterview(created), mail: await loadInvitationMail(tx, created.id) };
   }
 
   /** Cancela desde cualquier estado no terminal (máquina de estados). */
@@ -301,15 +324,26 @@ export class InterviewsService {
     });
 
     const magicLink = this.magicLinkUrl(link.token);
-    await this.sendInvitation(mail, magicLink, link.expiresAt);
-    return { interview, magicLink };
+    const demo = await this.policy.isDemo(auth.orgId);
+    await this.sendInvitation(mail, magicLink, link.expiresAt, demo);
+    return { interview, magicLink, demo };
   }
 
   /**
    * El correo sale después de confirmar la transacción. Si el SMTP falla, la entrevista queda
    * creada y el reclutador puede reenviar el link; en el log no va ni el email ni el link.
    */
-  private async sendInvitation(mail: InvitationMail, link: string, expiresAt: Date): Promise<void> {
+  private async sendInvitation(
+    mail: InvitationMail,
+    link: string,
+    expiresAt: Date,
+    demo: boolean,
+  ): Promise<void> {
+    // F8: en una demo nunca sale correo (solo queda una línea fija en el log, sin datos).
+    if (demo) {
+      this.logger.log('Demo organization: invitation email not sent');
+      return;
+    }
     try {
       await this.email.send(candidateInvitationEmail({ ...mail, link, expiresAt }));
     } catch (error) {

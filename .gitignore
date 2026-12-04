@@ -35,6 +35,13 @@ apps/web/public/avatars/*.glb
 .vercel
 .env*
 
+# Playwright (E2E y batería de seguridad): trazas, capturas y reportes generados
+e2e/test-results/
+e2e/playwright-report/
+e2e/blob-report/
+e2e/reports/
+e2e/playwright/.cache/
+
 # Worktrees de agentes
 .claude/worktrees/
 
