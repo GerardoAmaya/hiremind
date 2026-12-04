@@ -28,6 +28,8 @@ export interface ChoiceTilesProps<V extends string> {
    * `name`, así que las flechas recorren todas las familias como un solo grupo.
    */
   readonly groups?: readonly { readonly label: string; readonly values: readonly V[] }[];
+  /** Columnas desde `sm` cuando no hay familias (por defecto 3). */
+  readonly columns?: 2 | 3;
   readonly className?: string;
 }
 
@@ -46,6 +48,7 @@ export function ChoiceTiles<V extends string>({
   onChange,
   error,
   groups,
+  columns = 3,
   className,
 }: ChoiceTilesProps<V>) {
   const hintId = hint ? `${name}-hint` : undefined;
@@ -172,7 +175,8 @@ export function ChoiceTiles<V extends string>({
       ) : (
         <div
           className={cn(
-            'grid gap-px border bg-border sm:grid-cols-3',
+            'grid gap-px border bg-border',
+            columns === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3',
             error ? 'border-fail/70' : 'border-border',
           )}
         >
