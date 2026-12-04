@@ -7,11 +7,12 @@ import {
   type Session,
 } from '@google/genai';
 import { VOICE_INPUT_SAMPLE_RATE } from '@hiremind/shared';
-import type {
-  VoiceEvent,
-  VoiceProvider,
-  VoiceSession,
-  VoiceSessionOptions,
+import {
+  GEMINI_LIVE_CAPABILITIES,
+  type VoiceEvent,
+  type VoiceProvider,
+  type VoiceSession,
+  type VoiceSessionOptions,
 } from './voice-session.js';
 
 const INPUT_MIME = `audio/pcm;rate=${VOICE_INPUT_SAMPLE_RATE}`;
@@ -132,8 +133,21 @@ export function buildLiveConnectConfig(
   };
 }
 
+/** Historial de la sesión como turnos de Gemini (candidato = user, entrevistador = model). */
+export function historyTurns(
+  history: VoiceSessionOptions['history'],
+): { role: 'user' | 'model'; parts: { text: string }[] }[] {
+  return (history ?? [])
+    .filter((turn) => turn.text.trim().length > 0)
+    .map((turn) => ({
+      role: turn.speaker === 'candidate' ? 'user' : 'model',
+      parts: [{ text: turn.text }],
+    }));
+}
+
 export class GeminiLiveProvider implements VoiceProvider {
   readonly name = 'gemini-live' as const;
+  readonly capabilities = GEMINI_LIVE_CAPABILITIES;
   private readonly client: GoogleGenAI;
 
   constructor(
@@ -175,6 +189,10 @@ export class GeminiLiveProvider implements VoiceProvider {
       onEvent({ type: 'error', kind: 'provider_unavailable' });
       throw new Error('Voice provider unavailable');
     }
+
+    // F7 · Cambio de motor a mitad de la ronda: la conversación previa entra como contexto.
+    const history = historyTurns(options.history);
+    if (history.length > 0) session.sendClientContent({ turns: history, turnComplete: false });
 
     return {
       sendAudio(pcm16k) {
