@@ -337,7 +337,7 @@ describe('PdfButton', () => {
       .spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(() => undefined);
     renderReport();
-    fireEvent.click(await screen.findByRole('button', { name: 'Export PDF' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Compact PDF' }));
     await waitFor(() => {
       expect(document.getElementById('report-pdf-status')?.textContent).toBe('PDF downloaded');
     });
@@ -356,7 +356,7 @@ describe('PdfButton', () => {
         }),
     );
     renderReport();
-    fireEvent.click(await screen.findByRole('button', { name: 'Export PDF' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Compact PDF' }));
     expect(await screen.findByText('The PDF is available once the report is ready.')).toBeTruthy();
   });
 });

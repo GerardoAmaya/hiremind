@@ -43,6 +43,9 @@ const nextConfig: NextConfig = {
       { source: '/(.*)', headers: securityHeaders },
       { source: '/i', headers: candidateHeaders },
       { source: '/i/:path*', headers: candidateHeaders },
+      // Informe compartido: el enlace también lleva un token (mismo trato que el del candidato).
+      { source: '/r', headers: candidateHeaders },
+      { source: '/r/:path*', headers: candidateHeaders },
       { source: '/privacy', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
     ]);
   },

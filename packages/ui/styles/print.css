@@ -1,0 +1,33 @@
+/*
+ * Hoja de impresión: el PDF del informe sale de window.print() (gratis, sin navegador headless).
+ * A4, tema claro (bloque @media print de tokens.css), sin fondo de cuadrícula ni sombras. Los
+ * componentes marcan lo que no se imprime con `print:hidden` y los saltos con
+ * `print:break-before-page` / `print:break-inside-avoid` (variantes de Tailwind).
+ */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 14mm 16mm;
+  }
+
+  html,
+  body,
+  .bg-grid {
+    background: var(--hm-panel) !important;
+    background-image: none !important;
+  }
+
+  /* Barras y marcas de datos con su color (los navegadores quitan fondos al imprimir). */
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    box-shadow: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+}

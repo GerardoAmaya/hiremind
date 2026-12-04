@@ -348,6 +348,8 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
           },
         });
       }
+      // Enlaces compartidos del informe: se borran (la vista pública ya no tiene qué mostrar).
+      const shares = await tx.reportShare.deleteMany({ where: { interviewId } });
       const cancel = !isTerminalStatus(interview.status);
       if (cancel) assertTransition(interview.status, 'CANCELLED');
       await tx.interview.update({
@@ -380,6 +382,7 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
           cv: summary.cv,
           snapshot: summary.snapshot,
           evidenceFiles: summary.evidenceFiles,
+          shareLinks: shares.count,
         },
       });
       return summary;

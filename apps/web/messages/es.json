@@ -3142,11 +3142,109 @@
       "save": "Guardar ajuste"
     },
     "pdf": {
-      "action": "Exportar PDF",
+      "action": "PDF compacto",
       "busy": "Preparando PDF…",
       "done": "PDF descargado",
       "notReady": "El PDF está disponible cuando el informe esté listo.",
       "rateLimited": "Demasiadas exportaciones en este momento. Intenta en un minuto."
+    }
+  },
+  "share": {
+    "open": "Compartir",
+    "eyebrow": "Enlace de solo lectura",
+    "title": "Compartir el informe",
+    "lead": "Quien tenga el enlace ve el informe sin cuenta: nombre del candidato, puntajes, veredicto, justificación y citas. Sin correo, sin audio y sin datos internos.",
+    "ttl": {
+      "legend": "Vence en",
+      "days": "{days, plural, one {# día} other {# días}}"
+    },
+    "create": "Crear enlace",
+    "errors": {
+      "rateLimited": "Creaste demasiados enlaces en poco tiempo. Intenta en un rato.",
+      "conflict": "No se puede compartir ahora: el informe no está listo, el candidato pidió borrar sus datos o ya hay 10 enlaces activos."
+    },
+    "created": {
+      "announce": "Enlace creado. Cópialo ahora.",
+      "title": "Vence el {date}",
+      "label": "Enlace para compartir",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "failed": "No se pudo copiar",
+      "once": "Solo se muestra esta vez: guardamos una huella del enlace, no el enlace. Si lo pierdes, crea otro y revoca este."
+    },
+    "loading": "Cargando enlaces…",
+    "active": {
+      "title": "Enlaces activos",
+      "empty": "No hay enlaces activos.",
+      "expires": "Vence el {date}",
+      "created": "Creado {date}",
+      "views": "{count, plural, one {# visita} other {# visitas}} · última {date}",
+      "noViews": "Sin visitas"
+    },
+    "revoke": {
+      "action": "Revocar",
+      "confirmLabel": "Confirmar revocación",
+      "confirm": "¿Revocar? Dejará de abrir.",
+      "yes": "Sí, revocar",
+      "no": "Cancelar"
+    },
+    "past": {
+      "title": "Enlaces anteriores ({count})",
+      "revoked": "Revocado",
+      "expired": "Vencido",
+      "viewCount": "{count, plural, one {# visita} other {# visitas}}"
+    },
+    "close": "Cerrar",
+    "print": {
+      "action": "Descargar PDF",
+      "hint": "Abre el diálogo de impresión: elige Guardar como PDF.",
+      "back": "Volver a la entrevista",
+      "loading": "Preparando el informe…",
+      "notReady": "El PDF está disponible cuando el informe esté listo.",
+      "metaTitle": "Informe para imprimir"
+    },
+    "public": {
+      "metaTitle": "Informe compartido",
+      "skip": "Saltar al informe",
+      "area": "Informe compartido",
+      "loading": "Abriendo el informe…",
+      "code": "enlace",
+      "unavailableTitle": "Enlace no disponible",
+      "unavailableBody": "Este enlace no existe, venció o fue revocado. Pide uno nuevo a quien te lo compartió.",
+      "limitedTitle": "Demasiadas visitas seguidas",
+      "limitedBody": "Espera unos minutos y vuelve a abrir el enlace.",
+      "readOnly": "Solo lectura",
+      "expires": "Este enlace vence el {date}.",
+      "footnote": "Informe de solo lectura generado por HireMind AI · enlace válido hasta el {date}"
+    },
+    "document": {
+      "kind": "Informe de entrevista",
+      "generated": "Generado el {at}",
+      "score": "Puntaje ponderado",
+      "noScore": "Sin puntaje",
+      "scoreAria": "Puntaje ponderado: {score} de 100",
+      "renormalized": "Faltó {parts}: el total se calculó con las partes disponibles.",
+      "verdict": "Veredicto",
+      "noVerdict": "Sin veredicto",
+      "review": "Requiere revisión humana",
+      "scaleAria": "Escala de veredictos con el puntaje {score}",
+      "parts": "Desglose por etapa",
+      "partsCaption": "Peso y puntaje de cada etapa de la entrevista",
+      "columns": {
+        "part": "Etapa",
+        "weight": "Peso",
+        "score": "Puntaje",
+        "bar": "Barra de puntaje"
+      },
+      "status": {
+        "ok": "Completa",
+        "partial": "Parcial",
+        "missing": "Falta"
+      },
+      "adjusted": "Ajustado",
+      "justification": "Justificación",
+      "noNarrative": "Este informe no tiene justificación escrita.",
+      "footer": "Informe de solo lectura generado por HireMind AI"
     }
   },
   "githubSettings": {

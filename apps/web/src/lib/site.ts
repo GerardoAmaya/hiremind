@@ -21,4 +21,4 @@ export function siteUrl(env: Record<string, string | undefined> = process.env): 
 }
 
 /** Rutas privadas o con tokens: fuera de buscadores. */
-export const NON_INDEXABLE_PATHS = ['/app', '/admin', '/i', '/invite', '/api', '/register'];
+export const NON_INDEXABLE_PATHS = ['/app', '/admin', '/i', '/invite', '/api', '/register', '/r'];

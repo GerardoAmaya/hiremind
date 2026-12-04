@@ -86,6 +86,7 @@ model Organization {
   defenseHighlights DefenseHighlight[]
   reports           Report[]
   scoreOverrides    ScoreOverride[]
+  reportShares      ReportShare[]
   githubConnection  GithubConnection?
   platformAuditLogs PlatformAuditLog[]
 }
@@ -373,6 +374,7 @@ model Interview {
   grade          Grade?
   defenseBank    DefenseBank?
   report         Report?
+  reportShares   ReportShare[]
 
   // Llave compuesta: una ronda solo puede apuntar a una entrevista de su misma empresa (F3).
   @@unique([organizationId, id])
@@ -1024,6 +1026,29 @@ model ScoreOverride {
   actor        User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([reportId, createdAt])
+}
+
+// Enlace de solo lectura al informe (compartir con alguien sin cuenta). Solo se guarda el SHA-256
+// del token opaco; el token viaja una vez, en la respuesta al crearlo. Muere al vencer, al
+// revocarse, con "borrar mis datos" del candidato y con la purga por retención (se borra la fila).
+model ReportShare {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @db.Uuid
+  interviewId    String    @db.Uuid
+  tokenHash      String    @unique
+  createdById    String?   @db.Uuid
+  expiresAt      DateTime  @db.Timestamptz(3)
+  revokedAt      DateTime? @db.Timestamptz(3)
+  // Conteo de accesos sin IP ni datos de quien abre el enlace.
+  lastViewedAt   DateTime? @db.Timestamptz(3)
+  viewCount      Int       @default(0)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  interview    Interview    @relation(fields: [organizationId, interviewId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, interviewId])
 }
 
 // ---------- F4.6: repo base propio de la empresa ----------

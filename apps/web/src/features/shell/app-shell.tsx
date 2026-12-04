@@ -336,7 +336,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
     });
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
+    <div className="min-h-screen lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] print:block">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-amber focus:px-3 focus:py-2 focus:text-on-amber"
@@ -345,7 +345,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
       </a>
 
       {/* Riel lateral (escritorio) */}
-      <aside className="sticky top-0 hidden h-screen flex-col border-r border-border bg-panel lg:flex">
+      <aside className="sticky top-0 hidden h-screen flex-col border-r border-border bg-panel lg:flex print:hidden!">
         <div className="space-y-1 border-b border-border px-5 py-5">
           <Link href="/app" className="label-mono text-amber-text hover:text-foreground">
             HireMind
@@ -406,7 +406,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
       </aside>
 
       {/* Barra superior (móvil y tableta) */}
-      <header className="sticky top-0 z-20 border-b border-border bg-background lg:hidden">
+      <header className="sticky top-0 z-20 border-b border-border bg-background lg:hidden print:hidden!">
         <div className="flex h-12 items-center justify-between gap-3 px-4">
           <div className="flex min-w-0 items-center gap-3">
             <MonoLabel className="text-amber-text">HM</MonoLabel>
@@ -434,8 +434,13 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
         </nav>
       </header>
 
-      <main id="main" tabIndex={-1} className="min-w-0 px-4 py-8 sm:px-8 lg:px-10 lg:py-10">
-        <div className="mx-auto max-w-6xl">
+      <main
+        id="main"
+        tabIndex={-1}
+        className="min-w-0 px-4 py-8 sm:px-8 lg:px-10 lg:py-10 print:p-0"
+      >
+        {/* Al imprimir (PDF del informe) solo sale el contenido: sin banners ni navegación. */}
+        <div className="mx-auto max-w-6xl print:hidden">
           <DemoBanner organizationId={session.organization.id} />
           {logoutError ? (
             <Notice tone="fail" className="mb-6">
