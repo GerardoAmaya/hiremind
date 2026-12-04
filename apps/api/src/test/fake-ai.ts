@@ -1,6 +1,7 @@
 import {
   AiError,
   type AiCallRecorder,
+  type AiRunContext,
   type AiRunResult,
   type AiService,
   type AiTask,
@@ -26,7 +27,7 @@ import {
   type GeneratedQaChallenge,
   type JobDraft,
 } from '@hiremind/shared';
-import type { AiRequestBuilders } from '../ai/ai.providers.js';
+import { aiRequestBuilders, type AiRequestBuilders } from '../ai/ai.providers.js';
 
 /** Respuesta programada: un valor (se valida con el esquema) o un error controlado. */
 export type FakeAiResponse = unknown;
@@ -58,16 +59,13 @@ export class FakeAiService implements AiService {
     this.calls.length = 0;
   }
 
-  async run<T>(
-    request: StructuredRequest<T>,
-    context: { organizationId: string | null },
-  ): Promise<T> {
+  async run<T>(request: StructuredRequest<T>, context: AiRunContext): Promise<T> {
     return (await this.runDetailed(request, context)).data;
   }
 
   async runDetailed<T>(
     request: StructuredRequest<T>,
-    context: { organizationId: string | null },
+    context: AiRunContext,
   ): Promise<AiRunResult<T>> {
     this.calls.push({ task: request.task, organizationId: context.organizationId });
     const handler = this.handlers.get(request.task)?.shift() ?? this.defaults.get(request.task);
@@ -93,6 +91,7 @@ export class FakeAiService implements AiService {
         latencyMs: 5,
         success: errorCode === null,
         errorCode,
+        correlationId: context.correlationId ?? null,
       });
     }
   }
@@ -165,6 +164,12 @@ export const fakeAiRequests: AiRequestBuilders = {
     user: `${input.job.title}\n${input.previousFailure ?? ''}`,
     schema: generatedHrCaseSchema,
   }),
+  // F5: los constructores reales son puros (sin red); los tests inspeccionan su `user`.
+  codeReview: (input) => aiRequestBuilders.codeReview(input),
+  productGrade: (input) => aiRequestBuilders.productGrade(input),
+  hrGrade: (input) => aiRequestBuilders.hrGrade(input),
+  caseWritingGrade: (input) => aiRequestBuilders.caseWritingGrade(input),
+  bugReportMatch: (input) => aiRequestBuilders.bugReportMatch(input),
 };
 
 export const SAMPLE_PROFILE: CandidateProfile = {

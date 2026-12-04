@@ -49,6 +49,9 @@ export const RATE_LIMITS = {
   candidateCaseEvidence: { limit: 30, windowSeconds: 15 * 60 },
   caseWorkbookUrl: { limit: 60, windowSeconds: 15 * 60 },
   runnerCallback: { limit: 600, windowSeconds: 60 },
+  // F5: reintentar una calificación (vuelve a gastar IA) y sondeo del progreso, por empresa.
+  gradeRetry: { limit: 10, windowSeconds: 60 * 60, by: 'org' },
+  gradeEvents: { limit: 240, windowSeconds: 60, by: 'org' },
   githubWebhook: { limit: 600, windowSeconds: 60 },
 } as const satisfies Record<string, RateLimitPolicyRule>;
 

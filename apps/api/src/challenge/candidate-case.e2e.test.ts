@@ -74,6 +74,10 @@ function auditAnswers(): AuditCaseAnswers {
   };
 }
 
+// F5: al cerrarse el reto arranca la calificación en segundo plano, que puede avanzar estos estados.
+const CLOSED_INTERVIEW: unknown = expect.stringMatching(/^(GRADING|DEFENSE)$/);
+const CLOSED_ROUND: unknown = expect.stringMatching(/^(COMPLETED|EVALUATING|EVALUATED)$/);
+
 describe('CASE challenges (ACCOUNTING and AUDIT, e2e)', () => {
   let t: TestApp;
   let owner: HttpClient;
@@ -293,7 +297,10 @@ describe('CASE challenges (ACCOUNTING and AUDIT, e2e)', () => {
            JOIN "Round" r ON r."interviewId" = i.id AND r.type = 'CHALLENGE' WHERE i.id = $1`,
         [interviewId],
       );
-      expect(state).toEqual({ interview: 'GRADING', round: 'COMPLETED' });
+      expect(state).toEqual({
+        interview: CLOSED_INTERVIEW,
+        round: CLOSED_ROUND,
+      });
       expect((await put(candidate, { note: 'tarde' })).status).toBe(409);
       expect((await upload(candidate, minimalXlsx())).status).toBe(409);
     });

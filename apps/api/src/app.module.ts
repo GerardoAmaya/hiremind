@@ -70,6 +70,9 @@ import {
 import { ChallengeGenerationProcessor } from './challenge/challenge-gen.processor.js';
 import { createGitHubGateway, createTestRunner } from './challenge/challenge.providers.js';
 import { ChallengeService } from './challenge/challenge.service.js';
+import { GradingController, GradingSettingsController } from './grading/grading.controller.js';
+import { FixtureGradingAi, GradingAi, ServiceGradingAi } from './grading/grading-ai.js';
+import { GradingService } from './grading/grading.service.js';
 import { GitHubWebhookService } from './challenge/github-webhook.service.js';
 import { GitHubGateway } from './challenge/github/github.gateway.js';
 import { TestRunner } from './challenge/runner/test-runner.js';
@@ -116,6 +119,8 @@ export class AppModule {
         CandidateCaseController,
         InternalRunnerController,
         GitHubWebhookController,
+        GradingController,
+        GradingSettingsController,
       ],
       providers: [
         { provide: API_ENV, useValue: env },
@@ -176,6 +181,15 @@ export class AppModule {
         RunnerSignatureGuard,
         GitHubSignatureGuard,
         VoiceSessionSweeper,
+        // F5 · Calificación. IA real (cuota, tope y AiCall) o, en local, salidas de demo sin IA.
+        {
+          provide: GradingAi,
+          useClass:
+            env.GRADING_AI_SOURCE === 'fixture' && env.NODE_ENV !== 'production'
+              ? FixtureGradingAi
+              : ServiceGradingAi,
+        },
+        GradingService,
       ],
     };
   }

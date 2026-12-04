@@ -3,14 +3,18 @@ import { z } from 'zod';
 import {
   assertBranch,
   assertRepoFullName,
+  assertSha,
   assertRepoName,
   assertRepoPath,
   assertUsername,
   assertWorkflowFile,
+  type CompareFile,
   type CreatedRepo,
   GitHubError,
   GitHubGateway,
   type GitHubUser,
+  type PullRequestRef,
+  type ReviewCommentInput,
 } from './github.gateway.js';
 
 /** Base fija de la API de GitHub: nunca se arma una URL con datos del usuario (anti-SSRF). */
@@ -69,6 +73,44 @@ const gitCommitSchema = z.object({ tree: shaSchema });
 const invitationsSchema = z
   .array(z.object({ id: z.number().int(), invitee: z.object({ login: z.string() }).nullable() }))
   .max(100);
+
+// F5: respuestas de compare, contenido, PRs y reviews (lista blanca de lo que se usa).
+const compareSchema = z.object({
+  files: z
+    .array(
+      z.object({
+        filename: z.string().min(1).max(1000),
+        previous_filename: z.string().max(1000).nullish(),
+        status: z.enum([
+          'added',
+          'modified',
+          'removed',
+          'renamed',
+          'copied',
+          'changed',
+          'unchanged',
+        ]),
+        additions: z.number().int().nonnegative(),
+        deletions: z.number().int().nonnegative(),
+        patch: z.string().nullish(),
+      }),
+    )
+    .max(300)
+    .default([]),
+});
+const fileContentSchema = z.object({
+  type: z.literal('file'),
+  encoding: z.literal('base64'),
+  size: z.number().int().nonnegative(),
+  content: z.string(),
+});
+const pullSchema = z.object({
+  number: z.number().int().positive(),
+  html_url: z.url({ protocol: /^https$/ }),
+});
+const reviewSchema = z.object({ id: z.number().int().positive() });
+/** Tope de un archivo leído con getFileContent (BUGS.md y similares). */
+const FILE_CONTENT_MAX_BYTES = 256 * 1024;
 
 export interface HttpGitHubGatewayConfig {
   appId: string;
@@ -308,6 +350,121 @@ export class HttpGitHubGateway extends GitHubGateway {
       `/repos/${repoPath(repo)}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`,
       { ref: 'main', inputs },
     );
+  }
+
+  async compareCommits(repo: string, base: string, head: string): Promise<CompareFile[]> {
+    assertRepoFullName(repo);
+    assertSha(base);
+    assertSha(head);
+    const res = await this.call('GET', `/repos/${repoPath(repo)}/compare/${base}...${head}`);
+    const parsed = compareSchema.safeParse(await res.json().catch(() => null));
+    if (!parsed.success) throw new GitHubError('compare_response_invalid', false);
+    return parsed.data.files.map((f) => ({
+      filename: f.filename,
+      previousFilename: f.previous_filename ?? null,
+      status: f.status,
+      additions: f.additions,
+      deletions: f.deletions,
+      patch: f.patch ?? null,
+    }));
+  }
+
+  async getFileContent(repo: string, path: string, ref: string): Promise<string | null> {
+    assertRepoFullName(repo);
+    assertRepoPath(path);
+    assertSha(ref);
+    const url = `/repos/${repoPath(repo)}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${ref}`;
+    const res = await this.call('GET', url, undefined, { accept: [404] });
+    if (res.status === 404) return null;
+    const parsed = fileContentSchema.safeParse(await res.json().catch(() => null));
+    if (!parsed.success || parsed.data.size > FILE_CONTENT_MAX_BYTES) return null;
+    return Buffer.from(parsed.data.content.replace(/\s+/g, ''), 'base64').toString('utf8');
+  }
+
+  async ensureBranch(repo: string, branch: string, sha: string): Promise<void> {
+    assertRepoFullName(repo);
+    assertBranch(branch);
+    assertSha(sha);
+    const base = `/repos/${repoPath(repo)}/git`;
+    const res = await this.call(
+      'POST',
+      `${base}/refs`,
+      { ref: `refs/heads/${branch}`, sha },
+      { accept: [422] },
+    );
+    if (res.status !== 422) return;
+    // Ya existe (reintento): se mueve al SHA pedido. Solo ramas propias de HireMind.
+    const ref = `heads/${branch.split('/').map(encodeURIComponent).join('/')}`;
+    await this.call('PATCH', `${base}/refs/${ref}`, { sha, force: true });
+  }
+
+  async findOrCreatePullRequest(
+    repo: string,
+    input: { head: string; base: string; title: string; body: string },
+  ): Promise<PullRequestRef> {
+    assertRepoFullName(repo);
+    assertBranch(input.head);
+    assertBranch(input.base);
+    const owner = repo.split('/')[0] ?? '';
+    const query = new URLSearchParams({
+      head: `${owner}:${input.head}`,
+      base: input.base,
+      state: 'all',
+      per_page: '5',
+    });
+    const list = await this.call('GET', `/repos/${repoPath(repo)}/pulls?${query.toString()}`);
+    const existing = z
+      .array(pullSchema)
+      .max(100)
+      .safeParse(await list.json().catch(() => null));
+    if (!existing.success) throw new GitHubError('pulls_response_invalid', false);
+    const found = existing.data[0];
+    if (found !== undefined) return { number: found.number, htmlUrl: found.html_url };
+    const created = pullSchema.safeParse(
+      await (
+        await this.call('POST', `/repos/${repoPath(repo)}/pulls`, {
+          title: input.title.slice(0, 200),
+          head: input.head,
+          base: input.base,
+          body: input.body.slice(0, 20_000),
+          maintainer_can_modify: false,
+        })
+      )
+        .json()
+        .catch(() => null),
+    );
+    if (!created.success) throw new GitHubError('pull_response_invalid', false);
+    return { number: created.data.number, htmlUrl: created.data.html_url };
+  }
+
+  async createReview(
+    repo: string,
+    pullNumber: number,
+    input: { commitId: string; body: string; comments: readonly ReviewCommentInput[] },
+  ): Promise<{ id: number }> {
+    assertRepoFullName(repo);
+    assertSha(input.commitId);
+    if (!Number.isInteger(pullNumber) || pullNumber <= 0)
+      throw new GitHubError('invalid_pull', false);
+    for (const c of input.comments) assertRepoPath(c.path);
+    const res = await this.call(
+      'POST',
+      `/repos/${repoPath(repo)}/pulls/${String(pullNumber)}/reviews`,
+      {
+        commit_id: input.commitId,
+        body: input.body.slice(0, 20_000),
+        event: 'COMMENT',
+        comments: input.comments.slice(0, 50).map((c) => ({
+          path: c.path,
+          line: c.line,
+          side: 'RIGHT',
+          body: c.body.slice(0, 8_000),
+        })),
+      },
+    );
+    const parsed = reviewSchema.safeParse(await res.json().catch(() => null));
+    if (!parsed.success) throw new GitHubError('review_response_invalid', false);
+    return { id: parsed.data.id };
   }
 
   /** Token de instalación con caché (se renueva 5 min antes de vencer). */

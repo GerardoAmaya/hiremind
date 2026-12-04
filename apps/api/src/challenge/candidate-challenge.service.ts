@@ -18,6 +18,7 @@ import { DbService, type Tx } from '../db/db.service.js';
 import { JobQueue } from '../queue/job-queue.js';
 import { StorageService } from '../storage/storage.service.js';
 import { CandidateDeliverableService } from './candidate-deliverable.service.js';
+import { GradingService } from '../grading/grading.service.js';
 import { candidateChallengeStatus, pushCutoff } from './candidate-challenge-state.js';
 import { renderChallengeMarkdown } from './challenge-markdown.js';
 import {
@@ -190,6 +191,7 @@ export class CandidateChallengeService implements OnModuleInit {
     private readonly queue: JobQueue,
     private readonly storage: StorageService,
     private readonly deliverables: CandidateDeliverableService,
+    private readonly grading: GradingService,
   ) {}
 
   onModuleInit(): void {
@@ -553,12 +555,21 @@ export class CandidateChallengeService implements OnModuleInit {
 
   /** Registra la entrega (una sola vez) y mueve la ronda y la entrevista. */
   private async finalize(job: RepoCloseJob, revoked: boolean): Promise<void> {
-    await this.db.asOrg(job.organizationId, async (tx) => {
+    const interviewId = await this.db.asOrg(job.organizationId, async (tx) => {
       const exists = await tx.candidateRepo.findUnique({
         where: { id: job.candidateRepoId },
-        select: { id: true },
+        select: { id: true, interviewId: true },
       });
-      if (exists === null) return;
+      if (exists === null) return null;
+      await this.closeRepo(tx, job, revoked);
+      return exists.interviewId;
+    });
+    // F5: con la entrevista en GRADING, la calificación arranca (idempotente).
+    if (interviewId !== null) await this.grading.ensureStarted(job.organizationId, interviewId);
+  }
+
+  private async closeRepo(tx: Tx, job: RepoCloseJob, revoked: boolean): Promise<void> {
+    {
       await lockCandidateRepo(tx, job.candidateRepoId);
       const repo = await tx.candidateRepo.findUniqueOrThrow({
         where: { id: job.candidateRepoId },
@@ -613,7 +624,7 @@ export class CandidateChallengeService implements OnModuleInit {
             pushCutoff({ ...repo, submittedAt: repo.submittedAt ?? now })?.toISOString() ?? null,
         },
       });
-    });
+    }
   }
 
   /** Reto de la vacante y que el candidato no haya iniciado. Devuelve el id del reto. */

@@ -18,9 +18,12 @@ import type { RawBodyRequest } from './internal/internal-signature.js';
  */
 export const INTERNAL_VOICE_PATH = '/internal/v1/voice';
 export const INTERNAL_VOICE_BODY_LIMIT = '2mb';
-/** F4: resultados del runner (hasta 200 tests + cola de logs) y webhook de GitHub (pushes). */
+/**
+ * F4: resultados del runner (hasta 200 tests + cola de logs) y webhook de GitHub (pushes). F5: un
+ * GRADE de QA trae los tests del candidato por cada variante y las señales estáticas.
+ */
 export const INTERNAL_RUNNER_PATH = '/internal/v1/runner';
-export const INTERNAL_RUNNER_BODY_LIMIT = '256kb';
+export const INTERNAL_RUNNER_BODY_LIMIT = '1mb';
 export const GITHUB_WEBHOOK_PATH = '/v1/webhooks/github';
 export const GITHUB_WEBHOOK_BODY_LIMIT = '1mb';
 /** F4.5: entregable del candidato (borrador y entrega), con su tope propio. */

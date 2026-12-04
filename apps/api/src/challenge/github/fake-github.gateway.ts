@@ -4,13 +4,17 @@ import {
   assertRepoFullName,
   assertRepoName,
   assertRepoPath,
+  assertSha,
   assertUsername,
   assertWorkflowFile,
+  type CompareFile,
   type CreatedRepo,
   GitHubError,
   GitHubGateway,
   type GitHubUser,
   GitHubUnavailableError,
+  type PullRequestRef,
+  type ReviewCommentInput,
 } from './github.gateway.js';
 
 export type FakeGitHubCall =
@@ -26,7 +30,19 @@ export type FakeGitHubCall =
     }
   | { op: 'addCollaborator'; repo: string; username: string; permission: 'push' }
   | { op: 'setCollaboratorPermission'; repo: string; username: string; permission: 'pull' }
-  | { op: 'dispatchWorkflow'; repo: string; workflow: string; inputs: Record<string, string> };
+  | { op: 'dispatchWorkflow'; repo: string; workflow: string; inputs: Record<string, string> }
+  | { op: 'compareCommits'; repo: string; base: string; head: string }
+  | { op: 'getFileContent'; repo: string; path: string; ref: string }
+  | { op: 'ensureBranch'; repo: string; branch: string; sha: string }
+  | { op: 'findOrCreatePullRequest'; repo: string; head: string; base: string; title: string }
+  | {
+      op: 'createReview';
+      repo: string;
+      pullNumber: number;
+      commitId: string;
+      body: string;
+      comments: ReviewCommentInput[];
+    };
 
 /**
  * Doble en memoria de la GitHub App (tests y desarrollo local sin App). Valida las entradas como
@@ -42,6 +58,14 @@ export class FakeGitHubGateway extends GitHubGateway {
   readonly repos = new Map<string, CreatedRepo>();
   /** Fallo programado para la próxima llamada a una operación (prueba de reintentos). */
   readonly failNext = new Map<FakeGitHubCall['op'], GitHubError>();
+  /** F5: diff que devuelve compareCommits por repo (en minúsculas); vacío si no hay. */
+  readonly compareFiles = new Map<string, CompareFile[]>();
+  /** F5: archivos por `repo@ref:path` para getFileContent. */
+  readonly fileContents = new Map<string, string>();
+  /** F5: ramas creadas (`repo#branch` -> sha) y PRs (`repo#head` -> PR). */
+  readonly branches = new Map<string, string>();
+  readonly pulls = new Map<string, PullRequestRef>();
+  private reviewSeq = 0;
 
   constructor(readonly org = 'hiremind-challenges-test') {
     super();
@@ -138,6 +162,83 @@ export class FakeGitHubGateway extends GitHubGateway {
     return Promise.resolve();
   }
 
+  compareCommits(repo: string, base: string, head: string): Promise<CompareFile[]> {
+    assertRepoFullName(repo);
+    assertSha(base);
+    assertSha(head);
+    this.calls.push({ op: 'compareCommits', repo, base, head });
+    this.maybeFail('compareCommits');
+    return Promise.resolve(
+      (this.compareFiles.get(repo.toLowerCase()) ?? []).map((f) => ({ ...f })),
+    );
+  }
+
+  getFileContent(repo: string, path: string, ref: string): Promise<string | null> {
+    assertRepoFullName(repo);
+    assertRepoPath(path);
+    assertSha(ref);
+    this.calls.push({ op: 'getFileContent', repo, path, ref });
+    this.maybeFail('getFileContent');
+    return Promise.resolve(this.fileContents.get(`${repo.toLowerCase()}@${ref}:${path}`) ?? null);
+  }
+
+  ensureBranch(repo: string, branch: string, sha: string): Promise<void> {
+    assertRepoFullName(repo);
+    assertBranch(branch);
+    assertSha(sha);
+    this.calls.push({ op: 'ensureBranch', repo, branch, sha });
+    this.maybeFail('ensureBranch');
+    this.branches.set(`${repo.toLowerCase()}#${branch}`, sha);
+    return Promise.resolve();
+  }
+
+  findOrCreatePullRequest(
+    repo: string,
+    input: { head: string; base: string; title: string; body: string },
+  ): Promise<PullRequestRef> {
+    assertRepoFullName(repo);
+    assertBranch(input.head);
+    assertBranch(input.base);
+    this.calls.push({
+      op: 'findOrCreatePullRequest',
+      repo,
+      head: input.head,
+      base: input.base,
+      title: input.title,
+    });
+    this.maybeFail('findOrCreatePullRequest');
+    const key = `${repo.toLowerCase()}#${input.head}`;
+    const existing = this.pulls.get(key);
+    if (existing !== undefined) return Promise.resolve(existing);
+    const pull = {
+      number: this.pulls.size + 1,
+      htmlUrl: `https://github.com/${repo}/pull/${String(this.pulls.size + 1)}`,
+    };
+    this.pulls.set(key, pull);
+    return Promise.resolve(pull);
+  }
+
+  createReview(
+    repo: string,
+    pullNumber: number,
+    input: { commitId: string; body: string; comments: readonly ReviewCommentInput[] },
+  ): Promise<{ id: number }> {
+    assertRepoFullName(repo);
+    assertSha(input.commitId);
+    for (const c of input.comments) assertRepoPath(c.path);
+    this.calls.push({
+      op: 'createReview',
+      repo,
+      pullNumber,
+      commitId: input.commitId,
+      body: input.body,
+      comments: input.comments.map((c) => ({ ...c })),
+    });
+    this.maybeFail('createReview');
+    this.reviewSeq += 1;
+    return Promise.resolve({ id: this.reviewSeq });
+  }
+
   permissionOf(repo: string, username: string): 'push' | 'pull' | undefined {
     return this.permissions.get(repo.toLowerCase())?.get(username.toLowerCase());
   }
@@ -177,6 +278,21 @@ export class UnconfiguredGitHubGateway extends GitHubGateway {
     return this.fail();
   }
   dispatchWorkflow(): Promise<void> {
+    return this.fail();
+  }
+  compareCommits(): Promise<CompareFile[]> {
+    return this.fail();
+  }
+  getFileContent(): Promise<string | null> {
+    return this.fail();
+  }
+  ensureBranch(): Promise<void> {
+    return this.fail();
+  }
+  findOrCreatePullRequest(): Promise<PullRequestRef> {
+    return this.fail();
+  }
+  createReview(): Promise<{ id: number }> {
     return this.fail();
   }
 }
