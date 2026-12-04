@@ -178,6 +178,17 @@ export class AuthService {
         orgId: current.organizationId,
       });
 
+      // F8 · Personas: cuenta suspendida. Sus tokens ya se revocaron al suspender; esto evita
+      // tomarlos por un reuso (falsa alarma en la bitácora) y cubre cualquier token que quedara.
+      const owner = await tx.user.findUnique({
+        where: { id: current.userId },
+        select: { suspendedAt: true },
+      });
+      if (owner === null || owner.suspendedAt !== null) {
+        await revokeFamily(tx, current.familyId, now);
+        return { kind: 'invalid' };
+      }
+
       if (current.revokedAt !== null) {
         await revokeFamily(tx, current.familyId, now);
         await audit(tx, {

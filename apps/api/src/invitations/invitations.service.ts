@@ -7,6 +7,7 @@ import type {
   InvitationPreview,
   InvitationResponse,
   Locale,
+  Role,
 } from '@hiremind/shared';
 import { audit } from '../audit/audit.js';
 import { isUniqueViolation } from '../auth/auth.service.js';
@@ -89,15 +90,44 @@ export class InvitationsService {
     });
 
     // Después de confirmar: si el SMTP falla, el OWNER puede volver a invitar (reemplaza la anterior).
+    await this.sendEmail({
+      to: invitation.email,
+      language,
+      organizationName,
+      role: invitation.role,
+      token,
+      expiresAt,
+    });
+
+    return {
+      invitation: { ...invitation, expiresAt: invitation.expiresAt.toISOString() },
+      token,
+    };
+  }
+
+  /**
+   * Correo de la invitación con el link de un solo uso. Lo usan la empresa y el panel de la
+   * plataforma (F8). Un fallo del SMTP se registra sin datos y no revierte nada: se puede reenviar.
+   */
+  async sendEmail(input: {
+    to: string;
+    language: Locale;
+    organizationName: string;
+    role: Role;
+    token: string;
+    expiresAt: Date;
+    recipientName?: string | undefined;
+  }): Promise<void> {
     try {
       await this.email.send(
         teamInvitationEmail({
-          to: invitation.email,
-          language,
-          organizationName,
-          role: invitation.role,
-          link: `${this.env.WEB_BASE_URL}/invite/${token}`,
-          expiresAt,
+          to: input.to,
+          language: input.language,
+          organizationName: input.organizationName,
+          role: input.role,
+          link: `${this.env.WEB_BASE_URL}/invite/${input.token}`,
+          expiresAt: input.expiresAt,
+          recipientName: input.recipientName,
         }),
       );
     } catch (error) {
@@ -105,11 +135,6 @@ export class InvitationsService {
         `Invitation email failed (${error instanceof Error ? error.name : 'UnknownError'})`,
       );
     }
-
-    return {
-      invitation: { ...invitation, expiresAt: invitation.expiresAt.toISOString() },
-      token,
-    };
   }
 
   /** Vista previa pública: solo con el token exacto, vigente y sin usar. */

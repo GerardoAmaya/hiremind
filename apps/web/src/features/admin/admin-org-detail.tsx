@@ -19,6 +19,7 @@ import { LoadState } from '@/features/shell/load-state';
 import { useResource } from '@/features/shell/use-resource';
 import { adminApi } from '@/lib/api/admin';
 import { AuditEntries } from './audit-entries';
+import { PendingInvitations } from './pending-invitations';
 import { BudgetPanel } from './admin-overview';
 import { orgStatusView, useAdminFormat } from './format';
 import { QuotaForm } from './quota-form';
@@ -26,7 +27,7 @@ import { SuspendDialog } from './suspend-dialog';
 import { AiUsageTable } from './usage-table';
 
 /** Detalle de una empresa: uso, gasto de IA, cuotas, suspensión y bitácora (sin datos de candidatos). */
-export function AdminOrgDetail({ orgId }: { orgId: string }) {
+export function AdminOrgDetail({ orgId, created = false }: { orgId: string; created?: boolean }) {
   const t = useTranslations('admin.detail');
   const { state, reload, replace } = useResource(`admin:org:${orgId}`, (signal) =>
     adminApi.getOrg(orgId, signal),
@@ -55,16 +56,18 @@ export function AdminOrgDetail({ orgId }: { orgId: string }) {
         </div>
       }
     >
-      {(detail) => <DetailBody detail={detail} onChange={replace} />}
+      {(detail) => <DetailBody detail={detail} created={created} onChange={replace} />}
     </LoadState>
   );
 }
 
 function DetailBody({
   detail,
+  created,
   onChange,
 }: {
   detail: PlatformOrgDetail;
+  created: boolean;
   onChange: (detail: PlatformOrgDetail) => void;
 }) {
   const t = useTranslations('admin.detail');
@@ -127,6 +130,11 @@ function DetailBody({
       />
 
       <div aria-live="polite">
+        {created && notice === null ? (
+          <Notice tone="pass" className="mb-3">
+            {t('notice.created')}
+          </Notice>
+        ) : null}
         {notice ? (
           <Notice tone={notice === 'suspended' ? 'warn' : 'pass'}>{t(`notice.${notice}`)}</Notice>
         ) : null}
@@ -239,6 +247,8 @@ function DetailBody({
           )}
         </section>
       </div>
+
+      <PendingInvitations detail={detail} onChange={onChange} />
 
       <QuotaForm
         key={JSON.stringify(org.quotas.configured)}

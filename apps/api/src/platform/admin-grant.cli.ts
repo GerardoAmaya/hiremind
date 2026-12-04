@@ -15,7 +15,7 @@ import pg from 'pg';
 
 const EMAIL = /^[^@\s]{1,64}@[^@\s]{1,255}$/;
 
-export type AdminFlagOutcome = 'updated' | 'unchanged' | 'not_found';
+export type AdminFlagOutcome = 'updated' | 'unchanged' | 'not_found' | 'suspended';
 
 /** Cambia la bandera de un usuario. Devuelve qué pasó (para la salida y los tests). */
 export async function setPlatformAdmin(
@@ -30,14 +30,25 @@ export async function setPlatformAdmin(
   try {
     await client.query('BEGIN');
     await client.query(`SELECT set_config('app.lookup_email', $1, true)`, [normalized]);
-    const found = await client.query<{ id: string; isPlatformAdmin: boolean }>(
-      `SELECT "id"::text AS "id", "isPlatformAdmin" FROM "User" WHERE "email" = $1`,
+    const found = await client.query<{
+      id: string;
+      isPlatformAdmin: boolean;
+      suspended: boolean;
+    }>(
+      `SELECT "id"::text AS "id", "isPlatformAdmin", "suspendedAt" IS NOT NULL AS "suspended"
+       FROM "User" WHERE "email" = $1`,
       [normalized],
     );
     const user = found.rows[0];
     if (user === undefined) {
       await client.query('ROLLBACK');
       return 'not_found';
+    }
+    // F8 · Personas: una cuenta suspendida no se vuelve admin (quedaría sin poder reactivarse
+    // desde el panel, que no toca a otros admins). Primero se reactiva.
+    if (value && user.suspended) {
+      await client.query('ROLLBACK');
+      return 'suspended';
     }
     if (user.isPlatformAdmin === value) {
       await client.query('ROLLBACK');
@@ -71,7 +82,7 @@ async function main(): Promise<void> {
   const outcome = await setPlatformAdmin(ownerUrl, email, mode === 'grant');
   // Sin el correo en la salida (puede quedar en logs de CI): solo el resultado.
   console.warn(`admin:${mode}: ${outcome}`);
-  if (outcome === 'not_found') process.exitCode = 1;
+  if (outcome === 'not_found' || outcome === 'suspended') process.exitCode = 1;
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -21,6 +21,8 @@ export const TOUR_IDS = [
   'adminOverview',
   'adminOrgs',
   'adminOrgDetail',
+  'adminUsers',
+  'adminUserDetail',
   'adminAudit',
 ] as const;
 export type TourId = (typeof TOUR_IDS)[number];
@@ -209,10 +211,11 @@ export const ADMIN_TOURS: readonly TourDef[] = [
   },
   {
     id: 'adminOrgs',
-    version: 1,
+    version: 2,
     match: exact('/admin/orgs'),
     trigger: ROUTE,
     steps: [
+      { id: 'create', target: tour('admin-org-create') },
       { id: 'filters', target: tour('admin-org-filters') },
       { id: 'table', target: tour('admin-org-table') },
       { id: 'pagination', target: tour('admin-org-pagination') },
@@ -220,14 +223,37 @@ export const ADMIN_TOURS: readonly TourDef[] = [
   },
   {
     id: 'adminOrgDetail',
-    version: 1,
+    version: 2,
     match: detailOf('/admin/orgs'),
     trigger: ROUTE,
     steps: [
       { id: 'usage', target: tour('admin-org-usage') },
       { id: 'models', target: tour('admin-org-models') },
+      { id: 'invites', target: tour('admin-org-invites') },
       { id: 'quotas', target: tour('admin-org-quotas') },
       { id: 'suspend', target: tour('admin-org-suspend') },
+    ],
+  },
+  {
+    id: 'adminUsers',
+    version: 1,
+    match: exact('/admin/users'),
+    trigger: ROUTE,
+    steps: [
+      { id: 'counts', target: tour('admin-user-counts') },
+      { id: 'filters', target: tour('admin-user-filters') },
+      { id: 'table', target: tour('admin-user-table') },
+    ],
+  },
+  {
+    id: 'adminUserDetail',
+    version: 1,
+    match: detailOf('/admin/users'),
+    trigger: ROUTE,
+    steps: [
+      { id: 'access', target: tour('admin-user-access') },
+      { id: 'orgs', target: tour('admin-user-orgs') },
+      { id: 'suspend', target: tour('admin-user-suspend') },
     ],
   },
   {

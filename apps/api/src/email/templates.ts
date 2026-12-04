@@ -115,6 +115,8 @@ export interface TeamInvitationInput {
   role: Role;
   link: string;
   expiresAt: Date;
+  /** F8: nombre de la persona (alta desde el panel de la plataforma) para el saludo. */
+  recipientName?: string | undefined;
 }
 
 export function teamInvitationEmail(input: TeamInvitationInput): EmailMessage {
@@ -123,7 +125,9 @@ export function teamInvitationEmail(input: TeamInvitationInput): EmailMessage {
   if (input.language === 'es') {
     const role = input.role === 'OWNER' ? 'administrador' : 'reclutador';
     const subject = oneLine(`Te invitaron a ${org} en HireMind AI`);
+    const hello = input.recipientName ? `Hola ${oneLine(input.recipientName)}:` : null;
     const text = [
+      ...(hello ? [hello, ''] : []),
       `Te invitaron a unirte a ${org} en HireMind AI como ${role}.`,
       '',
       `Acepta la invitación con este link (vence el ${expires} UTC):`,
@@ -133,6 +137,7 @@ export function teamInvitationEmail(input: TeamInvitationInput): EmailMessage {
     ].join('\n');
     const html = layout(
       [
+        ...(hello ? [escapeHtml(hello)] : []),
         `Te invitaron a unirte a <strong>${escapeHtml(org)}</strong> en HireMind AI como ${role}.`,
         `La invitación vence el ${escapeHtml(expires)} UTC.`,
       ],
@@ -143,7 +148,9 @@ export function teamInvitationEmail(input: TeamInvitationInput): EmailMessage {
   }
   const role = input.role === 'OWNER' ? 'an owner' : 'a recruiter';
   const subject = oneLine(`You were invited to ${org} on HireMind AI`);
+  const hello = input.recipientName ? `Hi ${oneLine(input.recipientName)},` : null;
   const text = [
+    ...(hello ? [hello, ''] : []),
     `You were invited to join ${org} on HireMind AI as ${role}.`,
     '',
     `Accept the invitation with this link (expires ${expires} UTC):`,
@@ -153,6 +160,7 @@ export function teamInvitationEmail(input: TeamInvitationInput): EmailMessage {
   ].join('\n');
   const html = layout(
     [
+      ...(hello ? [escapeHtml(hello)] : []),
       `You were invited to join <strong>${escapeHtml(org)}</strong> on HireMind AI as ${role}.`,
       `The invitation expires ${escapeHtml(expires)} UTC.`,
     ],

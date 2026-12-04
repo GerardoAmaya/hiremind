@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { REFRESH_TOKEN_TTL_SECONDS, type SessionResponse } from '@hiremind/shared';
-import { unauthorized } from '../common/api-error.js';
+import { accountSuspended, unauthorized } from '../common/api-error.js';
 import type { Tx } from '../db/db.service.js';
 import { generateOpaqueToken, hashToken, TokenService } from './token.service.js';
 
@@ -21,8 +21,19 @@ export class SessionService {
     // Secuencial: una transacción interactiva usa una sola conexión.
     const user = await tx.user.findUnique({
       where: { id: userId },
-      select: { id: true, email: true, name: true, locale: true, isPlatformAdmin: true },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        locale: true,
+        isPlatformAdmin: true,
+        suspendedAt: true,
+      },
     });
+    // F8 · Personas: toda sesión pasa por aquí (contraseña, refresh, Google, invitación, demo).
+    // Una cuenta suspendida no recibe sesión; la transacción que llama se revierte entera (p. ej.
+    // la invitación no queda consumida).
+    if (user !== null && user.suspendedAt !== null) throw accountSuspended();
     const organization = await tx.organization.findUnique({
       where: { id: orgId },
       select: {
@@ -39,7 +50,8 @@ export class SessionService {
       select: { role: true },
     });
     if (user === null || organization === null || membership === null) throw unauthorized();
-    const { isPlatformAdmin, ...publicUser } = user;
+    const publicUser = { id: user.id, email: user.email, name: user.name, locale: user.locale };
+    const isPlatformAdmin = user.isPlatformAdmin;
     return {
       // F8: la bandera solo viaja cuando es true (para mostrar /admin); la API la re-verifica.
       user: isPlatformAdmin ? { ...publicUser, isPlatformAdmin: true } : publicUser,
