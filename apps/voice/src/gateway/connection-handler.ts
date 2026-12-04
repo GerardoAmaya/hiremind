@@ -6,11 +6,13 @@ import {
   SHOW_EVIDENCE_PARAMETERS,
   showCodeToolDescription,
   showEvidenceToolDescription,
+  voiceEngineSwitchNote,
   voiceKickoffNote,
   voiceWrapUpNote,
   type VoiceEvent,
   type VoiceProvider,
   type VoiceSession,
+  type VoiceSessionOptions,
   type VoiceToolDeclaration,
 } from '@hiremind/ai';
 import {
@@ -30,6 +32,7 @@ import {
   type VoiceRedeemResponse,
 } from '@hiremind/shared';
 import { checkHighlight } from '../defense/highlight-guard.js';
+import { capabilitiesOf, type VoiceEngineSelector } from '../engine/engine-selector.js';
 import {
   InternalApiUnauthorizedError,
   type InternalApiClient,
@@ -53,7 +56,8 @@ export interface ConnectionLogger {
 }
 
 export interface ConnectionDeps {
-  readonly provider: VoiceProvider;
+  /** F7 · Motores de voz en orden (Gemini Live, cascada) con sus cortacircuitos. */
+  readonly engines: VoiceEngineSelector;
   readonly internalApi: InternalApiClient;
   readonly encoder: AudioEncoder;
   readonly store: RecordingStore;
@@ -99,6 +103,9 @@ const MAX_REPORTED_DURATION_MS = BEHAVIORAL_MAX_SECONDS * 1000 + 60_000;
 const RECORDING_SLACK_MS = 60_000;
 // Margen tras el último audio del entrevistador antes de colgar.
 const PLAYBACK_MARGIN_MS = 500;
+// Voz del navegador (cascada): duración estimada de una frase si el navegador no avisa del fin.
+const BROWSER_TTS_MS_PER_CHAR = 70;
+const BROWSER_TTS_MIN_MS = 400;
 
 /**
  * Maneja UNA conexión del navegador durante una ronda de voz (conductual o, en F6, defensa):
@@ -118,6 +125,17 @@ export class VoiceConnectionHandler {
   private abortReason: VoiceEndReason | undefined;
   private redeem: VoiceRedeemResponse | undefined;
   private session: VoiceSession | undefined;
+  // F7 · Motor activo, generación de su sesión (descarta eventos de una sesión ya reemplazada)
+  // y modelo del primer motor (si hubo cambio a mitad de la ronda).
+  private engine: VoiceProvider | undefined;
+  private firstEngineModel: string | undefined;
+  private sessionGen = 0;
+  private switching = false;
+  private sessionOptions: VoiceSessionOptions | undefined;
+  // Cascada: el navegador marca los turnos (`vad`) y avisa el fin de la voz sintetizada.
+  private clientVadSeen = false;
+  private browserSpeechEndMs = 0;
+  private farewellEndTimer: NodeJS.Timeout | undefined;
   private limitMs = 0;
   private startedAt = 0;
   private lastInboundAt: number;
@@ -235,7 +253,12 @@ export class VoiceConnectionHandler {
 
     const t = this.elapsed();
     this.timeline?.addCandidate(data, t);
-    if (this.cfg.turnDetection === 'manual') {
+    const clientTurns = this.clientTurns();
+    if (clientTurns && this.clientVadSeen) {
+      this.forwardClientTurns(data);
+    } else if (clientTurns || this.cfg.turnDetection === 'manual') {
+      // La cascada necesita turnos marcados: mientras el navegador no mande `vad`, los marca el
+      // detector del gateway.
       this.forwardManual(data, t);
     } else {
       this.session.sendAudio(data);
@@ -289,6 +312,12 @@ export class VoiceConnectionHandler {
         if (this.phase === 'active') this.end('candidate_finished', CLOSE_NORMAL);
         else this.abortReason ??= 'candidate_finished';
         return;
+      case 'vad':
+        this.onClientVad(message.event);
+        return;
+      case 'playback':
+        if (message.event === 'end') this.onBrowserPlaybackEnd();
+        return;
     }
   }
 
@@ -328,20 +357,22 @@ export class VoiceConnectionHandler {
 
     this.phase = 'connecting';
     let session: VoiceSession;
+    this.sessionOptions = {
+      language: redeem.language,
+      systemInstruction: redeem.systemPrompt,
+      voiceName: redeem.voiceName,
+      tools: toolsFor(redeem),
+      transcription: { input: true, output: true },
+      turnDetection: this.cfg.turnDetection,
+    };
     try {
-      session = await this.deps.provider.connect(
-        {
-          language: redeem.language,
-          systemInstruction: redeem.systemPrompt,
-          voiceName: redeem.voiceName,
-          tools: toolsFor(redeem),
-          transcription: { input: true, output: true },
-          turnDetection: this.cfg.turnDetection,
-        },
-        (event) => {
-          this.onProviderEvent(event);
-        },
-      );
+      const gen = ++this.sessionGen;
+      const connected = await this.deps.engines.connect(this.sessionOptions, (_provider, event) => {
+        if (gen === this.sessionGen) this.onProviderEvent(event);
+      });
+      session = connected.session;
+      this.engine = connected.provider;
+      this.firstEngineModel = connected.provider.model;
     } catch {
       this.send({
         type: 'error',
@@ -364,6 +395,7 @@ export class VoiceConnectionHandler {
     this.startedAt = this.now();
     const remainingSeconds = Math.floor(this.limitMs / 1000);
     this.nextTimeMark = nextTimeMark(remainingSeconds);
+    this.sendEngine();
     this.send({
       type: 'ready',
       sessionId: redeem.voiceSessionId,
@@ -389,7 +421,7 @@ export class VoiceConnectionHandler {
       }
     });
     this.deps.logger.log(
-      `voice session ${redeem.voiceSessionId} started provider=${this.deps.provider.name} limit=${remainingSeconds}s resumed=${String(redeem.resumed)}`,
+      `voice session ${redeem.voiceSessionId} started provider=${this.engineName()} limit=${remainingSeconds}s resumed=${String(redeem.resumed)}`,
     );
   }
 
@@ -404,6 +436,9 @@ export class VoiceConnectionHandler {
       case 'audio':
         this.onInterviewerAudio(event.pcm24k);
         return;
+      case 'speak':
+        this.onInterviewerSpeak(event.text);
+        return;
       case 'transcript':
         this.onTranscript(event.speaker, event.text);
         return;
@@ -417,26 +452,195 @@ export class VoiceConnectionHandler {
         this.onTurnComplete();
         return;
       case 'error':
-        this.send({
-          type: 'error',
-          code: event.kind,
-          message:
-            event.kind === 'quota_exceeded'
-              ? 'Voice quota exhausted'
-              : 'Voice provider unavailable',
-        });
-        this.end('provider_error', CLOSE_PROVIDER);
+        this.onEngineFailure(event.kind);
         return;
       case 'closed':
         // El proveedor cerró por su cuenta (nosotros no lo cerramos: seguimos activos).
-        this.send({
-          type: 'error',
-          code: 'provider_unavailable',
-          message: 'Voice provider unavailable',
-        });
-        this.end('provider_error', CLOSE_PROVIDER);
+        this.onEngineFailure('provider_unavailable');
         return;
     }
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // F7 · Cambio de motor (Gemini Live -> cascada) a mitad de la ronda
+  // -------------------------------------------------------------------------------------------
+
+  /**
+   * El motor activo falló (429/cuota, error o cierre inesperado). Se anota en su cortacircuitos
+   * y, si hay otro motor disponible y no estamos despidiéndonos, se cambia sin cortar la sala:
+   * misma sesión, mismo reloj, misma transcripción y grabación. Si no, se termina como antes
+   * (`provider_error`: el candidato puede reconectar).
+   */
+  private onEngineFailure(kind: 'quota_exceeded' | 'provider_unavailable'): void {
+    const failed = this.engine;
+    if (failed) {
+      this.deps.engines.reportFailure(failed, kind === 'quota_exceeded' ? 'quota' : 'failure');
+    }
+    if (this.switching) return;
+    if (!failed || this.endRequested || !this.deps.engines.hasAlternative(failed)) {
+      this.failWith(kind);
+      return;
+    }
+    void this.failover(failed, kind);
+  }
+
+  private failWith(kind: 'quota_exceeded' | 'provider_unavailable'): void {
+    this.send({
+      type: 'error',
+      code: kind,
+      message: kind === 'quota_exceeded' ? 'Voice quota exhausted' : 'Voice provider unavailable',
+    });
+    this.end('provider_error', CLOSE_PROVIDER);
+  }
+
+  private async failover(
+    failed: VoiceProvider,
+    kind: 'quota_exceeded' | 'provider_unavailable',
+  ): Promise<void> {
+    const options = this.sessionOptions;
+    const redeem = this.redeem;
+    if (!options || !redeem) {
+      this.failWith(kind);
+      return;
+    }
+    this.switching = true;
+    // Desde aquí los eventos de la sesión vieja se descartan.
+    const gen = ++this.sessionGen;
+    const old = this.session;
+    this.session = undefined;
+    old?.close();
+
+    const t = this.elapsed();
+    if (this.interviewerSpeaking) {
+      this.send({ type: 'interrupted' });
+      this.timeline?.interrupt(t);
+    }
+    this.interviewerSpeaking = false;
+    this.candidateActive = false;
+    this.preRoll = [];
+    this.preRollBytes = 0;
+    this.browserSpeechEndMs = 0;
+    this.cancel(this.listeningTimer);
+    this.cancel(this.candidateCloseTimer);
+    this.candidateCloseTimer = undefined;
+    // Los turnos abiertos se cierran: el motor nuevo los recibe como historial.
+    for (const message of this.transcript.closeAll()) this.send(message);
+    this.setState('thinking');
+    const history = this.transcript
+      .segments()
+      .map((segment) => ({ speaker: segment.speaker, text: segment.text }));
+
+    let connected: { provider: VoiceProvider; session: VoiceSession };
+    try {
+      connected = await this.deps.engines.connect(
+        { ...options, history },
+        (_provider, event) => {
+          if (gen === this.sessionGen) this.onProviderEvent(event);
+        },
+        failed,
+      );
+    } catch {
+      this.switching = false;
+      if (this.phase === 'active') this.failWith(kind);
+      return;
+    }
+    if (this.phase !== 'active' || gen !== this.sessionGen) {
+      connected.session.close();
+      return;
+    }
+    this.switching = false;
+    this.engine = connected.provider;
+    this.session = connected.session;
+    this.deps.logger.log(
+      `voice session ${this.sessionId} engine failover from=${failed.name} to=${connected.provider.name} reason=${kind} atMs=${String(Math.round(t))}`,
+    );
+    this.sendEngine();
+    connected.session.sendText(voiceEngineSwitchNote.render({ language: redeem.language }), {
+      respond: true,
+    });
+  }
+
+  private sendEngine(): void {
+    const engine = this.engine;
+    if (!engine) return;
+    const caps = capabilitiesOf(engine);
+    this.send({ type: 'engine', name: engine.name, tts: caps.tts, clientTurns: caps.clientTurns });
+  }
+
+  private engineName(): VoiceProvider['name'] {
+    return (this.engine ?? this.deps.engines.primary).name;
+  }
+
+  private clientTurns(): boolean {
+    return this.engine !== undefined && capabilitiesOf(this.engine).clientTurns;
+  }
+
+  private browserTts(): boolean {
+    return this.engine !== undefined && capabilitiesOf(this.engine).tts === 'browser';
+  }
+
+  /** Cascada: el navegador marca inicio / fin del habla (VAD local o pulsar para hablar). */
+  private onClientVad(event: 'start' | 'end'): void {
+    const session = this.session;
+    if (this.phase !== 'active' || !session || !this.clientTurns()) return;
+    this.clientVadSeen = true;
+    const t = this.elapsed();
+    if (event === 'start') {
+      if (this.candidateActive) return;
+      this.candidateActive = true;
+      this.candidateSpeechStartMs = t;
+      session.activityStart();
+      for (const frame of this.preRoll) session.sendAudio(frame);
+      this.preRoll = [];
+      this.preRollBytes = 0;
+      return;
+    }
+    if (!this.candidateActive) return;
+    this.candidateActive = false;
+    session.activityEnd();
+    this.pendingSpeechEndMs = t;
+    if (!this.interviewerSpeaking) this.setState('thinking');
+  }
+
+  private forwardClientTurns(data: Buffer): void {
+    if (this.candidateActive) {
+      this.session?.sendAudio(data);
+      return;
+    }
+    this.keepPreRoll(data);
+  }
+
+  /** Cascada con voz del navegador: frase para sintetizar allá (y estimación de su duración). */
+  private onInterviewerSpeak(text: string): void {
+    this.send({ type: 'speak', text });
+    const t = this.elapsed();
+    if (!this.interviewerSpeaking) this.beginInterviewerTurn(t);
+    this.browserSpeechEndMs =
+      Math.max(this.browserSpeechEndMs, t) +
+      Math.max(BROWSER_TTS_MIN_MS, text.length * BROWSER_TTS_MS_PER_CHAR);
+    if (this.endRequested && !this.farewellTriggered) this.armFarewellGrace();
+  }
+
+  /** El navegador terminó de decir todo lo encolado. */
+  private onBrowserPlaybackEnd(): void {
+    if (this.phase !== 'active' || !this.browserTts()) return;
+    this.browserSpeechEndMs = this.elapsed();
+    if (!this.interviewerSpeaking) {
+      this.cancel(this.listeningTimer);
+      this.setState('listening');
+    }
+    if (this.farewellTriggered) {
+      this.cancel(this.farewellEndTimer);
+      this.farewellEndTimer = this.after(PLAYBACK_MARGIN_MS, () => {
+        this.end('completed', CLOSE_NORMAL);
+      });
+    }
+  }
+
+  /** Fin estimado de lo que el candidato está oyendo (audio del servidor o voz del navegador). */
+  private interviewerPlaybackEnd(t: number): number {
+    if (this.browserTts()) return Math.max(t, this.browserSpeechEndMs);
+    return this.timeline?.interviewerEndMs(t) ?? t;
   }
 
   /**
@@ -465,7 +669,11 @@ export class VoiceConnectionHandler {
       session.sendAudio(data);
       return;
     }
-    // Fuera del habla: guardamos solo los últimos `turnPreRollMs` de audio.
+    this.keepPreRoll(data);
+  }
+
+  /** Fuera del habla: guardamos solo los últimos `turnPreRollMs` de audio. */
+  private keepPreRoll(data: Buffer): void {
     this.preRoll.push(data);
     this.preRollBytes += data.length;
     const maxBytes = (VOICE_INPUT_SAMPLE_RATE * 2 * this.cfg.turnPreRollMs) / 1000;
@@ -477,20 +685,26 @@ export class VoiceConnectionHandler {
   private onInterviewerAudio(pcm: Buffer): void {
     this.sendRaw(pcm);
     const t = this.elapsed();
-    if (!this.interviewerSpeaking) {
-      this.interviewerSpeaking = true;
-      this.interviewerTurnStartMs = t;
-      // Latencia: fin del habla del candidato -> primer audio de la respuesta.
-      const flushed = this.detector.flush();
-      const speechEnd = flushed ?? this.pendingSpeechEndMs;
-      this.pendingSpeechEndMs = undefined;
-      if (speechEnd !== undefined) this.latency.record(t - speechEnd);
-      this.scheduleCandidateClose(speechEnd);
-      this.cancel(this.listeningTimer);
-      this.setState('speaking');
-    }
+    if (!this.interviewerSpeaking) this.beginInterviewerTurn(t);
     this.timeline?.addInterviewer(pcm, t);
     if (this.endRequested && !this.farewellTriggered) this.armFarewellGrace();
+  }
+
+  /** Primer audio (o primera frase para el navegador) de una respuesta del entrevistador. */
+  private beginInterviewerTurn(t: number): void {
+    this.interviewerSpeaking = true;
+    this.interviewerTurnStartMs = t;
+    // Latencia: fin del habla del candidato -> primer audio de la respuesta. Con turnos del
+    // navegador manda su marca de fin; si no, la del detector del gateway.
+    const flushed = this.detector.flush();
+    const speechEnd = this.clientVadSeen
+      ? (this.pendingSpeechEndMs ?? flushed)
+      : (flushed ?? this.pendingSpeechEndMs);
+    this.pendingSpeechEndMs = undefined;
+    if (speechEnd !== undefined) this.latency.record(t - speechEnd);
+    this.scheduleCandidateClose(speechEnd);
+    this.cancel(this.listeningTimer);
+    this.setState('speaking');
   }
 
   private onTranscript(speaker: 'candidate' | 'interviewer', text: string): void {
@@ -584,6 +798,7 @@ export class VoiceConnectionHandler {
     this.send({ type: 'interrupted' });
     const t = this.elapsed();
     this.timeline?.interrupt(t);
+    this.browserSpeechEndMs = t;
     this.closeTurn('interviewer', t);
     this.interviewerSpeaking = false;
     this.cancel(this.listeningTimer);
@@ -593,7 +808,7 @@ export class VoiceConnectionHandler {
   private onTurnComplete(): void {
     this.send({ type: 'turn_complete' });
     const t = this.elapsed();
-    const playbackEnd = this.timeline?.interviewerEndMs(t) ?? t;
+    const playbackEnd = this.interviewerPlaybackEnd(t);
     this.closeTurn('interviewer', playbackEnd);
     this.interviewerSpeaking = false;
     // El avatar escucha cuando el navegador termina de reproducir, no cuando el modelo termina.
@@ -640,8 +855,9 @@ export class VoiceConnectionHandler {
     this.farewellTriggered = true;
     this.cancel(this.farewellGraceTimer);
     const t = this.elapsed();
-    const playbackEnd = this.timeline?.interviewerEndMs(t) ?? t;
-    this.after(playbackEnd - t + PLAYBACK_MARGIN_MS, () => {
+    const playbackEnd = this.interviewerPlaybackEnd(t);
+    // Con voz del navegador, el aviso `playback end` puede adelantar este cierre.
+    this.farewellEndTimer = this.after(playbackEnd - t + PLAYBACK_MARGIN_MS, () => {
       this.end('completed', CLOSE_NORMAL);
     });
   }
@@ -726,8 +942,8 @@ export class VoiceConnectionHandler {
     const body: VoiceCompleteRequest = {
       endReason: reason,
       durationMs: Math.min(MAX_REPORTED_DURATION_MS, Math.max(0, Math.round(durationMs))),
-      provider: this.deps.provider.name,
-      model: this.deps.provider.model.slice(0, 100),
+      provider: this.engineName(),
+      model: this.reportModel().slice(0, 100),
       latency,
       segments,
       recording,
@@ -773,6 +989,13 @@ export class VoiceConnectionHandler {
   // -------------------------------------------------------------------------------------------
   // Utilidades
   // -------------------------------------------------------------------------------------------
+
+  /** Modelo para el reporte; si hubo cambio de motor, `primero>actual` (trazabilidad). */
+  private reportModel(): string {
+    const current = (this.engine ?? this.deps.engines.primary).model;
+    const first = this.firstEngineModel;
+    return first !== undefined && first !== current ? `${first}>${current}` : current;
+  }
 
   /** Motivo de cierre pedido mientras esperábamos (lo cambian eventos asíncronos). */
   private pendingAbort(): VoiceEndReason | undefined {
@@ -838,6 +1061,7 @@ export class VoiceConnectionHandler {
     this.listeningTimer = undefined;
     this.candidateCloseTimer = undefined;
     this.farewellGraceTimer = undefined;
+    this.farewellEndTimer = undefined;
   }
 }
 

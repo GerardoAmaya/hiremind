@@ -1,7 +1,7 @@
-import { Module, type DynamicModule } from '@nestjs/common';
-import { GeminiLiveProvider } from '@hiremind/ai';
+import { Logger, Module, type DynamicModule } from '@nestjs/common';
 import type { VoiceEnv } from '@hiremind/shared';
 import { VOICE_ENV } from './config.js';
+import { enginesFromEnv } from './engine/engines-from-env.js';
 import { VOICE_DEPS, type VoiceGatewayDeps } from './gateway/voice-provider.token.js';
 import { VoiceServer } from './gateway/voice.server.js';
 import { HealthController } from './health.controller.js';
@@ -12,9 +12,7 @@ import { S3RecordingStore } from './recording/recording-store.js';
 /** Dependencias reales a partir del entorno. */
 export function defaultVoiceDeps(env: VoiceEnv): VoiceGatewayDeps {
   return {
-    provider: new GeminiLiveProvider(env.GEMINI_API_KEY, env.GEMINI_LIVE_MODEL, {
-      silenceDurationMs: env.GEMINI_VAD_SILENCE_MS,
-    }),
+    engines: enginesFromEnv(env, new Logger('VoiceEngines')),
     internalApi: new HttpInternalApiClient({
       baseUrl: env.API_INTERNAL_URL,
       secret: env.INTERNAL_API_SECRET,

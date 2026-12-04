@@ -6,6 +6,7 @@ import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { AppModule } from './app.module.js';
+import { VoiceEngineSelector } from './engine/engine-selector.js';
 import {
   FakeEncoder,
   FakeInternalApi,
@@ -34,6 +35,9 @@ describe('voice gateway (e2e)', () => {
             VOICE_TURN_HANGOVER_MS: 1300,
             GEMINI_API_KEY: 'x'.repeat(32),
             GEMINI_LIVE_MODEL: 'fake',
+            GROQ_STT_MODEL: 'whisper-large-v3-turbo',
+            GROQ_CHAT_MODEL: 'openai/gpt-oss-120b',
+            VOICE_ENGINE_ORDER: ['gemini'],
             VOICE_MAX_SESSION_SECONDS: 60,
             API_INTERNAL_URL: 'http://127.0.0.1:1',
             INTERNAL_API_SECRET: 's'.repeat(32),
@@ -45,7 +49,7 @@ describe('voice gateway (e2e)', () => {
             S3_FORCE_PATH_STYLE: true,
           },
           {
-            provider: new FakeVoiceProvider(),
+            engines: VoiceEngineSelector.single(new FakeVoiceProvider()),
             internalApi: api,
             encoder: new FakeEncoder(),
             store: new FakeStore(),
@@ -99,7 +103,9 @@ describe('voice gateway (e2e)', () => {
       });
       ws.on('error', rejectPromise);
     });
-    expect(messages[0]).toMatchObject({ type: 'ready', remainingSeconds: 60 });
+    // F7: el motor activo llega antes de ready.
+    expect(messages[0]).toMatchObject({ type: 'engine', name: 'gemini-live', tts: 'server' });
+    expect(messages[1]).toMatchObject({ type: 'ready', remainingSeconds: 60 });
     expect(messages).toContainEqual({ type: 'closed', reason: 'candidate_finished' });
     await expect.poll(() => api.completed.length).toBe(1);
   });
