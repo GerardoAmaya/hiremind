@@ -3346,7 +3346,7 @@
       "progress": "Paso {current} de {total}",
       "keyboardHint": "para moverte · Esc cierra",
       "replay": "Ver tour",
-      "replayNamed": "Ver el tour: {name}",
+      "replayNamed": "Ver tour: {name}",
       "paletteCurrent": "Ver el tour de esta sección",
       "paletteNamed": "Tour: {name}",
       "paletteGroup": "Ayuda",

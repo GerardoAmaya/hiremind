@@ -109,9 +109,11 @@ export function SampleReplay() {
             </Button>
           </div>
         </div>
+        {/* Región con scroll: enfocable para poder recorrerla con el teclado (WCAG 2.1.1). */}
         <ol
           aria-label={t('transcriptLabel')}
-          className="max-h-[26rem] space-y-1 overflow-y-auto p-4"
+          tabIndex={0}
+          className="max-h-[26rem] space-y-1 overflow-y-auto p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         >
           {EVENTS.map((event, i) => {
             const style = KIND_STYLE[event.kind];
