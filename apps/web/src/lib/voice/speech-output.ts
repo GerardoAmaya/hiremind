@@ -16,7 +16,38 @@ export interface SpeechOutput {
   cue(state: InterviewerState): void;
   /** Nivel de audio [0, 1] para visualizaciones. */
   level(): number;
+  /**
+   * F7 · Cascada con voz del navegador: no hay audio que analizar, así que la boca (avatar) o el
+   * anillo (2D) se mueven con cada palabra que empieza a sonar. Aproximación, no lip sync exacto.
+   */
+  articulate?(word: string, durationMs: number): void;
   dispose(): void;
+}
+
+/** Vocal dominante de una palabra -> visema de TalkingHead (Oculus). */
+const VOWEL_VISEMES: Record<string, string> = {
+  a: 'viseme_aa',
+  á: 'viseme_aa',
+  e: 'viseme_E',
+  é: 'viseme_E',
+  i: 'viseme_I',
+  í: 'viseme_I',
+  y: 'viseme_I',
+  o: 'viseme_O',
+  ó: 'viseme_O',
+  u: 'viseme_U',
+  ú: 'viseme_U',
+};
+
+/** Secuencia de visemas (uno por vocal) para una palabra; consonantes labiales cierran la boca. */
+export function visemesForWord(word: string): string[] {
+  const out: string[] = [];
+  for (const char of word.toLowerCase()) {
+    const viseme = VOWEL_VISEMES[char];
+    if (viseme) out.push(viseme);
+    else if (char === 'm' || char === 'b' || char === 'p') out.push('viseme_PP');
+  }
+  return out.length > 0 ? out : ['viseme_aa'];
 }
 
 /** Reproductor PCM con Web Audio: encola bloques sin huecos. */
@@ -27,6 +58,7 @@ export class PcmPlayer implements SpeechOutput {
   private readonly sources = new Set<AudioBufferSourceNode>();
   private readonly levelBuf = new Float32Array(512);
   private nextTime = 0;
+  private articulateUntil = 0;
 
   constructor() {
     this.analyser.fftSize = 512;
@@ -74,7 +106,14 @@ export class PcmPlayer implements SpeechOutput {
     this.analyser.getFloatTimeDomainData(this.levelBuf);
     let sum = 0;
     for (const v of this.levelBuf) sum += v * v;
-    return Math.min(1, Math.sqrt(sum / this.levelBuf.length) * 4);
+    const audio = Math.min(1, Math.sqrt(sum / this.levelBuf.length) * 4);
+    // Voz del navegador: pulso suave mientras suena una palabra.
+    const synthetic = performance.now() < this.articulateUntil ? 0.35 : 0;
+    return Math.max(audio, synthetic);
+  }
+
+  articulate(_word: string, durationMs: number): void {
+    this.articulateUntil = performance.now() + durationMs;
   }
 
   dispose(): void {
@@ -88,6 +127,7 @@ export class TalkingHeadOutput implements SpeechOutput {
   readonly kind = 'avatar' as const;
   private playing = false;
   private streaming = false;
+  private visemeTimers: ReturnType<typeof setTimeout>[] = [];
 
   private analyser: AnalyserNode | null = null;
 
@@ -169,6 +209,45 @@ export class TalkingHeadOutput implements SpeechOutput {
   interrupt(): void {
     this.head.streamInterrupt();
     this.playing = false;
+    this.clearVisemes();
+  }
+
+  /** Abre la boca vocal por vocal durante la palabra y la cierra al final. */
+  articulate(word: string, durationMs: number): void {
+    if (this.reducedMotion) return;
+    const visemes = visemesForWord(word);
+    const step = Math.max(60, durationMs / visemes.length);
+    let previous: string | undefined;
+    visemes.forEach((viseme, index) => {
+      const prev = previous;
+      this.visemeTimers.push(
+        setTimeout(() => {
+          if (prev) this.setViseme(prev, 0);
+          this.setViseme(viseme, viseme === 'viseme_PP' ? 0.4 : 0.6);
+        }, index * step),
+      );
+      previous = viseme;
+    });
+    const last = previous;
+    this.visemeTimers.push(
+      setTimeout(() => {
+        if (last) this.setViseme(last, 0);
+      }, visemes.length * step),
+    );
+    if (this.visemeTimers.length > 64) this.visemeTimers = this.visemeTimers.slice(-64);
+  }
+
+  private setViseme(key: string, value: number): void {
+    const target = this.head.mtAvatar[key];
+    if (target) Object.assign(target, { newvalue: value, needsUpdate: true });
+  }
+
+  private clearVisemes(): void {
+    for (const timer of this.visemeTimers) clearTimeout(timer);
+    this.visemeTimers = [];
+    for (const key of new Set(Object.values(VOWEL_VISEMES).concat('viseme_PP'))) {
+      this.setViseme(key, 0);
+    }
   }
 
   endTurn(): void {
