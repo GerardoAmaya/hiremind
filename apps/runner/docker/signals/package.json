@@ -1,0 +1,14 @@
+{
+  "name": "hiremind-runner-signals",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Toolchain fijo de las señales estáticas de GRADE: ESLint con la config por defecto y tsc de respaldo (nunca el node_modules del candidato, salvo su propia config de ESLint).",
+  "type": "module",
+  "dependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

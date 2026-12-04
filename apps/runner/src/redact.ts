@@ -13,6 +13,8 @@ const PATTERNS: readonly [RegExp, string][] = [
   // Tokens de GitHub (instalación, OAuth, usuario, refresh) y PAT finos.
   [/\bgh[pousr]_[A-Za-z0-9]{16,}/g, `gh*_${REDACTED}`],
   [/\bgithub_pat_[A-Za-z0-9_]{20,}/g, `github_pat_${REDACTED}`],
+  // Llaves de AWS (lo demás que encuentre el escaneo de secretos de GRADE se borra literal).
+  [/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, REDACTED],
   // Credenciales en URLs (https://x-access-token:TOKEN@github.com/...).
   [/(\/\/[^/\s:@]+):[^@\s/]+@/g, `$1:${REDACTED}@`],
   // Cabeceras de autorización.
