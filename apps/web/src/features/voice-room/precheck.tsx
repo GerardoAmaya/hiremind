@@ -23,17 +23,20 @@ type MicState =
   | { status: 'error'; kind: MicErrorKind };
 
 /**
- * Paso 1 de la ronda: navegador compatible, permiso de micrófono con medidor en vivo, prueba de
+ * Paso 1 de una llamada de voz (conductual o defensa): navegador compatible, permiso de micrófono con medidor en vivo, prueba de
  * altavoz y consejos. "Empezar" se habilita con navegador y micrófono listos.
  */
 export function Precheck({
   language,
+  minutes = BEHAVIORAL_TARGET_MINUTES,
   reconnecting,
   starting,
   error,
   onStart,
 }: {
   language: Language;
+  /** Duración objetivo que se anuncia (la conductual por defecto; la defensa pasa la suya). */
+  minutes?: number;
   reconnecting: boolean;
   starting: boolean;
   error: ReactNode;
@@ -108,7 +111,7 @@ export function Precheck({
           {t('title')}
         </h2>
         <p className="text-text-2">
-          {t('lede', { minutes: BEHAVIORAL_TARGET_MINUTES, language: t(`languages.${language}`) })}
+          {t('lede', { minutes, language: t(`languages.${language}`) })}
         </p>
       </div>
 

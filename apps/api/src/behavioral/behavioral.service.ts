@@ -4,6 +4,7 @@ import {
   assertTransition,
   BEHAVIORAL_MAX_RECONNECTS,
   behavioralEvaluationSchema,
+  DEFENSE_MAX_RECONNECTS,
   candidateProfileSchema,
   ROUND_CLOSING_END_REASONS,
   SIGNED_URL_TTL_SECONDS,
@@ -22,6 +23,8 @@ import { loadInterviewForSession } from '../candidate-portal/candidate-portal.se
 import { ApiError, badRequest, conflict, notFound, unauthorized } from '../common/api-error.js';
 import { API_ENV } from '../config.js';
 import { DbService, type Tx } from '../db/db.service.js';
+import { DefenseEvalProcessor } from '../defense/defense-eval.processor.js';
+import { DEFENSE_MAX_MS, DefenseService } from '../defense/defense.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { BehavioralEvalProcessor } from './behavioral-eval.processor.js';
 import { BEHAVIORAL_MAX_MS, orgVoiceUsageMs, recordingKeyFor, roundUsage } from './round-state.js';
@@ -39,6 +42,7 @@ type SessionClose = Omit<VoiceCompleteRequest, 'provider' | 'model'> & {
 
 /** Ronda a evaluar tras cerrar una sesión (se encola después del commit). */
 interface ClosedRound {
+  type: 'BEHAVIORAL' | 'DEFENSE';
   organizationId: string;
   roundId: string;
   generation: number;
@@ -57,6 +61,8 @@ export class BehavioralService {
     private readonly tickets: VoiceTicketService,
     private readonly storage: StorageService,
     private readonly evaluations: BehavioralEvalProcessor,
+    private readonly defense: DefenseService,
+    private readonly defenseEvaluations: DefenseEvalProcessor,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
@@ -174,11 +180,27 @@ export class BehavioralService {
       const session = await tx.voiceSession.findUniqueOrThrow({
         where: { id: claims.voiceSessionId },
         select: {
-          round: { select: { id: true, status: true, durationMs: true, interviewId: true } },
+          round: {
+            select: { id: true, type: true, status: true, durationMs: true, interviewId: true },
+          },
         },
       });
       const round = session.round;
       if (round.interviewId !== claims.interviewId) throw invalidTicket();
+      // F6: la misma ruta de canje sirve a la defensa (la ronda dice de qué tipo es la sesión).
+      if (round.type === 'DEFENSE') {
+        return this.defense.redeemInTx(
+          tx,
+          {
+            organizationId: claims.organizationId,
+            voiceSessionId: claims.voiceSessionId,
+            interviewId: claims.interviewId,
+          },
+          round,
+          now,
+        );
+      }
+      if (round.type !== 'BEHAVIORAL') throw invalidTicket();
       const interview = await tx.interview.findUniqueOrThrow({
         where: { id: round.interviewId },
         select: {
@@ -370,11 +392,19 @@ export class BehavioralService {
   private async enqueueEvaluation(closed: ClosedRound | null): Promise<void> {
     if (closed === null) return;
     try {
-      await this.evaluations.enqueue(closed.organizationId, closed.roundId, closed.generation);
+      if (closed.type === 'DEFENSE') {
+        await this.defenseEvaluations.enqueue(
+          closed.organizationId,
+          closed.roundId,
+          closed.generation,
+        );
+      } else {
+        await this.evaluations.enqueue(closed.organizationId, closed.roundId, closed.generation);
+      }
     } catch (error) {
       // La ronda queda COMPLETED: el reclutador puede reencolar la evaluación.
       this.logger.error(
-        `Could not enqueue the behavioral evaluation (${error instanceof Error ? error.name : 'UnknownError'})`,
+        `Could not enqueue the ${closed.type.toLowerCase()} evaluation (${error instanceof Error ? error.name : 'UnknownError'})`,
       );
     }
   }
@@ -399,6 +429,7 @@ export class BehavioralService {
         roundId: true,
         round: {
           select: {
+            type: true,
             interviewId: true,
             interview: { select: { job: { select: { language: true } } } },
           },
@@ -406,6 +437,12 @@ export class BehavioralService {
       },
     });
     if (session.status === 'ENDED') return { ended: false, closedRound: null };
+    const roundType = session.round.type;
+    if (roundType !== 'BEHAVIORAL' && roundType !== 'DEFENSE') throw conflict('Not a voice round');
+    // Topes por tipo de ronda (F3 conductual, F6 defensa).
+    const maxMs = roundType === 'DEFENSE' ? DEFENSE_MAX_MS : BEHAVIORAL_MAX_MS;
+    const maxReconnects =
+      roundType === 'DEFENSE' ? DEFENSE_MAX_RECONNECTS : BEHAVIORAL_MAX_RECONNECTS;
     if (session.status !== 'ACTIVE') throw conflict('Voice session was never started');
 
     // Nunca se confía en otra llave: el gateway solo puede reportar la de esta sesión.
@@ -486,6 +523,20 @@ export class BehavioralService {
       });
     }
 
+    // F6: línea de tiempo de resaltados, revalidada contra el banco (solo en la defensa).
+    const highlights =
+      roundType === 'DEFENSE'
+        ? await this.defense.storeHighlights(tx, {
+            organizationId,
+            interviewId: session.round.interviewId,
+            roundId: session.roundId,
+            voiceSessionId,
+            offsetMs: offset,
+            durationMs: input.durationMs,
+            highlights: input.highlights ?? [],
+          })
+        : 0;
+
     const totalMs = offset + input.durationMs;
     const usage = await roundUsage(
       tx,
@@ -495,8 +546,7 @@ export class BehavioralService {
     );
     // Se cierra por motivo explícito, o porque ya no queda tiempo ni reconexiones posibles.
     const exhausted =
-      usage.otherActive === 0 &&
-      (totalMs >= BEHAVIORAL_MAX_MS || usage.sessionsUsed - 1 >= BEHAVIORAL_MAX_RECONNECTS);
+      usage.otherActive === 0 && (totalMs >= maxMs || usage.sessionsUsed - 1 >= maxReconnects);
     const closing = ROUND_CLOSING_END_REASONS.includes(input.endReason) || exhausted;
     const closesNow = closing && round.status === 'IN_PROGRESS';
     await tx.round.update({
@@ -506,6 +556,25 @@ export class BehavioralService {
         ...(closesNow ? { status: 'COMPLETED', endedAt: now } : {}),
       },
     });
+    if (closesNow && roundType === 'DEFENSE') {
+      // F6: al cerrarse la defensa la entrevista pasa DEFENSE -> EVALUATING (el informe es F7).
+      assertTransition('DEFENSE', 'EVALUATING');
+      const moved = await tx.interview.updateMany({
+        where: { id: session.round.interviewId, status: 'DEFENSE' },
+        data: { status: 'EVALUATING' },
+      });
+      if (moved.count === 1) {
+        await audit(tx, {
+          organizationId,
+          actorId: null,
+          action: 'interview.defense_completed',
+          targetType: 'Interview',
+          targetId: session.round.interviewId,
+          before: { status: 'DEFENSE' },
+          after: { status: 'EVALUATING' },
+        });
+      }
+    }
 
     await audit(tx, {
       organizationId,
@@ -519,12 +588,18 @@ export class BehavioralService {
         segments: segments.length,
         hasRecording: input.recording !== null,
         roundCompleted: closesNow,
+        ...(roundType === 'DEFENSE' ? { highlights } : {}),
       },
     });
     return {
       ended: true,
       closedRound: closesNow
-        ? { organizationId, roundId: session.roundId, generation: round.evalGeneration }
+        ? {
+            type: roundType,
+            organizationId,
+            roundId: session.roundId,
+            generation: round.evalGeneration,
+          }
         : null,
     };
   }

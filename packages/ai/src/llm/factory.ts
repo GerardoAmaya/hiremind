@@ -59,5 +59,8 @@ export function routesForProviders(
     grade_hr: claude,
     grade_case_writing: claude,
     match_bug_report: claude,
+    // F6: banco de la defensa y su evaluación (otro modelo que el entrevistador de Gemini Live).
+    defense_bank: claude,
+    defense_eval: claude,
   };
 }

@@ -794,7 +794,8 @@
         "reconnect": "Tu ronda quedó a medias.",
         "contact": "Se agotaron las reconexiones.",
         "done": "Ronda conductual lista.",
-        "challenge": "Siguiente: reto técnico."
+        "challenge": "Siguiente: reto técnico.",
+        "defense": "Sigue: defensa por voz."
       },
       "lede": {
         "start": "{persona} te hará preguntas por voz sobre tu experiencia, unos 15 minutos. Antes probamos tu micrófono.",
@@ -806,7 +807,14 @@
         "challenge_product": "Tu conversación con {persona} quedó grabada. Ahora trabajas un caso de producto, aquí mismo en la plataforma.",
         "challenge_hr": "Tu conversación con {persona} quedó grabada. Ahora trabajas un caso de personas, aquí en la plataforma.",
         "challenge_accounting": "Tu conversación con {persona} quedó grabada. Ahora trabajas un caso contable en Excel.",
-        "challenge_audit": "Tu conversación con {persona} quedó grabada. Ahora trabajas un caso de auditoría en Excel."
+        "challenge_audit": "Tu conversación con {persona} quedó grabada. Ahora trabajas un caso de auditoría en Excel.",
+        "defense_start": "{persona} leyó tu entrega y quiere escuchar el razonamiento detrás: unos 12 minutos, por voz, con tu trabajo en pantalla.",
+        "defense_reconnect": "Tu defensa se cortó. Puedes retomarla donde quedó: {n, plural, one {te queda # reconexión} other {te quedan # reconexiones}}.",
+        "defense_preparing": "Ya revisamos tu reto. Estamos preparando las preguntas de tu defensa; esta página se actualiza en un momento.",
+        "defense_unavailable": "No pudimos preparar tu defensa. La empresa ya está avisada y te contactará.",
+        "defense_contact": "La conexión se cortó varias veces y la defensa no se puede retomar desde aquí.",
+        "defense_done": "Tu defensa quedó grabada. La empresa recibirá el informe.",
+        "defense_locked": "Tu defensa se abrirá en este mismo link."
       },
       "roundsTitle": "Tus rondas",
       "upcoming": "Próximamente",
@@ -832,7 +840,9 @@
         },
         "defense": {
           "title": "Defensa por voz",
-          "body": "Explicas tus decisiones sobre tu propio código."
+          "body": "Explicas las decisiones detrás de tu propio trabajo.",
+          "preparing": "Estamos preparando tus preguntas a partir de tu entrega.",
+          "unavailable": "No disponible por ahora. La empresa te contactará."
         }
       },
       "chip": {
@@ -841,13 +851,17 @@
         "contact": "Sin reconexiones",
         "done": "Completada",
         "challengeOpen": "Disponible",
-        "challengeDone": "Entregado"
+        "challengeDone": "Entregado",
+        "reviewRunning": "En curso",
+        "defensePreparing": "En preparación",
+        "defenseUnavailable": "No disponible"
       },
       "startCta": "Empezar",
       "reconnectCta": "Reconectar",
       "contactBody": "Escribe a la empresa que te invitó para que revisen tu caso.",
       "challengeCta": "Ir al reto",
-      "challengeView": "Ver entrega"
+      "challengeView": "Ver entrega",
+      "defenseCta": "Ir a la defensa"
     }
   },
   "privacy": {
@@ -1234,7 +1248,130 @@
     },
     "sections": "Secciones de la entrevista",
     "sectionBehavioral": "Ronda conductual",
-    "sectionGrade": "Calificación del reto"
+    "sectionGrade": "Calificación del reto",
+    "defense": {
+      "title": "Defensa por voz",
+      "loading": "Cargando la defensa",
+      "retry": "Reintentar",
+      "emptyTitle": "La defensa todavía no se preparó.",
+      "emptyBody": "Cuando se califique el reto, aquí aparecerá el banco de preguntas de {name}.",
+      "notStarted": "{name} todavía no empieza la defensa. Aquí aparecerán la grabación, la evaluación y los resaltados.",
+      "interviewer": "Entrevistador",
+      "markerQuote": "Evidencia citada",
+      "persona": {
+        "tech_lead": "Jefe técnico",
+        "cfo": "CFO",
+        "control_owner": "Dueño del control",
+        "stakeholder": "Stakeholder del caso",
+        "hr_counterpart": "Contraparte del role-play"
+      },
+      "bank": {
+        "title": "Banco de preguntas",
+        "status": {
+          "PENDING": "En cola",
+          "GENERATING": "Generando",
+          "READY": "Listo",
+          "UNAVAILABLE": "No disponible"
+        },
+        "attempt": "Intento",
+        "mode": "Modo",
+        "modes": {
+          "code": "Código",
+          "evidence": "Entrega"
+        },
+        "discarded": "Descartadas",
+        "sha": "Commit",
+        "regenerate": "Regenerar banco",
+        "generating": "Leyendo la calificación y la entrega para proponer preguntas. Esta vista se actualiza sola.",
+        "unavailable": "No se pudo generar el banco: {reason}. El candidato ve la defensa como no disponible.",
+        "failure": {
+          "budget_exceeded": "se agotó el presupuesto mensual de IA",
+          "quota_exceeded": "se agotó la cuota de IA de hoy",
+          "provider_unavailable": "el proveedor de IA no está disponible",
+          "invalid_output": "la IA devolvió una respuesta inválida tras varios intentos",
+          "not_enough_questions": "menos de 3 preguntas tenían un ancla verificable",
+          "other": "un error inesperado"
+        },
+        "regenConflict": "Ya no se puede regenerar el banco: la sesión de defensa ya empezó.",
+        "selected": "Preguntas de la llamada",
+        "alternates": "Alternas ({n})",
+        "discardedList": "Descartadas ({n})",
+        "questionLabel": "Pregunta {id}",
+        "kinds": {
+          "decision": "Decisión",
+          "scenario": "Escenario",
+          "missing": "Lo que falta"
+        },
+        "discardReason": {
+          "file_not_found": "Archivo no encontrado",
+          "range_not_found": "Líneas no encontradas",
+          "quote_not_found": "Cita no encontrada",
+          "section_not_found": "Sección no encontrada",
+          "duplicate": "Duplicada"
+        },
+        "anchor": "Ancla",
+        "quote": "cita",
+        "keyPoints": "Puntos clave esperados",
+        "followUps": "Repreguntas",
+        "rationale": "Por qué preguntarlo",
+        "meta": "Modelo {model} · prompt {prompt} · {at}",
+        "confirmTitle": "¿Regenerar el banco de preguntas?",
+        "confirmBody": "Se descartan las preguntas actuales y se generan otras con IA. Solo es posible antes de que el candidato empiece la defensa.",
+        "confirmRegenerate": "Sí, regenerar",
+        "confirmBack": "Conservar este banco"
+      },
+      "evaluation": {
+        "score": "Puntaje de la defensa",
+        "questions": "Evaluación por pregunta",
+        "notAsked": "No se preguntó",
+        "honestUnknown": "\"No sé\" honesto",
+        "dimension": {
+          "understanding": "Comprensión",
+          "communication": "Comunicación",
+          "coherence": "Coherencia",
+          "coverage": "Cobertura"
+        },
+        "dimensionMeter": "Puntaje de {name}",
+        "noEvidence": "Sin evidencia",
+        "keyPoints": "Puntos clave",
+        "covered": "Cubierto",
+        "missed": "Faltó",
+        "keyPointN": "Punto clave {n}",
+        "aiUsage": "Cómo usó la IA",
+        "meta": "Modelo {model} · prompt {prompt} · banco {bankPrompt} · {discarded, plural, =0 {sin evidencia descartada} one {# cita descartada por no aparecer en la transcripción} other {# citas descartadas por no aparecer en la transcripción}} · {at}"
+      },
+      "timeline": {
+        "title": "Lo que señaló el entrevistador ({n})",
+        "empty": "El entrevistador no resaltó nada en esta ronda.",
+        "question": "Pregunta {n}",
+        "listen": "Escuchar desde {at}",
+        "pointed": "señalada",
+        "pointedLines": "líneas {lines} señaladas",
+        "outsideAnchor": "Este rango queda fuera de las anclas verificadas, así que no hay fragmento que mostrar. Ábrelo en el repositorio, en el commit entregado."
+      },
+      "pending": {
+        "title": "Evaluación",
+        "terminal": "Estado de la evaluación",
+        "tag": {
+          "recorded": "voz",
+          "queued": "cola",
+          "evaluating": "eval"
+        },
+        "recorded": "Defensa grabada",
+        "queued": "Evaluación en cola",
+        "evaluating": "Contrastando respuestas con los puntos clave",
+        "failedBody": "La evaluación falló tras varios intentos.",
+        "body": {
+          "PENDING": "La defensa no ha empezado.",
+          "IN_PROGRESS": "El candidato está en la defensa. Esta vista se actualiza sola.",
+          "COMPLETED": "La defensa terminó; la evaluación empieza en breve.",
+          "EVALUATING": "Puntuando cada respuesta contra sus puntos clave. Suele tardar menos de un minuto.",
+          "EVALUATED": "La evaluación no está disponible.",
+          "FAILED": "La evaluación falló tras varios intentos."
+        }
+      }
+    },
+    "sectionDefense": "Defensa"
   },
   "challenge": {
     "untitled": "Reto sin título",
@@ -2504,6 +2641,115 @@
       "values": "{n} valores escritos",
       "formulaMeter": "Fórmulas: {pct}% de las celdas llenas",
       "externalWarning": "El Excel enlaza archivos externos; los valores podrían no ser reproducibles."
+    }
+  },
+  "defense": {
+    "metaTitle": "Defensa por voz",
+    "loading": "Preparando la defensa",
+    "retry": "Reintentar",
+    "backHome": "Volver al inicio",
+    "eyebrow": "Defensa por voz",
+    "stepReady": "Paso 1 de 2 · Briefing y equipo",
+    "stepRoom": "Paso 2 de 2 · Defensa",
+    "titleReady": "Prepárate para tu defensa",
+    "titleRoom": "Defensa con {persona}",
+    "timeLeft": "Tiempo restante",
+    "lastMinute": "Último minuto",
+    "connected": "Conectado",
+    "connecting": "Conectando",
+    "disconnected": "Desconectado",
+    "invalid": {
+      "label": "Sesión no válida",
+      "title": "Abre el link de tu correo.",
+      "body": "Por seguridad, la defensa solo se abre desde el link personal que te enviamos. Si venció, pide uno nuevo a la empresa."
+    },
+    "blocked": {
+      "preparing": {
+        "title": "Estamos preparando tu defensa.",
+        "body": "Estamos leyendo tu entrega para preparar las preguntas. Esta página se actualiza sola; suele tardar un par de minutos."
+      },
+      "locked": {
+        "title": "La defensa todavía no está abierta.",
+        "body": "Se abre cuando terminemos de revisar tu reto. La encontrarás en este mismo link."
+      },
+      "unavailable": {
+        "title": "La defensa no está disponible por ahora.",
+        "body": "No pudimos preparar tus preguntas. {organization} ya está avisada y te contactará; no es por nada que hayas hecho."
+      },
+      "done": {
+        "title": "Tu defensa terminó.",
+        "body": "La conversación quedó grabada. {organization} recibirá el informe."
+      },
+      "contact": {
+        "title": "No quedan reconexiones.",
+        "body": "La conexión se cortó varias veces. Escribe a {organization} para que lo revisen."
+      }
+    },
+    "persona": {
+      "tech_lead": "Jefe técnico",
+      "cfo": "CFO",
+      "control_owner": "Dueño del control",
+      "stakeholder": "Stakeholder del caso",
+      "hr_counterpart": "Contraparte del role-play"
+    },
+    "briefing": {
+      "title": "Una conversación de {minutes} minutos sobre tu propio trabajo.",
+      "titleReconnect": "Retomemos tu defensa.",
+      "lede": "Hablarás por voz con {persona} ({role}). Leyó tu entrega y te hará tres preguntas sobre ella, una a la vez.",
+      "ledeReconnect": "{persona} seguirá donde se quedaron. {n, plural, one {Te queda # reconexión} other {Te quedan # reconexiones}}.",
+      "kinds": {
+        "decision": {
+          "title": "Una decisión",
+          "body": "Por qué construiste algo de esa forma."
+        },
+        "scenario": {
+          "title": "Un escenario",
+          "body": "Qué pasaría si cambiaran las condiciones."
+        },
+        "missing": {
+          "title": "Lo que falta",
+          "body": "Qué agregarías o harías después con más tiempo."
+        }
+      },
+      "screen": {
+        "code": "Tu código estará en pantalla, de solo lectura. Cuando el entrevistador hable de líneas concretas, te las resaltará.",
+        "evidence": "Tu entrega estará en pantalla, de solo lectura. Cuando el entrevistador hable de una sección, te la resaltará."
+      },
+      "honest": "Un \"no sé\" honesto está bien. Explicar tu razonamiento importa más que tener todas las respuestas."
+    },
+    "thanks": {
+      "label": {
+        "completed": "Defensa completa",
+        "candidate_finished": "Terminaste la defensa",
+        "time_limit": "Se acabó el tiempo"
+      },
+      "title": "¡Gracias! Tu defensa quedó grabada.",
+      "body": "Gracias por explicarle tu trabajo a {persona}. La empresa recibirá el informe completo.",
+      "closeHint": "Puedes cerrar esta página. No tienes nada más que hacer."
+    },
+    "workspace": {
+      "label": "Tu entrega",
+      "loading": "Cargando tu código…",
+      "waiting": "Tu entrega aparecerá aquí en cuanto se conecte la llamada.",
+      "loadError": "No pudimos cargar tu entrega. El entrevistador puede seguir hablando contigo; vuelve a intentarlo.",
+      "retry": "Reintentar",
+      "announceCode": "El entrevistador señala {file}, líneas {lines}.",
+      "announceEvidence": "El entrevistador señala la sección {section}.",
+      "browseHint": "Solo lectura · navega libremente",
+      "pointingHere": "El entrevistador señala aquí",
+      "pointingElsewhere": "El entrevistador señala",
+      "backToPointed": "Volver a lo resaltado",
+      "noFiles": "No hay archivos que mostrar.",
+      "noItems": "No hay secciones que mostrar.",
+      "codeTitle": "Tu código",
+      "sha": "commit {sha}",
+      "files": "Archivos",
+      "truncated": "archivo recortado a 64 KB",
+      "loadingEditor": "Cargando el editor",
+      "editorLabel": "Código de {file}, solo lectura",
+      "evidenceTitle": "Tu entrega",
+      "sections": "{n, plural, one {# sección} other {# secciones}}",
+      "sectionsLabel": "Secciones"
     }
   }
 }

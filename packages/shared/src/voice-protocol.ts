@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { showCodeMessageSchema, showEvidenceMessageSchema } from './defense-protocol.js';
 
 /**
  * Protocolo entre el navegador y el gateway de voz (apps/voice).
@@ -56,6 +57,13 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
   /** Tiempo restante, cada 15 s y en los últimos 60 s cada 5 s. */
   z.object({ type: z.literal('time'), remainingSeconds: z.number().int().nonnegative() }),
   z.object({ type: z.literal('interrupted') }),
+  /**
+   * F6 · Defensa: el entrevistador resalta líneas del snapshot (CODE/QA) o una sección de la
+   * entrega (DELIVERABLE/CASE) justo antes de hablar de ellas. El gateway solo relaya lo que pasó
+   * la lista blanca de la sesión. Ver defense-protocol.ts.
+   */
+  showCodeMessageSchema,
+  showEvidenceMessageSchema,
   z.object({ type: z.literal('turn_complete') }),
   /** `reason` es un VoiceEndReason (behavioral.ts) o 'error'. */
   z.object({ type: z.literal('closed'), reason: z.string() }),

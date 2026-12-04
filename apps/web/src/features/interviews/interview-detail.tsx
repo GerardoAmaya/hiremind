@@ -9,12 +9,14 @@ import { useSession } from '@/features/shell/session-context';
 import { useResource } from '@/features/shell/use-resource';
 import { hiringApi } from '@/lib/api/hiring';
 import { interviewTone, isLiveStatus } from '@/lib/hiring/status';
+import { DEFENSE_ANCHOR, DefenseSection } from '@/features/defense/defense-section';
 import { GRADE_ANCHOR, GradeSection } from '@/features/grading/grade-section';
 import { BEHAVIORAL_ANCHOR, BehavioralSection } from './behavioral-section';
 
 /**
  * Detalle de una entrevista para la empresa: la cabecera sale de GET /interviews/:id (mismo
- * aislamiento por organización; otra empresa recibe 404) y la ronda conductual de su endpoint.
+ * aislamiento por organización; otra empresa recibe 404); la ronda conductual, la calificación
+ * del reto y la defensa piden cada una su endpoint.
  */
 export function InterviewDetail({ interviewId }: { interviewId: string }) {
   const t = useTranslations('interviewDetail');
@@ -87,6 +89,7 @@ export function InterviewDetail({ interviewId }: { interviewId: string }) {
               {[
                 { href: `#${BEHAVIORAL_ANCHOR}`, label: t('sectionBehavioral'), n: '01' },
                 { href: `#${GRADE_ANCHOR}`, label: t('sectionGrade'), n: '02' },
+                { href: `#${DEFENSE_ANCHOR}`, label: t('sectionDefense'), n: '03' },
               ].map((item) => (
                 <a
                   key={item.href}
@@ -102,6 +105,7 @@ export function InterviewDetail({ interviewId }: { interviewId: string }) {
             </nav>
             <BehavioralSection interviewId={interview.id} candidateName={interview.candidateName} />
             <GradeSection orgId={organization.id} interviewId={interview.id} />
+            <DefenseSection interviewId={interview.id} candidateName={interview.candidateName} />
           </div>
         );
       }}

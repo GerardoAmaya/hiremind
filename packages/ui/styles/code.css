@@ -1,0 +1,113 @@
+/*
+ * Código de solo lectura: el editor de la defensa (CodeView, CodeMirror 6) y CodeExcerpt.
+ * Oscuro en ambos temas, como la terminal. Solo clases: nada de estilos inline (CSP).
+ */
+
+/* Sale de la columna de 48rem del área del candidato para el diseño dividido (avatar | editor). */
+@utility hm-breakout {
+  width: min(calc(100vw - 2rem), 88rem);
+  margin-inline-start: calc(50% - min(calc(50vw - 1rem), 44rem));
+}
+
+@layer components {
+  /* Tokens de sintaxis: clases estáticas de @lezer/highlight (classHighlighter). */
+  .hm-code .tok-keyword,
+  .hm-code .tok-operatorKeyword,
+  .hm-code .tok-modifier {
+    color: var(--hm-syntax-keyword);
+  }
+  .hm-code .tok-string,
+  .hm-code .tok-string2,
+  .hm-code .tok-regexp {
+    color: var(--hm-syntax-string);
+  }
+  .hm-code .tok-number,
+  .hm-code .tok-bool,
+  .hm-code .tok-atom,
+  .hm-code .tok-literal {
+    color: var(--hm-syntax-literal);
+  }
+  .hm-code .tok-typeName,
+  .hm-code .tok-className,
+  .hm-code .tok-namespace,
+  .hm-code .tok-tagName {
+    color: var(--hm-syntax-type);
+  }
+  .hm-code .tok-propertyName,
+  .hm-code .tok-attributeName {
+    color: var(--hm-code-text);
+  }
+  .hm-code .tok-comment,
+  .hm-code .tok-meta {
+    color: var(--hm-syntax-comment);
+    font-style: italic;
+  }
+  .hm-code .tok-punctuation,
+  .hm-code .tok-operator {
+    color: var(--hm-syntax-punctuation);
+  }
+  .hm-code .tok-invalid {
+    color: var(--hm-fail);
+  }
+
+  /*
+   * Banda de "el entrevistador señala aquí": fondo ámbar translúcido, filo ámbar a la izquierda
+   * y un barrido que cruza la banda una vez al llegar. Las dos variantes (a/b) tienen animaciones
+   * con nombre distinto para que el mismo rango, señalado de nuevo, vuelva a barrer.
+   */
+  .hm-code-band {
+    position: relative;
+    background-color: var(--hm-code-band);
+    box-shadow: inset 2px 0 0 var(--hm-code-band-edge);
+  }
+  .hm-code-band-sweep-a::after,
+  .hm-code-band-sweep-b::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--hm-amber) 32%, transparent),
+      transparent
+    );
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  .hm-code-band-sweep-a::after {
+    animation: hm-band-sweep-a 900ms var(--hm-ease-out) 1 both;
+  }
+  .hm-code-band-sweep-b::after {
+    animation: hm-band-sweep-b 900ms var(--hm-ease-out) 1 both;
+  }
+}
+
+@keyframes hm-band-sweep-a {
+  0% {
+    transform: translateX(-100%);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+@keyframes hm-band-sweep-b {
+  0% {
+    transform: translateX(-100%);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-code-band-sweep-a::after,
+  .hm-code-band-sweep-b::after {
+    animation: none !important;
+    opacity: 0;
+  }
+}

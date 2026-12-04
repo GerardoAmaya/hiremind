@@ -2,15 +2,24 @@ import { randomUUID } from 'node:crypto';
 import {
   END_INTERVIEW_TOOL,
   endInterviewToolDescription,
+  SHOW_CODE_PARAMETERS,
+  SHOW_EVIDENCE_PARAMETERS,
+  showCodeToolDescription,
+  showEvidenceToolDescription,
   voiceKickoffNote,
   voiceWrapUpNote,
   type VoiceEvent,
   type VoiceProvider,
   type VoiceSession,
+  type VoiceToolDeclaration,
 } from '@hiremind/ai';
 import {
   BEHAVIORAL_MAX_SECONDS,
   clientControlMessageSchema,
+  DEFENSE_HIGHLIGHTS_MAX,
+  SHOW_CODE_TOOL,
+  SHOW_EVIDENCE_TOOL,
+  type DefenseHighlightInput,
   VOICE_INPUT_SAMPLE_RATE,
   VOICE_MAX_AUDIO_FRAME_BYTES,
   VOICE_MAX_CONTROL_MESSAGE_BYTES,
@@ -20,6 +29,7 @@ import {
   type VoiceEndReason,
   type VoiceRedeemResponse,
 } from '@hiremind/shared';
+import { checkHighlight } from '../defense/highlight-guard.js';
 import {
   InternalApiUnauthorizedError,
   type InternalApiClient,
@@ -91,7 +101,7 @@ const RECORDING_SLACK_MS = 60_000;
 const PLAYBACK_MARGIN_MS = 500;
 
 /**
- * Maneja UNA conexión del navegador durante la ronda conductual:
+ * Maneja UNA conexión del navegador durante una ronda de voz (conductual o, en F6, defensa):
  * 1. espera `start {ticket}` y lo canjea con la API (firma HMAC);
  * 2. abre la sesión del proveedor con el prompt que armó la API;
  * 3. reenvía audio, arma subtítulos y estados, mide latencias, controla el tiempo y graba;
@@ -131,6 +141,8 @@ export class VoiceConnectionHandler {
   private nextTimeMark = 0;
   private endRequested = false;
   private farewellTriggered = false;
+  // F6 · Resaltados relayados al navegador (línea de tiempo de la repetición).
+  private readonly highlights: DefenseHighlightInput[] = [];
 
   private readonly timers = new Set<NodeJS.Timeout>();
   private startTimer: NodeJS.Timeout | undefined;
@@ -322,9 +334,7 @@ export class VoiceConnectionHandler {
           language: redeem.language,
           systemInstruction: redeem.systemPrompt,
           voiceName: redeem.voiceName,
-          tools: [
-            { name: END_INTERVIEW_TOOL, description: endInterviewToolDescription.render({}) },
-          ],
+          tools: toolsFor(redeem),
           transcription: { input: true, output: true },
           turnDetection: this.cfg.turnDetection,
         },
@@ -398,7 +408,7 @@ export class VoiceConnectionHandler {
         this.onTranscript(event.speaker, event.text);
         return;
       case 'tool_call':
-        this.onToolCall(event.id, event.name);
+        this.onToolCall(event.id, event.name, event.args);
         return;
       case 'interrupted':
         this.onInterrupted();
@@ -500,7 +510,15 @@ export class VoiceConnectionHandler {
     if (message) this.send(message);
   }
 
-  private onToolCall(id: string, name: string): void {
+  private onToolCall(
+    id: string,
+    name: string,
+    args: Readonly<Record<string, unknown>> | undefined,
+  ): void {
+    if (name === SHOW_CODE_TOOL || name === SHOW_EVIDENCE_TOOL) {
+      this.onHighlight(id, name, args);
+      return;
+    }
     if (name !== END_INTERVIEW_TOOL) {
       this.session?.sendToolResponse(id, name, { error: 'unknown_function' });
       return;
@@ -514,6 +532,52 @@ export class VoiceConnectionHandler {
       this.end('completed', CLOSE_NORMAL);
     });
     this.armFarewellGrace();
+  }
+
+  /**
+   * F6 · `show_code` / `show_evidence`: solo se relaya (y se registra) lo que pasa la lista blanca
+   * de la sesión. Si no, el modelo recibe un error y el navegador no se entera. Sin sesión de
+   * defensa (ronda conductual) toda llamada se rechaza.
+   */
+  private onHighlight(
+    id: string,
+    name: string,
+    args: Readonly<Record<string, unknown>> | undefined,
+  ): void {
+    const defense = this.redeem?.defense;
+    if (defense === undefined) {
+      this.session?.sendToolResponse(id, name, { error: 'unknown_function' });
+      return;
+    }
+    const decision = checkHighlight(name, args, defense);
+    if (!decision.ok) {
+      this.session?.sendToolResponse(id, name, { error: decision.reason });
+      return;
+    }
+    const atMs = Math.max(0, Math.round(this.elapsed()));
+    const highlight = decision.highlight;
+    if (highlight.kind === 'code') {
+      this.send({
+        type: 'show_code',
+        questionId: highlight.questionId,
+        path: highlight.path,
+        startLine: highlight.startLine,
+        endLine: highlight.endLine,
+        atMs,
+      });
+      if (this.highlights.length < DEFENSE_HIGHLIGHTS_MAX)
+        this.highlights.push({ ...highlight, atMs });
+    } else {
+      this.send({
+        type: 'show_evidence',
+        questionId: highlight.questionId,
+        ref: highlight.ref,
+        atMs,
+      });
+      if (this.highlights.length < DEFENSE_HIGHLIGHTS_MAX)
+        this.highlights.push({ ...highlight, atMs });
+    }
+    this.session?.sendToolResponse(id, name, { output: 'ok' });
   }
 
   private onInterrupted(): void {
@@ -667,6 +731,7 @@ export class VoiceConnectionHandler {
       latency,
       segments,
       recording,
+      ...(redeem.defense === undefined ? {} : { highlights: [...this.highlights] }),
     };
     try {
       await this.deps.internalApi.complete(id, body);
@@ -774,6 +839,27 @@ export class VoiceConnectionHandler {
     this.candidateCloseTimer = undefined;
     this.farewellGraceTimer = undefined;
   }
+}
+
+/** Funciones del modelo: `end_interview` siempre; en la defensa, la de resaltar según el modo. */
+export function toolsFor(redeem: VoiceRedeemResponse): VoiceToolDeclaration[] {
+  const tools: VoiceToolDeclaration[] = [
+    { name: END_INTERVIEW_TOOL, description: endInterviewToolDescription.render({}) },
+  ];
+  if (redeem.defense?.mode === 'code') {
+    tools.push({
+      name: SHOW_CODE_TOOL,
+      description: showCodeToolDescription.render({}),
+      parameters: SHOW_CODE_PARAMETERS,
+    });
+  } else if (redeem.defense?.mode === 'evidence') {
+    tools.push({
+      name: SHOW_EVIDENCE_TOOL,
+      description: showEvidenceToolDescription.render({}),
+      parameters: SHOW_EVIDENCE_PARAMETERS,
+    });
+  }
+  return tools;
 }
 
 /** Próximo segundo restante en el que se avisa: cada 15 s y, en el último minuto, cada 5 s. */

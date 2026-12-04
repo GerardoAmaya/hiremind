@@ -16,17 +16,27 @@ export type VoiceEvent =
       readonly text: string;
       readonly finished: boolean;
     }
-  /** El modelo pide ejecutar una función declarada en `tools` (sin argumentos por ahora). */
-  | { readonly type: 'tool_call'; readonly id: string; readonly name: string }
+  /**
+   * El modelo pide ejecutar una función declarada en `tools`. `args` son los argumentos tal como
+   * los mandó el modelo (F6: `show_code`): datos NO confiables que el gateway valida siempre.
+   */
+  | {
+      readonly type: 'tool_call';
+      readonly id: string;
+      readonly name: string;
+      readonly args?: Readonly<Record<string, unknown>>;
+    }
   | { readonly type: 'interrupted' }
   | { readonly type: 'turn_complete' }
   | { readonly type: 'closed'; readonly reason: string }
   | { readonly type: 'error'; readonly kind: 'quota_exceeded' | 'provider_unavailable' };
 
-/** Función que el modelo puede llamar. Sin parámetros: basta el nombre y la descripción. */
+/** Función que el modelo puede llamar. */
 export interface VoiceToolDeclaration {
   readonly name: string;
   readonly description: string;
+  /** JSON Schema (tipo `object`) de los argumentos. Sin él, la función no lleva parámetros. */
+  readonly parameters?: Readonly<Record<string, unknown>>;
 }
 
 export interface VoiceSessionOptions {

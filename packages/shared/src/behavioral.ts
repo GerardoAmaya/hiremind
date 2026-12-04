@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  DEFENSE_HIGHLIGHTS_MAX,
+  defenseHighlightInputSchema,
+  voiceRedeemDefenseSchema,
+} from './defense-protocol.js';
 import { languageSchema, speakerSchema } from './voice-protocol.js';
 
 /**
@@ -36,6 +41,9 @@ import { languageSchema, speakerSchema } from './voice-protocol.js';
  * - POST /internal/v1/jobs/sweep-voice-sessions           body {} -> 204 (Cloud Scheduler cada
  *     10 min): borra tickets ISSUED vencidos y cierra como `disconnected` las sesiones ACTIVE que
  *     pasaron el tope sin `complete`. En local corre con un temporizador (cola en proceso).
+ *
+ * F6: la defensa por voz reutiliza este mismo canje, cierre y barrido (ver defense.ts); el canje
+ * devuelve además `roundType: 'DEFENSE'` y `defense` (lista blanca de resaltados).
  *
  * Rutas del reclutador (cookie hm_at; mismo aislamiento por organización que F2):
  * - GET  /v1/orgs/:orgId/interviews/:interviewId/behavioral            -> 200 behavioralRoundDetail
@@ -172,6 +180,13 @@ export const voiceRedeemResponseSchema = z.object({
   recordingKey: z.string().min(1).max(512),
   /** true si es una reconexión: el prompt ya le pide al entrevistador retomar. */
   resumed: z.boolean(),
+  /**
+   * F6 (aditivo): tipo de ronda de la sesión. Ausente = BEHAVIORAL (gateways y APIs de F3).
+   * Las dos rondas de voz comparten las rutas internas de canje y cierre.
+   */
+  roundType: z.enum(['BEHAVIORAL', 'DEFENSE']).optional(),
+  /** F6 (aditivo): solo en la defensa. Lista blanca para validar `show_code` / `show_evidence`. */
+  defense: voiceRedeemDefenseSchema.optional(),
 });
 export type VoiceRedeemResponse = z.infer<typeof voiceRedeemResponseSchema>;
 
@@ -210,6 +225,11 @@ export const voiceCompleteRequestSchema = z
         bytes: z.number().int().positive(),
       })
       .nullable(),
+    /**
+     * F6 (aditivo): resaltados relayados al navegador durante la defensa (ver defense.ts). La API
+     * los rechaza en una ronda conductual y descarta los que no estén en el banco.
+     */
+    highlights: z.array(defenseHighlightInputSchema).max(DEFENSE_HIGHLIGHTS_MAX).optional(),
   })
   .refine((v) => v.segments.every((s) => s.endMs >= s.startMs), {
     error: 'segment endMs must be >= startMs',
