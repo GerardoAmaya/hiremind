@@ -14,14 +14,22 @@ import {
   Notice,
   Skeleton,
   Tag,
+  Toast,
   useCommandPaletteHotkey,
   type Command,
 } from '@hiremind/ui';
 import { useApiErrorText } from '@/features/auth/use-form';
+import { DemoBanner } from '@/features/demo/demo-banner';
+import { DemoProvider, useDemo } from '@/features/demo/demo-context';
+import { TourButton } from '@/features/tour/tour-button';
+import { TourProvider, useTours } from '@/features/tour/tour-provider';
+import { tourCommands } from '@/features/tour/tour-commands';
 import { authApi } from '@/lib/api/auth';
 import { hiringApi } from '@/lib/api/hiring';
-import { isApiError, type ApiErrorCode } from '@/lib/api/errors';
+import { isApiError, ORG_SUSPENDED_EVENT, type ApiErrorCode } from '@/lib/api/errors';
+import { APP_TOURS, demoTour } from '@/lib/tour/tours';
 import { SessionProvider } from './session-context';
+import { SuspendedOrg } from './suspended-org';
 import { EXPIRED_LOGIN } from './use-resource';
 
 type SessionState =
@@ -55,6 +63,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [state, setState] = useState<SessionState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  // Una ruta de empresa respondió 403 org_suspended a mitad de sesión (ver lib/api/errors.ts).
+  const [suspendedLive, setSuspendedLive] = useState(false);
+
+  useEffect(() => {
+    const onSuspended = () => {
+      setSuspendedLive(true);
+    };
+    window.addEventListener(ORG_SUSPENDED_EVENT, onSuspended);
+    return () => {
+      window.removeEventListener(ORG_SUSPENDED_EVENT, onSuspended);
+    };
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -97,32 +117,57 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
+  const { session } = state;
+  if (session.organization.status === 'SUSPENDED' || suspendedLive) {
+    return <SuspendedFrame session={session} />;
+  }
+
+  const demoExpiresAt = session.organization.demo?.expiresAt ?? null;
   return (
-    <SessionProvider value={state.session}>
-      <Frame session={state.session}>{children}</Frame>
+    <SessionProvider value={session}>
+      <DemoProvider expiresAt={demoExpiresAt}>
+        <SessionTours userId={session.user.id}>
+          <Frame session={session}>{children}</Frame>
+        </SessionTours>
+      </DemoProvider>
     </SessionProvider>
   );
 }
 
-function Frame({ session, children }: { session: SessionResponse; children: ReactNode }) {
-  const t = useTranslations('nav');
-  const tr = useTranslations('roles');
-  const apiErrorText = useApiErrorText();
+/**
+ * Recorridos de la consola. En una empresa demo suma el recorrido del demo (que gana al del
+ * panel) y espera a tener la entrevista de ejemplo antes de arrancar ninguno solo.
+ */
+function SessionTours({ userId, children }: { userId: string; children: ReactNode }) {
+  const demo = useDemo();
+  const sampleId = demo?.info?.sampleInterviewId ?? null;
+  const tours = useMemo(
+    () => (sampleId ? [demoTour(sampleId), ...APP_TOURS] : APP_TOURS),
+    [sampleId],
+  );
+  return (
+    <TourProvider userId={userId} tours={tours} autoStart={!demo || sampleId !== null}>
+      {children}
+    </TourProvider>
+  );
+}
+
+function SuspendedFrame({ session }: { session: SessionResponse }) {
+  const { logout, loggingOut } = useLogout();
+  return (
+    <SuspendedOrg
+      organizationName={session.organization.name}
+      onLogout={() => void logout()}
+      loggingOut={loggingOut}
+    />
+  );
+}
+
+/** Cierra la sesión y vuelve al login; si ya no existía, el resultado es el mismo. */
+function useLogout() {
   const router = useRouter();
-  const pathname = usePathname();
-  const [paletteOpen, setPaletteOpen] = useState(false);
-  // Frame solo se monta en el cliente (tras cargar la sesión): navigator existe.
-  const hotkey = useMemo(() => (/Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'), []);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<ApiErrorCode | null>(null);
-
-  const togglePalette = useCallback(() => {
-    setPaletteOpen((open) => !open);
-  }, []);
-  useCommandPaletteHotkey(togglePalette);
-  useGoShortcuts(router.push, !paletteOpen);
-  const interviews = usePaletteInterviews(session.organization.id, paletteOpen);
-
   const logout = useCallback(async () => {
     setLoggingOut(true);
     setLogoutError(null);
@@ -139,6 +184,29 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
       setLoggingOut(false);
     }
   }, [router]);
+  return { logout, loggingOut, logoutError };
+}
+
+function Frame({ session, children }: { session: SessionResponse; children: ReactNode }) {
+  const t = useTranslations('nav');
+  const tt = useTranslations('tours');
+  const tr = useTranslations('roles');
+  const apiErrorText = useApiErrorText();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  // Frame solo se monta en el cliente (tras cargar la sesión): navigator existe.
+  const hotkey = useMemo(() => (/Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'), []);
+  const { logout, loggingOut, logoutError } = useLogout();
+  const tours = useTours();
+  const [toast, setToast] = useState<{ id: string; title: string } | null>(null);
+
+  const togglePalette = useCallback(() => {
+    setPaletteOpen((open) => !open);
+  }, []);
+  useCommandPaletteHotkey(togglePalette);
+  useGoShortcuts(router.push, !paletteOpen);
+  const interviews = usePaletteInterviews(session.organization.id, paletteOpen);
 
   const commands = useMemo<Command[]>(() => {
     const go = t('groupGo');
@@ -195,6 +263,23 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
           router.push(`/app/interviews/${interview.id}`);
         },
       })),
+      ...(session.user.isPlatformAdmin
+        ? [
+            {
+              id: 'go-admin',
+              label: t('items.admin'),
+              group: go,
+              hint: '/admin',
+              keywords: [t('keywords.admin')],
+              onSelect: () => {
+                router.push('/admin');
+              },
+            },
+          ]
+        : []),
+      ...tourCommands(tt, tours, (title) => {
+        setToast((current) => ({ id: String(Number(current?.id ?? 0) + 1), title }));
+      }),
       {
         id: 'logout',
         label: t('actions.logout'),
@@ -205,7 +290,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
         },
       },
     ];
-  }, [t, router, logout, interviews]);
+  }, [t, tt, router, logout, interviews, session.user.isPlatformAdmin, tours]);
 
   const navLinks = (variant: 'rail' | 'bar') =>
     NAV.map((item, index) => {
@@ -266,6 +351,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
             type="button"
             onClick={togglePalette}
             aria-haspopup="dialog"
+            data-tour="palette"
             className="flex w-full items-center gap-2 border border-border bg-code px-3 py-2 text-left font-mono text-xs text-code-foreground/70 transition-colors hover:border-amber/70"
           >
             <span aria-hidden className="text-amber">
@@ -275,8 +361,17 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
             <Kbd aria-hidden>{hotkey}</Kbd>
           </button>
         </div>
-        <nav aria-label={t('label')} className="flex-1">
+        <nav aria-label={t('label')} data-tour="nav" className="flex-1">
           <ul>{navLinks('rail')}</ul>
+          {session.user.isPlatformAdmin ? (
+            <Link
+              href="/admin"
+              className="label-mono mx-5 mt-4 flex items-center gap-2 border-t border-border pt-4 text-text-3 hover:text-amber-text"
+            >
+              <span aria-hidden>&gt;_</span>
+              {t('items.admin')}
+            </Link>
+          ) : null}
         </nav>
         <div className="space-y-3 border-t border-border px-5 py-4">
           <div className="min-w-0">
@@ -316,6 +411,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
         </div>
         <nav
           aria-label={t('label')}
+          data-tour="nav"
           className="overflow-x-auto border-t border-border [scrollbar-width:none]"
         >
           <ul className="flex">{navLinks('bar')}</ul>
@@ -323,16 +419,32 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
       </header>
 
       <main id="main" tabIndex={-1} className="min-w-0 px-4 py-8 sm:px-8 lg:px-10 lg:py-10">
-        {logoutError ? (
-          <Notice tone="fail" className="mb-6">
-            {apiErrorText(logoutError)}
-          </Notice>
-        ) : null}
+        <div className="mx-auto max-w-6xl">
+          <DemoBanner organizationId={session.organization.id} />
+          {logoutError ? (
+            <Notice tone="fail" className="mb-6">
+              {apiErrorText(logoutError)}
+            </Notice>
+          ) : null}
+          {tours.primary ? (
+            <div className="-mt-4 mb-2 flex justify-end">
+              <TourButton />
+            </div>
+          ) : null}
+        </div>
         {/* Transición entre rutas (Link y router.push son transiciones de React); la query no cuenta. */}
         <ViewTransition key={pathname} enter="hm-page-in" exit="hm-page-out" default="none">
           <div className="mx-auto max-w-6xl">{children}</div>
         </ViewTransition>
       </main>
+
+      <Toast
+        toast={toast ? { id: toast.id, tone: 'pass', title: toast.title } : null}
+        dismissLabel={tt('ui.dismiss')}
+        onDismiss={() => {
+          setToast(null);
+        }}
+      />
 
       <CommandPalette
         commands={commands}

@@ -1,16 +1,28 @@
 import { z } from 'zod';
-import { aiErrorCodeSchema, errorCodeSchema, type ErrorCode } from '@hiremind/shared';
+import {
+  aiErrorCodeSchema,
+  errorCodeSchema,
+  platformErrorCodeSchema,
+  type ErrorCode,
+  type PlatformErrorCode,
+} from '@hiremind/shared';
 
 /**
  * Códigos que ve la UI: los del contrato de auth, los de IA de F2 (`quota_exceeded` 429 y
- * `ai_unavailable` 503, ver aiErrorCodeSchema) y dos fallos del lado del cliente.
+ * `ai_unavailable` 503, ver aiErrorCodeSchema), los de la plataforma de F8 (empresa suspendida,
+ * cuotas, demo; ver platformErrorCodeSchema) y dos fallos del lado del cliente.
  */
 export type ApiErrorCode =
-  ErrorCode | 'quota_exceeded' | 'ai_unavailable' | 'network' | 'invalid_response';
+  | ErrorCode
+  | PlatformErrorCode
+  | 'quota_exceeded'
+  | 'ai_unavailable'
+  | 'network'
+  | 'invalid_response';
 
 // Lista blanca: solo estos códigos llegan a la UI; cualquier otro se deduce del estado HTTP.
 const errorBodySchema = z.object({
-  error: z.union([errorCodeSchema, aiErrorCodeSchema]),
+  error: z.union([errorCodeSchema, aiErrorCodeSchema, platformErrorCodeSchema]),
   message: z.string(),
 });
 
@@ -51,7 +63,21 @@ export async function toApiError(response: Response): Promise<ApiError> {
   }
   const parsed = errorBodySchema.safeParse(body);
   if (parsed.success) {
+    if (parsed.data.error === ORG_SUSPENDED) announceOrgSuspended();
     return new ApiError(parsed.data.error, response.status, parsed.data.message);
   }
   return new ApiError(codeFromStatus(response.status), response.status, response.statusText);
+}
+
+/** Evento de ventana que avisa a la carcasa de /app que la empresa quedó suspendida. */
+export const ORG_SUSPENDED_EVENT = 'hm:org-suspended';
+const ORG_SUSPENDED: PlatformErrorCode = 'org_suspended';
+
+/**
+ * Cualquier ruta de empresa puede responder 403 `org_suspended` a mitad de sesión: en vez de
+ * repartir el manejo por cada pantalla, se avisa una sola vez a la carcasa, que pinta el estado.
+ */
+function announceOrgSuspended(): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new Event(ORG_SUSPENDED_EVENT));
 }

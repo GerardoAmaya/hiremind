@@ -29,7 +29,15 @@
     "network": "Can't reach the server. Check your connection.",
     "invalid_response": "The server sent something unexpected. Please try again.",
     "quota_exceeded": "Your organization’s AI quota for this period is used up.",
-    "ai_unavailable": "AI is unavailable right now. Please try again in a few minutes."
+    "ai_unavailable": "AI is unavailable right now. Please try again in a few minutes.",
+    "org_suspended": "Your company is suspended. Contact HireMind support.",
+    "interview_quota_exceeded": "Your company reached today's interview quota. Try again tomorrow.",
+    "ai_budget_exceeded": "Your company reached its monthly AI cap. AI features come back next month.",
+    "demo_quota_exceeded": "You've used today's demos from this network. Meanwhile, watch the sample interview.",
+    "demo_capacity_reached": "The demo reached today's capacity. Watch the sample interview or come back tomorrow.",
+    "demo_feature_disabled": "This action is disabled in the demo.",
+    "demo_live_round_used": "You already used your live round. You can watch the sample recording.",
+    "captcha_failed": "We couldn't verify you're a person. Please try again."
   },
   "shell": {
     "panelLabel": "Identity system status",
@@ -206,7 +214,8 @@
       "jobs": "Jobs",
       "candidates": "Candidates",
       "interviews": "Interviews",
-      "integrations": "Integrations"
+      "integrations": "Integrations",
+      "admin": "Platform panel"
     },
     "keywords": {
       "dashboard": "home panel inicio",
@@ -217,7 +226,8 @@
       "uploadCandidate": "upload cv new candidate subir",
       "inviteInterview": "invite interview magic link invitar",
       "interviewDetail": "interview detail behavioral recording",
-      "integrations": "github integraciones integrations repo settings ajustes"
+      "integrations": "github integraciones integrations repo settings ajustes",
+      "admin": "admin platform plataforma super companies orgs"
     },
     "actions": {
       "newJob": "New job",
@@ -3352,5 +3362,651 @@
       "confirm": "Disconnect",
       "cancel": "Go back"
     }
+  },
+  "tours": {
+    "ui": {
+      "next": "Next",
+      "back": "Back",
+      "skip": "Skip",
+      "done": "Done",
+      "progress": "Step {current} of {total}",
+      "keyboardHint": "to move · Esc closes",
+      "replay": "Take the tour",
+      "replayNamed": "Take the tour: {name}",
+      "paletteCurrent": "Take this section's tour",
+      "paletteNamed": "Tour: {name}",
+      "paletteGroup": "Help",
+      "paletteReset": "Reset tours",
+      "keywords": "tour help guide walkthrough ayuda",
+      "resetTitle": "Guided tours",
+      "resetBody": "Each section shows a short tour the first time you visit. You can see them all again.",
+      "resetAction": "Reset tours",
+      "resetDone": "Done: tours will show again when you visit each section.",
+      "dismiss": "Dismiss notice"
+    },
+    "demo": {
+      "name": "Guided demo",
+      "steps": {
+        "welcome": {
+          "title": "Welcome to TechTeam Solutions",
+          "body": "A demo company with fictional data. Here you see the time left and your live round. In 2 minutes you'll walk through a full interview."
+        },
+        "report": {
+          "title": "The candidate report",
+          "body": "Verdict, weighted score and evidence: every score cites a line of code or a minute of audio."
+        },
+        "recording": {
+          "title": "Prerecorded interview",
+          "body": "The behavioral voice round with the interviewer, with audio and a synced transcript. This is the sample recording."
+        },
+        "challenge": {
+          "title": "Challenge with hidden tests",
+          "body": "3 user stories in 1 hour. Hidden acceptance tests run in a sandbox and the AI reviews the diff."
+        },
+        "defense": {
+          "title": "Defense on their own code",
+          "body": "The tech lead asks about the candidate's code and highlights it on screen. You can replay the defense."
+        },
+        "live": {
+          "title": "Your live round",
+          "body": "Try a short voice round yourself as the candidate. You get one per visit; afterwards you can watch the sample recording."
+        }
+      }
+    },
+    "dashboard": {
+      "name": "Dashboard",
+      "steps": {
+        "welcome": {
+          "title": "Your mission control",
+          "body": "Track your company's jobs, candidates and interviews from here. Here's the essentials in a minute."
+        },
+        "stats": {
+          "title": "Operational readouts",
+          "body": "Open jobs, ready candidates and active interviews. Each readout opens its section."
+        },
+        "recent": {
+          "title": "Recent interviews",
+          "body": "Every process live: invited, in a round, grading or with a report."
+        },
+        "quick": {
+          "title": "Quick actions",
+          "body": "Create a job, upload a candidate or invite to interview without hunting through the menu."
+        },
+        "nav": {
+          "title": "Sections",
+          "body": "Keyboard shortcuts: G then D, J, C, I or S to jump between sections."
+        },
+        "palette": {
+          "title": "Command palette",
+          "body": "Cmd+K (or Ctrl+K) finds sections, interviews and actions. It also replays this tour."
+        }
+      }
+    },
+    "settings": {
+      "name": "Company settings",
+      "steps": {
+        "invite": {
+          "title": "Invite your team",
+          "body": "Add recruiters or other OWNERs. They get a link to create their access."
+        },
+        "grading": {
+          "title": "Grading",
+          "body": "Decide whether the AI code review is posted as a PR on the candidate's repo."
+        },
+        "privacy": {
+          "title": "Retention and feedback",
+          "body": "How many days recordings, transcripts and CVs are kept, and whether the candidate sees a kind summary."
+        },
+        "preferences": {
+          "title": "Your tours",
+          "body": "See every tour again whenever you want, from here or with Cmd+K."
+        }
+      }
+    },
+    "jobs": {
+      "name": "Jobs",
+      "steps": {
+        "list": {
+          "title": "Your jobs",
+          "body": "Each job defines rounds, weights, language, interviewers and the challenge template."
+        },
+        "create": {
+          "title": "New job",
+          "body": "The assistant guides you through 4 steps and validates the challenge tests live."
+        },
+        "next": {
+          "title": "And then",
+          "body": "With the job open, upload candidates and invite them with a magic link."
+        }
+      }
+    },
+    "jobWizard": {
+      "name": "Job assistant",
+      "steps": {
+        "steps": {
+          "title": "4 steps",
+          "body": "Details, rounds and weights, challenge and interviewers. You can go back to any step."
+        },
+        "form": {
+          "title": "Every step validates instantly",
+          "body": "Errors show next to the field and focus moves to the first one missing."
+        },
+        "tests": {
+          "title": "Hidden challenge tests",
+          "body": "User stories and their acceptance tests are generated once per job and validated before publishing."
+        }
+      }
+    },
+    "jobDetail": {
+      "name": "Job detail",
+      "steps": {
+        "spec": {
+          "title": "The job",
+          "body": "Category, language and the challenge every candidate gets."
+        },
+        "weights": {
+          "title": "Round weights",
+          "body": "How much each round counts in the final score."
+        },
+        "comparator": {
+          "title": "Comparator",
+          "body": "Every candidate for the job side by side. Sort by score, verdict or round."
+        }
+      }
+    },
+    "candidates": {
+      "name": "Candidates",
+      "steps": {
+        "list": {
+          "title": "Your candidates",
+          "body": "The AI reads the CV and builds a profile to anchor the interview questions."
+        },
+        "upload": {
+          "title": "Upload a candidate",
+          "body": "PDF validated by type and size; stored behind expiring signed URLs."
+        }
+      }
+    },
+    "pipeline": {
+      "name": "Interview pipeline",
+      "steps": {
+        "lanes": {
+          "title": "The pipeline",
+          "body": "Each lane is a stage. Pick one to filter the table."
+        },
+        "table": {
+          "title": "Each interview",
+          "body": "Open the detail for rounds, grading, defense and report. You can resend or cancel the link."
+        },
+        "invite": {
+          "title": "Invite to interview",
+          "body": "Pick job and candidate; the candidate gets a single-use magic link."
+        }
+      }
+    },
+    "report": {
+      "name": "Candidate report",
+      "steps": {
+        "sections": {
+          "title": "The 4 rounds",
+          "body": "Jump to report, behavioral, challenge or defense. Evidence links take you to the exact quote."
+        },
+        "verdict": {
+          "title": "Verdict",
+          "body": "Hire, unsure or no hire, with a score weighted by the job's weights."
+        },
+        "evidence": {
+          "title": "Evidence-backed rationale",
+          "body": "Every claim cites its verified source: a line of code or a minute of audio."
+        },
+        "history": {
+          "title": "Adjustments with history",
+          "body": "You can correct a score with a reason; the full history is kept."
+        },
+        "behavioral": {
+          "title": "Behavioral round",
+          "body": "Audio with a synced transcript, STAR method and a separate technical signal."
+        }
+      }
+    },
+    "challenge": {
+      "name": "Challenge review",
+      "steps": {
+        "overview": {
+          "title": "Challenge grading",
+          "body": "Hidden test results and the AI code review of the submission."
+        },
+        "tabs": {
+          "title": "Per user story",
+          "body": "Each story with its acceptance tests: PASS or FAIL, never color alone."
+        },
+        "hidden": {
+          "title": "Hidden tests, live",
+          "body": "The terminal shows the sandbox run step by step."
+        },
+        "review": {
+          "title": "Code review",
+          "body": "AI findings anchored to diff lines, with severity."
+        }
+      }
+    },
+    "defense": {
+      "name": "Defense replay",
+      "steps": {
+        "overview": {
+          "title": "Defense",
+          "body": "The tech lead asks 3 questions about the candidate's own code."
+        },
+        "timeline": {
+          "title": "Timeline",
+          "body": "Every moment the interviewer pointed at code. Click to jump to the audio."
+        },
+        "bank": {
+          "title": "Question bank",
+          "body": "Questions prepared from their diff and what each one expected."
+        }
+      }
+    },
+    "github": {
+      "name": "GitHub integration",
+      "steps": {
+        "why": {
+          "title": "Challenge repos on your GitHub",
+          "body": "Optional: challenges can live in your company's organization instead of HireMind's."
+        },
+        "steps": {
+          "title": "How it connects",
+          "body": "You install the GitHub App with access only to the base repo you choose."
+        },
+        "privacy": {
+          "title": "Your code stays on GitHub",
+          "body": "Minimal permissions and a verified signature on every webhook."
+        },
+        "account": {
+          "title": "Connected account",
+          "body": "The organization or account where the app is installed."
+        },
+        "repo": {
+          "title": "Base repo",
+          "body": "The template each candidate's private repo is created from."
+        }
+      }
+    },
+    "adminOverview": {
+      "name": "Platform overview",
+      "steps": {
+        "totals": {
+          "title": "Totals",
+          "body": "Companies, users, jobs and interviews. Ephemeral demos are counted separately."
+        },
+        "budget": {
+          "title": "Global AI cap",
+          "body": "This month's spend against the app cap. An alert at 80 % and a cut-off at 100 %."
+        },
+        "chart": {
+          "title": "Cost per day and provider",
+          "body": "Last 30 days. The table below holds the same data for screen readers."
+        },
+        "providers": {
+          "title": "By provider",
+          "body": "Calls, failures, tokens, cost and p50/p95 latency for each provider."
+        },
+        "palette": {
+          "title": "Shortcuts",
+          "body": "Cmd+K jumps between panel sections and replays this tour."
+        }
+      }
+    },
+    "adminOrgs": {
+      "name": "Organizations",
+      "steps": {
+        "filters": {
+          "title": "Search and filter",
+          "body": "By name or slug, by status and with or without demos."
+        },
+        "table": {
+          "title": "Every company",
+          "body": "Metadata and aggregates only; never candidate data. Sort by column."
+        },
+        "pagination": {
+          "title": "Pages",
+          "body": "Fetched from the server one page at a time."
+        }
+      }
+    },
+    "adminOrgDetail": {
+      "name": "Organization detail",
+      "steps": {
+        "usage": {
+          "title": "This month's usage",
+          "body": "Interviews, voice and AI spend against its quotas."
+        },
+        "models": {
+          "title": "AI by provider and model",
+          "body": "Cost, tokens and p50/p95 latency per model."
+        },
+        "quotas": {
+          "title": "Quotas",
+          "body": "Interviews per day and monthly AI cap. Empty = platform default. Every change needs a reason."
+        },
+        "suspend": {
+          "title": "Suspend",
+          "body": "Cuts off its members' access with a mandatory reason. It's logged in the audit trail."
+        }
+      }
+    },
+    "adminAudit": {
+      "name": "Platform audit log",
+      "steps": {
+        "filters": {
+          "title": "Filter",
+          "body": "By organization or by action."
+        },
+        "table": {
+          "title": "Every change",
+          "body": "Suspensions, quotas and spend alerts with actor, reason and before/after."
+        }
+      }
+    }
+  },
+  "notFound": {
+    "code": "404 // Signal lost",
+    "title": "We couldn't find this page",
+    "body": "The link doesn't exist or is no longer available.",
+    "home": "Back to home"
+  },
+  "admin": {
+    "metaTitle": "Platform",
+    "loading": "Checking access",
+    "retry": "Retry",
+    "brand": "HireMind // Platform",
+    "title": "Platform panel",
+    "badge": "Super admin",
+    "common": {
+      "none": "—"
+    },
+    "nav": {
+      "label": "Panel sections",
+      "groupGo": "Go to",
+      "skipToContent": "Skip to content",
+      "paletteButton": "Search or run…",
+      "paletteLabel": "Panel command palette",
+      "palettePlaceholder": "Type a section or an action",
+      "paletteEmpty": "No matches. Try “organizations” or “audit”.",
+      "console": "Back to the console",
+      "items": {
+        "overview": "Overview",
+        "orgs": "Organizations",
+        "audit": "Audit log"
+      },
+      "keywords": {
+        "overview": "overview resumen cost ai spend platform",
+        "orgs": "organizations empresas orgs quotas suspend",
+        "audit": "audit log bitácora changes",
+        "console": "console app company"
+      }
+    },
+    "overview": {
+      "metaTitle": "Platform overview",
+      "eyebrow": "00 // Platform",
+      "title": "Overview",
+      "lede": "Aggregates across every company. No candidate data.",
+      "loading": "Loading overview",
+      "generatedAt": "Data as of {at}",
+      "overBudget": "{n, plural, one {# company is} other {# companies are}} above 80 % of their AI cap this month.",
+      "overBudgetCta": "Review by spend",
+      "totals": {
+        "organizations": "Companies",
+        "suspended": "Suspended",
+        "demos": "Live demos",
+        "users": "Users",
+        "jobs": "Jobs",
+        "interviews": "Interviews",
+        "activeOf": "{n} active",
+        "suspendedDetail": "access cut off",
+        "demosDetail": "ephemeral, separate",
+        "usersDetail": "company members",
+        "jobsDetail": "all companies",
+        "today": "{n} today"
+      },
+      "voice": {
+        "title": "Voice this month",
+        "sessions": "Sessions",
+        "minutes": "Minutes",
+        "p50": "p50 latency",
+        "p95": "p95 latency"
+      },
+      "providers": {
+        "title": "AI this month by provider",
+        "caption": "AI usage by provider this month",
+        "provider": "Provider",
+        "total": "Month total: {calls} calls · {cost}"
+      },
+      "chart": {
+        "title": "AI cost per day · last {days} days",
+        "summary": "Stacked bars of AI cost per day over the last {days} days, total {total}. Providers: {providers}.",
+        "noProviders": "none",
+        "tableCaption": "AI cost per day and provider",
+        "day": "Day",
+        "total": "Total",
+        "showTable": "Show data table",
+        "hideTable": "Hide table",
+        "empty": "No AI spend in this period."
+      }
+    },
+    "budget": {
+      "title": "Monthly AI cap",
+      "states": {
+        "OK": "OK",
+        "WARNING": "80 % alert",
+        "EXCEEDED": "Cut off"
+      },
+      "meter": "AI spend: {percent} of the cap",
+      "detail": "{percent} of the cap used. Alert at 80 %, cut-off at 100 %."
+    },
+    "usage": {
+      "calls": "Calls",
+      "failed": "Failed",
+      "tokens": "Tokens in / out",
+      "cost": "Cost",
+      "p50": "p50",
+      "p95": "p95",
+      "empty": "No AI calls this month."
+    },
+    "orgs": {
+      "metaTitle": "Organizations",
+      "eyebrow": "01 // Platform",
+      "title": "Organizations",
+      "lede": "Metadata, usage and spend for every company. Open one to adjust quotas or suspend it.",
+      "filters": "Filter organizations",
+      "search": "Search",
+      "searchPlaceholder": "Name or slug",
+      "status": "Status",
+      "statusAll": "All",
+      "statuses": {
+        "ACTIVE": "Active",
+        "SUSPENDED": "Suspended",
+        "DEMO": "Demo"
+      },
+      "includeDemo": "Include ephemeral demos",
+      "loading": "Loading organizations",
+      "sortBy": "Sort by {column}",
+      "tableCaption": "Platform organizations",
+      "columns": {
+        "name": "Company",
+        "status": "Status",
+        "members": "Members · jobs",
+        "interviews": "Interviews",
+        "aiCost": "AI this month",
+        "createdAt": "Created"
+      },
+      "empty": "No company matches the filters.",
+      "pagination": "Organization pages",
+      "membersJobs": "{members} · {jobs}",
+      "today": "today {n}/{quota}"
+    },
+    "pagination": {
+      "status": "Page {page} of {pages} · {total} total",
+      "prev": "Previous",
+      "next": "Next"
+    },
+    "detail": {
+      "metaTitle": "Organization detail",
+      "notFound": "That company doesn't exist or was deleted.",
+      "back": "Back to organizations",
+      "loading": "Loading company",
+      "eyebrow": "Company // {slug}",
+      "lede": "Created {date} · {members} members · {jobs} jobs",
+      "suspend": "Suspend",
+      "unsuspend": "Reactivate",
+      "notice": {
+        "suspended": "Company suspended. Its members can no longer use the console.",
+        "unsuspended": "Company reactivated."
+      },
+      "suspendedSince": "Suspended since {at}.",
+      "demo": "Ephemeral demo company: deleted at {at}.",
+      "usage": {
+        "title": "This month's usage",
+        "interviewsToday": "Interviews today",
+        "quotaMeter": "{n} of {quota} interviews today",
+        "interviewsTotal": "{n} total",
+        "voice": "Voice this month",
+        "min": "min",
+        "voiceDetail": "{sessions} sessions · p50 {p50} · p95 {p95}"
+      },
+      "models": {
+        "title": "AI by provider and model",
+        "caption": "AI usage by model this month",
+        "model": "Model"
+      },
+      "tasks": {
+        "title": "AI by task",
+        "task": "Task",
+        "calls": "Calls",
+        "cost": "Cost",
+        "empty": "No AI tasks this month."
+      },
+      "statuses": {
+        "title": "Interviews by status",
+        "empty": "No interviews yet."
+      },
+      "audit": {
+        "title": "Platform actions",
+        "all": "View in the audit log",
+        "empty": "No platform actions on this company."
+      },
+      "activity": {
+        "title": "Recent activity",
+        "empty": "No recent activity.",
+        "actor": {
+          "member": "Member",
+          "platform_admin": "Platform admin",
+          "system": "System"
+        }
+      }
+    },
+    "suspend": {
+      "reason": "Reason",
+      "reasonHint": "Between {min} and {max} characters. Stored in the company's audit log.",
+      "reasonError": "Write a reason of at least {min} characters.",
+      "confirm": "Type {slug} to confirm",
+      "confirmError": "The slug doesn't match.",
+      "cancel": "Back",
+      "suspend": {
+        "title": "Suspend {name}",
+        "body": "Its members will see a suspended-company notice across the console and candidate links will stop working. This can be reverted.",
+        "submit": "Suspend company",
+        "conflict": "Couldn't suspend: it's already suspended or you're a member of this company."
+      },
+      "unsuspend": {
+        "title": "Reactivate {name}",
+        "body": "Its members and candidate links work again immediately.",
+        "submit": "Reactivate company",
+        "conflict": "Couldn't reactivate: the company isn't suspended."
+      }
+    },
+    "quotas": {
+      "title": "Quotas",
+      "lede": "Empty = platform default.",
+      "interviews": "Interviews per day",
+      "budget": "Monthly AI cap (USD)",
+      "default": "Default",
+      "effective": "Applied: {value}",
+      "reason": "Reason for the change",
+      "reasonHint": "Between 10 and 500 characters. Stored in the audit log.",
+      "saved": "Quotas saved.",
+      "submit": "Save quotas",
+      "errors": {
+        "interviews": "Use a whole number between 0 and {max}, or leave it empty.",
+        "budget": "Use an amount between 0 and {max} with up to 2 decimals, or leave it empty.",
+        "reason": "Write a reason between 10 and 500 characters."
+      }
+    },
+    "audit": {
+      "metaTitle": "Platform audit log",
+      "eyebrow": "02 // Platform",
+      "title": "Audit log",
+      "lede": "Suspensions, quota changes and spend alerts across every company.",
+      "action": "Action",
+      "actionAll": "All actions",
+      "actions": {
+        "platform_org_suspended": "Suspended",
+        "platform_org_unsuspended": "Reactivated",
+        "platform_org_quotas_updated": "Quotas",
+        "org_ai_budget_warning": "AI at 80 %",
+        "org_ai_budget_exceeded": "AI at 100 %",
+        "org_interview_quota_exceeded": "Daily quota"
+      },
+      "orgFilter": "Company: {name}",
+      "openOrg": "Open company",
+      "clearOrg": "Clear filter",
+      "loading": "Loading audit log",
+      "empty": "No entries with these filters.",
+      "pagination": "Audit log pages",
+      "tableCaption": "Platform audit log",
+      "columns": {
+        "when": "When",
+        "action": "Action",
+        "org": "Company",
+        "actor": "Who",
+        "detail": "Reason and changes"
+      },
+      "none": "default",
+      "system": "System",
+      "to": "becomes"
+    }
+  },
+  "demo": {
+    "banner": {
+      "label": "HireMind demo",
+      "eyebrow": "Demo · TechTeam Solutions · fictional data",
+      "lede": "A sample company just for you. Nothing goes to real email or GitHub, and everything is deleted when it expires.",
+      "timeLeft": "Expires in",
+      "timeLeftLabel": "Demo time left",
+      "liveRounds": "Live rounds",
+      "roundsValue": "{remaining} of {total}",
+      "tour": "Guided tour",
+      "liveRound": "Live round ({minutes} min)",
+      "watchSample": "Watch the sample recording",
+      "collapse": "Collapse",
+      "expand": "Show the demo banner",
+      "pill": "Demo",
+      "expired": "The demo expired and its data is being deleted.",
+      "backHome": "Back to home"
+    },
+    "locks": {
+      "label": "DEMO",
+      "invites": "The demo doesn't invite real email addresses. In your own company, each invitation arrives by email with an access link.",
+      "github": "The demo doesn't connect GitHub: challenges use HireMind's organization. In your company you can install the GitHub App on your own base repo."
+    }
+  },
+  "suspended": {
+    "eyebrow": "Company suspended",
+    "title": "{organization} is suspended",
+    "body": "The platform team suspended this company's access to HireMind. While it lasts, nobody on the team can enter the console.",
+    "dataKept": "Your jobs, candidates and reports are kept; nothing is deleted because of the suspension.",
+    "candidates": "Candidate links show that the interview is unavailable, without details.",
+    "contact": "If you think this is a mistake, write to HireMind support from the OWNER's email.",
+    "logout": "Log out"
   }
 }

@@ -14,7 +14,10 @@ import {
   Skeleton,
   StatusChip,
 } from '@hiremind/ui';
+import { DemoLockNotice } from '@/features/demo/demo-banner';
+import { useDemo } from '@/features/demo/demo-context';
 import { useDateFormat } from '@/features/shell/format';
+import { TourPreferences } from '@/features/tour/tour-preferences';
 import { LoadState } from '@/features/shell/load-state';
 import { useSession } from '@/features/shell/session-context';
 import { useResource } from '@/features/shell/use-resource';
@@ -32,6 +35,7 @@ export function Dashboard() {
   const troles = useTranslations('roles');
   const session = useSession();
   const dates = useDateFormat();
+  const demo = useDemo();
   const orgId = session.organization.id;
   const { state, reload } = useResource(`dashboard:${orgId}`, async (signal) => {
     const [jobs, candidates, interviews] = await Promise.all([
@@ -69,7 +73,10 @@ export function Dashboard() {
           const invited = interviews.filter((i) => i.status === 'INVITED').length;
           return (
             <div className="space-y-10">
-              <dl className="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4">
+              <dl
+                data-tour="stats"
+                className="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4"
+              >
                 <Stat
                   href="/app/jobs"
                   label={t('stats.openJobs')}
@@ -103,7 +110,7 @@ export function Dashboard() {
               </dl>
 
               <div className="grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-                <section aria-labelledby="recent-title" className="space-y-3">
+                <section aria-labelledby="recent-title" data-tour="recent" className="space-y-3">
                   <div className="flex items-baseline justify-between">
                     <h2 id="recent-title" className="label-mono text-text-3">
                       {t('recent')}
@@ -150,13 +157,25 @@ export function Dashboard() {
         }}
       </LoadState>
 
-      <section className="border border-border bg-panel p-6">
+      <section data-tour="settings" className="border border-border bg-panel p-6">
         {session.role === 'OWNER' ? (
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-            <InviteMemberForm orgId={orgId} />
+            <div data-tour="settings-invite">
+              {demo ? (
+                // Demo: invitar correos reales está bloqueado por la API (demo_feature_disabled).
+                <div className="space-y-3">
+                  <h2 className="font-condensed text-2xl font-semibold">{tr('invite.title')}</h2>
+                  <DemoLockNotice feature="invites" />
+                </div>
+              ) : (
+                <InviteMemberForm orgId={orgId} />
+              )}
+            </div>
             <div className="space-y-8 border-t border-border pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-              <GradingSettingsForm orgId={orgId} />
-              <div className="border-t border-border pt-6">
+              <div data-tour="settings-grading">
+                <GradingSettingsForm orgId={orgId} />
+              </div>
+              <div data-tour="settings-privacy" className="border-t border-border pt-6">
                 <PrivacySettingsForm orgId={orgId} />
               </div>
             </div>
@@ -164,6 +183,9 @@ export function Dashboard() {
         ) : (
           <Notice tone="info">{tr('invite.ownerOnly')}</Notice>
         )}
+        <div className="mt-8 border-t border-border pt-6">
+          <TourPreferences />
+        </div>
       </section>
     </div>
   );
@@ -230,7 +252,7 @@ function QuickActions() {
     },
   ];
   return (
-    <HudFrame className="self-start p-5">
+    <HudFrame data-tour="quick" className="self-start p-5">
       <div className="mb-4 flex items-center justify-between gap-3">
         <MonoLabel>{t('quick')}</MonoLabel>
         <span className="flex items-center gap-1.5 text-xs text-text-3">
