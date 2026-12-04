@@ -300,6 +300,14 @@
   }
 }
 
+/* Desplazamiento suave al saltar a una sección (#flow, #roles…); el header fijo se compensa con
+   scroll-mt en cada sección. Con movimiento reducido se queda instantáneo. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

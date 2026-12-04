@@ -76,10 +76,11 @@ export async function LandingPage({
       </a>
       <header className="sticky top-0 z-30 border-b border-border bg-background/95">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link href="/" className="label-mono flex items-center gap-2 text-amber-text">
+          {/* "#top" sube al inicio de la página (el HTML lo resuelve aunque no exista ese id). */}
+          <a href="#top" className="label-mono flex items-center gap-2 text-amber-text">
             <span aria-hidden className="size-2 bg-amber" />
             HireMind AI
-          </Link>
+          </a>
           <nav aria-label={t('nav.label')} className="hidden items-center gap-6 md:flex">
             {(['flow', 'sample', 'roles', 'security'] as const).map((id) => (
               <a
@@ -120,7 +121,17 @@ export async function LandingPage({
               {t('titleLead')} <span className="text-amber-text">{t('titleAccent')}</span>
             </h1>
             <p className="max-w-xl text-lg text-text-2">{t('lede')}</p>
-            <DemoLauncher turnstileSiteKey={turnstileSiteKey} />
+            <DemoLauncher
+              turnstileSiteKey={turnstileSiteKey}
+              secondary={
+                <Link
+                  href={signedIn ? '/app' : '/login'}
+                  className={buttonVariants({ variant: 'outline', size: 'lg' })}
+                >
+                  {signedIn ? t('nav.console') : t('heroLogin')}
+                </Link>
+              }
+            />
             <ul className="flex flex-wrap gap-x-5 gap-y-2 font-mono text-xs text-text-3">
               <li>· {t('facts.noSignup')}</li>
               <li>· {t('facts.fictional')}</li>

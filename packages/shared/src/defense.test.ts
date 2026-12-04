@@ -104,7 +104,7 @@ describe('voice protocol additions (additive)', () => {
       roundId: '44444444-4444-4444-8444-444444444444',
       language: 'es',
       systemPrompt: 'p',
-      promptRef: 'behavioral-interviewer@2',
+      promptRef: 'behavioral-interviewer@3',
       voiceName: 'Kore',
       maxSeconds: 900,
       recordingKey: 'k',

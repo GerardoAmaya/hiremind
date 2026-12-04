@@ -213,7 +213,7 @@ describe('behavioral voice round (e2e)', () => {
         organizationId: orgId,
         interviewId: fixture.interviewId,
         language: 'es',
-        promptRef: 'behavioral-interviewer@2',
+        promptRef: 'behavioral-interviewer@3',
         voiceName: 'Kore',
         maxSeconds: BEHAVIORAL_MAX_SECONDS,
         resumed: false,
