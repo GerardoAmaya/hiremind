@@ -10,3 +10,4 @@ export * from './grading-signals.js';
 export * from './grading.js';
 export * from './defense-protocol.js';
 export * from './defense.js';
+export * from './report.js';

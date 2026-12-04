@@ -209,6 +209,10 @@ const apiEnvObject = z.object({
   // `fixture` = bancos y evaluaciones deterministas desde la calificación y la transcripción,
   // sin gastar IA, para demos locales y E2E. Prohibido en producción.
   DEFENSE_AI_SOURCE: z.preprocess(blankAsUndefined, z.enum(['ai', 'fixture']).optional()),
+  // F7 · Origen de la narrativa del informe (veredicto) y del resumen para el candidato: `ai`
+  // (por defecto) o `fixture` = salidas deterministas desde el catálogo de evidencia de la
+  // entrevista, sin gastar IA, para demos locales y E2E. Prohibido en producción.
+  REPORT_AI_SOURCE: z.preprocess(blankAsUndefined, z.enum(['ai', 'fixture']).optional()),
 });
 
 export const apiEnvSchema = apiEnvObject.superRefine((env, ctx) => {
@@ -239,6 +243,13 @@ export const apiEnvSchema = apiEnvObject.superRefine((env, ctx) => {
     ctx.addIssue({
       code: 'custom',
       path: ['DEFENSE_AI_SOURCE'],
+      message: 'fixture is not allowed in production',
+    });
+  }
+  if (env.NODE_ENV === 'production' && env.REPORT_AI_SOURCE === 'fixture') {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['REPORT_AI_SOURCE'],
       message: 'fixture is not allowed in production',
     });
   }
