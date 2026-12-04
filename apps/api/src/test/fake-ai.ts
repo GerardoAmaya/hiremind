@@ -191,6 +191,9 @@ export const fakeAiRequests: AiRequestBuilders = {
   // F6: constructores reales (puros, sin red).
   defenseBank: (input) => aiRequestBuilders.defenseBank(input),
   defenseEval: (input) => aiRequestBuilders.defenseEval(input),
+  // Modo TECHNICAL_INTERVIEW: constructores reales (puros, sin red).
+  technicalQuestions: (input) => aiRequestBuilders.technicalQuestions(input),
+  technicalEval: (input) => aiRequestBuilders.technicalEval(input),
 };
 
 export const SAMPLE_PROFILE: CandidateProfile = {

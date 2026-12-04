@@ -10,6 +10,10 @@ import {
   buildCodeReviewRequest,
   buildDefenseBankRequest,
   buildDefenseEvalRequest,
+  buildTechnicalEvalRequest,
+  buildTechnicalQuestionsRequest,
+  type TechnicalEvalInput,
+  type TechnicalQuestionsInput,
   buildHrGradeRequest,
   buildProductGradeRequest,
   buildCvProfileRequest,
@@ -61,6 +65,8 @@ import type {
   GeneratedQaChallenge,
   JobDraft,
   JobDraftRequest,
+  TechnicalInterviewEvaluation,
+  TechnicalQuestionsOutput,
 } from '@hiremind/shared';
 import { API_ENV } from '../config.js';
 import { DbService } from '../db/db.service.js';
@@ -105,6 +111,9 @@ export interface AiRequestBuilders {
   /** F6: banco de preguntas de la defensa y su evaluación. */
   defenseBank(input: DefenseBankInput): StructuredRequest<DefenseBankOutput>;
   defenseEval(input: DefenseEvalInput): StructuredRequest<DefenseEvaluation>;
+  /** Modo TECHNICAL_INTERVIEW: preguntas fijas de la vacante y evaluación de la entrevista. */
+  technicalQuestions(input: TechnicalQuestionsInput): StructuredRequest<TechnicalQuestionsOutput>;
+  technicalEval(input: TechnicalEvalInput): StructuredRequest<TechnicalInterviewEvaluation>;
 }
 
 const notConfigured = (): AiError => new AiError('provider_unavailable', 'AI not configured');
@@ -174,6 +183,12 @@ export function createUnconfiguredAiRequests(): AiRequestBuilders {
       throw notConfigured();
     },
     defenseEval: () => {
+      throw notConfigured();
+    },
+    technicalQuestions: () => {
+      throw notConfigured();
+    },
+    technicalEval: () => {
       throw notConfigured();
     },
   };
@@ -291,6 +306,8 @@ export const aiRequestBuilders: AiRequestBuilders = {
   bugReportMatch: (input) => buildBugReportMatchRequest(input),
   defenseBank: (input) => buildDefenseBankRequest(input),
   defenseEval: (input) => buildDefenseEvalRequest(input),
+  technicalQuestions: (input) => buildTechnicalQuestionsRequest(input),
+  technicalEval: (input) => buildTechnicalEvalRequest(input),
 };
 
 export interface AiProviderOverrides {
