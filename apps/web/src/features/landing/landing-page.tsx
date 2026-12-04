@@ -123,7 +123,17 @@ export async function LandingPage({
               {t('titleLead')} <span className="text-amber-text">{t('titleAccent')}</span>
             </h1>
             <p className="max-w-xl text-lg text-text-2">{t('lede')}</p>
-            <DemoLauncher turnstileSiteKey={turnstileSiteKey} />
+            <DemoLauncher
+              turnstileSiteKey={turnstileSiteKey}
+              secondary={
+                <Link
+                  href={signedIn ? '/app' : '/login'}
+                  className={buttonVariants({ variant: 'outline', size: 'lg' })}
+                >
+                  {signedIn ? t('nav.console') : t('heroLogin')}
+                </Link>
+              }
+            />
             <ul className="flex flex-wrap gap-x-5 gap-y-2 font-mono text-xs text-text-3">
               <li>· {t('facts.noSignup')}</li>
               <li>· {t('facts.fictional')}</li>
