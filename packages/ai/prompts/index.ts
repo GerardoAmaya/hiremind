@@ -13,3 +13,4 @@ export * from './challenge-gen-hr.js';
 export * from './code-review.js';
 export * from './grade-rubric.js';
 export * from './match-bug-report.js';
+export { codeData } from './untrusted.js';
