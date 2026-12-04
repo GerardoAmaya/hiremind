@@ -233,6 +233,26 @@ const apiEnvObject = z.object({
   // (por defecto) o `fixture` = salidas deterministas desde el catálogo de evidencia de la
   // entrevista, sin gastar IA, para demos locales y E2E. Prohibido en producción.
   REPORT_AI_SOURCE: z.preprocess(blankAsUndefined, z.enum(['ai', 'fixture']).optional()),
+
+  // F8 · Panel de la plataforma: conexión con el rol `hiremind_platform` (políticas explícitas,
+  // sin BYPASSRLS). Opcional: sin ella el panel /v1/admin queda apagado (404).
+  PLATFORM_DATABASE_URL: z.preprocess(
+    blankAsUndefined,
+    z.url({ protocol: /^postgres(ql)?$/ }).optional(),
+  ),
+  // F8 · Cuotas por empresa por defecto (el panel puede fijar otras por empresa).
+  ORG_INTERVIEWS_PER_DAY: z.coerce.number().int().min(0).max(1000).default(25),
+  ORG_AI_MONTHLY_BUDGET_USD: z.coerce.number().min(0).max(1000).default(2),
+  // F8 · Demo público. Apagado = POST /v1/demo/start responde 404.
+  DEMO_ENABLED: booleanFlag.default(true),
+  DEMO_MAX_PER_IP_PER_DAY: z.coerce.number().int().min(1).max(100).default(3),
+  DEMO_MAX_PER_DAY: z.coerce.number().int().min(1).max(10_000).default(200),
+  // Cloudflare Turnstile (gratis). Opcional: sin él solo aplican los límites por IP.
+  TURNSTILE_SECRET_KEY: optionalString(10),
+  // F8 · Sentry (capa gratuita). Sin DSN queda apagado.
+  SENTRY_DSN: z.preprocess(blankAsUndefined, z.url({ protocol: /^https$/ }).optional()),
+  SENTRY_ENVIRONMENT: optionalString(1),
+  SENTRY_RELEASE: optionalString(1),
 });
 
 export const apiEnvSchema = apiEnvObject.superRefine((env, ctx) => {
@@ -346,6 +366,11 @@ export const voiceEnvSchema = z.object({
   S3_ACCESS_KEY_ID: z.string().min(1),
   S3_SECRET_ACCESS_KEY: z.string().min(1),
   S3_FORCE_PATH_STYLE: booleanFlag.default(false),
+
+  // F8 · Sentry (capa gratuita). Sin DSN queda apagado.
+  SENTRY_DSN: z.preprocess(blankAsUndefined, z.url({ protocol: /^https$/ }).optional()),
+  SENTRY_ENVIRONMENT: optionalString(1),
+  SENTRY_RELEASE: optionalString(1),
 });
 export type VoiceEnv = z.infer<typeof voiceEnvSchema>;
 
@@ -358,6 +383,14 @@ export const webPublicEnvSchema = z.object({
     .string()
     .regex(/^\/[\w\-/.]+\.glb$/, 'must be a same-origin path ending in .glb')
     .optional(),
+  // F8 · Site key pública de Cloudflare Turnstile para el demo (opcional).
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: z.preprocess(
+    blankAsUndefined,
+    z
+      .string()
+      .regex(/^[\w-]{10,100}$/)
+      .optional(),
+  ),
 });
 export type WebPublicEnv = z.infer<typeof webPublicEnvSchema>;
 

@@ -79,11 +79,19 @@ export const sessionResponseSchema = z.object({
     email: z.string(),
     name: z.string(),
     locale: localeSchema,
+    // F8 (aditivo): admin de la plataforma. Solo para mostrar la entrada a /admin; la API lo
+    // vuelve a verificar en la base en cada ruta del panel. Ausente = false.
+    isPlatformAdmin: z.boolean().optional(),
   }),
   organization: z.object({
     id: z.uuid(),
     name: z.string(),
     slug: z.string(),
+    // F8 (aditivo): empresa suspendida por la plataforma (sus rutas responden 403 org_suspended).
+    // Ausente = ACTIVE.
+    status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
+    // F8 (aditivo): empresa demo efímera y cuándo vence. Ausente o null = empresa normal.
+    demo: z.object({ expiresAt: z.iso.datetime() }).nullable().optional(),
   }),
   role: roleSchema,
 });
@@ -119,6 +127,35 @@ export const errorCodeSchema = z.enum([
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 
 export const errorResponseSchema = z.object({ error: errorCodeSchema, message: z.string() });
+
+/**
+ * F8 · Códigos de la plataforma (van aparte, como los de IA de F2, para no romper la UI que
+ * traduce ErrorCode exhaustivamente):
+ * - 403 `org_suspended`: la empresa de la sesión está suspendida por la plataforma.
+ * - 429 `interview_quota_exceeded`: se alcanzó la cuota de entrevistas por día de la empresa.
+ * - 429 `ai_budget_exceeded`: la empresa llegó al 100 % de su tope mensual de IA.
+ * - 429 `demo_quota_exceeded`: demos por IP y día agotadas.
+ * - 503 `demo_capacity_reached`: tope global diario de demos alcanzado.
+ * - 403 `demo_feature_disabled`: acción bloqueada dentro de una demo (correo externo, GitHub...).
+ * - 409 `demo_live_round_used`: el visitante ya usó su única ronda en vivo.
+ * - 400 `captcha_failed`: token anti-abuso (Turnstile) ausente o inválido.
+ */
+export const platformErrorCodeSchema = z.enum([
+  'org_suspended',
+  'interview_quota_exceeded',
+  'ai_budget_exceeded',
+  'demo_quota_exceeded',
+  'demo_capacity_reached',
+  'demo_feature_disabled',
+  'demo_live_round_used',
+  'captcha_failed',
+]);
+export type PlatformErrorCode = z.infer<typeof platformErrorCodeSchema>;
+export const platformErrorResponseSchema = z.object({
+  error: platformErrorCodeSchema,
+  message: z.string(),
+});
+export type PlatformErrorResponse = z.infer<typeof platformErrorResponseSchema>;
 export type ErrorResponse = z.infer<typeof errorResponseSchema>;
 
 export const AUTH_COOKIES = { access: 'hm_at', refresh: 'hm_rt' } as const;
