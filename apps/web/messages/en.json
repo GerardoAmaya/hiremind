@@ -374,7 +374,9 @@
         "es": "Spanish",
         "en": "English"
       },
-      "aiTag": "AI"
+      "aiTag": "AI",
+      "stackTooMany": "There are more than {max} technologies: keep the {max} most important ones.",
+      "stackTooLong": "“{item}” is too long: each technology allows up to {max} characters."
     },
     "assistant": {
       "title": "AI assistant",
