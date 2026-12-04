@@ -124,6 +124,7 @@ async function loadView(tx: Tx, interviewId: string): Promise<CandidateInterview
           title: true,
           language: true,
           challengeMinutes: true,
+          evaluationMode: true,
           behavioralPersona: { select: { name: true, avatarUrl: true } },
         },
       },
@@ -137,6 +138,7 @@ async function loadView(tx: Tx, interviewId: string): Promise<CandidateInterview
     jobTitle: row.job.title,
     language: row.job.language,
     challengeMinutes: row.job.challengeMinutes,
+    evaluationMode: row.job.evaluationMode,
     behavioralPersona: {
       name: row.job.behavioralPersona.name,
       avatarUrl: row.job.behavioralPersona.avatarUrl,

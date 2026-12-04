@@ -140,7 +140,15 @@ export class InterviewsService {
           consentedAt: true,
           createdAt: true,
           updatedAt: true,
-          job: { select: { title: true, level: true, language: true, status: true } },
+          job: {
+            select: {
+              title: true,
+              level: true,
+              language: true,
+              status: true,
+              evaluationMode: true,
+            },
+          },
           candidate: { select: { name: true, email: true, profileStatus: true } },
         },
       });
@@ -172,6 +180,7 @@ export class InterviewsService {
           level: row.job.level,
           language: row.job.language,
           status: row.job.status,
+          evaluationMode: row.job.evaluationMode,
         },
         rounds: rounds.map((r) => ({
           type: r.type,

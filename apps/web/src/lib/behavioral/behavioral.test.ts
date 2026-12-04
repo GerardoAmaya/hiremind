@@ -165,6 +165,7 @@ describe('candidate rounds', () => {
     jobTitle: 'Backend',
     language: 'es' as const,
     challengeMinutes: 60,
+    evaluationMode: 'CHALLENGE' as const,
     behavioralPersona: { name: 'Lucía', avatarUrl: null },
     consentRequired: false,
     linkExpiresAt: '2026-12-10T10:00:00.000Z',

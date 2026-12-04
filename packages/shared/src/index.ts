@@ -13,6 +13,8 @@ export * from './grading-signals.js';
 export * from './grading.js';
 export * from './defense-protocol.js';
 export * from './defense.js';
+export * from './technical-interview-protocol.js';
+export * from './technical-interview.js';
 export * from './report.js';
 export * from './platform-admin.js';
 export * from './demo.js';
