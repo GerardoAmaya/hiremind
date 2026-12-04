@@ -233,6 +233,10 @@ const apiEnvObject = z.object({
   // (por defecto) o `fixture` = salidas deterministas desde el catálogo de evidencia de la
   // entrevista, sin gastar IA, para demos locales y E2E. Prohibido en producción.
   REPORT_AI_SOURCE: z.preprocess(blankAsUndefined, z.enum(['ai', 'fixture']).optional()),
+  // Modo TECHNICAL_INTERVIEW · Origen de las preguntas generadas y de la evaluación de la
+  // entrevista técnica: `ai` (por defecto) o `fixture` = salidas deterministas (citas reales de la
+  // transcripción), sin gastar IA, para demos locales y E2E. Prohibido en producción.
+  TECHNICAL_AI_SOURCE: z.preprocess(blankAsUndefined, z.enum(['ai', 'fixture']).optional()),
 
   // F8 · Panel de la plataforma: conexión con el rol `hiremind_platform` (políticas explícitas,
   // sin BYPASSRLS). Opcional: sin ella el panel /v1/admin queda apagado (404).
@@ -293,6 +297,13 @@ export const apiEnvSchema = apiEnvObject.superRefine((env, ctx) => {
       message: 'fixture is not allowed in production',
     });
   }
+  if (env.NODE_ENV === 'production' && env.TECHNICAL_AI_SOURCE === 'fixture') {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['TECHNICAL_AI_SOURCE'],
+      message: 'fixture is not allowed in production',
+    });
+  }
 });
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
 
@@ -324,14 +335,15 @@ export const voiceEnvSchema = z.object({
   GEMINI_LIVE_MODEL: z.string().min(1).default('gemini-3.8-live'),
   // Silencio (ms) que Gemini espera antes de cerrar el turno del candidato. Vacío = valor del proveedor.
   GEMINI_VAD_SILENCE_MS: z.coerce.number().int().min(100).max(2000).optional(),
-  // Límite de duración de una sesión de voz (protege la cuota gratuita). La ronda conductual
-  // usa el `maxSeconds` que devuelve la API, acotado por este valor.
+  // Límite de duración de una sesión de voz (protege la cuota gratuita). Cada ronda usa el
+  // `maxSeconds` que devuelve la API, acotado por este valor (29 min: la entrevista técnica del
+  // modo TECHNICAL_INTERVIEW dura hasta 28; la conductual y la defensa siguen con sus topes).
   VOICE_MAX_SESSION_SECONDS: z.coerce
     .number()
     .int()
     .min(30)
     .max(VOICE_MAX_SESSION_SECONDS_CAP)
-    .default(1260),
+    .default(1740),
 
   // Quién decide el fin del turno del candidato: 'manual' = el gateway (detector propio con
   // margen VOICE_TURN_HANGOVER_MS, no corta pausas para pensar); 'provider' = VAD del proveedor.

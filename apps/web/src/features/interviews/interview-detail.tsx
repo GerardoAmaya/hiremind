@@ -13,6 +13,7 @@ import { DEFENSE_ANCHOR, DefenseSection } from '@/features/defense/defense-secti
 import { GRADE_ANCHOR, GradeSection } from '@/features/grading/grade-section';
 import { EvidenceNavProvider } from '@/features/report/evidence-nav';
 import { ReportSection } from '@/features/report/report-section';
+import { TECHNICAL_ANCHOR, TechnicalSection } from '@/features/technical/technical-section';
 import { REPORT_ANCHOR } from '@/lib/report/report';
 import { BEHAVIORAL_ANCHOR, BehavioralSection } from './behavioral-section';
 
@@ -54,6 +55,20 @@ export function InterviewDetail({ interviewId }: { interviewId: string }) {
       }
     >
       {(interview) => {
+        // Modo TECHNICAL_INTERVIEW: entrevista técnica por voz en lugar de calificación y defensa.
+        const technical = interview.job.evaluationMode === 'TECHNICAL_INTERVIEW';
+        const sections = technical
+          ? [
+              { href: `#${REPORT_ANCHOR}`, label: t('sectionReport'), n: '00' },
+              { href: `#${BEHAVIORAL_ANCHOR}`, label: t('sectionBehavioral'), n: '01' },
+              { href: `#${TECHNICAL_ANCHOR}`, label: t('sectionTechnical'), n: '02' },
+            ]
+          : [
+              { href: `#${REPORT_ANCHOR}`, label: t('sectionReport'), n: '00' },
+              { href: `#${BEHAVIORAL_ANCHOR}`, label: t('sectionBehavioral'), n: '01' },
+              { href: `#${GRADE_ANCHOR}`, label: t('sectionGrade'), n: '02' },
+              { href: `#${DEFENSE_ANCHOR}`, label: t('sectionDefense'), n: '03' },
+            ];
         return (
           <div className="space-y-10">
             <PageHeader
@@ -90,12 +105,7 @@ export function InterviewDetail({ interviewId }: { interviewId: string }) {
               data-tour="interview-sections"
               className="-mt-4 flex flex-wrap gap-x-1 border-b border-border font-mono text-xs uppercase tracking-[0.12em]"
             >
-              {[
-                { href: `#${REPORT_ANCHOR}`, label: t('sectionReport'), n: '00' },
-                { href: `#${BEHAVIORAL_ANCHOR}`, label: t('sectionBehavioral'), n: '01' },
-                { href: `#${GRADE_ANCHOR}`, label: t('sectionGrade'), n: '02' },
-                { href: `#${DEFENSE_ANCHOR}`, label: t('sectionDefense'), n: '03' },
-              ].map((item) => (
+              {sections.map((item) => (
                 <a
                   key={item.href}
                   href={item.href}
@@ -108,15 +118,31 @@ export function InterviewDetail({ interviewId }: { interviewId: string }) {
                 </a>
               ))}
             </nav>
-            {/* El informe publica a qué evidencia ir; cada sección 01-03 la resuelve. */}
+            {/* El informe publica a qué evidencia ir; cada sección la resuelve. */}
             <EvidenceNavProvider>
-              <ReportSection orgId={organization.id} interviewId={interview.id} />
+              <ReportSection
+                orgId={organization.id}
+                interviewId={interview.id}
+                technical={technical}
+              />
               <BehavioralSection
                 interviewId={interview.id}
                 candidateName={interview.candidateName}
               />
-              <GradeSection orgId={organization.id} interviewId={interview.id} />
-              <DefenseSection interviewId={interview.id} candidateName={interview.candidateName} />
+              {technical ? (
+                <TechnicalSection
+                  interviewId={interview.id}
+                  candidateName={interview.candidateName}
+                />
+              ) : (
+                <>
+                  <GradeSection orgId={organization.id} interviewId={interview.id} />
+                  <DefenseSection
+                    interviewId={interview.id}
+                    candidateName={interview.candidateName}
+                  />
+                </>
+              )}
             </EvidenceNavProvider>
           </div>
         );

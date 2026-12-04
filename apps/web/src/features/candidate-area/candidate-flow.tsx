@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import type { CandidateInterview } from '@hiremind/shared';
+import { TECHNICAL_TARGET_MINUTES, type CandidateInterview } from '@hiremind/shared';
 import { Button, Checkbox, HudFrame, MonoLabel, Notice, Skeleton } from '@hiremind/ui';
 import { useApiErrorText } from '@/features/auth/use-form';
 import { useDateFormat } from '@/features/shell/format';
@@ -214,12 +214,22 @@ function Welcome({
 }) {
   const t = useTranslations('candidate.welcome');
   const dates = useDateFormat();
-  const steps = [
-    { id: 'behavioral', minutes: 15 },
-    { id: 'challenge', minutes: interview.challengeMinutes },
-    { id: 'review', minutes: null },
-    { id: 'defense', minutes: 12 },
-  ] as const;
+  // Modo TECHNICAL_INTERVIEW: conductual + entrevista técnica por voz (sin reto ni defensa).
+  const technical = interview.evaluationMode === 'TECHNICAL_INTERVIEW';
+  const steps: readonly {
+    id: 'behavioral' | 'challenge' | 'review' | 'defense' | 'technical';
+    minutes: number | null;
+  }[] = technical
+    ? [
+        { id: 'behavioral', minutes: 15 },
+        { id: 'technical', minutes: TECHNICAL_TARGET_MINUTES },
+      ]
+    : [
+        { id: 'behavioral', minutes: 15 },
+        { id: 'challenge', minutes: interview.challengeMinutes },
+        { id: 'review', minutes: null },
+        { id: 'defense', minutes: 12 },
+      ];
 
   return (
     <div className="space-y-8">
@@ -269,7 +279,7 @@ function Welcome({
             </li>
           ))}
         </ol>
-        <p className="text-sm text-text-3">{t('devices')}</p>
+        <p className="text-sm text-text-3">{technical ? t('devicesTechnical') : t('devices')}</p>
       </section>
 
       <div className="space-y-4 border-t border-border pt-6">

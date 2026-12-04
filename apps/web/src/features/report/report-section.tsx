@@ -45,7 +45,16 @@ function nextReportPoll(view: ReportView, attempt: number): number | null {
  * desglose, veredicto con su banda, justificación, fortalezas y preocupaciones con evidencia
  * navegable, ajustes manuales con historial, regenerar la narrativa y exportar a PDF.
  */
-export function ReportSection({ orgId, interviewId }: { orgId: string; interviewId: string }) {
+export function ReportSection({
+  orgId,
+  interviewId,
+  technical = false,
+}: {
+  orgId: string;
+  interviewId: string;
+  /** Modo TECHNICAL_INTERVIEW: el informe espera la conductual y la entrevista técnica. */
+  technical?: boolean;
+}) {
   const t = useTranslations('report');
   const apiErrorText = useApiErrorText();
   const { state, reload, replace } = usePolledResource(
@@ -185,7 +194,9 @@ export function ReportSection({ orgId, interviewId }: { orgId: string; interview
         <div className="flex flex-wrap items-center justify-between gap-3 border border-dashed border-border px-5 py-8">
           <div>
             <p className="font-medium">{t('emptyTitle')}</p>
-            <p className="mt-1 max-w-prose text-sm text-text-2">{t('emptyBody')}</p>
+            <p className="mt-1 max-w-prose text-sm text-text-2">
+              {technical ? t('emptyBodyTechnical') : t('emptyBody')}
+            </p>
           </div>
           <Button variant="ghost" size="sm" onClick={reload}>
             {t('refresh')}

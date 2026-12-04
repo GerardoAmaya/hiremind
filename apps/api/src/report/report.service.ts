@@ -10,8 +10,10 @@ import {
   COMPARE_MAX_ITEMS,
   REPORT_MAX_ATTEMPTS,
   roundWeightsSchema,
+  technicalInterviewWeightsSchema,
   verdictSchema,
   DEFAULT_ROUND_WEIGHTS,
+  DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
   type CandidateFeedbackView,
   type DataDeletionRequest,
   type DataDeletionStatus,
@@ -72,7 +74,16 @@ const reportSelect = {
       dataPurgedAt: true,
       candidate: { select: { id: true, name: true } },
       grade: { select: { template: true, status: true } },
-      job: { select: { id: true, title: true, level: true, language: true, template: true } },
+      job: {
+        select: {
+          id: true,
+          title: true,
+          level: true,
+          language: true,
+          template: true,
+          evaluationMode: true,
+        },
+      },
     },
   },
 } as const;
@@ -108,6 +119,7 @@ export function toReportView(row: ReportRow): ReportView {
     attempt: row.attempt,
     language: row.interview.job.language,
     template: row.interview.grade?.template ?? row.interview.job.template,
+    evaluationMode: row.interview.job.evaluationMode,
     candidate: { id: row.interview.candidate.id, name: row.interview.candidate.name },
     job: {
       id: row.interview.job.id,
@@ -442,7 +454,12 @@ export class ReportService {
     const data = await this.db.tenant(async (tx) => {
       const job = await tx.job.findUnique({
         where: { id: jobId },
-        select: { id: true, weights: true },
+        select: {
+          id: true,
+          weights: true,
+          evaluationMode: true,
+          technicalInterviewWeights: true,
+        },
       });
       if (job === null) return null;
       const interviews = await tx.interview.findMany({
@@ -469,6 +486,9 @@ export class ReportService {
     });
     if (data === null) throw notFound('Job not found');
     const weights = roundWeightsSchema.safeParse(data.job.weights);
+    const technicalWeights = technicalInterviewWeightsSchema.safeParse(
+      data.job.technicalInterviewWeights,
+    );
     const items = data.interviews.map((i) => ({
       interviewId: i.id,
       candidateId: i.candidate.id,
@@ -485,6 +505,10 @@ export class ReportService {
     return {
       jobId: data.job.id,
       weights: weights.success ? weights.data : DEFAULT_ROUND_WEIGHTS,
+      evaluationMode: data.job.evaluationMode,
+      technicalWeights: technicalWeights.success
+        ? technicalWeights.data
+        : DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
       items,
     };
   }

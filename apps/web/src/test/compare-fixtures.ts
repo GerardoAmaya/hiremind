@@ -116,3 +116,43 @@ export function comparisonData(count = 5): JobCandidateComparison {
     items,
   });
 }
+
+/** Vacante TECHNICAL_INTERVIEW: el informe solo trae conductual + entrevista técnica. */
+export function technicalComparisonData(): JobCandidateComparison {
+  const tiParts = (behavioral: number, technical: number): ReportPart[] =>
+    (
+      [
+        ['behavioral', 40, behavioral],
+        ['technical', 60, technical],
+      ] as const
+    ).map(([key, weight, score]) => ({
+      key,
+      weight,
+      effectiveWeight: weight,
+      computedScore: score,
+      score,
+      adjusted: false,
+      status: 'ok' as const,
+      sources: [key],
+    }));
+  const quote = {
+    evidenceIndex: 0,
+    evidence: {
+      ref: { kind: 'technical_quote' as const, segmentIndex: 3, quote: 'I would add an index' },
+      label: 'Technical · 02:10',
+      excerpt: 'I would add an index',
+      startMs: 130_000,
+    },
+  };
+  const items = [
+    compareItem(1, 'Grace', 86, {}, { parts: tiParts(80, 90) }),
+    compareItem(2, 'Ada', 70, {}, { parts: tiParts(85, 60) }),
+  ].map((item) => ({
+    ...item,
+    strengths: [{ index: 0, title: `Solid design (${item.candidateName})`, evidence: [quote] }],
+  }));
+  return jobCandidateComparisonSchema.parse({
+    job: { id: JOB, title: 'Data engineer', level: 'SENIOR' },
+    items,
+  });
+}

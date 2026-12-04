@@ -10,6 +10,12 @@ import {
   orgPermissionsArgs,
   type OrgStepContext,
 } from './org-steps.js';
+import {
+  ownTestsArgs,
+  prepareMountPoint,
+  readJunitReports,
+  type OwnTestsPlan,
+} from './own-tests.js';
 import { appendAppLogs, RunFailure, type LogSink } from './run-common.js';
 import { testsArgs } from './steps.js';
 import type { TemplateStrategy } from './strategy.js';
@@ -50,6 +56,8 @@ export interface OrgLifecycleContext {
   log: LogSink;
   checkAborted: () => void;
   parseReport: (raw: string) => TestCaseResult[];
+  /** Reto propio nivel 2: `test` de la empresa en vez de la imagen de tests de la plantilla. */
+  ownTests?: OwnTestsPlan;
 }
 
 export interface OrgTimeouts {
@@ -119,6 +127,8 @@ export async function orgStartAndTest(
   log.append(`GET ${config.health} -> 2xx`);
   hooks.onStarted?.();
 
+  if (ctx.ownTests !== undefined) return runOwnTests(ctx, ctx.ownTests, timeouts.testsMs);
+
   await mkdir(ctx.outDir, { recursive: true });
   // El contenedor de tests (usuario sin privilegios) escribe aquí su reporte JSON.
   await chmod(ctx.outDir, 0o777);
@@ -145,4 +155,34 @@ export async function orgStartAndTest(
     throw new RunFailure('tests_unreadable', 'the tests did not write a report');
   }
   return ctx.parseReport(raw);
+}
+
+/** Reto propio nivel 2: `test` de hiremind.yml y lectura de sus reportes JUnit. */
+async function runOwnTests(
+  ctx: OrgLifecycleContext,
+  plan: OwnTestsPlan,
+  testsMs: number,
+): Promise<TestCaseResult[]> {
+  const { docker, log, checkAborted, config } = ctx;
+  // Otra vez justo antes: `install` (código de la empresa o del candidato) pudo cambiar la carpeta.
+  await prepareMountPoint(ctx.steps.workspace, plan.dir);
+  await mkdir(plan.reportDir, { recursive: true, mode: 0o755 });
+  const run = await docker.exec(
+    ownTestsArgs(ctx.steps, {
+      name: ctx.names.tests,
+      network: ctx.network,
+      plan,
+      baseUrl: orgBaseUrl(config.port),
+    }),
+    testsMs,
+  );
+  log.append(run.stdout + run.stderr);
+  log.append(`test exited ${String(run.code)} (failing tests are expected; the report decides)`);
+  await appendAppLogs(docker, ctx.names.app, log);
+  checkAborted();
+  if (run.timedOut) throw new RunFailure('timeout', 'the test command timed out');
+  const tests = await readJunitReports(plan.reportDir, plan.redact);
+  const tagged = tests.filter((t) => t.storyKey !== null).length;
+  log.append(`junit: ${String(tests.length)} test(s), ${String(tagged)} tagged HU-n AC-m`);
+  return tests;
 }

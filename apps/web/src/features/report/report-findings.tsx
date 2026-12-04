@@ -3,7 +3,13 @@
 import { useTranslations } from 'next-intl';
 import { REDACTED_QUOTE, type ReportFinding, type ResolvedEvidence } from '@hiremind/shared';
 import { cn, EvidenceChip, formatClock } from '@hiremind/ui';
-import { evidenceSection, evidenceSource, evidenceTarget, paragraphs } from '@/lib/report/report';
+import {
+  evidenceSection,
+  evidenceSource,
+  evidenceTarget,
+  isQuoteRef,
+  paragraphs,
+} from '@/lib/report/report';
 import { useEvidenceGo } from './evidence-nav';
 
 /** Justificación en párrafos (texto plano: nada de la IA se interpreta como HTML). */
@@ -91,7 +97,7 @@ function EvidenceLink({ evidence }: { evidence: ResolvedEvidence }) {
   const ts = useTranslations('report.sections');
   const go = useEvidenceGo();
   const { ref } = evidence;
-  const quote = ref.kind === 'behavioral_quote' || ref.kind === 'defense_quote';
+  const quote = isQuoteRef(ref);
   const redacted = quote && ref.quote === REDACTED_QUOTE;
   const text = redacted ? t('redacted') : quote ? ref.quote : evidence.label;
   const source = evidenceSource(evidence, formatClock);

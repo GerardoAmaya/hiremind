@@ -2,7 +2,13 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockFetch, renderWithIntl } from '@/test/render';
-import { COMPARE_PATH, comparisonData, JOB, ORG } from '@/test/compare-fixtures';
+import {
+  COMPARE_PATH,
+  comparisonData,
+  JOB,
+  ORG,
+  technicalComparisonData,
+} from '@/test/compare-fixtures';
 import { CandidateCompare } from './candidate-compare';
 
 const search = { value: '' };
@@ -63,6 +69,28 @@ describe('CandidateCompare', () => {
       'Risks',
       'Status',
     ]);
+  });
+
+  it('handles TECHNICAL_INTERVIEW jobs: behavioral + technical rows, no challenge or defense', async () => {
+    mockFetch([
+      { method: 'GET', path: COMPARE_PATH, status: 200, body: technicalComparisonData() },
+    ]);
+    renderWithIntl(<CandidateCompare jobId={JOB} />);
+    const region = await screen.findByRole('region', { name: /Comparison matrix/ });
+    const rows = within(region)
+      .getAllByRole('rowheader')
+      .map((th) => th.textContent);
+    expect(rows).toContain('BehavioralWeight 40 %');
+    expect(rows).toContain('Technical interviewWeight 60 %');
+    expect(rows.some((r) => /^(Tests|Review|Defense)/.test(r))).toBe(false);
+    const technical = within(region)
+      .getByRole('rowheader', { name: /Technical interview/ })
+      .closest('tr');
+    if (!technical) throw new Error('row');
+    expect(within(technical).getAllByRole('cell')[0]?.textContent).toContain('Best');
+    // La cita de la entrevista técnica es una cita de voz que enlaza a la evidencia.
+    const chip = within(region).getAllByRole('link', { name: /I would add an index/ })[0];
+    expect(chip?.getAttribute('href')).toMatch(/\?ev=s\.0\.0#report$/);
   });
 
   it('marks the best value of each row with a star and a word, not only color', async () => {

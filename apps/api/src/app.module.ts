@@ -89,6 +89,20 @@ import { DefenseBankProcessor } from './defense/defense-bank.processor.js';
 import { DefenseEvalProcessor } from './defense/defense-eval.processor.js';
 import { CandidateDefenseController, DefenseController } from './defense/defense.controller.js';
 import { DefenseService } from './defense/defense.service.js';
+import {
+  FixtureTechnicalAi,
+  OrgRoutedTechnicalAi,
+  ServiceTechnicalAi,
+  TechnicalAi,
+} from './technical-interview/technical-ai.js';
+import { TechnicalEvalProcessor } from './technical-interview/technical-eval.processor.js';
+import {
+  CandidateTechnicalController,
+  TechnicalController,
+} from './technical-interview/technical-interview.controller.js';
+import { TechnicalQuestionsController } from './technical-interview/technical-questions.controller.js';
+import { TechnicalInterviewService } from './technical-interview/technical-interview.service.js';
+import { TechnicalQuestionsService } from './technical-interview/technical-questions.service.js';
 import { FixtureReportAi, ReportAi, ServiceReportAi } from './report/report-ai.js';
 import {
   CandidateReportController,
@@ -175,6 +189,9 @@ export class AppModule {
         GradingSettingsController,
         CandidateDefenseController,
         DefenseController,
+        CandidateTechnicalController,
+        TechnicalController,
+        TechnicalQuestionsController,
         ReportController,
         JobComparisonController,
         JobCompareController,
@@ -275,6 +292,21 @@ export class AppModule {
         DefenseBankProcessor,
         DefenseEvalProcessor,
         DefenseService,
+        // Modo TECHNICAL_INTERVIEW. IA real (cuota, tope y AiCall) o, en local, preguntas y
+        // evaluaciones de demo sin IA; la empresa demo siempre usa la de fixture.
+        ServiceTechnicalAi,
+        FixtureTechnicalAi,
+        OrgRoutedTechnicalAi,
+        {
+          provide: TechnicalAi,
+          useExisting:
+            env.TECHNICAL_AI_SOURCE === 'fixture' && env.NODE_ENV !== 'production'
+              ? FixtureTechnicalAi
+              : OrgRoutedTechnicalAi,
+        },
+        TechnicalQuestionsService,
+        TechnicalInterviewService,
+        TechnicalEvalProcessor,
         // F7 · Informe. IA real (cuota, tope y AiCall) o, en local, narrativas de demo sin IA.
         // F8: con IA real, la empresa demo igual usa la implementación fixture (OrgRoutedReportAi).
         ServiceReportAi,

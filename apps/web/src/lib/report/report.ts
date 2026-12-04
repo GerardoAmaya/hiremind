@@ -6,6 +6,7 @@ import {
   VERDICT_SCORE_BANDS,
   verdictSchema,
   type ChallengeTemplateKey,
+  type EvaluationMode,
   type JobComparisonItem,
   type ReportAdjustmentRequest,
   type ReportAdjustmentTarget,
@@ -21,6 +22,13 @@ import { gradeFamily, type GradeFamily } from '@/lib/grading/grading';
 
 export const REPORT_ANCHOR = 'report';
 export const PART_KEYS: readonly ReportPartKey[] = ['behavioral', 'tests', 'review', 'defense'];
+/** Modo TECHNICAL_INTERVIEW: solo la ronda conductual y la entrevista técnica. */
+export const TECHNICAL_PART_KEYS: readonly ReportPartKey[] = ['behavioral', 'technical'];
+
+/** Partes del informe según el modo de evaluación de la vacante. */
+export function partKeysFor(mode: EvaluationMode): readonly ReportPartKey[] {
+  return mode === 'TECHNICAL_INTERVIEW' ? TECHNICAL_PART_KEYS : PART_KEYS;
+}
 export const VERDICTS: readonly Verdict[] = verdictSchema.options;
 
 // ---------------------------------------------------------------------------------------------
@@ -50,7 +58,13 @@ export function formatScore(score: number | null): string {
 
 /** Puntos que aporta cada parte al total (puntaje × peso efectivo). */
 export function contributions(parts: readonly ReportPart[]): Record<ReportPartKey, number> {
-  const out: Record<ReportPartKey, number> = { behavioral: 0, tests: 0, review: 0, defense: 0 };
+  const out: Record<ReportPartKey, number> = {
+    behavioral: 0,
+    tests: 0,
+    review: 0,
+    defense: 0,
+    technical: 0,
+  };
   for (const p of parts) {
     out[p.key] = p.score === null ? 0 : Math.round(p.score * p.effectiveWeight) / 100;
   }
@@ -87,19 +101,36 @@ export function paragraphs(text: string): string[] {
 
 export type EvidenceTarget =
   | {
-      readonly section: 'behavioral' | 'defense';
+      readonly section: 'behavioral' | 'defense' | 'technical';
       readonly segmentIndex: number;
       readonly startMs: number | null;
     }
   | { readonly section: 'grade'; readonly ref: Exclude<ResolvedEvidence['ref'], QuoteRef> };
 
-type QuoteRef = Extract<ResolvedEvidence['ref'], { kind: 'behavioral_quote' | 'defense_quote' }>;
+type QuoteRef = Extract<
+  ResolvedEvidence['ref'],
+  { kind: 'behavioral_quote' | 'defense_quote' | 'technical_quote' }
+>;
+
+/** Las citas de voz (conductual, defensa o entrevista técnica). */
+export function isQuoteRef(ref: ResolvedEvidence['ref']): ref is QuoteRef {
+  return (
+    ref.kind === 'behavioral_quote' ||
+    ref.kind === 'defense_quote' ||
+    ref.kind === 'technical_quote'
+  );
+}
 
 export function evidenceTarget(evidence: ResolvedEvidence): EvidenceTarget {
   const { ref } = evidence;
-  if (ref.kind === 'behavioral_quote' || ref.kind === 'defense_quote') {
+  if (isQuoteRef(ref)) {
     return {
-      section: ref.kind === 'behavioral_quote' ? 'behavioral' : 'defense',
+      section:
+        ref.kind === 'behavioral_quote'
+          ? 'behavioral'
+          : ref.kind === 'defense_quote'
+            ? 'defense'
+            : 'technical',
       segmentIndex: ref.segmentIndex,
       startMs: evidence.startMs,
     };
@@ -108,9 +139,12 @@ export function evidenceTarget(evidence: ResolvedEvidence): EvidenceTarget {
 }
 
 /** Sección del detalle a la que lleva cada tipo de evidencia (para el texto del enlace). */
-export function evidenceSection(kind: ReportEvidenceKind): 'behavioral' | 'grade' | 'defense' {
+export function evidenceSection(
+  kind: ReportEvidenceKind,
+): 'behavioral' | 'grade' | 'defense' | 'technical' {
   if (kind === 'behavioral_quote') return 'behavioral';
   if (kind === 'defense_quote') return 'defense';
+  if (kind === 'technical_quote') return 'technical';
   return 'grade';
 }
 
@@ -159,6 +193,7 @@ export function evidenceSource(evidence: ResolvedEvidence, clock: (s: number) =>
   switch (ref.kind) {
     case 'behavioral_quote':
     case 'defense_quote':
+    case 'technical_quote':
       return evidence.startMs === null ? `#${ref.segmentIndex}` : clock(evidence.startMs / 1000);
     case 'test_criterion':
       return `${ref.storyKey} · ${ref.criterionKey}`;

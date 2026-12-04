@@ -27,6 +27,10 @@ const job: Job = {
   defensePersonaId: PERSONA,
   status: 'DRAFT',
   technicalQuestions: 2,
+  evaluationMode: 'CHALLENGE',
+  technicalInterviewQuestions: [],
+  technicalInterviewWeights: { behavioral: 30, technical: 70 },
+  evaluationLocked: false,
   createdAt: now,
   updatedAt: now,
 };

@@ -49,7 +49,13 @@ import {
   type RankDirection,
   type RankKey,
 } from '@/lib/report/compare';
-import { evidenceSource, formatScore, VERDICT_TONE } from '@/lib/report/report';
+import {
+  evidenceSection,
+  evidenceSource,
+  formatScore,
+  isQuoteRef,
+  VERDICT_TONE,
+} from '@/lib/report/report';
 
 const scoreTone = (score: number | null) =>
   score === null ? 'muted' : score >= 70 ? 'pass' : score >= 50 ? 'amber' : 'fail';
@@ -542,15 +548,11 @@ function FindingItem({
         <ul aria-label={tf('evidenceFor', { title: finding.title })} className="mt-2 space-y-1">
           {finding.evidence.map(({ evidence, evidenceIndex }) => {
             const { ref } = evidence;
-            const quote = ref.kind === 'behavioral_quote' || ref.kind === 'defense_quote';
+            // Citas de voz: conductual, defensa o entrevista técnica (modo TECHNICAL_INTERVIEW).
+            const quote = isQuoteRef(ref);
             const redacted = quote && ref.quote === REDACTED_QUOTE;
             const source = evidenceSource(evidence, formatClock);
-            const section =
-              ref.kind === 'behavioral_quote'
-                ? 'behavioral'
-                : ref.kind === 'defense_quote'
-                  ? 'defense'
-                  : 'grade';
+            const section = evidenceSection(ref.kind);
             return (
               <li key={evidenceIndex}>
                 <EvidenceChip

@@ -69,9 +69,9 @@ describe('job form technicalQuestions', () => {
     expect(buildJobInput({ ...form, technicalQuestions: 0 }, 'OPEN').data?.technicalQuestions).toBe(
       0,
     );
-    const bad = validateJobStep({ ...form, technicalQuestions: 4 }, 1);
+    const bad = validateJobStep({ ...form, technicalQuestions: 4 }, 2);
     expect(bad.ok).toBe(false);
     if (!bad.ok) expect(Object.keys(bad.errors)).toEqual(['technicalQuestions']);
-    expect(validateJobStep({ ...form, technicalQuestions: 3 }, 1).ok).toBe(true);
+    expect(validateJobStep({ ...form, technicalQuestions: 3 }, 2).ok).toBe(true);
   });
 });

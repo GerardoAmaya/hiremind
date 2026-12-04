@@ -134,6 +134,8 @@ const treeSchema = z.object({
       z.object({
         type: z.string().max(20),
         size: z.number().int().nonnegative().optional(),
+        path: z.string().max(4096).optional(),
+        mode: z.string().max(10).optional(),
       }),
     )
     .max(200_000),
@@ -587,20 +589,32 @@ export class HttpGitHubGateway extends GitHubGateway {
     return parsed.data.object.sha;
   }
 
-  async getTreeStats(repo: string, sha: string): Promise<TreeStats> {
+  async getTreeStats(repo: string, sha: string, dirs: readonly string[] = []): Promise<TreeStats> {
     assertRepoFullName(repo);
     assertSha(sha);
+    for (const dir of dirs) assertRepoPath(dir);
     const res = await this.call('GET', `/repos/${repoPath(repo)}/git/trees/${sha}?recursive=1`);
     const parsed = treeSchema.safeParse(await res.json().catch(() => null));
     if (!parsed.success) throw new GitHubError('tree_response_invalid', false);
     let files = 0;
     let bytes = 0;
+    const dirFiles: Record<string, number> = Object.fromEntries(dirs.map((d) => [d, 0]));
     for (const entry of parsed.data.tree) {
       if (entry.type !== 'blob') continue;
       files += 1;
       bytes += entry.size ?? 0;
+      // 120000 = symlink: el runner nunca los materializa, no cuentan como test.
+      if (entry.mode === '120000' || entry.path === undefined) continue;
+      for (const dir of dirs) {
+        if (entry.path.startsWith(`${dir}/`)) dirFiles[dir] = (dirFiles[dir] ?? 0) + 1;
+      }
     }
-    return { files, bytes, truncated: parsed.data.truncated };
+    return {
+      files,
+      bytes,
+      truncated: parsed.data.truncated,
+      ...(dirs.length === 0 ? {} : { dirFiles }),
+    };
   }
 
   /**

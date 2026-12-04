@@ -96,6 +96,31 @@ describe('report compare (pure)', () => {
     });
   });
 
+  it('keeps TECHNICAL_INTERVIEW parts (behavioral + technical) and technical quotes as stored', () => {
+    const tiParts = [
+      { ...parts[0], weight: 40, effectiveWeight: 40 },
+      { ...parts[0], key: 'technical', weight: 60, effectiveWeight: 60, sources: ['technical'] },
+    ];
+    const quote: ReportFinding = {
+      title: 'Explains indexes',
+      detail: 'Detail long enough for the contract.',
+      evidence: [
+        {
+          ref: { kind: 'technical_quote', segmentIndex: 2, quote: 'I would add an index' },
+          label: 'Technical · 00:42',
+          excerpt: 'I would add an index',
+          startMs: 42_000,
+        },
+      ],
+    };
+    const item = toCompareItem(
+      row({ parts: tiParts, narrative: { justification: 'x', strengths: [quote], concerns: [] } }),
+    );
+    expect(jobCandidateCompareItemSchema.parse(item)).toEqual(item);
+    expect(item.parts.map((p) => p.key)).toEqual(['behavioral', 'technical']);
+    expect(item.strengths[0]?.evidence[0]?.evidence.ref.kind).toBe('technical_quote');
+  });
+
   it('tolerates a missing narrative or an unknown verdict without inventing data', () => {
     const item = toCompareItem(row({ narrative: null, verdict: 'MAYBE' }));
     expect(item).toMatchObject({

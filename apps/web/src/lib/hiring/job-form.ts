@@ -1,5 +1,7 @@
 import {
+  DEFAULT_EVALUATION_MODE,
   DEFAULT_ROUND_WEIGHTS,
+  DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
   DEFAULT_TECHNICAL_QUESTIONS,
   isTemplateAllowed,
   jobInputSchema,
@@ -8,14 +10,17 @@ import {
   STACK_MAX_ITEMS,
   SUPPORTED_JOB_CATEGORIES,
   TEMPLATES_BY_CATEGORY,
+  type EvaluationMode,
   type JobCategory,
   type JobDraft,
   type JobInput,
   type Locale,
   type Persona,
   type RoundWeights,
+  type TechnicalInterviewWeights,
 } from '@hiremind/shared';
 import { validateForm, type FieldErrors } from '../forms/field-errors';
+import { questionListProblem, questionsFromRows, type QuestionRow } from './technical-questions';
 
 /** Estado editable del asistente de vacante (todo lo que pide jobInputSchema, en crudo). */
 export interface JobForm {
@@ -33,6 +38,12 @@ export interface JobForm {
   readonly weights: RoundWeights;
   /** Preguntas técnicas cortas al final de la ronda conductual (0 a 3). */
   readonly technicalQuestions: number;
+  /** CHALLENGE (reto, calificación y defensa) o TECHNICAL_INTERVIEW (entrevista técnica por voz). */
+  readonly evaluationMode: EvaluationMode;
+  /** Preguntas fijas de la entrevista técnica (5 a 8 en ese modo), en crudo. */
+  readonly technicalInterviewQuestions: readonly QuestionRow[];
+  /** Pesos conductual + técnica del modo TECHNICAL_INTERVIEW (suman 100). */
+  readonly technicalInterviewWeights: TechnicalInterviewWeights;
   readonly behavioralPersonaId: string;
   readonly defensePersonaId: string;
 }
@@ -50,6 +61,9 @@ export function emptyJobForm(language: Locale): JobForm {
     aiAllowed: false,
     weights: DEFAULT_ROUND_WEIGHTS,
     technicalQuestions: DEFAULT_TECHNICAL_QUESTIONS,
+    evaluationMode: DEFAULT_EVALUATION_MODE,
+    technicalInterviewQuestions: [],
+    technicalInterviewWeights: DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
     behavioralPersonaId: '',
     defensePersonaId: '',
   };
@@ -165,18 +179,34 @@ export function keepMatchingPersonas(form: JobForm, personas: readonly Persona[]
   };
 }
 
-/** Pasos del asistente y los campos del contrato que valida cada uno. */
+export function isTechnicalInterview(form: Pick<JobForm, 'evaluationMode'>): boolean {
+  return form.evaluationMode === 'TECHNICAL_INTERVIEW';
+}
+
+/**
+ * Pasos del asistente: datos, evaluación técnica (modo + reto o preguntas), rondas y pesos (dependen
+ * del modo) y entrevistadores.
+ */
+export const JOB_STEPS = ['data', 'evaluation', 'rounds', 'interviewers'] as const;
+export type JobStep = (typeof JOB_STEPS)[number];
+
+/** Campos del contrato que valida cada paso (mismo orden que JOB_STEPS). */
 export const STEP_FIELDS = [
   ['category', 'title', 'description', 'level', 'stack', 'language'],
-  ['weights', 'technicalQuestions'],
-  ['template', 'challengeMinutes', 'aiAllowed'],
+  ['evaluationMode', 'template', 'challengeMinutes', 'aiAllowed', 'technicalInterviewQuestions'],
+  ['weights', 'technicalQuestions', 'technicalInterviewWeights'],
   ['behavioralPersonaId', 'defensePersonaId'],
 ] as const;
 
 export type JobField = (typeof STEP_FIELDS)[number][number];
 
-/** Valores en la forma del contrato (stack ya como lista). */
+/**
+ * Valores en la forma del contrato (stack ya como lista). En TECHNICAL_INTERVIEW la ronda conductual
+ * no lleva preguntas técnicas cortas (0); en CHALLENGE no se envían las preguntas de la entrevista
+ * técnica (el borrador del editor se queda en el formulario por si se vuelve a cambiar de modo).
+ */
 export function toJobValues(form: JobForm): Record<JobField, unknown> {
+  const technical = isTechnicalInterview(form);
   return {
     title: form.title.trim(),
     description: form.description.trim(),
@@ -185,7 +215,12 @@ export function toJobValues(form: JobForm): Record<JobField, unknown> {
     language: form.language,
     category: form.category,
     weights: form.weights,
-    technicalQuestions: form.technicalQuestions,
+    technicalQuestions: technical ? 0 : form.technicalQuestions,
+    evaluationMode: form.evaluationMode,
+    technicalInterviewQuestions: technical
+      ? questionsFromRows(form.technicalInterviewQuestions)
+      : [],
+    technicalInterviewWeights: form.technicalInterviewWeights,
     template: form.template,
     challengeMinutes: form.challengeMinutes,
     aiAllowed: form.aiAllowed,
@@ -221,6 +256,13 @@ export function validateJobStep(form: JobForm, step: number) {
   }
   if (fields.includes('template') && !isTemplateAllowed(form.category, form.template)) {
     extra.template = { kind: 'invalid' };
+  }
+  if (
+    fields.includes('technicalInterviewQuestions') &&
+    isTechnicalInterview(form) &&
+    questionListProblem(form.technicalInterviewQuestions) !== null
+  ) {
+    extra.technicalInterviewQuestions = { kind: 'invalid' };
   }
   if (Object.keys(extra).length === 0) return result;
   return { ok: false as const, errors: { ...extra, ...(result.ok ? {} : result.errors) } };

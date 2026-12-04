@@ -346,20 +346,22 @@
     "steps": {
       "data": "Details",
       "rounds": "Rounds & weights",
-      "challenge": "Challenge",
+      "evaluation": "Technical evaluation",
       "interviewers": "Interviewers"
     },
     "titles": {
       "data": "What role are you hiring for?",
       "rounds": "How much does each round weigh?",
-      "challenge": "The technical challenge",
-      "interviewers": "Who interviews?"
+      "evaluation": "How do you assess technical skills?",
+      "interviewers": "Who interviews?",
+      "roundsTechnical": "How much does each part weigh?"
     },
     "ledes": {
       "data": "Write it yourself or describe it to the assistant and review its proposal.",
       "rounds": "The final score weighs the four rounds. They must add up to 100.",
-      "challenge": "Repository template and time to solve the 3 user stories.",
-      "interviewers": "Personas with their own voice and personality, in the job’s language."
+      "evaluation": "A challenge with hidden tests, grading and a defense, or a voice technical interview with fixed questions.",
+      "interviewers": "Personas with their own voice and personality, in the job’s language.",
+      "roundsTechnical": "The final score weighs the behavioral round and the technical interview. They add up to 100."
     },
     "data": {
       "aiFilled": "Fields filled in by AI. Review them: you decide what gets published.",
@@ -524,7 +526,8 @@
           "title": "Case, traps and rubric checked for coherence",
           "body": "No runner: the AI checks the case is consistent, the hidden traps are detectable and the rubric adds up to 100. You review it before publishing."
         }
-      }
+      },
+      "title": "The technical challenge"
     },
     "personas": {
       "none": "No interviewers for this role in this language.",
@@ -536,7 +539,8 @@
       "filtered": "Showing interviewers in {language}, the job’s language.",
       "behavioral": "Behavioral round",
       "defense": "Technical defense",
-      "required": "Pick an interviewer."
+      "required": "Pick an interviewer.",
+      "technical": "Technical interview"
     },
     "category": {
       "legend": "Role category",
@@ -579,7 +583,80 @@
     },
     "technical": {
       "legend": "Technical questions in the behavioral round",
-      "explain": "{n, plural, =0 {Behavioral only: no technical questions.} one {After the behavioral part, # short judgement question anchored to the CV and the role. No code.} other {After the behavioral part, # short judgement questions anchored to the CV and the role. No code.}}"
+      "explain": "{n, plural, =0 {Behavioral only: no technical questions.} one {After the behavioral part, # short judgement question anchored to the CV and the role. No code.} other {After the behavioral part, # short judgement questions anchored to the CV and the role. No code.}}",
+      "title": "Technical interview questions",
+      "lede": "The same for every candidate. The interviewer asks them in order and, if an answer is shallow, follows up once.",
+      "aiLabel": "AI assistant",
+      "aiBody": "Suggests questions from the job’s role, level, stack and language, with the points a good answer should cover.",
+      "count": "How many questions",
+      "generateAi": "Generate with AI",
+      "replaceAi": "Replace with AI",
+      "replaceHint": "Replaces every question in the list.",
+      "generating": "Generating questions",
+      "needsData": "Fill in the job details (step 1) to use the assistant.",
+      "generated": "{n} questions generated.",
+      "regenerated": "Question {n} regenerated.",
+      "moved": "Question moved from position {from} to {to}.",
+      "removed": "Question {n} removed.",
+      "added": "Question {n} added.",
+      "quota": "You’ve reached the AI usage limit for now. Write the questions yourself or try again later.",
+      "failed": "The AI didn’t respond. Try again.",
+      "countStatus": "{n} of {min} to {max} questions",
+      "sameForAll": "Expected points are only used for grading; the interviewer never sees them.",
+      "emptyTitle": "No questions yet.",
+      "emptyBody": "Generate them with the assistant or add them one by one.",
+      "listLabel": "Technical interview questions",
+      "question": "Question {n}",
+      "expectedPoints": "Expected points (optional)",
+      "expectedPointsHint": "What a good answer should cover.",
+      "moveUp": "Move question {n} up",
+      "moveDown": "Move question {n} down",
+      "handle": "Reorder question {n} (Alt + arrows)",
+      "regenerate": "Regenerate",
+      "regenerateN": "Regenerate question {n} with AI",
+      "remove": "Remove",
+      "removeN": "Remove question {n}",
+      "add": "Add question",
+      "addMax": "Up to {max} questions",
+      "lockedLabel": "Locked",
+      "locked": "A candidate already started the technical interview: questions are locked so everyone gets the same ones.",
+      "errors": {
+        "count": "The technical interview needs {min} to {max} questions.",
+        "rows": "Check question {n}: each question takes 10 to 400 characters and expected points up to 600.",
+        "duplicate": "Question {n} repeats another one in the list.",
+        "textShort": "Write at least {min} characters.",
+        "textLong": "Up to {max} characters.",
+        "pointsLong": "Up to {max} characters."
+      }
+    },
+    "mode": {
+      "legend": "Technical evaluation mode",
+      "hint": "Applies to every candidate of this job.",
+      "options": {
+        "CHALLENGE": {
+          "label": "Technical challenge",
+          "description": "Hands-on challenge with hidden tests, AI code review and a voice defense of their work."
+        },
+        "TECHNICAL_INTERVIEW": {
+          "label": "Technical interview",
+          "description": "After the behavioral round, 5 to 8 fixed technical questions by voice, about 25 minutes. No challenge."
+        }
+      }
+    },
+    "technicalWeights": {
+      "barLabel": "Weight split: {summary}",
+      "parts": {
+        "behavioral": "Behavioral round",
+        "technical": "Technical interview"
+      },
+      "details": {
+        "behavioral": "Experience and competencies, by voice.",
+        "technical": "The fixed questions, against their expected points."
+      },
+      "sliderLabel": "{part} weight",
+      "linked": "Both parts add up to 100%: moving one adjusts the other.",
+      "reset": "Back to 30 / 70",
+      "noShortQuestions": "The behavioral round won’t ask short technical questions: technical topics go in the technical interview."
     }
   },
   "jobDetail": {
@@ -616,7 +693,33 @@
     "defense": "Defense",
     "category": "Category",
     "technicalQuestions": "Technical Qs",
-    "technicalQuestionsValue": "{n, plural, =0 {None} one {# question} other {# questions}}"
+    "technicalQuestionsValue": "{n, plural, =0 {None} one {# question} other {# questions}}",
+    "mode": "Technical evaluation",
+    "modes": {
+      "CHALLENGE": "Technical challenge",
+      "TECHNICAL_INTERVIEW": "Technical interview"
+    },
+    "interviewQuestions": "Questions",
+    "interviewQuestionsValue": "{n, plural, one {# question} other {# questions}}",
+    "interviewMinutes": "Duration",
+    "technicalInterviewer": "Technical interview",
+    "technicalParts": {
+      "behavioral": "Behavioral round",
+      "technical": "Technical interview"
+    },
+    "technical": {
+      "title": "Technical interview questions ({n})",
+      "edit": "Edit questions",
+      "save": "Save questions",
+      "cancel": "Cancel",
+      "saved": "Questions saved.",
+      "expectedPoints": "Expected points",
+      "noExpectedPoints": "No expected points: graded on general criteria.",
+      "privateNote": "Expected points are only used for grading; neither the interviewer nor the candidate sees them.",
+      "lockedLabel": "Locked",
+      "locked": "A candidate already started the technical interview: questions are locked so everyone gets the same ones.",
+      "lockedNow": "A candidate just started the technical interview: the questions can no longer change."
+    }
   },
   "candidates": {
     "metaTitle": "Candidates",
@@ -756,6 +859,7 @@
       "CHALLENGE": "Challenge",
       "GRADING": "Grading",
       "DEFENSE": "Defense",
+      "TECHNICAL": "Technical interview",
       "EVALUATING": "Evaluating",
       "COMPLETED": "Completed",
       "EXPIRED": "Expired",
@@ -848,8 +952,13 @@
         "defense": {
           "title": "Voice defense",
           "body": "You explain your decisions about your own code."
+        },
+        "technical": {
+          "title": "Voice technical interview",
+          "body": "Technical questions about the role. Feel free to think out loud."
         }
-      }
+      },
+      "devicesTechnical": "Both rounds are by voice and work on your phone. You need a microphone and a quiet place."
     },
     "consent": {
       "label": "Consent",
@@ -888,7 +997,8 @@
         "contact": "No reconnections left.",
         "done": "Behavioral round done.",
         "challenge": "Next: technical challenge.",
-        "defense": "Next: voice defense."
+        "defense": "Next: voice defense.",
+        "technical": "Next: technical interview."
       },
       "lede": {
         "start": "{persona} will ask you about your experience by voice, for about 15 minutes. First we'll test your microphone.",
@@ -907,7 +1017,12 @@
         "defense_unavailable": "We couldn't prepare your defense. The company has been notified and will get back to you.",
         "defense_contact": "The connection dropped several times and the defense can't be resumed from here.",
         "defense_done": "Your defense was recorded. The company will receive the report.",
-        "defense_locked": "Your defense opens at this same link."
+        "defense_locked": "Your defense opens at this same link.",
+        "technical_start": "{persona} will ask you a few technical questions by voice, about 25 minutes. We’ll test your microphone first.",
+        "technical_reconnect": "Your technical interview was cut off. You can pick it up where it stopped.",
+        "technical_contact": "The connection dropped several times and the technical interview can’t be resumed from here.",
+        "technical_done": "Your technical interview was recorded. The company will receive the report.",
+        "technical_locked": "Your technical interview will open at this same link."
       },
       "roundsTitle": "Your rounds",
       "upcoming": "Coming soon",
@@ -936,6 +1051,10 @@
           "body": "You explain the decisions behind your own work.",
           "preparing": "We're preparing your questions from your submission.",
           "unavailable": "Not available right now. The company will get back to you."
+        },
+        "technical": {
+          "title": "Voice technical interview",
+          "body": "Technical questions about the role, one at a time. Captions are always on."
         }
       },
       "chip": {
@@ -954,7 +1073,10 @@
       "contactBody": "Write to the company that invited you so they can look into it.",
       "challengeCta": "Go to the challenge",
       "challengeView": "View submission",
-      "defenseCta": "Go to the defense"
+      "defenseCta": "Go to the defense",
+      "technicalPersona": "The technical interviewer",
+      "devicesTechnical": "Both rounds are by voice and work on your phone.",
+      "technicalCta": "Go to the technical interview"
     },
     "closing": {
       "feedback": {
@@ -1252,7 +1374,11 @@
       "done": "Behavioral round",
       "next": "Next step: technical challenge",
       "soon": "Coming soon",
-      "closeHint": "You can close this page. We'll let you know at this same link when the challenge opens."
+      "closeHint": "You can close this page. We'll let you know at this same link when the challenge opens.",
+      "nextTechnical": "Next step: technical interview",
+      "available": "Available",
+      "closeHintTechnical": "You can continue now or come back later with this same link.",
+      "technicalCta": "Go to the technical interview"
     }
   },
   "interviewDetail": {
@@ -1512,7 +1638,49 @@
       }
     },
     "sectionDefense": "Defense",
-    "sectionReport": "Report"
+    "sectionReport": "Report",
+    "sectionTechnical": "Technical interview",
+    "techInterview": {
+      "title": "Technical interview",
+      "loading": "Loading the technical interview",
+      "retry": "Retry",
+      "notStarted": "{name} hasn’t started the technical interview yet. The recording and per-question evaluation will show up here.",
+      "interviewer": "Interviewer",
+      "questionCount": "Questions",
+      "markerQuote": "Cited evidence",
+      "score": "Technical interview score",
+      "questions": "Per-question evaluation",
+      "questionScore": "Score",
+      "questionMeter": "Question {n} score, 0 to 4",
+      "noEvidence": "No evidence",
+      "notAsked": "Not asked",
+      "followUp": "Followed up",
+      "honestUnknown": "Honest “I don’t know”",
+      "coverage": "Against expectations",
+      "notEvaluated": "No evaluation for this question.",
+      "expectedPoints": "Expected points",
+      "pending": {
+        "title": "Evaluation",
+        "terminal": "Evaluation status",
+        "tag": {
+          "recorded": "voice",
+          "queued": "queue",
+          "evaluating": "eval"
+        },
+        "recorded": "Interview recorded",
+        "queued": "Evaluation queued",
+        "evaluating": "Checking answers against the expected points",
+        "failedBody": "The evaluation failed after several attempts.",
+        "body": {
+          "PENDING": "The technical interview hasn’t started.",
+          "IN_PROGRESS": "The candidate is in the interview. This view refreshes on its own.",
+          "COMPLETED": "The interview ended; the evaluation starts shortly.",
+          "EVALUATING": "Scoring each answer against its expected points. Usually takes under a minute.",
+          "EVALUATED": "The evaluation isn’t available.",
+          "FAILED": "The evaluation failed after several attempts."
+        }
+      }
+    }
   },
   "challenge": {
     "untitled": "Untitled challenge",
@@ -1657,7 +1825,15 @@
       "title": "Generation failed.",
       "reason": "Reason",
       "noReason": "The server left no details about the reason.",
-      "body": "{n, plural, one {# attempt} other {# attempts}} without passing validation. You can regenerate."
+      "body": "{n, plural, one {# attempt} other {# attempts}} without passing validation. You can regenerate.",
+      "detailTitle": "What to fix in your stories",
+      "wholeFile": "General",
+      "reasons": {
+        "own_stories_invalid": "The stories in your repository could not be read at the pinned commit.",
+        "stories_untestable": "The AI could not write objective tests for some of your stories. Clarify them and regenerate.",
+        "own_tests_invalid": "Your hidden tests did not pass the sandbox check. Fix them in the repository, revalidate and regenerate."
+      },
+      "detailTitleTests": "What to fix in your tests"
     },
     "errors": {
       "conflict": "The challenge changed in the meantime: a generation is running or it is already published. We refreshed the view.",
@@ -1688,7 +1864,13 @@
       "review": "Base",
       "reviewBuiltin": "HireMind template",
       "reviewOrgRepo": "{repo} @ {sha} · {runtime}",
-      "fullSha": "Pinned commit {sha}"
+      "fullSha": "Pinned commit {sha}",
+      "levelAi": "The AI writes the stories, hidden tests and reference on top of your repo.",
+      "levelOwnStories": "Own challenge: {n, plural, one {your story is used} other {your # stories are used}} verbatim and the AI only writes the hidden tests, validated in the sandbox.",
+      "reviewLevelAi": "Stories written by the AI",
+      "reviewLevelOwnStories": "Your team's stories · AI tests",
+      "levelOwnTests": "Own challenge level 2: {n, plural, one {your story} other {your # stories}} and your hidden tests, no AI. One sandbox run checks that the JUnit report covers every criterion.",
+      "reviewLevelOwnTests": "Your team's stories and tests"
     }
   },
   "candidateChallenge": {
@@ -3018,6 +3200,7 @@
     "loading": "Loading report…",
     "emptyTitle": "No report yet",
     "emptyBody": "The report is built automatically once the behavioral round, the challenge grade and the defense are all evaluated.",
+    "emptyBodyTechnical": "The report is built once the behavioral round and the technical interview are evaluated.",
     "refresh": "Check again",
     "reload": "Retry",
     "status": {
@@ -3090,12 +3273,14 @@
       "behavioral": "Behavioral",
       "tests": "Tests",
       "review": "Review",
-      "defense": "Defense"
+      "defense": "Defense",
+      "technical": "Technical interview"
     },
     "sections": {
       "behavioral": "the behavioral round",
       "grade": "the challenge grade",
-      "defense": "the defense"
+      "defense": "the defense",
+      "technical": "the technical interview"
     },
     "verdicts": {
       "STRONG_HIRE": "Strong hire",
@@ -3175,6 +3360,7 @@
       "kind": {
         "behavioral_quote": "VOICE",
         "defense_quote": "DEFENSE",
+        "technical_quote": "TECHNICAL",
         "test_criterion": "TEST",
         "review_comment": "REVIEW",
         "rubric_criterion": "RUBRIC",
@@ -3328,7 +3514,10 @@
         "size": "repository size within the limit",
         "files": "file count within the limit",
         "ready": "ready for challenges",
-        "problems": "{n, plural, one {# problem to fix} other {# problems to fix}}"
+        "problems": "{n, plural, one {# problem to fix} other {# problems to fix}}",
+        "levelAi": "AI mode · HireMind writes the stories, hidden tests and reference",
+        "levelOwnStories": "own challenge · {n, plural, one {# story from your team} other {# stories from your team}} · the AI only writes the tests",
+        "levelOwnTests": "own challenge level 2 · {n, plural, one {# story} other {# stories}} from your team · {files, plural, one {# test file} other {# test files}} in {dir} (kept out of the candidate repo) · no AI"
       },
       "meta": {
         "size": "{size} / {max}",
@@ -3341,7 +3530,7 @@
         "missing_config": {
           "title": "{file} is missing",
           "line": "{file} not found",
-          "body": "There’s no {file} at the root of the default branch ({branch}), or it’s larger than 4 KB.",
+          "body": "There’s no {file} at the root of the default branch ({branch}), or it’s larger than 16 KB.",
           "fix": "Add this file at the repository root, commit it to {branch} and revalidate. Pick your runtime:"
         },
         "invalid_config": {
@@ -3374,6 +3563,26 @@
           "line": "repository not accessible",
           "body": "The app no longer sees it: it was removed from the installation, deleted or renamed.",
           "fix": "On GitHub, open the HireMind app settings for {account} and give it access to this repository, or pick another one."
+        },
+        "stories_missing": {
+          "title": "The stories file was not found",
+          "line": "{path} not found",
+          "body": "{file} declares stories: {path}, but that file is not on the default branch ({branch}) or is larger than 32 KB.",
+          "fix": "Push the file using the “Own challenge” format (below) or write the stories inline in {file}, commit and revalidate."
+        },
+        "stories_invalid": {
+          "title": "The stories do not follow the format",
+          "line": "invalid stories",
+          "body": "These points of {path} have problems:",
+          "fix": "Fix each point, commit and revalidate. HireMind never guesses or rewrites your stories.",
+          "wholeFile": "(whole file)",
+          "lineLabel": "line {line}"
+        },
+        "hidden_tests_missing": {
+          "title": "The hidden tests folder was not found",
+          "line": "{path}/ has no files",
+          "body": "{file} declares hidden_tests: {path}, but that folder does not exist or is empty on the default branch ({branch}).",
+          "fix": "Push your tests to that folder (or fix the path in {file}), commit and revalidate."
         }
       },
       "requirements": {
@@ -3387,7 +3596,10 @@
           "start": "Single-line command that starts the HTTP app. The health check must answer within {startSeconds} s.",
           "port": "Port the app listens on, between 1024 and 65535.",
           "health": "Path that answers 2xx when the app is ready, e.g. /health.",
-          "workdir": "Folder inside the repository where the commands run, e.g. services/api."
+          "workdir": "Folder inside the repository where the commands run, e.g. services/api.",
+          "stories": "Own challenge, level 1: path to a .md file in the repository or an inline list of 1 to 5 stories. HireMind uses them verbatim.",
+          "hidden_tests": "Own challenge, level 2: folder with your hidden tests, e.g. hiremind-tests. It is removed from the candidate repo. Requires stories and test.",
+          "test": "Own challenge, level 2: single-line command that runs your tests and writes JUnit XML to $HIREMIND_REPORT_DIR."
         }
       },
       "example": {
@@ -3396,6 +3608,52 @@
         "copied": "Copied to the clipboard",
         "copyFailed": "Couldn’t copy. Select the text and copy it by hand.",
         "label": "Example hiremind.yml for {runtime}"
+      },
+      "own": {
+        "title": "Own challenge: bring your stories and tests",
+        "lede": "By default, the AI writes the stories, the hidden tests and a reference solution on top of your repository. If you add stories to {file}, the challenge uses your stories.",
+        "level1": {
+          "badge": "Level 1",
+          "title": "Your stories, AI tests",
+          "body": "Candidates see your stories verbatim. The AI only writes the hidden tests (and a reference nobody sees) and validates them in the sandbox before publishing. If a story is ambiguous or untestable, generation fails and tells you which one and why."
+        },
+        "format": {
+          "title": "Stories file format",
+          "rules": {
+            "stories": "1 to 5 stories numbered in order: <code>## HU-1: Title</code>.",
+            "description": "Below it, the description (10 to 600 characters) and, optionally, <code>Difficulty: EASY</code>, <code>MEDIUM</code> or <code>OPEN</code>.",
+            "criteria": "1 to 8 criteria per story: <code>### AC-1</code> with <code>- Given:</code>, <code>- When:</code> and <code>- Then:</code> (or <code>Dado</code>, <code>Cuando</code>, <code>Entonces</code>).",
+            "plain": "Plain text, no HTML, up to 32 KB. Anything before the first story is ignored."
+          }
+        },
+        "variant": {
+          "legend": "Where to write the stories",
+          "file": ".md file",
+          "inline": "In hiremind.yml"
+        },
+        "labels": {
+          "yml": "hiremind.yml with stories in a file",
+          "md": "Example stories file",
+          "inline": "hiremind.yml with inline stories"
+        },
+        "level2": {
+          "badge": "Level 2",
+          "title": "Your stories, your tests",
+          "body": "You bring the stories and the hidden tests. No AI: HireMind runs your test command in the sandbox, reads the JUnit report and maps each test to its story and criterion for grading.",
+          "rulesTitle": "How it works",
+          "rules": {
+            "strip": "The <code>hidden_tests</code> folder is removed from the candidate repo: candidates get a new repo with a single commit, without your history. The tests only come back inside the sandbox at grading, from your pinned commit.",
+            "tag": "Put <code>HU-n AC-m</code> in each test name (or class), e.g. <code>HU-1 AC-2 rejects a zero quantity</code>. Every criterion needs at least one test.",
+            "report": "<code>test</code> must write one or more JUnit <code>*.xml</code> files to <code>$HIREMIND_REPORT_DIR</code> (up to 4 MB). Failing tests are expected: the report decides, not the exit code.",
+            "network": "Tests run without internet, with your app already started at <code>$CHALLENGE_BASE_URL</code>, for up to 240 s.",
+            "deps": "Test dependencies are installed by your <code>install</code> (e.g. devDependencies): your tests are not visible while installing.",
+            "validation": "At generation, one sandbox run checks that the command runs, the report is readable and every criterion has a test. Your base code does not have to pass the tests."
+          },
+          "labels": {
+            "yml": "hiremind.yml with your own tests",
+            "test": "Example hidden test (node --test)"
+          }
+        }
       }
     },
     "home": {
@@ -4101,7 +4359,10 @@
         "password": "Password",
         "GOOGLE": "Google",
         "none": "Invite only"
-      }
+      },
+      "invite": "Invite person",
+      "sent": "Invitation sent to {email} for {org}. They will show up here once they accept.",
+      "sentLink": "View company"
     },
     "userDetail": {
       "metaTitle": "Person detail",
@@ -4185,7 +4446,14 @@
         "body": "They get the usual invitation by email (expires in 7 days). If they already have an account they use it; otherwise they create one when accepting.",
         "role": "Role",
         "submit": "Send invitation",
-        "conflict": "Could not invite: they are already a member or the company is suspended."
+        "conflict": "Could not invite: they are already a member or the company is suspended.",
+        "titleAny": "Invite a person",
+        "org": "Company",
+        "orgPlaceholder": "Choose a company",
+        "orgLoading": "Loading companies…",
+        "orgRequired": "Choose the company they join.",
+        "orgFailed": "Companies could not be loaded. Close and try again.",
+        "orgMore": "Only the first 50 by name are shown. If it is missing, invite from its page in Companies."
       },
       "pending": {
         "title": "Pending invitations",
@@ -5201,5 +5469,83 @@
     "reference": "Reference: {digest}",
     "retry": "Retry",
     "home": "Back to home"
+  },
+  "technicalRoom": {
+    "metaTitle": "Technical interview",
+    "loading": "Getting your technical interview ready",
+    "retry": "Retry",
+    "backHome": "Back to start",
+    "eyebrow": "Technical interview",
+    "role": "Technical interviewer",
+    "stepReady": "Step 1 of 2 · Briefing and setup",
+    "stepRoom": "Step 2 of 2 · Interview",
+    "titleReady": "Get ready for your technical interview",
+    "titleRoom": "Technical interview with {persona}",
+    "timeLeft": "Time left",
+    "lastMinute": "Last minute",
+    "connected": "Connected",
+    "connecting": "Connecting",
+    "disconnected": "Disconnected",
+    "invalid": {
+      "label": "Invalid session",
+      "title": "Open the link from your email.",
+      "body": "For security, the interview only opens from the personal link we sent you. If it expired, ask the company for a new one."
+    },
+    "blocked": {
+      "locked": {
+        "title": "The technical interview isn’t open yet.",
+        "body": "It opens once you finish the behavioral round. You’ll find it at this same link."
+      },
+      "done": {
+        "title": "Your technical interview is over.",
+        "body": "The conversation was recorded. {organization} will receive the report."
+      },
+      "contact": {
+        "title": "No reconnections left.",
+        "body": "The connection dropped several times. Write to {organization} so they can look into it."
+      }
+    },
+    "briefing": {
+      "title": "A technical conversation of about {minutes} minutes.",
+      "titleReconnect": "Let’s pick up your technical interview.",
+      "lede": "{persona} will ask you {n, plural, one {# technical question} other {# technical questions}} about the role, one at a time, by voice.",
+      "ledeReconnect": "{persona} will continue where you left off. {n, plural, one {# reconnection left} other {# reconnections left}}.",
+      "kinds": {
+        "questions": {
+          "title": "Fixed questions",
+          "body": "The same {n} questions for every candidate, in the same order."
+        },
+        "followUp": {
+          "title": "One follow-up",
+          "body": "If an answer falls short, you’ll be asked to go deeper once."
+        },
+        "reasoning": {
+          "title": "Your reasoning",
+          "body": "How you get to the answer matters, not just the answer."
+        }
+      },
+      "noCode": "No code and no screen sharing: just conversation. You can ask to hear a question again.",
+      "honest": "An honest “I don’t know” is fine. Explain how you would find out."
+    },
+    "call": {
+      "label": "On the call",
+      "title": "{n, plural, one {# question} other {# questions}}, one at a time",
+      "tips": {
+        "think": "Think out loud: your reasoning counts.",
+        "repeat": "If you didn’t catch it, ask to hear the question again.",
+        "unknown": "If you don’t know something, say so and explain how you’d solve it.",
+        "finish": "When the questions are done, the interviewer will close the conversation."
+      }
+    },
+    "thanks": {
+      "label": {
+        "completed": "Interview complete",
+        "candidate_finished": "You finished the interview",
+        "time_limit": "Time’s up"
+      },
+      "title": "Thank you! Your technical interview was recorded.",
+      "body": "Thanks for your time with {persona}. The company will receive the full report.",
+      "closeHint": "You can close this page. There’s nothing else to do."
+    }
   }
 }

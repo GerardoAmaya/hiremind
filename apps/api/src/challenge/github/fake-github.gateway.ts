@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { extractTarball } from '../org-repo/tarball.js';
 import {
   assertBranch,
   assertRepoFullName,
@@ -188,18 +189,24 @@ export class FakeGitHubGateway extends GitHubGateway {
     return Promise.resolve(sha);
   }
 
-  getTreeStats(repo: string, sha: string): Promise<TreeStats> {
+  getTreeStats(repo: string, sha: string, dirs: readonly string[] = []): Promise<TreeStats> {
     assertRepoFullName(repo);
     assertSha(sha);
     this.record({ op: 'getTreeStats', repo, sha });
     this.maybeFail('getTreeStats');
-    return Promise.resolve(
-      this.treeStats.get(`${repo.toLowerCase()}@${sha}`) ?? {
-        files: 10,
-        bytes: 10_000,
-        truncated: false,
-      },
+    const stats = this.treeStats.get(`${repo.toLowerCase()}@${sha}`) ?? {
+      files: 10,
+      bytes: 10_000,
+      truncated: false,
+    };
+    if (dirs.length === 0) return Promise.resolve(stats);
+    // Reto propio: los archivos por carpeta salen del tarball simulado (misma fuente que el runner).
+    const tarball = this.tarballs.get(`${repo.toLowerCase()}@${sha}`);
+    const paths = tarball === undefined ? [] : extractTarball(tarball).map((e) => e.path);
+    const dirFiles = Object.fromEntries(
+      dirs.map((d) => [d, paths.filter((p) => p.startsWith(`${d}/`)).length]),
     );
+    return Promise.resolve({ ...stats, dirFiles });
   }
 
   downloadTarball(repo: string, sha: string, maxBytes: number): Promise<Buffer> {
