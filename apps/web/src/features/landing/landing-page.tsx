@@ -1,12 +1,7 @@
 import Link from 'next/link';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
-import {
-  buttonVariants,
-  MonoLabel,
-  TerminalLog,
-  type TerminalLine,
-} from '@hiremind/ui';
+import { buttonVariants, MonoLabel, TerminalLog, type TerminalLine } from '@hiremind/ui';
 import { LocaleSwitch } from '@/features/auth/locale-switch';
 import { DemoLauncher } from './demo-launcher';
 import { FlowTimeline } from './flow-timeline';
