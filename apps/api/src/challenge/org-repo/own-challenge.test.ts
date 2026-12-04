@@ -24,6 +24,16 @@ describe('own challenge examples (copied verbatim by the integrations page)', ()
     }
   });
 
+  it('parses the level 2 example (hidden_tests + test) with the real YAML parser', () => {
+    const parsed = parseHiremindConfig(example('hiremind.tests.yml'));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(ownChallengeLevel(parsed.config)).toBe('own_tests');
+    expect(parsed.config.hidden_tests).toBe('hiremind-tests');
+    expect(parsed.config.test).toContain('$HIREMIND_REPORT_DIR');
+    expect(example('hiremind-tests/books.test.mjs')).toMatch(/HU-1 AC-1/);
+  });
+
   it('resolves inline stories and the markdown file to the same story shape', () => {
     const inline = parseHiremindConfig(example('hiremind.inline.yml'));
     if (!inline.ok) throw new Error('invalid example');

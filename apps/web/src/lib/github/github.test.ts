@@ -8,6 +8,9 @@ import {
   OWN_STORIES_FILE_YML,
   OWN_STORIES_INLINE_YML,
   OWN_STORIES_MARKDOWN,
+  OWN_TESTS_EXAMPLE,
+  OWN_TESTS_EXAMPLE_PATH,
+  OWN_TESTS_YML,
   parseSetupResult,
   shortSha,
   stripSetupQuery,
@@ -104,6 +107,8 @@ describe('hiremind.yml helpers', () => {
     expect(OWN_STORIES_FILE_YML).toBe(readFileSync(new URL('hiremind.yml', dir), 'utf8'));
     expect(OWN_STORIES_INLINE_YML).toBe(readFileSync(new URL('hiremind.inline.yml', dir), 'utf8'));
     expect(OWN_STORIES_MARKDOWN).toBe(readFileSync(new URL('historias.md', dir), 'utf8'));
+    expect(OWN_TESTS_YML).toBe(readFileSync(new URL('hiremind.tests.yml', dir), 'utf8'));
+    expect(OWN_TESTS_EXAMPLE).toBe(readFileSync(new URL(OWN_TESTS_EXAMPLE_PATH, dir), 'utf8'));
     const parsed = parseOwnStoriesMarkdown(OWN_STORIES_MARKDOWN);
     expect(parsed.ok && parsed.stories.length).toBe(2);
   });

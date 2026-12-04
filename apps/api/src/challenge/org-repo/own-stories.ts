@@ -56,7 +56,11 @@ export function storiesFileFromSnapshot(
  * Challenge.lastFeedback como JSON `{ "ownIssues": [...] }` (sin columna nueva: en estos fallos no
  * hay regeneración automática que lea ese campo) y se expone validado en `failureDetail`.
  */
-export const OWN_FAILURE_REASONS = ['own_stories_invalid', 'stories_untestable'] as const;
+export const OWN_FAILURE_REASONS = [
+  'own_stories_invalid',
+  'stories_untestable',
+  'own_tests_invalid',
+] as const;
 export type OwnFailureReason = (typeof OWN_FAILURE_REASONS)[number];
 
 const storedDetailSchema = z.object({

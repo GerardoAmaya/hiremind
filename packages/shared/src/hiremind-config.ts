@@ -152,6 +152,35 @@ export const ownStoriesSchema = z.union([
     }),
 ]);
 
+// ---------------------------------------------------------------------------------------------
+// Reto propio · nivel 2: tests ocultos de la empresa (`hidden_tests` + `test`)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Carpeta de tests ocultos: mismas reglas que `workdir` y además sin segmentos `.` (nunca la raíz)
+ * ni `.git`/`.github`. HireMind la QUITA del snapshot que recibe el candidato y la restaura solo
+ * dentro del sandbox al calificar.
+ */
+export const hiddenTestsDirSchema = workdirSchema
+  .refine((p) => p.split('/').every((s) => s !== '.'), 'must not be the repository root')
+  .refine((p) => !/^\.git(?:hub)?(?:\/|$)/i.test(p), 'must not be inside .git or .github');
+
+/**
+ * Reporte de los tests propios: el comando `test` escribe JUnit XML (uno o varios `*.xml`) en la
+ * carpeta `$HIREMIND_REPORT_DIR`. Topes del reporte y del paso de tests.
+ */
+export const OWN_TESTS_REPORT_ENV = 'HIREMIND_REPORT_DIR';
+export const OWN_TESTS_REPORT_MAX_FILES = 50;
+export const OWN_TESTS_REPORT_MAX_BYTES = 4 * 1024 * 1024;
+export const OWN_TESTS_TIMEOUT_SECONDS = 240;
+
+/** ¿`path` está dentro de `dir` (o es `dir`)? Sin distinguir mayúsculas: quitar de más es seguro. */
+export function isInsideRepoDir(path: string, dir: string): boolean {
+  const p = path.toLowerCase();
+  const d = dir.toLowerCase().replace(/\/+$/, '');
+  return p === d || p.startsWith(`${d}/`);
+}
+
 export const hiremindConfigSchema = z
   .object({
     version: z.literal(1),
@@ -162,20 +191,79 @@ export const hiremindConfigSchema = z
     health: healthPathSchema,
     workdir: workdirSchema.optional(),
     stories: ownStoriesSchema.optional(),
+    hidden_tests: hiddenTestsDirSchema.optional(),
+    test: commandSchema.optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((config, ctx) => {
+    const hasDir = config.hidden_tests !== undefined;
+    const hasCommand = config.test !== undefined;
+    if (hasDir !== hasCommand) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [hasDir ? 'test' : 'hidden_tests'],
+        message: 'hidden_tests and test go together (own hidden tests, level 2)',
+      });
+    }
+    if (!hasDir || config.hidden_tests === undefined) return;
+    if (config.stories === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['stories'],
+        message: 'own hidden tests need your own stories (add stories)',
+      });
+    }
+    const dir = config.hidden_tests;
+    if (config.workdir !== undefined && isInsideRepoDir(config.workdir, dir)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['workdir'],
+        message: 'workdir must not be inside hidden_tests (it is removed from the candidate repo)',
+      });
+    }
+    if (typeof config.stories === 'string' && isInsideRepoDir(config.stories, dir)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['stories'],
+        message: 'the stories file must not be inside hidden_tests',
+      });
+    }
+    if (isInsideRepoDir(HIREMIND_CONFIG_FILE, dir)) {
+      ctx.addIssue({ code: 'custom', path: ['hidden_tests'], message: 'invalid directory' });
+    }
+  });
 export type HiremindConfig = z.infer<typeof hiremindConfigSchema>;
 
 /**
  * Modo del reto sobre el repo propio, detectado de hiremind.yml:
  * - `ai`: la IA escribe HUs, tests y referencia (F4.6 original);
- * - `own_stories` (nivel 1): HUs de la empresa tal cual; la IA solo escribe los tests.
+ * - `own_stories` (nivel 1): HUs de la empresa tal cual; la IA solo escribe los tests;
+ * - `own_tests` (nivel 2): HUs y tests ocultos de la empresa; sin IA en la generación.
  */
-export const ownChallengeLevelSchema = z.enum(['ai', 'own_stories']);
+export const ownChallengeLevelSchema = z.enum(['ai', 'own_stories', 'own_tests']);
 export type OwnChallengeLevel = z.infer<typeof ownChallengeLevelSchema>;
 
-export function ownChallengeLevel(config: Pick<HiremindConfig, 'stories'>): OwnChallengeLevel {
+export function ownChallengeLevel(
+  config: Pick<HiremindConfig, 'stories' | 'hidden_tests'>,
+): OwnChallengeLevel {
+  if (config.hidden_tests !== undefined) return 'own_tests';
   return config.stories === undefined ? 'ai' : 'own_stories';
+}
+
+/**
+ * Convención para atribuir cada test propio a su HU y criterio: el nombre del test (o su clase)
+ * lleva la etiqueta `HU-n` seguida de `AC-m`, con `-`, `_`, espacio o nada como separador y sin
+ * distinguir mayúsculas. Ejemplos válidos: `[HU-1][AC-2] repone stock`, `test_hu1_ac2_restock`,
+ * `HU_1_AC_2_restocks` o la clase `Hu1Ac2Test`. La etiqueta no puede ir pegada a otras letras o
+ * números por delante (`TestHU1AC2` no cuenta). Un test sin etiqueta corre, pero no puntúa.
+ */
+export const OWN_TEST_TAG =
+  /(?<![A-Za-z0-9])HU[-_ ]?([1-5])(?![0-9])[^A-Za-z0-9]{0,3}AC[-_ ]?(\d{1,2})(?![0-9])/i;
+
+export function ownTestTag(text: string): { storyKey: string; criterionKey: string } | null {
+  const match = OWN_TEST_TAG.exec(text);
+  if (match === null) return null;
+  return { storyKey: `HU-${match[1] ?? ''}`, criterionKey: `AC-${String(Number(match[2]))}` };
 }
 
 /** Repo `owner/name` de GitHub (mismas reglas que GitHub). */

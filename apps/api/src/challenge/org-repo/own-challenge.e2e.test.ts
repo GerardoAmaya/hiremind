@@ -7,7 +7,13 @@ import {
   type UserStory,
 } from '@hiremind/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { lastRunnerRequests, randomSha } from '../../test/challenge-fixtures.js';
+import {
+  getChallenge,
+  lastRunnerRequests,
+  postRunnerResult,
+  randomSha,
+  setupChallengeCandidate,
+} from '../../test/challenge-fixtures.js';
 import { createJob } from '../../test/hiring-fixtures.js';
 import { repoTarball } from '../../test/tar-builder.js';
 import {
@@ -77,7 +83,7 @@ interface FakeRepo {
   sha: string;
 }
 
-describe('own challenge · level 1 (e2e)', () => {
+describe('own challenge · levels 1 and 2 (e2e)', () => {
   let t: TestApp;
 
   beforeAll(async () => {
@@ -290,5 +296,202 @@ describe('own challenge · level 1 (e2e)', () => {
     expect(detail.failureReason).toBe('own_stories_invalid');
     expect(detail.failureDetail?.[0]).toMatchObject({ storyKey: 'HU-1' });
     expect(t.ai.calls.length).toBe(before);
+  });
+
+  // -------------------------------------------------------------------------------------------
+  // Nivel 2: HUs y tests ocultos de la empresa (hidden_tests + test), sin IA
+  // -------------------------------------------------------------------------------------------
+
+  const HIDDEN_DIR = 'hiremind-tests';
+  const LEVEL2_YML = `${OWN_YML}\nhidden_tests: ${HIDDEN_DIR}\ntest: node --test "hiremind-tests/**/*.test.mjs"`;
+  const level2Files = (extra: Record<string, string> = {}) =>
+    repoFiles({
+      'hiremind.yml': LEVEL2_YML,
+      [STORIES_PATH]: storiesMarkdown([2, 1]),
+      [`${HIDDEN_DIR}/orders.test.mjs`]: 'test("HU-1 AC-1 lists", () => {});',
+      [`${HIDDEN_DIR}/fixtures/data.json`]: '{"secret":"expected answer"}',
+      ...extra,
+    });
+
+  const withoutHiddenTests = (files: Record<string, string>) =>
+    Object.fromEntries(Object.entries(files).filter(([p]) => !p.startsWith(`${HIDDEN_DIR}/`)));
+
+  /** Resultado del runner con tests JUnit ya etiquetados. */
+  function ownRunnerResult(runId: string, names: readonly string[]) {
+    return {
+      runId,
+      outcome: 'completed' as const,
+      tests: names.map((name) => {
+        const tag = /HU-(\d) AC-(\d)/.exec(name);
+        return {
+          storyKey: tag ? `HU-${tag[1] ?? ''}` : null,
+          criterionKey: tag ? `AC-${tag[2] ?? ''}` : null,
+          name,
+          status: 'failed' as const,
+          durationMs: 3,
+        };
+      }),
+      durationMs: 1_000,
+      logTail: 'ok',
+    };
+  }
+
+  function ownRun(challengeId: string) {
+    const runs = t.runner.requests.filter((r) => r.challengeId === challengeId);
+    expect(runs.map((r) => r.purpose)).toEqual(['VALIDATE_TEMPLATE']);
+    const [run] = runs;
+    if (run === undefined) throw new Error('no run');
+    return run;
+  }
+
+  it('level 2: validates that the hidden tests directory exists at HEAD', async () => {
+    const files = withoutHiddenTests(level2Files());
+    const a = await connectedOrg('Own Tests Validation Org', files);
+    const missing = await select(a.owner, a.repo.id);
+    expect(missing.lastValidation).toMatchObject({
+      ok: false,
+      issues: [{ code: 'hidden_tests_missing', path: HIDDEN_DIR }],
+    });
+    pushCommit(a.repo, level2Files());
+    const valid = await select(a.owner, a.repo.id);
+    expect(valid.lastValidation).toMatchObject({ ok: true, storyCount: 2, hiddenTestFiles: 2 });
+  });
+
+  it('level 2: one sandbox run, no AI; missing tags fail with what to fix', async () => {
+    const a = await connectedOrg('Own Tests Fail Org', level2Files());
+    await select(a.owner, a.repo.id);
+    const aiBefore = t.ai.calls.length;
+    const job = await createJob(a.owner, a.orgId, { title: 'Company tests job' });
+    const { id, detail } = await generate(a.owner, a.orgId, job.id);
+    expect(t.ai.calls.length).toBe(aiBefore);
+    expect(detail).toMatchObject({
+      status: 'VALIDATING',
+      title: 'Company tests job',
+      contract: [],
+      hiddenTestNames: [],
+      promptVersion: 'company-tests@1',
+      source: { kind: 'org_repo', level: 'own_tests' },
+    });
+    expect(detail.stories).toEqual(parsed(storiesMarkdown([2, 1])));
+    const run = ownRun(id);
+    expect(run.orgRepo?.config).toMatchObject({
+      hidden_tests: HIDDEN_DIR,
+      test: expect.any(String) as unknown,
+    });
+    expect(run.orgRepo?.source.commitSha).toBe(a.repo.sha);
+
+    // HU-1 AC-2 sin test, un test con un criterio que no existe y uno sin etiqueta.
+    const posted = await postRunnerResult(
+      t.baseUrl,
+      run.runId,
+      ownRunnerResult(run.runId, [
+        'HU-1 AC-1 lists',
+        'HU-2 AC-1 creates',
+        'HU-2 AC-5 nope',
+        'helper',
+      ]),
+    );
+    expect(posted.status).toBe(202);
+    await t.queue.drain();
+    const failed = await getChallenge(a.owner, a.orgId, job.id);
+    expect(failed.status).toBe('FAILED');
+    expect(failed.failureReason).toBe('own_tests_invalid');
+    expect(failed.attempt).toBe(1);
+    expect(failed.failureDetail).toEqual([
+      { storyKey: 'HU-2', message: '"HU-2 AC-5 nope" is tagged AC-5, which HU-2 does not have.' },
+      { storyKey: 'HU-1', message: 'No test is tagged "HU-1 AC-2".' },
+    ]);
+    // Sin regeneración: ninguna corrida más.
+    expect(t.runner.requests.filter((r) => r.challengeId === id)).toHaveLength(1);
+  });
+
+  it('level 2: a runner error explains the step to fix', async () => {
+    const a = await connectedOrg('Own Tests Error Org', level2Files());
+    await select(a.owner, a.repo.id);
+    const job = await createJob(a.owner, a.orgId, { title: 'Company tests error job' });
+    const { id } = await generate(a.owner, a.orgId, job.id);
+    const run = ownRun(id);
+    await postRunnerResult(t.baseUrl, run.runId, {
+      ...ownRunnerResult(run.runId, []),
+      outcome: 'error',
+      errorCode: 'tests_unreadable',
+    });
+    await t.queue.drain();
+    const failed = await getChallenge(a.owner, a.orgId, job.id);
+    expect(failed.failureReason).toBe('own_tests_invalid');
+    expect(failed.failureDetail?.[0]?.message).toContain('JUnit XML report');
+  });
+
+  it('level 2: fails before the sandbox when the directory is missing at the pinned commit', async () => {
+    const a = await connectedOrg('Own Tests Snapshot Org', level2Files());
+    await select(a.owner, a.repo.id);
+    const files = withoutHiddenTests(level2Files());
+    t.github.tarballs.set(`${a.repo.fullName.toLowerCase()}@${a.repo.sha}`, repoTarball(files));
+    const job = await createJob(a.owner, a.orgId, { title: 'Company tests snapshot job' });
+    const { id, detail } = await generate(a.owner, a.orgId, job.id);
+    expect(detail.failureReason).toBe('own_tests_invalid');
+    expect(detail.failureDetail?.[0]?.message).toContain('has no files at the pinned commit');
+    expect(t.runner.requests.some((r) => r.challengeId === id)).toBe(false);
+  });
+
+  it('level 2: ready with the tagged tests; the candidate repo never contains the hidden tests', async () => {
+    const a = await connectedOrg(
+      'Own Tests Ready Org',
+      level2Files({
+        // Variante en mayúsculas: también se quita (la comparación no distingue mayúsculas).
+        'HIREMIND-TESTS/notes.md': 'hidden notes',
+        'hiremind-tests-public/readme.md': 'not hidden',
+      }),
+    );
+    await select(a.owner, a.repo.id);
+    const candidate = await setupChallengeCandidate(t, a.owner, a.orgId, { publish: false });
+    const { id } = await generate(a.owner, a.orgId, candidate.jobId);
+    const run = ownRun(id);
+    const names = ['HU-1 AC-1 lists', 'HU-1 AC-2 filters', 'HU-2 AC-1 creates', 'helper'];
+    await postRunnerResult(t.baseUrl, run.runId, ownRunnerResult(run.runId, names));
+    await t.queue.drain();
+    const ready = await getChallenge(a.owner, a.orgId, candidate.jobId);
+    expect(ready.status).toBe('READY_FOR_REVIEW');
+    expect(ready.hiddenTestNames).toEqual([
+      { storyKey: 'HU-1', criterionKey: 'AC-1', name: 'HU-1 AC-1 lists' },
+      { storyKey: 'HU-1', criterionKey: 'AC-2', name: 'HU-1 AC-2 filters' },
+      { storyKey: 'HU-2', criterionKey: 'AC-1', name: 'HU-2 AC-1 creates' },
+    ]);
+    const published = await json<ChallengeDetail>(
+      await a.owner.post(`/v1/orgs/${a.orgId}/jobs/${candidate.jobId}/challenge/publish`),
+    );
+    expect(published.status).toBe('PUBLISHED');
+
+    const username = `dev-${randomUUID().slice(0, 8)}`;
+    await json(await candidate.candidate.post('/v1/candidate/challenge/github', { username }));
+    await json(await candidate.candidate.post('/v1/candidate/challenge/start'));
+    const created = t.github.calls.filter((c) => c.op === 'createRepo').at(-1);
+    const repoName = created && 'repo' in created ? created.repo : '';
+    const pushed = (t.github.snapshots.get(repoName) ?? []).map((f) => f.path).sort();
+    // Un único commit raíz con el snapshot filtrado: ni la carpeta ni su variante en mayúsculas.
+    expect(pushed).toEqual(
+      [
+        'CHALLENGE.md',
+        'hiremind.yml',
+        'package.json',
+        'src/server.js',
+        STORIES_PATH,
+        'hiremind-tests-public/readme.md',
+      ].sort(),
+    );
+    expect(pushed.some((p) => p.toLowerCase().startsWith('hiremind-tests/'))).toBe(false);
+    const snapshotText = (t.github.snapshots.get(repoName) ?? [])
+      .map((f) => String(f.content))
+      .join('\n');
+    expect(snapshotText).not.toContain('expected answer');
+    expect(
+      t.github.calls.filter((c) => c.op === 'pushSnapshot' && 'repo' in c && c.repo === repoName),
+    ).toHaveLength(1);
+    // Repo vacío nuevo + ese commit: nunca desde una plantilla ni con historial de la empresa.
+    expect(
+      t.github.calls.some(
+        (c) => c.op === 'createRepoFromTemplate' && repoName.endsWith(`/${c.name}`),
+      ),
+    ).toBe(false);
   });
 });

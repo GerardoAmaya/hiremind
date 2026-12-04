@@ -606,7 +606,7 @@ function FailedView({
   );
 }
 
-const OWN_FAILURES = ['own_stories_invalid', 'stories_untestable'] as const;
+const OWN_FAILURES = ['own_stories_invalid', 'stories_untestable', 'own_tests_invalid'] as const;
 type OwnFailure = (typeof OWN_FAILURES)[number];
 
 function isOwnFailure(reason: string | null): reason is OwnFailure {
@@ -631,7 +631,7 @@ function FailureDetail({ detail }: { detail: ChallengeDetail }) {
       {items.length > 0 ? (
         <>
           <h4 id="own-failure-title" className="label-mono text-text-3">
-            {t('detailTitle')}
+            {reason === 'own_tests_invalid' ? t('detailTitleTests') : t('detailTitle')}
           </h4>
           <ul className="divide-y divide-border border border-border bg-panel">
             {items.map((item, index) => (

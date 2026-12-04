@@ -184,7 +184,9 @@ describe('GithubSettings · connected', () => {
     const fileRow = screen.getByText('At most 5 stories are allowed').closest('div');
     expect(fileRow?.querySelector('dt')?.textContent).toBe('(whole file)');
     // La guía del reto propio se abre sola cuando fallan las historias.
-    const guide = screen.getByText('Own challenge: bring your stories').closest('details');
+    const guide = screen
+      .getByText('Own challenge: bring your stories and tests')
+      .closest('details');
     expect(guide?.open).toBe(true);
     expect(screen.getAllByText('Fix')).toHaveLength(8);
   });
@@ -200,7 +202,7 @@ describe('GithubSettings · connected', () => {
       },
     ]);
     renderSettings();
-    const summary = await screen.findByText('Own challenge: bring your stories');
+    const summary = await screen.findByText('Own challenge: bring your stories and tests');
     const guide = summary.closest('details');
     expect(guide?.open).toBe(false);
     if (!guide) throw new Error('no guide');
@@ -216,6 +218,84 @@ describe('GithubSettings · connected', () => {
     expect(within(guide).getByLabelText('hiremind.yml with inline stories').textContent).toContain(
       '- id: HU-1',
     );
+    // Nivel 2: tests ocultos propios, sin IA.
+    expect(within(guide).getByText('Your stories, your tests')).toBeTruthy();
+    expect(within(guide).getByLabelText('hiremind.yml with your own tests').textContent).toContain(
+      'hidden_tests: hiremind-tests',
+    );
+    expect(within(guide).getByLabelText('Example hidden test (node --test)').textContent).toContain(
+      'HU-1 AC-2',
+    );
+    expect(within(guide).getByText(/is removed from the candidate repo/)).toBeTruthy();
+    expect(within(guide).getAllByText('$HIREMIND_REPORT_DIR').length).toBeGreaterThan(0);
+  });
+
+  it('shows the level 2 line and the missing hidden tests folder', async () => {
+    const ok = connectionResponse();
+    const okValidation = ok.enabled ? ok.connection?.lastValidation : null;
+    if (!okValidation?.ok) throw new Error('fixture');
+    mockFetch([
+      {
+        method: 'GET',
+        path: CONN,
+        status: 200,
+        body: connectionResponse({
+          lastValidation: {
+            ...okValidation,
+            config: {
+              ...okValidation.config,
+              stories: 'docs/historias.md',
+              hidden_tests: 'hiremind-tests',
+              test: 'npm test',
+            },
+            storyCount: 2,
+            hiddenTestFiles: 3,
+          },
+        }),
+      },
+      {
+        method: 'GET',
+        path: REPOS_PAGE_1,
+        status: 200,
+        body: { items: REPOS, page: 1, hasMore: false },
+      },
+    ]);
+    renderSettings();
+    const log = await screen.findByRole('log', { name: 'Repository validation result' });
+    expect(
+      within(log).getByText(
+        /own challenge level 2 · 2 stories from your team · 3 test files in hiremind-tests/,
+      ),
+    ).toBeTruthy();
+    cleanup();
+
+    mockFetch([
+      {
+        method: 'GET',
+        path: CONN,
+        status: 200,
+        body: connectionResponse({
+          lastValidation: validationFail([
+            { code: 'hidden_tests_missing', path: 'hiremind-tests' },
+          ]),
+        }),
+      },
+      {
+        method: 'GET',
+        path: REPOS_PAGE_1,
+        status: 200,
+        body: { items: REPOS, page: 1, hasMore: false },
+      },
+    ]);
+    renderSettings();
+    const failLog = await screen.findByRole('log', { name: 'Repository validation result' });
+    expect(within(failLog).getByText('hiremind-tests/ has no files')).toBeTruthy();
+    expect(screen.getByText('The hidden tests folder was not found')).toBeTruthy();
+    expect(screen.getByText(/declares hidden_tests: hiremind-tests/)).toBeTruthy();
+    const guide = screen
+      .getByText('Own challenge: bring your stories and tests')
+      .closest('details');
+    expect(guide?.open).toBe(true);
   });
 
   it('picks a repository with the keyboard and validates it', async () => {

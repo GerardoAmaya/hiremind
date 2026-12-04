@@ -9,6 +9,7 @@ import { ORG_REPO_FIXTURES, loadOrgRepoFixture } from './fixture.js';
 import { appCredentials } from './org-run.js';
 import { parseEnv } from './request.js';
 import { executeRun } from './run.js';
+import { entry, pax, tarGz } from './testing/tar.js';
 
 /**
  * executeRun con `orgRepo`, sin Docker: todo lo que debe fallar ANTES de instalar nada (plan,
@@ -128,6 +129,47 @@ describe('executeRun with orgRepo (no Docker needed)', () => {
     expect(result.errorCode).toBe('internal');
     expect(result.logTail).toContain('workspace: archive_invalid: gzip');
     expect(result.logTail).not.toContain('garbage');
+  });
+
+  it('company tests (level 2): restored from the pinned tarball, never from the encrypted blob', async () => {
+    blobs.set('/bundle', encodeBundle([]));
+    const ownConfig = {
+      ...config,
+      stories: 'stories.md',
+      hidden_tests: 'hiremind-tests',
+      test: 'npm test',
+    };
+    const ownRequest = request({
+      purpose: 'VALIDATE_TEMPLATE',
+      hiddenTestsUrl: `${base}/never-downloaded`,
+      orgRepo: {
+        runtime: 'node22',
+        config: ownConfig,
+        source: { installationId: 31337, repoFullName: 'acme/bookstore', commitSha: SHA },
+      },
+    });
+    const tarball = (withTests: boolean): Buffer =>
+      tarGz(
+        pax({ comment: SHA }, 'g'),
+        entry('acme-bookstore-fffffff/package.json', '{}'),
+        ...(withTests
+          ? [entry('acme-bookstore-fffffff/hiremind-tests/a.test.mjs', 'test("HU-1 AC-1 x")')]
+          : []),
+      );
+    const missing = await executeRun(ownRequest, env, process.env, {
+      runnerHome: RUNNER_HOME,
+      org: { fetchSnapshot: () => Promise.resolve(tarball(false)) },
+    });
+    expect(missing.errorCode).toBe('internal');
+    expect(missing.logTail).toContain('"hiremind-tests" has no files at the pinned commit');
+
+    // Con la carpeta, la corrida pasa la restauración (y luego falla sin Docker en las imágenes).
+    const restored = await executeRun(ownRequest, env, process.env, {
+      runnerHome: RUNNER_HOME,
+      org: { fetchSnapshot: () => Promise.resolve(tarball(true)) },
+    });
+    expect(restored.logTail).toContain('hidden tests: 1 file(s) from "hiremind-tests"');
+    expect(restored.logTail).not.toContain('never-downloaded');
   });
 
   it('App credentials come only from the environment', () => {

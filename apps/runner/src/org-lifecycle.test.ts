@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { HiremindConfig } from '@hiremind/shared';
@@ -274,5 +274,76 @@ describe('orgInstall / orgStartAndTest with a fake Docker', () => {
       }),
     ).rejects.toThrow(/network_create_failed/);
     expect(created).toBe(false);
+  });
+});
+
+describe('reto propio nivel 2 (company tests)', () => {
+  it('re-prepares the mount point, runs `test` and reads the JUnit report (exit code ignored)', async () => {
+    const workspace = path.join(tmp, 'ws');
+    await mkdir(path.join(workspace, 'hiremind-tests'), { recursive: true });
+    // Algo plantado en la carpeta (p. ej. por `install`): se descarta antes de los tests.
+    await writeFile(path.join(workspace, 'hiremind-tests', 'fake.test.mjs'), 'pass');
+    const reportDir = path.join(tmp, 'report');
+    const { ctx, calls, log } = harness({ tests: { code: 1 } }, false);
+    const own: OrgLifecycleContext = {
+      ...ctx,
+      steps: { ...steps, workspace },
+      ownTests: {
+        hostDir: path.join(tmp, 'own', 'hiremind-tests'),
+        dir: 'hiremind-tests',
+        command: 'node --test hiremind-tests/',
+        reportDir,
+        redact: (t) => t,
+      },
+      docker: {
+        exec: async (args, timeoutMs) => {
+          const result = await ctx.docker.exec(args, timeoutMs);
+          if (classify(args) === 'tests') {
+            await writeFile(
+              path.join(reportDir, 'junit.xml'),
+              '<testsuite><testcase name="HU-1 AC-1 ok"/><testcase name="HU-1 AC-2 ko"><failure message="nope"/></testcase></testsuite>',
+            );
+          }
+          return result;
+        },
+      },
+    };
+    const tests = await orgStartAndTest(own, timeouts, { onNetworkCreated: () => undefined });
+    expect(await readdir(path.join(workspace, 'hiremind-tests'))).toEqual([]);
+    const testsCall = calls.find((c) => c.step === 'tests');
+    expect(testsCall?.args).toContain(
+      `${path.join(tmp, 'own', 'hiremind-tests')}:/app/hiremind-tests:ro`,
+    );
+    expect(testsCall?.args.slice(-1)).toEqual(['node --test hiremind-tests/']);
+    expect(tests.map((t) => [t.storyKey, t.criterionKey, t.status])).toEqual([
+      ['HU-1', 'AC-1', 'passed'],
+      ['HU-1', 'AC-2', 'failed'],
+    ]);
+    expect(log.toString()).toContain('junit: 2 test(s), 2 tagged');
+  });
+
+  it('no report -> tests_unreadable; timeout -> timeout', async () => {
+    const workspace = path.join(tmp, 'ws2');
+    await mkdir(workspace);
+    for (const [override, code] of [
+      [{}, 'tests_unreadable'],
+      [{ timedOut: true }, 'timeout'],
+    ] as const) {
+      const { ctx } = harness({ tests: override }, false);
+      const own: OrgLifecycleContext = {
+        ...ctx,
+        steps: { ...steps, workspace },
+        ownTests: {
+          hostDir: path.join(tmp, 'own'),
+          dir: 'qa',
+          command: 'pytest',
+          reportDir: path.join(tmp, `r-${code}`),
+          redact: (t) => t,
+        },
+      };
+      await expect(
+        orgStartAndTest(own, timeouts, { onNetworkCreated: () => undefined }),
+      ).rejects.toMatchObject({ code });
+    }
   });
 });
