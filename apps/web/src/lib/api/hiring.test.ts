@@ -18,6 +18,7 @@ const job: Job = {
   level: 'MID',
   stack: ['NestJS', 'Postgres'],
   language: 'es',
+  category: 'ENGINEERING',
   template: 'API',
   challengeMinutes: 60,
   aiAllowed: false,

@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { githubUsernameSchema, type CandidateChallenge } from '@hiremind/shared';
+import { githubUsernameSchema } from '@hiremind/shared';
 import {
   Button,
   buttonVariants,
@@ -17,7 +17,12 @@ import {
   Skeleton,
   TextField,
 } from '@hiremind/ui';
-import { challengeApi, challengeErrorKind, type ChallengeErrorKind } from '@/lib/api/challenge';
+import {
+  challengeApi,
+  challengeErrorKind,
+  type CandidateChallenge,
+  type ChallengeErrorKind,
+} from '@/lib/api/challenge';
 import {
   CANDIDATE_POLL_MS,
   invitationUrl,
@@ -28,6 +33,7 @@ import {
 } from '@/lib/challenge/challenge';
 import { CANDIDATE_HOME } from '@/lib/candidate/token';
 import { ChallengeBrief } from './challenge-brief';
+import { useLocalTime, useNow } from './use-clock';
 
 type Load =
   | { status: 'loading' }
@@ -38,39 +44,6 @@ type Load =
 
 /** Desde aquí el reloj se pone ámbar con aviso visible. */
 const WARN_SECONDS = 5 * 60;
-
-/** Hora local del candidato (el reto se vive en su zona, no en la UTC de la consola). */
-function useLocalTime() {
-  const format = useFormatter();
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return {
-    time: (iso: string) => format.dateTime(new Date(iso), { timeStyle: 'short', timeZone }),
-    timeWithSeconds: (iso: string) =>
-      format.dateTime(new Date(iso), {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        timeZone,
-      }),
-    dateTime: (iso: string) =>
-      format.dateTime(new Date(iso), { dateStyle: 'medium', timeStyle: 'short', timeZone }),
-  };
-}
-
-/** Reloj de pared que avanza cada segundo mientras `active`. */
-function useNow(active: boolean): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return;
-    const id = setInterval(() => {
-      setNow(Date.now());
-    }, 1000);
-    return () => {
-      clearInterval(id);
-    };
-  }, [active]);
-  return now;
-}
 
 /**
  * Reto técnico del candidato (cookie hm_cs): reglas y usuario de GitHub -> reloj, repo y pushes en
@@ -274,12 +247,14 @@ function ReadyView({
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<ChallengeErrorKind | null>(null);
 
+  // QA (F4.5): mismo flujo de repo y reloj, pero la tarea es encontrar fallas con tests.
+  const qa = challenge.template === 'QA';
   const rules = [
     t('rules.timer', { minutes }),
     challenge.aiAllowed ? t('rules.aiYes') : t('rules.aiNo'),
     t('rules.pushes'),
     t('rules.deadline'),
-    t('rules.tests'),
+    ...(qa ? [t('rules.qaTests'), t('rules.qaBugs')] : [t('rules.tests')]),
   ];
 
   const start = async () => {
@@ -300,7 +275,9 @@ function ReadyView({
   return (
     <div className="space-y-10">
       <Header label={t('label')} title={challenge.title ?? t('title')}>
-        <p className="text-lg text-text-2">{t('lede', { minutes })}</p>
+        <p className="text-lg text-text-2">
+          {qa ? t('qaLede', { minutes }) : t('lede', { minutes })}
+        </p>
       </Header>
 
       <section aria-labelledby="rules-title" className="space-y-3">
@@ -550,6 +527,8 @@ function InProgressView({
       </HudFrame>
       <ActionError kind={error} />
 
+      {challenge.template === 'QA' ? <QaMission /> : null}
+
       <div className="grid gap-6 sm:grid-cols-2">
         <section
           aria-labelledby="repo-title"
@@ -636,6 +615,41 @@ function InProgressView({
           : t('confirm.bodyNoPush')}
       </ConfirmDialog>
     </div>
+  );
+}
+
+/** Misión de un reto QA: qué se entrega y dónde (tests/ y BUGS.md en el repo). */
+function QaMission() {
+  const t = useTranslations('candidateChallenge.qa');
+  const steps = ['tests', 'bugs', 'scope'] as const;
+  return (
+    <section
+      aria-labelledby="qa-mission"
+      className="space-y-3 border border-candidate/40 bg-panel p-5"
+    >
+      <h2 id="qa-mission" className="label-mono text-candidate">
+        {t('title')}
+      </h2>
+      <p className="text-text-2">{t('lede')}</p>
+      <ol className="space-y-2">
+        {steps.map((step, index) => (
+          <li key={step} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-2 text-sm">
+            <span className="font-mono text-xs leading-6 text-candidate">
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <span className="leading-6 text-text-2">
+              {t.rich(`steps.${step}`, {
+                code: (chunks) => (
+                  <code className="bg-code px-1 font-mono text-xs text-code-foreground">
+                    {chunks}
+                  </code>
+                ),
+              })}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

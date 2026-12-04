@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Publica las plantillas de reto como repos plantilla de la organización (por defecto
-// hiremind-challenges/template-api y hiremind-challenges/template-fullstack). La GitHub App crea el repo de cada candidato desde aquí.
+// hiremind-challenges/template-api, template-fullstack y template-qa). La GitHub App crea el
+// repo de cada candidato desde aquí.
 //
 //   GITHUB_TOKEN=<installation token> node apps/runner/scripts/publish-templates.mjs
 //
@@ -24,6 +25,7 @@ const org = requireName(process.env.GITHUB_ORG ?? 'hiremind-challenges', 'GITHUB
 const TEMPLATES = [
   { key: 'api', repo: 'template-api', description: 'HireMind challenge · API' },
   { key: 'fullstack', repo: 'template-fullstack', description: 'HireMind challenge · Fullstack' },
+  { key: 'qa', repo: 'template-qa', description: 'HireMind challenge · QA' },
 ];
 
 const gh = createClient(requireToken());

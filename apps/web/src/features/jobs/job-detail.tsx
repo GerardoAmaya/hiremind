@@ -177,10 +177,11 @@ function Detail({
             <h2 id="job-spec" className="label-mono text-text-3">
               {t('spec')}
             </h2>
-            <dl className="grid grid-cols-2 border border-border bg-panel sm:grid-cols-4">
+            <dl className="grid grid-cols-2 border border-border bg-panel sm:grid-cols-5">
+              <Readout label={t('category')}>{tj(`categories.${job.category}`)}</Readout>
               <Readout label={t('level')}>{tj(`levels.${job.level}`)}</Readout>
               <Readout label={t('language')}>{tc(`languages.${job.language}`)}</Readout>
-              <Readout label={t('template')}>{job.template}</Readout>
+              <Readout label={t('template')}>{tj(`templates.${job.template}`)}</Readout>
               <Readout label={t('minutes')}>
                 {t('minutesValue', { n: job.challengeMinutes })}
               </Readout>

@@ -1,0 +1,151 @@
+{
+  "stories": [
+    {
+      "title": "Pedir y pagar desde la app antes de llegar",
+      "narrative": "Como cliente con prisa en la mañana, quiero pedir y pagar mi bebida desde la app antes de llegar, para recogerla sin hacer fila.",
+      "criteria": [
+        {
+          "given": "un cliente con sesión iniciada en una de las 4 tiendas piloto",
+          "when": "elige productos del menú y paga con el proveedor actual",
+          "then": "recibe un número de pedido y el pedido aparece en la cola de la tienda en menos de 5 segundos"
+        },
+        {
+          "given": "un pago rechazado",
+          "when": "el cliente confirma el pedido",
+          "then": "el pedido no se envía a la tienda y la app explica cómo reintentar"
+        }
+      ],
+      "backlogRefs": ["B-1", "B-13"],
+      "estimate": "L"
+    },
+    {
+      "title": "Cola de pedidos de la app en la barra",
+      "narrative": "Como barista, quiero ver en una pantalla de la barra los pedidos de la app ordenados por hora de recogida, para prepararlos sin mezclarlos con los del mostrador.",
+      "criteria": [
+        {
+          "given": "pedidos de la app pendientes",
+          "when": "el barista abre la pantalla de la barra",
+          "then": "ve cada pedido con nombre, productos, personalización y hora estimada, del más próximo al más lejano"
+        },
+        {
+          "given": "un pedido preparado",
+          "when": "el barista lo marca como listo",
+          "then": "sale de la cola y queda registrado con la hora"
+        }
+      ],
+      "backlogRefs": ["B-5"],
+      "estimate": "M"
+    },
+    {
+      "title": "Elegir la hora aproximada de recogida",
+      "narrative": "Como cliente, quiero elegir en qué franja de 10 minutos paso por mi pedido, para que la bebida esté recién hecha cuando llego.",
+      "criteria": [
+        {
+          "given": "un cliente armando su pedido",
+          "when": "elige una franja de recogida",
+          "then": "solo ve franjas desde dentro de 10 minutos hasta 60 minutos después"
+        },
+        {
+          "given": "una franja elegida",
+          "when": "el pedido llega a la barra",
+          "then": "la tienda lo ve ordenado por esa franja y no por la hora en que se pagó"
+        }
+      ],
+      "backlogRefs": ["B-2"],
+      "estimate": "S"
+    },
+    {
+      "title": "Pausar pre-pedidos cuando la barra está saturada",
+      "narrative": "Como gerente de tienda, quiero pausar los pre-pedidos de mi tienda por 15 o 30 minutos, para no colapsar la barra y proteger al cliente de mostrador.",
+      "criteria": [
+        {
+          "given": "una tienda con pre-pedidos pausados",
+          "when": "un cliente intenta pedir en esa tienda",
+          "then": "la app le avisa que está pausada y le sugiere la tienda piloto más cercana"
+        },
+        {
+          "given": "una pausa de 15 minutos",
+          "when": "se cumple el tiempo",
+          "then": "los pre-pedidos se reactivan solos"
+        }
+      ],
+      "backlogRefs": ["B-11"],
+      "estimate": "S"
+    },
+    {
+      "title": "Aviso cuando la bebida está lista",
+      "narrative": "Como cliente, quiero recibir una notificación cuando mi pedido esté listo, para no esperar en la barra.",
+      "criteria": [
+        {
+          "given": "un pedido marcado como listo en la barra",
+          "when": "el cliente tiene las notificaciones activadas",
+          "then": "recibe un aviso en menos de 30 segundos con el nombre de la tienda"
+        }
+      ],
+      "backlogRefs": ["B-7"],
+      "estimate": "S"
+    },
+    {
+      "title": "Recordar tarjeta y sesión",
+      "narrative": "Como cliente frecuente, quiero que la app recuerde mi sesión y mi tarjeta, para pedir en menos de un minuto.",
+      "criteria": [
+        {
+          "given": "un cliente que ya pagó una vez y aceptó guardar su tarjeta",
+          "when": "vuelve a pedir en los siguientes 30 días",
+          "then": "no se le pide iniciar sesión ni capturar la tarjeta, solo confirmar el pago"
+        }
+      ],
+      "backlogRefs": ["B-4"],
+      "estimate": "M"
+    },
+    {
+      "title": "Personalización básica de la bebida",
+      "narrative": "Como cliente, quiero elegir tamaño, tipo de leche y carga extra de café, para pedir lo mismo que pediría en caja.",
+      "criteria": [
+        {
+          "given": "una bebida con opciones",
+          "when": "el cliente elige tamaño, leche o extra de café",
+          "then": "el precio se actualiza y la personalización aparece en la pantalla de la barra"
+        }
+      ],
+      "backlogRefs": ["B-8"],
+      "estimate": "M"
+    },
+    {
+      "title": "Reporte diario de pedidos por tienda",
+      "narrative": "Como directora de operaciones, quiero un reporte diario por tienda con pedidos de la app, tiempo de entrega y pedidos rehechos, para medir si el piloto baja la fila.",
+      "criteria": [
+        {
+          "given": "un día de operación del piloto",
+          "when": "Mariana abre el reporte al día siguiente",
+          "then": "ve por tienda: pedidos de la app, porcentaje sobre el total, minutos entre pago y listo, y pedidos rehechos"
+        }
+      ],
+      "backlogRefs": ["B-14"],
+      "estimate": "S"
+    }
+  ],
+  "mvp": "Pedir y pagar antes de llegar, con hora de recogida, cola en la barra, pausa por tienda y aviso de pedido listo, en las 4 tiendas piloto (historias 1 a 5). Es el mínimo que baja la fila sin saturar la barra, y se puede medir desde el primer día con el reporte (historia 8), que entra si quedan 1 o 2 semanas del margen.",
+  "prioritizationRationale": "Prioricé lo que ataca directamente la espera de 11 minutos y el 18 % de abandono: sin pedir y pagar (B-1, que es el mismo pedido que B-13) no hay piloto. La cola en la barra y la hora de recogida van justo después porque los baristas y el gerente de Centro advierten que, sin ellas, los pedidos se enfrían y se rehacen (hoy ya un 6 %), y eso movería la fila del mostrador a la barra. La pausa por tienda protege la promesa de Mariana de no afectar al cliente de mostrador sin contratar personal. El aviso de listo es barato y es lo que pide la clienta de Norte. Recordar tarjeta y personalizar suben la conversión, pero el piloto funciona sin ellos, así que quedan como siguientes si el equipo de 2 móviles y 1 backend llega con margen. El reporte responde a la desconfianza de Mariana en lo que no se mide.",
+  "outOfScope": [
+    "B-3 Programa de referidos: no baja la fila y añade riesgo de fraude",
+    "B-6 Rediseño completo con modo oscuro: no cabe en 10 semanas y no mueve las métricas del piloto",
+    "B-9 Pagar con puntos: depende del proveedor de pagos y del sistema de lealtad; se evalúa después del piloto",
+    "B-10 Entrega a oficina: es otro negocio con logística propia",
+    "B-12 Migrar el proveedor de pagos: el contrato lo impide antes de enero"
+  ],
+  "risks": [
+    "La barra se satura en hora pico si los pedidos de la app crecen más rápido de lo esperado",
+    "El proveedor de pagos actual podría no soportar tarjeta guardada o tener latencia alta",
+    "Solo el 9 % de los usuarios abre la app cada semana: la adopción puede ser baja sin una campaña en tienda",
+    "El 6 % de pedidos rehechos es una estimación sin registro; sin línea base no se podrá demostrar la mejora",
+    "Un equipo de 4 personas sin margen: una baja o un retraso del proveedor compromete diciembre"
+  ],
+  "questionsForStakeholder": [
+    "¿Qué reducción de espera o de abandono consideras un éxito para extender el piloto a más tiendas?",
+    "¿Podemos medir la espera y los pedidos rehechos en las 4 tiendas durante 2 semanas antes del lanzamiento para tener línea base?",
+    "¿El proveedor de pagos actual permite guardar tarjetas y cobrar desde la app sin un contrato nuevo?",
+    "¿Cada tienda piloto tiene espacio y conexión para una pantalla en la barra?",
+    "¿Quién en tienda decide cuándo pausar los pre-pedidos y cómo lo vamos a capacitar?"
+  ]
+}

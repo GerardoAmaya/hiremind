@@ -18,8 +18,33 @@ import {
 } from '../auth/guards.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit/rate-limit.guard.js';
 import { UuidParamPipe } from '../common/uuid-param.pipe.js';
+import { ApiError } from '../common/api-error.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { JobsService } from './jobs.service.js';
+
+/**
+ * Alta de vacante: un cuerpo mal formado es 400; uno bien formado cuya categoría/plantilla no se
+ * admite (refinamientos de jobInputSchema) es 422, como en el PATCH.
+ */
+class JobInputPipe extends ZodValidationPipe<typeof jobInputSchema> {
+  constructor() {
+    super(jobInputSchema);
+  }
+
+  override transform(value: unknown): JobInput {
+    const result = jobInputSchema.safeParse(value);
+    if (
+      !result.success &&
+      result.error.issues.every(
+        (issue) =>
+          issue.code === 'custom' && (issue.path[0] === 'category' || issue.path[0] === 'template'),
+      )
+    ) {
+      throw new ApiError(422, 'validation_failed', 'The job category or template is not allowed');
+    }
+    return super.transform(value);
+  }
+}
 
 // OWNER y RECRUITER (sin @Roles): ambos gestionan vacantes. El guard anti-BOLA valida :orgId.
 @Controller('v1/orgs/:orgId/jobs')
@@ -45,10 +70,7 @@ export class JobsController {
 
   @Post()
   @HttpCode(201)
-  create(
-    @CurrentAuth() auth: AuthContext,
-    @Body(new ZodValidationPipe(jobInputSchema)) body: JobInput,
-  ): Promise<Job> {
+  create(@CurrentAuth() auth: AuthContext, @Body(new JobInputPipe()) body: JobInput): Promise<Job> {
     return this.jobs.create(auth, body);
   }
 

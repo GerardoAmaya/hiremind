@@ -9,16 +9,22 @@ import {
   Injectable,
   Param,
   Post,
+  Put,
   Req,
   UseGuards,
 } from '@nestjs/common';
 import {
   githubUsernameRequestSchema,
   INTERNAL_SIGNATURE_HEADER,
+  productDeliverableDraftSchema,
+  productDeliverableSchema,
   runnerResultSchema,
   type ApiEnv,
   type CandidateChallenge,
-  type ChallengeDetail,
+  type CandidateDeliverable,
+  type ChallengeDetailWithRoles,
+  type ProductDeliverable,
+  type ProductDeliverableDraft,
   type RunnerResult,
 } from '@hiremind/shared';
 import { verifyBodySignature } from '@hiremind/shared/node';
@@ -43,6 +49,7 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { API_ENV } from '../config.js';
 import type { RawBodyRequest } from '../internal/internal-signature.js';
 import { CandidateChallengeService } from './candidate-challenge.service.js';
+import { CandidateDeliverableService } from './candidate-deliverable.service.js';
 import { ChallengeService } from './challenge.service.js';
 import {
   GitHubWebhookService,
@@ -59,7 +66,7 @@ export class ChallengeController {
   constructor(private readonly challenges: ChallengeService) {}
 
   @Get()
-  detail(@Param('jobId', UuidParamPipe) jobId: string): Promise<ChallengeDetail> {
+  detail(@Param('jobId', UuidParamPipe) jobId: string): Promise<ChallengeDetailWithRoles> {
     return this.challenges.detail(jobId);
   }
 
@@ -70,7 +77,7 @@ export class ChallengeController {
   generate(
     @CurrentAuth() auth: AuthContext,
     @Param('jobId', UuidParamPipe) jobId: string,
-  ): Promise<ChallengeDetail> {
+  ): Promise<ChallengeDetailWithRoles> {
     return this.challenges.generate(auth, jobId);
   }
 
@@ -79,8 +86,53 @@ export class ChallengeController {
   publish(
     @CurrentAuth() auth: AuthContext,
     @Param('jobId', UuidParamPipe) jobId: string,
-  ): Promise<ChallengeDetail> {
+  ): Promise<ChallengeDetailWithRoles> {
     return this.challenges.publish(auth, jobId);
+  }
+}
+
+/**
+ * Candidato (cookie hm_cs), retos DELIVERABLE (F4.5): solo el entregable de su propia entrevista.
+ * El cuerpo llega con su propio parser (DELIVERABLE_MAX_BYTES, ver bootstrap.ts).
+ */
+@Controller('v1/candidate/deliverable')
+@UseGuards(CandidateSessionGuard)
+export class CandidateDeliverableController {
+  constructor(private readonly deliverables: CandidateDeliverableService) {}
+
+  @Get()
+  view(@CurrentCandidate() claims: CandidateClaims): Promise<CandidateDeliverable> {
+    return this.deliverables.view(claims);
+  }
+
+  @Post('start')
+  @HttpCode(200)
+  @UseGuards(RateLimitGuard)
+  @RateLimit('candidateChallengeStart')
+  start(@CurrentCandidate() claims: CandidateClaims): Promise<CandidateDeliverable> {
+    return this.deliverables.start(claims);
+  }
+
+  @Put('draft')
+  @HttpCode(200)
+  @UseGuards(RateLimitGuard)
+  @RateLimit('candidateDeliverableDraft')
+  draft(
+    @CurrentCandidate() claims: CandidateClaims,
+    @Body(new ZodValidationPipe(productDeliverableDraftSchema)) body: ProductDeliverableDraft,
+  ): Promise<{ savedAt: string }> {
+    return this.deliverables.saveDraft(claims, body);
+  }
+
+  @Post('submit')
+  @HttpCode(200)
+  @UseGuards(RateLimitGuard)
+  @RateLimit('candidateChallengeStart')
+  submit(
+    @CurrentCandidate() claims: CandidateClaims,
+    @Body(new ZodValidationPipe(productDeliverableSchema)) body: ProductDeliverable,
+  ): Promise<CandidateDeliverable> {
+    return this.deliverables.submit(claims, body);
   }
 }
 

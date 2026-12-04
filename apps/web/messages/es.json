@@ -248,7 +248,8 @@
       "stack": "Stack",
       "template": "Reto",
       "status": "Estado",
-      "updated": "Actualizada"
+      "updated": "Actualizada",
+      "category": "Categoría"
     },
     "levels": {
       "JUNIOR": "Junior",
@@ -259,6 +260,20 @@
       "DRAFT": "Borrador",
       "OPEN": "Abierta",
       "CLOSED": "Cerrada"
+    },
+    "categories": {
+      "ENGINEERING": "Ingeniería",
+      "QA": "QA",
+      "PRODUCT": "Producto",
+      "AUDIT": "Auditoría",
+      "ACCOUNTING": "Contaduría",
+      "HR": "RR. HH."
+    },
+    "templates": {
+      "API": "API",
+      "FULLSTACK": "Fullstack",
+      "QA": "QA",
+      "PRODUCT": "Caso de producto"
     }
   },
   "jobWizard": {
@@ -360,16 +375,38 @@
     },
     "challenge": {
       "template": "Plantilla",
-      "api": "Backend: endpoints, datos y tests",
-      "fullstack": "API más interfaz web",
       "minutes": "Tiempo del reto",
       "minutesValue": "{n} min",
       "aiAllowed": "Permitir asistentes de IA durante el reto",
       "aiAllowedDetail": "Si lo permites, en la defensa se le pregunta cómo los usó.",
       "testsLabel": "Validación de tests ocultos",
-      "testsTitle": "Prueba de los tests con la solución de referencia",
-      "testsBody": "Antes de publicar, los tests ocultos se ejecutarán contra una solución de referencia para garantizar que el reto es resoluble. Llega con el motor de retos.",
-      "soon": "Próximamente"
+      "templates": {
+        "API": "Backend: endpoints, datos y tests",
+        "FULLSTACK": "API más interfaz web",
+        "QA": "App con fallas sembradas y un arnés de tests vacío",
+        "PRODUCT": "Caso de negocio editado en la plataforma, sin GitHub"
+      },
+      "autoSelected": "Única opción para esta categoría",
+      "templateNotAllowed": "Esta plantilla no corresponde a la categoría elegida.",
+      "rejected": "El servidor rechazó la combinación de categoría y plantilla. Revisa la plantilla.",
+      "validation": {
+        "API": {
+          "title": "Tests comprobados contra la solución de referencia",
+          "body": "Antes de publicar, los tests ocultos corren contra una solución de referencia y contra la plantilla vacía: el reto se puede resolver y los tests de verdad prueban."
+        },
+        "FULLSTACK": {
+          "title": "Tests comprobados contra la solución de referencia",
+          "body": "Antes de publicar, los tests ocultos corren contra una solución de referencia y contra la plantilla vacía: el reto se puede resolver y los tests de verdad prueban."
+        },
+        "QA": {
+          "title": "Cada falla sembrada se prueba detectable",
+          "body": "Antes de publicar, los tests de referencia deben pasar con la app correcta y fallar con cada falla aplicada sola. El candidato nunca ve la lista de fallas."
+        },
+        "PRODUCT": {
+          "title": "Caso, stakeholder y rúbrica revisados por coherencia",
+          "body": "Sin runner: la IA comprueba que el caso sea consistente y que la rúbrica sume 100. Lo revisas antes de publicar."
+        }
+      }
     },
     "personas": {
       "none": "No hay entrevistadores para este rol en este idioma.",
@@ -382,6 +419,45 @@
       "behavioral": "Ronda conductual",
       "defense": "Defensa técnica",
       "required": "Elige un entrevistador."
+    },
+    "category": {
+      "legend": "Categoría del puesto",
+      "hint": "Define qué tipo de reto recibe el candidato. No se puede cambiar una vez invitados los candidatos.",
+      "soon": "Próximamente",
+      "unavailable": "Esta categoría todavía no está disponible.",
+      "rejected": "El servidor rechazó esta categoría. Elige una de las disponibles.",
+      "families": {
+        "technology": "Tecnología",
+        "product": "Producto",
+        "finance": "Finanzas y control",
+        "people": "Personas"
+      },
+      "items": {
+        "ENGINEERING": {
+          "label": "Ingeniería",
+          "description": "Reto de código: 3 HUs con tests ocultos."
+        },
+        "QA": {
+          "label": "QA",
+          "description": "Una app con fallas sembradas: encuéntralas con tests automatizados."
+        },
+        "PRODUCT": {
+          "label": "Product owner",
+          "description": "Un caso de negocio: HUs priorizadas con criterios Gherkin."
+        },
+        "ACCOUNTING": {
+          "label": "Contaduría",
+          "description": "Conciliaciones, asientos de ajuste y notas sobre datos con errores sembrados."
+        },
+        "AUDIT": {
+          "label": "Auditoría",
+          "description": "Probar controles sobre una muestra y redactar hallazgos (condición, criterio, causa, efecto)."
+        },
+        "HR": {
+          "label": "RR. HH.",
+          "description": "Un caso escrito de personas más un role-play por voz."
+        }
+      }
     }
   },
   "jobDetail": {
@@ -415,7 +491,8 @@
     "saved": "Estado actualizado.",
     "interviewers": "Entrevistadores",
     "behavioral": "Conductual",
-    "defense": "Defensa"
+    "defense": "Defensa",
+    "category": "Categoría"
   },
   "candidates": {
     "metaTitle": "Candidatos",
@@ -692,7 +769,9 @@
         "reconnect": "Se cortó la conexión. Puedes retomar donde quedó: {n, plural, one {te queda # reconexión} other {te quedan # reconexiones}}.",
         "contact": "La conexión se cortó varias veces y ya no se puede retomar desde aquí.",
         "done": "Tu conversación con {persona} quedó grabada. Lo que sigue se abrirá en este mismo enlace.",
-        "challenge": "Tu conversación con {persona} quedó grabada. Ahora resuelves 3 historias de usuario en un repositorio privado."
+        "challenge": "Tu conversación con {persona} quedó grabada. Ahora resuelves 3 historias de usuario en un repositorio privado.",
+        "challenge_qa": "Tu conversación con {persona} quedó grabada. Ahora buscas fallas en una app, con tests automatizados.",
+        "challenge_product": "Tu conversación con {persona} quedó grabada. Ahora trabajas un caso de producto, aquí mismo en la plataforma."
       },
       "roundsTitle": "Tus rondas",
       "upcoming": "Próximamente",
@@ -705,7 +784,9 @@
         },
         "challenge": {
           "title": "Reto técnico",
-          "body": "Tres historias de usuario en un repositorio privado, con tests que no ves."
+          "body_code": "Tres historias de usuario en un repositorio privado, con tests que no ves.",
+          "body_qa": "Una app con fallas ocultas en un repositorio privado: encuéntralas con tests automatizados.",
+          "body_product": "Un caso de negocio: prioriza el backlog y escribe historias de usuario, en el editor de la plataforma."
         },
         "review": {
           "title": "Revisión del código",
@@ -1143,9 +1224,16 @@
         "context": "Un contexto de negocio realista para el puesto.",
         "stories": "3 historias de usuario con dificultad escalonada (sencilla, media, abierta) y criterios Gherkin.",
         "contract": "El contrato público de la API: rutas, códigos de estado y ejemplos.",
-        "tests": "Tests ocultos de caja negra, validados contra una solución de referencia y contra la plantilla vacía."
+        "tests": "Tests ocultos de caja negra, validados contra una solución de referencia y contra la plantilla vacía.",
+        "qaApp": "Una app de referencia que funciona y la versión que recibe el candidato, con todas las fallas aplicadas.",
+        "qaBugs": "Entre 4 y 8 fallas sembradas, cada una ligada a una HU y un criterio. Solo tú las ves.",
+        "productCase": "Un caso de negocio: notas de clientes, métricas, un backlog desordenado y restricciones.",
+        "productStakeholder": "Un stakeholder con objetivos y personalidad, que actúa en la defensa por voz.",
+        "productRubric": "Una rúbrica con pesos y los puntos clave esperados, ocultos al candidato."
       },
-      "note": "Revisas el resultado antes de publicarlo. Cada generación usa una de las {n} generaciones diarias de tu empresa."
+      "note": "Revisas el resultado antes de publicarlo. Cada generación usa una de las {n} generaciones diarias de tu empresa.",
+      "bodyQa": "A partir de la vacante y la plantilla QA, la IA genera:",
+      "bodyProduct": "A partir de la vacante y la plantilla de producto, la IA genera:"
     },
     "generate": "Generar reto",
     "generating": "Encolando",
@@ -1160,7 +1248,11 @@
       "steps": {
         "generate": "Generar historias, contrato y tests ocultos",
         "reference": "Validar contra la solución de referencia: todo debe pasar",
-        "template": "Validar contra la plantilla vacía: todo debe fallar"
+        "template": "Validar contra la plantilla vacía: todo debe fallar",
+        "generateQa": "Generar HUs, app de referencia, fallas sembradas y tests de referencia",
+        "qa": "Correr los tests de referencia con la app correcta y con cada falla",
+        "generateProduct": "Generar el caso, el stakeholder y la rúbrica",
+        "semantic": "Revisar coherencia (sin runner)"
       },
       "stepStatus": {
         "pending": "en cola",
@@ -1185,7 +1277,11 @@
       "pending": "Pendiente",
       "promptVersion": "Prompt {version}",
       "attempt": "Intento {n}",
-      "showLog": "Salida del runner"
+      "showLog": "Salida del runner",
+      "qa": "Tests de referencia vs. app correcta y cada falla",
+      "qaOk": "Todas las fallas detectadas",
+      "perBug": "Resultado por falla sembrada",
+      "noCase": "El caso todavía no llega. Actualiza en un momento."
     },
     "publish": "Publicar reto",
     "publishing": "Publicando",
@@ -1251,7 +1347,9 @@
         "aiNo": "No se permite usar asistentes de IA.",
         "pushes": "Cada push cuenta por la hora en que lo recibimos, no por la fecha del commit.",
         "deadline": "Al vencer el tiempo pierdes el permiso de escritura. Cuenta el último push recibido a tiempo.",
-        "tests": "Tu código se prueba con tests ocultos contra el contrato público. El diseño interno es libre."
+        "tests": "Tu código se prueba con tests ocultos contra el contrato público. El diseño interno es libre.",
+        "qaTests": "Escribe tests automatizados en la carpeta tests/. Cuenta cada uno que falle por una falla real; los que fallen con un comportamiento correcto restan.",
+        "qaBugs": "Documenta cada falla en BUGS.md: qué falla, cómo reproducirla y qué test la detecta."
       },
       "githubTitle": "Tu usuario de GitHub",
       "githubBody": "Te invitaremos al repositorio con este usuario.",
@@ -1270,7 +1368,8 @@
         "body": "El reloj de {minutes} minutos empieza en cuanto confirmes y no se puede pausar. Creamos tu repositorio y te invitamos como @{username}.",
         "confirm": "Empezar ahora",
         "cancel": "Todavía no"
-      }
+      },
+      "qaLede": "Tendrás {minutes} minutos para encontrar las fallas de una app, en un repositorio privado de GitHub."
     },
     "progress": {
       "label": "En curso",
@@ -1322,6 +1421,202 @@
       "session": "Tu sesión venció. Vuelve a abrir el enlace del correo.",
       "network": "No hay conexión con el servidor. Revisa tu red.",
       "github_not_found": "No encontramos ese usuario en GitHub. Revisa cómo está escrito.",
+      "generic": "Algo falló de nuestro lado. Inténtalo de nuevo."
+    },
+    "qa": {
+      "title": "Tu misión",
+      "lede": "La app tiene fallas. Encuentra todas las que puedas y pruébalas con tests.",
+      "steps": {
+        "tests": "Escribe tests automatizados en <code>tests/</code> contra el contrato público de abajo.",
+        "bugs": "Documenta cada falla en <code>BUGS.md</code>: qué falla, cómo reproducirla y el test que la detecta.",
+        "scope": "No corrijas la app: calificamos tus tests y tu reporte."
+      }
+    }
+  },
+  "qaBugs": {
+    "title": "Fallas sembradas",
+    "badge": "Solo reclutador",
+    "note": "Confidencial. El candidato recibe la app con todas estas fallas, pero nunca esta lista.",
+    "summary": "Los tests de referencia detectan {detected} de {total}.",
+    "summaryPending": "La validación todavía no comprobó las fallas.",
+    "breaks": "Rompe {story} · {criterion}",
+    "reference": "Tests de referencia",
+    "severity": {
+      "LOW": "Baja",
+      "MEDIUM": "Media",
+      "HIGH": "Alta"
+    },
+    "detection": {
+      "detected": "Detectada",
+      "missed": "No detectada",
+      "pending": "Pendiente"
+    }
+  },
+  "productCase": {
+    "context": "Contexto de negocio",
+    "stakeholder": "Stakeholder",
+    "goals": "Objetivos",
+    "personality": "Cómo se comporta",
+    "notes": "Lo que dicen los clientes",
+    "metrics": "Métricas",
+    "metricCols": {
+      "name": "Métrica",
+      "value": "Valor",
+      "note": "Nota"
+    },
+    "backlog": "Backlog actual",
+    "backlogHint": "Sin ordenar, con duplicados y ruido. Referencia los ítems por su id B-n.",
+    "constraints": "Restricciones",
+    "task": "La tarea",
+    "rubricWeights": "Qué se evalúa",
+    "weightLabel": "{title}: {n} % del puntaje",
+    "rubric": "Rúbrica",
+    "rubricNote": "El evaluador califica cada criterio de 1 a 4 citando el texto del candidato. El candidato solo ve títulos y pesos.",
+    "insights": "Puntos clave esperados",
+    "insightsNote": "Lo que cubre una buena respuesta. Lo usa el evaluador, nunca se muestra al candidato.",
+    "hidden": "Oculto al candidato",
+    "level": "Nivel {n}"
+  },
+  "deliverable": {
+    "metaTitle": "Caso de producto",
+    "loading": "Cargando tu caso",
+    "back": "Volver al inicio",
+    "retry": "Reintentar",
+    "invalid": {
+      "label": "Sesión inválida",
+      "title": "No encontramos tu sesión.",
+      "body": "Vuelve a abrir el enlace de tu correo."
+    },
+    "locked": {
+      "label": "Bloqueado",
+      "title": "El caso se abre después de la ronda de voz.",
+      "body": "Cuando termines la ronda conductual, vuelve a este enlace: aquí verás las reglas y podrás empezar."
+    },
+    "ready": {
+      "label": "Caso de producto",
+      "title": "Antes de empezar.",
+      "lede": "Tendrás {minutes} minutos para convertir un caso de negocio en un plan priorizado, aquí mismo en la plataforma.",
+      "rulesTitle": "Reglas",
+      "rules": {
+        "timer": "El reloj de {minutes} minutos arranca al presionar «Iniciar», no antes, y no se puede pausar.",
+        "case": "Verás el caso: notas de clientes, métricas, un backlog desordenado y las restricciones.",
+        "autosave": "Tu trabajo se guarda solo cada pocos segundos y queda una copia en este dispositivo.",
+        "deadline": "Al acabarse el tiempo, la edición se bloquea y se entrega tu último borrador guardado.",
+        "defense": "Después defiendes tus prioridades por voz frente al stakeholder."
+      },
+      "start": "Iniciar el caso",
+      "starting": "Iniciando",
+      "confirm": {
+        "title": "¿Empezar ahora?",
+        "body": "El reloj de {minutes} minutos arranca en cuanto confirmes y no se puede pausar.",
+        "confirm": "Empezar ahora",
+        "cancel": "Todavía no"
+      }
+    },
+    "progress": {
+      "label": "En curso",
+      "caseLabel": "El caso",
+      "timeLeft": "Tiempo restante",
+      "lastMinutes": "Últimos 5 minutos",
+      "deadline": "Vence a las {time}",
+      "submit": "Entregar",
+      "submitting": "Entregando",
+      "restored": "Recuperamos cambios de este dispositivo que no habían llegado al servidor. Se guardan ahora.",
+      "errorsTitle": "{n, plural, one {# cosa por corregir antes de entregar} other {# cosas por corregir antes de entregar}}",
+      "save": {
+        "idle": "Aún sin guardar",
+        "dirty": "Cambios sin guardar",
+        "saving": "Guardando…",
+        "saved": "Guardado {time}",
+        "error": "No se pudo guardar. Reintentando (hay una copia en este dispositivo)",
+        "locked": "Solo lectura"
+      },
+      "timeUp": {
+        "title": "Se acabó el tiempo.",
+        "body": "La edición está bloqueada. Se está entregando tu último borrador guardado; esta página se actualiza sola."
+      },
+      "confirm": {
+        "title": "¿Entregar ahora?",
+        "body": "Entregarás {n, plural, one {# historia} other {# historias}} y tu plan. Después no podrás editar.",
+        "confirm": "Entregar",
+        "cancel": "Seguir trabajando"
+      }
+    },
+    "submitted": {
+      "label": "Entregado",
+      "title": "Caso entregado.",
+      "body": "Lo que sigue: la IA evalúa tu plan y luego lo defiendes por voz con el stakeholder. Te avisaremos en este mismo enlace.",
+      "at": "Entregado el {date}"
+    },
+    "fields": {
+      "story": "Historia P{n}",
+      "stories": "Historias de usuario",
+      "title": "Título",
+      "narrative": "Narrativa",
+      "criteria": "Criterios de aceptación",
+      "backlogRefs": "Ítems del backlog",
+      "estimate": "Estimación",
+      "mvp": "MVP",
+      "prioritizationRationale": "Justificación de la priorización",
+      "outOfScope": "Fuera de alcance",
+      "risks": "Riesgos",
+      "questionsForStakeholder": "Preguntas para el stakeholder",
+      "other": "Campo"
+    },
+    "issues": {
+      "required": "Este campo es obligatorio.",
+      "tooShort": "Al menos {min} caracteres.",
+      "tooLong": "Como máximo {max} caracteres.",
+      "tooFewStories": "Escribe al menos {min} historias.",
+      "tooMany": "Como máximo {max} ítems.",
+      "invalid": "Revisa este valor."
+    },
+    "editor": {
+      "legend": "Tu entregable",
+      "stories": "Historias de usuario · en orden de prioridad",
+      "storiesHint": "Arriba = lo más importante. Mínimo {min}. Arrastra el asa o usa ↑ ↓.",
+      "addStory": "Agregar historia",
+      "storyN": "Historia {n}",
+      "untitled": "Historia sin título",
+      "topPriority": "Máxima prioridad",
+      "priority": "Prioridad {n}",
+      "moveUp": "Subir: {name}",
+      "moveDown": "Bajar: {name}",
+      "handle": "Arrastra para reordenar {name} (o Alt + flechas)",
+      "removeStory": "Quitar {name}",
+      "moved": "{title} pasó a la posición {n} de {total}.",
+      "removed": "{title} eliminada.",
+      "title": "Título",
+      "narrative": "Narrativa",
+      "narrativeHint": "Como … quiero … para …",
+      "narrativeTemplate": "Como … quiero … para …",
+      "useTemplate": "Insertar «Como… quiero… para…»",
+      "criteria": "Criterios de aceptación",
+      "addCriterion": "Agregar criterio",
+      "removeCriterion": "Quitar AC-{n} de {name}",
+      "backlogRefs": "Cubre ítems del backlog",
+      "backlogRefsFor": "Ítems del backlog que cubre {name}",
+      "estimate": "Estimación (opcional)",
+      "noEstimate": "Ninguna",
+      "plan": "Plan",
+      "mvp": "MVP",
+      "mvpHint": "Qué sale primero y por qué basta para aprender algo.",
+      "rationale": "Justificación de la priorización",
+      "rationaleHint": "Por qué este orden: impacto, esfuerzo, riesgo, qué dicen los datos.",
+      "outOfScope": "Fuera de alcance",
+      "risks": "Riesgos",
+      "questionsForStakeholder": "Preguntas para el stakeholder",
+      "onePerLine": "Uno por línea.",
+      "items": "{n, plural, one {# ítem} other {# ítems}}"
+    },
+    "errors": {
+      "conflict": "El caso cambió de estado (se acabó el tiempo o ya se entregó). Actualizamos la vista.",
+      "not_found": "No encontramos tu caso.",
+      "session": "Tu sesión venció. Vuelve a abrir el enlace de tu correo.",
+      "invalid": "El servidor rechazó el entregable. Revisa los campos e inténtalo de nuevo.",
+      "too_large": "El entregable es demasiado grande. Acorta algunos textos.",
+      "rate_limited": "Demasiados intentos seguidos. Espera un momento.",
+      "network": "No hay conexión con el servidor. Revisa tu red.",
       "generic": "Algo falló de nuestro lado. Inténtalo de nuevo."
     }
   }

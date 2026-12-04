@@ -1,6 +1,7 @@
 import { createPrivateKey, sign, type KeyObject } from 'node:crypto';
 import { z } from 'zod';
 import {
+  assertBranch,
   assertRepoFullName,
   assertRepoName,
   assertRepoPath,
@@ -62,6 +63,9 @@ const repoSchema = z.object({
 });
 const contentSchema = z.object({ sha: z.string().regex(/^[0-9a-f]{40}$/) });
 const putFileSchema = z.object({ commit: z.object({ sha: z.string().regex(/^[0-9a-f]{40}$/) }) });
+const shaSchema = z.object({ sha: z.string().regex(/^[0-9a-f]{40}$/) });
+const refSchema = z.object({ object: shaSchema });
+const gitCommitSchema = z.object({ tree: shaSchema });
 const invitationsSchema = z
   .array(z.object({ id: z.number().int(), invitee: z.object({ login: z.string() }).nullable() }))
   .max(100);
@@ -188,6 +192,71 @@ export class HttpGitHubGateway extends GitHubGateway {
       }
       return commitSha(res);
     }
+  }
+
+  /**
+   * Varios archivos en un solo commit con la API de Git Data: ref -> commit -> árbol nuevo con
+   * contenido en línea sobre el árbol base -> commit -> mover el ref. Así ningún commit intermedio
+   * de la App queda como push del candidato.
+   */
+  async commitFiles(
+    repo: string,
+    branch: string,
+    files: readonly { path: string; content: string }[],
+    message: string,
+  ): Promise<string> {
+    assertRepoFullName(repo);
+    assertBranch(branch);
+    for (const file of files) assertRepoPath(file.path);
+    const base = `/repos/${repoPath(repo)}/git`;
+    const ref = `heads/${branch.split('/').map(encodeURIComponent).join('/')}`;
+    let head: string | undefined;
+    // Un repo recién generado desde plantilla tarda unos segundos en tener su primer commit.
+    for (let attempt = 1; head === undefined; attempt += 1) {
+      const res = await this.call('GET', `${base}/ref/${ref}`, undefined, { accept: [404, 409] });
+      if (res.status === 200) {
+        const parsed = refSchema.safeParse(await res.json().catch(() => null));
+        if (!parsed.success) throw new GitHubError('ref_response_invalid', false);
+        head = parsed.data.object.sha;
+      } else {
+        if (attempt >= 5) throw new GitHubError('repo_not_ready', true);
+        await delay(this.retryDelayMs * attempt);
+      }
+    }
+    const commit = gitCommitSchema.safeParse(
+      await (await this.call('GET', `${base}/commits/${head}`)).json().catch(() => null),
+    );
+    if (!commit.success) throw new GitHubError('commit_response_invalid', false);
+    const tree = shaSchema.safeParse(
+      await (
+        await this.call('POST', `${base}/trees`, {
+          base_tree: commit.data.tree.sha,
+          tree: files.map((f) => ({
+            path: f.path,
+            mode: '100644',
+            type: 'blob',
+            content: f.content,
+          })),
+        })
+      )
+        .json()
+        .catch(() => null),
+    );
+    if (!tree.success) throw new GitHubError('tree_response_invalid', false);
+    const created = shaSchema.safeParse(
+      await (
+        await this.call('POST', `${base}/commits`, {
+          message: message.slice(0, 200),
+          tree: tree.data.sha,
+          parents: [head],
+        })
+      )
+        .json()
+        .catch(() => null),
+    );
+    if (!created.success) throw new GitHubError('commit_response_invalid', false);
+    await this.call('PATCH', `${base}/refs/${ref}`, { sha: created.data.sha, force: false });
+    return created.data.sha;
   }
 
   async addCollaborator(repo: string, username: string, permission: 'push'): Promise<void> {

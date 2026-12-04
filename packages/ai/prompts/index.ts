@@ -5,3 +5,5 @@ export * from './job-draft.js';
 export * from './behavioral-interviewer.js';
 export * from './behavioral-eval.js';
 export * from './challenge-gen.js';
+export * from './challenge-gen-qa.js';
+export * from './challenge-gen-product.js';

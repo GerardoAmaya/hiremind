@@ -6,7 +6,14 @@ import type { z } from 'zod';
  */
 
 /** Tareas con IA. Cada una tiene un proveedor por defecto y un prompt versionado. */
-export type AiTask = 'cv_profile' | 'job_draft' | 'behavioral_eval' | 'challenge_gen';
+export type AiTask =
+  | 'cv_profile'
+  | 'job_draft'
+  | 'behavioral_eval'
+  | 'challenge_gen'
+  // F4.5: reto QA (app con fallas sembradas) y caso de Product Owner.
+  | 'challenge_gen_qa'
+  | 'challenge_gen_product';
 
 export type LlmProviderId = 'gemini' | 'anthropic' | 'fake';
 

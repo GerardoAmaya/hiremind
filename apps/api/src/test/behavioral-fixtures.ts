@@ -1,6 +1,7 @@
 import {
   INTERNAL_SIGNATURE_HEADER,
   type BehavioralEvaluation,
+  type JobInput,
   type VoiceCompleteRequest,
   type VoiceRedeemResponse,
   type VoiceTicketResponse,
@@ -38,9 +39,9 @@ export async function setupCandidate(
   t: TestApp,
   owner: HttpClient,
   orgId: string,
-  options: { consent?: boolean; name?: string } = {},
+  options: { consent?: boolean; name?: string; job?: Partial<JobInput> } = {},
 ): Promise<CandidateFixture> {
-  const job = await createJob(owner, orgId, { title: 'Backend Engineer' });
+  const job = await createJob(owner, orgId, { title: 'Backend Engineer', ...options.job });
   const created = await createCandidate(owner, orgId, { name: options.name ?? 'Ana Ejemplo' });
   // El perfil del CV se extrae en segundo plano: se espera para que el prompt lo use.
   await t.queue.drain();

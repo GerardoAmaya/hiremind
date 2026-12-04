@@ -1,13 +1,18 @@
 import {
   DEFAULT_ROUND_WEIGHTS,
+  isTemplateAllowed,
   jobInputSchema,
+  jobPatchSchema,
+  SUPPORTED_JOB_CATEGORIES,
+  TEMPLATES_BY_CATEGORY,
+  type JobCategory,
   type JobDraft,
   type JobInput,
   type Locale,
   type Persona,
   type RoundWeights,
 } from '@hiremind/shared';
-import { validateForm } from '../forms/field-errors';
+import { validateForm, type FieldErrors } from '../forms/field-errors';
 
 /** Estado editable del asistente de vacante (todo lo que pide jobInputSchema, en crudo). */
 export interface JobForm {
@@ -17,6 +22,8 @@ export interface JobForm {
   /** Texto libre "React, Node, Postgres": se convierte en lista al validar. */
   readonly stackText: string;
   readonly language: Locale;
+  /** Categoría de puesto (F4.5): decide qué plantillas de reto se pueden elegir. */
+  readonly category: JobCategory;
   readonly template: JobInput['template'];
   readonly challengeMinutes: number;
   readonly aiAllowed: boolean;
@@ -32,6 +39,7 @@ export function emptyJobForm(language: Locale): JobForm {
     level: 'MID',
     stackText: '',
     language,
+    category: 'ENGINEERING',
     template: 'API',
     challengeMinutes: 60,
     aiAllowed: false,
@@ -55,14 +63,66 @@ export function parseStack(text: string): string[] {
   return out;
 }
 
+export type JobTemplate = JobInput['template'];
+
+/** Categorías en el orden en que se muestran (las publicables primero). */
+export const JOB_CATEGORIES: readonly JobCategory[] = [
+  'ENGINEERING',
+  'QA',
+  'PRODUCT',
+  'ACCOUNTING',
+  'AUDIT',
+  'HR',
+];
+
+/** Familias del selector de categoría (la segunda ola completa Finanzas y Personas sin rediseño). */
+export const CATEGORY_FAMILIES = [
+  { id: 'technology', categories: ['ENGINEERING', 'QA'] },
+  { id: 'product', categories: ['PRODUCT'] },
+  { id: 'finance', categories: ['ACCOUNTING', 'AUDIT'] },
+  { id: 'people', categories: ['HR'] },
+] as const satisfies readonly { id: string; categories: readonly JobCategory[] }[];
+
+export function isCategorySupported(category: JobCategory): boolean {
+  return SUPPORTED_JOB_CATEGORIES.includes(category);
+}
+
+/** Plantillas que admite la categoría (isTemplateAllowed del contrato). */
+export function templatesFor(category: JobCategory): JobTemplate[] {
+  return (TEMPLATES_BY_CATEGORY[category] as readonly string[]).filter(
+    (template): template is JobTemplate => isTemplateAllowed(category, template),
+  );
+}
+
+/** Categoría que corresponde a una plantilla (para el borrador de la IA, que solo trae plantilla). */
+export function categoryOfTemplate(template: JobTemplate): JobCategory {
+  return template === 'QA' ? 'QA' : template === 'PRODUCT' ? 'PRODUCT' : 'ENGINEERING';
+}
+
+/**
+ * Cambia la categoría y deja una plantilla válida: conserva la actual si encaja y, si no, toma la
+ * primera permitida (con una sola opción queda elegida sola).
+ */
+export function selectCategory(form: JobForm, category: JobCategory): JobForm {
+  if (!isCategorySupported(category)) return form;
+  const allowed = templatesFor(category);
+  const template = allowed.includes(form.template) ? form.template : (allowed[0] ?? form.template);
+  return { ...form, category, template };
+}
+
 /** Vuelca el borrador de la IA en el formulario sin tocar lo que no propone (pesos, personas). */
 export function applyDraft(form: JobForm, draft: JobDraft): JobForm {
+  // Si la plantilla propuesta no encaja con la categoría elegida, manda la plantilla.
+  const category = isTemplateAllowed(form.category, draft.template)
+    ? form.category
+    : categoryOfTemplate(draft.template);
   return {
     ...form,
     title: draft.title,
     description: draft.description,
     level: draft.level,
     stackText: draft.stack.join(', '),
+    category,
     template: draft.template,
   };
 }
@@ -87,7 +147,7 @@ export function keepMatchingPersonas(form: JobForm, personas: readonly Persona[]
 
 /** Pasos del asistente y los campos del contrato que valida cada uno. */
 export const STEP_FIELDS = [
-  ['title', 'description', 'level', 'stack', 'language'],
+  ['category', 'title', 'description', 'level', 'stack', 'language'],
   ['weights'],
   ['template', 'challengeMinutes', 'aiAllowed'],
   ['behavioralPersonaId', 'defensePersonaId'],
@@ -103,6 +163,7 @@ export function toJobValues(form: JobForm): Record<JobField, unknown> {
     level: form.level,
     stack: parseStack(form.stackText),
     language: form.language,
+    category: form.category,
     weights: form.weights,
     template: form.template,
     challengeMinutes: form.challengeMinutes,
@@ -112,11 +173,15 @@ export function toJobValues(form: JobForm): Record<JobField, unknown> {
   };
 }
 
-/** Esquema del paso: solo sus campos, con las mismas reglas que la API. */
+/**
+ * Esquema del paso: solo sus campos, con las mismas reglas que la API. jobInputSchema tiene
+ * refinamientos (categoría/plantilla) y Zod 4 no deja hacer `.pick` sobre él, así que se parte de
+ * jobPatchSchema (mismos campos, sin defaults ni refinamientos) y la regla cruzada va aparte.
+ */
 export function stepSchema(step: number) {
   const fields = STEP_FIELDS[step] ?? [];
   const mask = Object.fromEntries(fields.map((f) => [f, true])) as Partial<Record<JobField, true>>;
-  return jobInputSchema.pick(mask);
+  return jobPatchSchema.required().pick(mask);
 }
 
 /**
@@ -127,10 +192,29 @@ export function validateJobStep(form: JobForm, step: number) {
   const fields: readonly JobField[] = STEP_FIELDS[step] ?? [];
   const all = toJobValues(form);
   const values = Object.fromEntries(fields.map((f) => [f, all[f]])) as Record<JobField, unknown>;
-  return validateForm(stepSchema(step), values);
+  const result = validateForm(stepSchema(step), values);
+  // Reglas cruzadas del contrato (las mismas refine de jobInputSchema).
+  const extra: FieldErrors<JobField> = {};
+  if (fields.includes('category') && !isCategorySupported(form.category)) {
+    extra.category = { kind: 'invalid' };
+  }
+  if (fields.includes('template') && !isTemplateAllowed(form.category, form.template)) {
+    extra.template = { kind: 'invalid' };
+  }
+  if (Object.keys(extra).length === 0) return result;
+  return { ok: false as const, errors: { ...extra, ...(result.ok ? {} : result.errors) } };
 }
 
 /** Cuerpo final del POST /jobs, validado con el contrato. */
 export function buildJobInput(form: JobForm, status: 'DRAFT' | 'OPEN') {
   return jobInputSchema.safeParse({ ...toJobValues(form), status });
+}
+
+/**
+ * 422 de POST/PATCH /jobs: la API rechaza la combinación categoría/plantilla (la misma regla del
+ * contrato). El cuerpo trae `bad_request` y un mensaje; se deduce a qué campo apunta.
+ */
+export function jobRejection(error: { status: number; message: string }): JobField | null {
+  if (error.status !== 422) return null;
+  return /category/i.test(error.message) ? 'category' : 'template';
 }

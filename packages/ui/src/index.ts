@@ -85,3 +85,21 @@ export {
   type TerminalEntry,
   type TerminalEntryKind,
 } from './components/terminal-block';
+export { ChoiceTiles, type ChoiceTile, type ChoiceTilesProps } from './components/choice-tiles';
+export { SeverityChip, type SeverityChipProps } from './components/severity-chip';
+export {
+  LockGlyph,
+  RestrictedPanel,
+  type RestrictedPanelProps,
+} from './components/restricted-panel';
+export {
+  SaveIndicator,
+  type SaveIndicatorProps,
+  type SaveState,
+} from './components/save-indicator';
+export {
+  ToggleChips,
+  type ToggleChipOption,
+  type ToggleChipsProps,
+} from './components/toggle-chips';
+export { ReorderControls, type ReorderControlsProps } from './components/reorder-controls';

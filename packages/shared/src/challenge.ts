@@ -103,7 +103,8 @@ export const challengeTypeSchema = z.enum(['CODE', 'CASE', 'DELIVERABLE']);
 export type ChallengeType = z.infer<typeof challengeTypeSchema>;
 
 /** Plantilla de código (coincide con Job.template). */
-export const challengeTemplateKeySchema = z.enum(['API', 'FULLSTACK']);
+/** Plantilla de reto (Job.template). QA y PRODUCT llegan en F4.5 (ver roles.ts). */
+export const challengeTemplateKeySchema = z.enum(['API', 'FULLSTACK', 'QA', 'PRODUCT']);
 export type ChallengeTemplateKey = z.infer<typeof challengeTemplateKeySchema>;
 
 /**
@@ -206,7 +207,30 @@ export type GeneratedChallenge = z.infer<typeof generatedChallengeSchema>;
 // Runner
 // ---------------------------------------------------------------------------------------------
 
-export const runnerPurposeSchema = z.enum(['VALIDATE_REFERENCE', 'VALIDATE_TEMPLATE', 'GRADE']);
+/**
+ * VALIDATE_QA (F4.5): corre los tests ocultos contra la referencia y contra cada variante de
+ * `variants` en una sola corrida; el resultado trae `variants` con los tests de cada una.
+ */
+export const runnerPurposeSchema = z.enum([
+  'VALIDATE_REFERENCE',
+  'VALIDATE_TEMPLATE',
+  'VALIDATE_QA',
+  'GRADE',
+]);
+
+/** Reemplazo exacto sobre un archivo de la referencia: `find` aparece UNA sola vez. */
+export const bugReplacementSchema = z.object({
+  path: z.string().regex(/^src\/(?!.*\.\.)[A-Za-z0-9._/-]{1,150}$/),
+  find: z.string().min(1).max(2000),
+  replace: z.string().max(2000),
+});
+
+/** Variante de la app para el runner: la referencia con los reemplazos de una falla (o todas). */
+export const runnerVariantSchema = z.object({
+  key: z.string().regex(/^(BUG-\d{1,2}|ALL_BUGS)$/),
+  replacements: z.array(bugReplacementSchema).max(40),
+});
+export type RunnerVariant = z.infer<typeof runnerVariantSchema>;
 export type RunnerPurpose = z.infer<typeof runnerPurposeSchema>;
 
 /**
@@ -230,6 +254,8 @@ export const runnerRequestSchema = z.object({
   ]),
   hiddenTestsUrl: z.url(),
   callbackUrl: z.url(),
+  /** Solo VALIDATE_QA: variantes a probar además de la app del workspace. */
+  variants: z.array(runnerVariantSchema).max(10).optional(),
 });
 export type RunnerRequest = z.infer<typeof runnerRequestSchema>;
 
@@ -262,6 +288,20 @@ export const runnerResultSchema = z.object({
   tests: z.array(testCaseResultSchema).max(200),
   durationMs: z.number().int().nonnegative(),
   logTail: z.string().max(RUNNER_LOG_TAIL_MAX_CHARS),
+  /** Solo VALIDATE_QA: resultado por variante (`tests` de arriba es el de la referencia). */
+  variants: z
+    .array(
+      z.object({
+        key: z.string().regex(/^(BUG-\d{1,2}|ALL_BUGS)$/),
+        outcome: z.enum(['completed', 'error']),
+        errorCode: z
+          .enum(['install_failed', 'start_failed', 'timeout', 'tests_unreadable', 'internal'])
+          .optional(),
+        tests: z.array(testCaseResultSchema).max(200),
+      }),
+    )
+    .max(10)
+    .optional(),
 });
 export type RunnerResult = z.infer<typeof runnerResultSchema>;
 
@@ -277,10 +317,14 @@ export const generateChallengeJobSchema = z.object({
 });
 export type GenerateChallengeJob = z.infer<typeof generateChallengeJobSchema>;
 
-export const closeChallengeJobSchema = z.object({
-  organizationId: z.uuid(),
-  candidateRepoId: z.uuid(),
-});
+/**
+ * Cierre al vencer el plazo. CODE: repo del candidato. DELIVERABLE (F4.5): entregable en la
+ * plataforma (se entrega el último borrador guardado). Mismo job y ruta para ambos.
+ */
+export const closeChallengeJobSchema = z.union([
+  z.object({ organizationId: z.uuid(), candidateRepoId: z.uuid() }).strict(),
+  z.object({ organizationId: z.uuid(), deliverableId: z.uuid() }).strict(),
+]);
 export type CloseChallengeJob = z.infer<typeof closeChallengeJobSchema>;
 
 // ---------------------------------------------------------------------------------------------
@@ -363,5 +407,8 @@ export type CandidateChallenge = z.infer<typeof candidateChallengeSchema>;
 export const candidateChallengeSummarySchema = z.object({
   status: candidateChallengeStatusSchema,
   deadlineAt: z.iso.datetime().nullable(),
+  /** F4.5: para enrutar al candidato (CODE -> /challenge, DELIVERABLE -> /deliverable). */
+  challengeType: challengeTypeSchema,
+  template: challengeTemplateKeySchema,
 });
 export type CandidateChallengeSummary = z.infer<typeof candidateChallengeSummarySchema>;

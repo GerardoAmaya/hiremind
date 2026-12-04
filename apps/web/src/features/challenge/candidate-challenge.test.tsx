@@ -310,4 +310,36 @@ describe('CandidateChallengeView', () => {
     });
     expect(await screen.findByRole('timer', { name: 'Time left' })).toBeTruthy();
   });
+
+  it('adapts the copy for QA challenges (tests/ and BUGS.md)', async () => {
+    mockFetch([
+      {
+        method: 'GET',
+        path: PATH,
+        status: 200,
+        body: { ...candidateChallenge(), template: 'QA' },
+      },
+    ]);
+    renderWithIntl(<CandidateChallengeView />);
+    expect(await screen.findByText(/to find the bugs in an app/)).toBeTruthy();
+    expect(screen.getByText(/Write automated tests in the tests\/ folder/)).toBeTruthy();
+    expect(screen.getByText(/Document each bug you find in BUGS.md/)).toBeTruthy();
+    expect(screen.queryByText(/hidden tests against the public contract/)).toBeNull();
+  });
+
+  it('shows the QA mission while in progress', async () => {
+    const deadline = new Date(Date.now() + 3_600_000).toISOString();
+    mockFetch([
+      {
+        method: 'GET',
+        path: PATH,
+        status: 200,
+        body: { ...inProgress(deadline), template: 'QA' },
+      },
+    ]);
+    renderWithIntl(<CandidateChallengeView />);
+    const mission = await screen.findByRole('region', { name: 'Your mission' });
+    expect(within(mission).getByText('BUGS.md')).toBeTruthy();
+    expect(within(mission).getByText('tests/')).toBeTruthy();
+  });
 });
