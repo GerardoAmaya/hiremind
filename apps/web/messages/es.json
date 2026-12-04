@@ -57,7 +57,7 @@
   "shell": {
     "panelLabel": "Estado del sistema de identidad",
     "logLabel": "Registro de arranque del servicio de identidad",
-    "clock": "Hora UTC",
+    "clock": "Hora local",
     "nominal": "Sistemas nominales",
     "build": "Build F1 · Identidad",
     "prompt": "esperando credenciales del operador",
