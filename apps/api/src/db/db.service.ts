@@ -21,6 +21,15 @@ export interface DbContext {
   lookupRepo?: string | undefined;
   /** Id exacto de una instalación de la GitHub App (F4.6: webhook verificado y callback). */
   lookupInstallation?: string | undefined;
+  // ---------- Cuentas de candidato (reino propio, variables propias) ----------
+  /** Cuenta de candidato autenticada (JWT de candidato verificado). */
+  candidateAccountId?: string | undefined;
+  /** SHA-256 de un link mágico o refresh token de candidato. */
+  candidateLookupHash?: string | undefined;
+  /** Correo de candidato ya verificado (o el del pedido de link mágico). */
+  candidateLookupEmail?: string | undefined;
+  /** `sub` de Google ya verificado (entrada del candidato). */
+  candidateLookupSubject?: string | undefined;
 }
 
 export interface DbContextHandle {
@@ -66,6 +75,18 @@ async function applyContext(tx: Tx, ctx: DbContext): Promise<void> {
   if (ctx.lookupInstallation !== undefined && !INSTALLATION_ID.test(ctx.lookupInstallation)) {
     throw new Error('Invalid lookup installation in context');
   }
+  if (ctx.candidateAccountId !== undefined && !UUID.test(ctx.candidateAccountId)) {
+    throw new Error('Invalid candidate account id in context');
+  }
+  if (ctx.candidateLookupHash !== undefined && !HEX_HASH.test(ctx.candidateLookupHash)) {
+    throw new Error('Invalid candidate lookup hash in context');
+  }
+  if (ctx.candidateLookupSubject !== undefined && !SUBJECT.test(ctx.candidateLookupSubject)) {
+    throw new Error('Invalid candidate lookup subject in context');
+  }
+  if (ctx.candidateLookupEmail !== undefined && ctx.candidateLookupEmail.length > 254) {
+    throw new Error('Invalid candidate lookup email in context');
+  }
   await tx.$executeRaw`SELECT
     set_config('app.current_org', ${ctx.orgId ?? ''}, true),
     set_config('app.current_user', ${ctx.userId ?? ''}, true),
@@ -74,7 +95,11 @@ async function applyContext(tx: Tx, ctx: DbContext): Promise<void> {
     set_config('app.lookup_subject', ${ctx.lookupSubject ?? ''}, true),
     set_config('app.lookup_id', ${ctx.lookupId ?? ''}, true),
     set_config('app.lookup_repo', ${ctx.lookupRepo ?? ''}, true),
-    set_config('app.lookup_installation', ${ctx.lookupInstallation ?? ''}, true)`;
+    set_config('app.lookup_installation', ${ctx.lookupInstallation ?? ''}, true),
+    set_config('app.current_candidate_account', ${ctx.candidateAccountId ?? ''}, true),
+    set_config('app.candidate_lookup_hash', ${ctx.candidateLookupHash ?? ''}, true),
+    set_config('app.candidate_lookup_email', ${ctx.candidateLookupEmail ?? ''}, true),
+    set_config('app.candidate_lookup_subject', ${ctx.candidateLookupSubject ?? ''}, true)`;
 }
 
 @Injectable()
@@ -332,6 +357,72 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
              OR "profileDeferred"
           ORDER BY 1 LIMIT ${limit}::int`;
         return rows.map((r) => r.organizationId).filter((id) => UUID.test(id));
+      }),
+    );
+  }
+
+  // ---------- Cuentas de candidato ----------
+
+  /**
+   * Transacción de la cuenta de candidato autenticada: RLS solo deja ver sus filas (cuenta,
+   * refresh tokens y aplicaciones hechas con ella). Sin empresa en contexto: ninguna tabla de una
+   * empresa es visible salvo esas aplicaciones, en solo lectura. El id sale del JWT verificado.
+   */
+  async candidateAccount<T>(accountId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    if (!UUID.test(accountId)) throw new TenantContextError('*', 'transaction');
+    return tenantStorage.run({ crossTenant: true, candidateAccountId: accountId }, () =>
+      this.client.$transaction(async (tx) => {
+        await applyContext(tx, { candidateAccountId: accountId });
+        return fn(tx);
+      }),
+    );
+  }
+
+  /**
+   * Flujos de entrada del candidato que empiezan sin contexto (link mágico, Google, refresh). Como
+   * authFlow, pero con las llaves de búsqueda propias del reino de candidatos.
+   */
+  async candidateAuthFlow<T>(fn: (tx: Tx, ctx: DbContextHandle) => Promise<T>): Promise<T> {
+    return this.authFlow(fn);
+  }
+
+  /**
+   * Llamadas de IA de "Importar desde CV" desde `since`: en total (tope global diario) y de una
+   * cuenta (correlationId propio). Activa `app.ai_budget_scan` solo en esta transacción y devuelve
+   * conteos, nunca filas. Cuenta intentos fallidos también: reintentar no evade la cuota.
+   */
+  async candidateImportCalls(
+    since: Date,
+    task: string,
+    correlationId: string,
+  ): Promise<{ total: number; account: number }> {
+    return tenantStorage.run({ crossTenant: true }, () =>
+      this.client.$transaction(async (tx) => {
+        await applyContext(tx, {});
+        await tx.$executeRaw`SELECT set_config('app.ai_budget_scan', 'on', true)`;
+        const base = { organizationId: null, task, createdAt: { gte: since } };
+        const total = await tx.aiCall.count({ where: base });
+        const account = await tx.aiCall.count({ where: { ...base, correlationId } });
+        return { total, account };
+      }),
+    );
+  }
+
+  /**
+   * Barrido del reino de candidatos: borra links mágicos y refresh tokens vencidos. Activa
+   * `app.candidate_sweep_scan` solo en esta transacción (la política solo deja ver vencidos).
+   */
+  async sweepCandidateAuth(): Promise<{ links: number; tokens: number }> {
+    return tenantStorage.run({ crossTenant: true }, () =>
+      this.client.$transaction(async (tx) => {
+        await applyContext(tx, {});
+        await tx.$executeRaw`SELECT set_config('app.candidate_sweep_scan', 'on', true)`;
+        const now = new Date();
+        const links = await tx.candidateMagicLink.deleteMany({ where: { expiresAt: { lt: now } } });
+        const tokens = await tx.candidateRefreshToken.deleteMany({
+          where: { expiresAt: { lt: now } },
+        });
+        return { links: links.count, tokens: tokens.count };
       }),
     );
   }

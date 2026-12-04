@@ -23,4 +23,5 @@ export * from './technical-interviewer.js';
 export * from './technical-eval.js';
 export * from './verdict.js';
 export * from './candidate-feedback.js';
+export * from './candidate-account-profile.js';
 export { codeData } from './untrusted.js';

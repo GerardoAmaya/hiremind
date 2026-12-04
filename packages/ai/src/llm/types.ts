@@ -34,7 +34,10 @@ export type AiTask =
   | 'technical_eval'
   // F7: veredicto del informe y resumen para el candidato.
   | 'report_verdict'
-  | 'candidate_feedback';
+  | 'candidate_feedback'
+  // Cuentas de candidato: propuesta de perfil desde el CV (público: solo Gemini gratis, con
+  // cuotas por cuenta, por IP y tope global diario).
+  | 'candidate_profile_import';
 
 export type LlmProviderId = 'gemini' | 'anthropic' | 'fake';
 

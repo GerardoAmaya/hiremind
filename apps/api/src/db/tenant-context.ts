@@ -16,6 +16,11 @@ export interface TenantStore {
   crossTenant?: boolean | undefined;
   /** Sesión del candidato (cookie hm_cs verificada): la única entrevista a la que tiene acceso. */
   candidate?: { interviewId: string; linkHashPrefix: string } | undefined;
+  /**
+   * Cuenta de candidato (cookie hm_ca verificada). Reino aparte: nunca convive con orgId/userId
+   * y ningún guard de empresa la acepta.
+   */
+  candidateAccountId?: string | undefined;
 }
 
 export const tenantStorage = new AsyncLocalStorage<TenantStore>();

@@ -258,7 +258,8 @@ export class CareersPublicService {
     };
   }
 
-  private async assertCaptcha(token: string | undefined, ip: string): Promise<void> {
+  /** Turnstile del formulario (también lo usa "Aplicar con mi perfil": la cuenta no lo salta). */
+  async assertCaptcha(token: string | undefined, ip: string): Promise<void> {
     const mode = careersCaptchaMode(this.env);
     if (mode === 'bypass') return;
     const secret = this.env.TURNSTILE_SECRET_KEY;
@@ -455,7 +456,11 @@ export class CareersPublicService {
     };
   }
 
-  private async attachCandidate(
+  /**
+   * Confirma la aplicación dentro de la transacción de la empresa y crea o vincula su candidato.
+   * Lo usan el link del correo y "Aplicar con mi perfil" (correo ya verificado por la cuenta).
+   */
+  async attachCandidate(
     tx: Tx,
     app: {
       id: string;
@@ -583,8 +588,14 @@ export class CareersPublicService {
       });
     });
     if (found === null) throw invalidLink();
-    const { organizationId, email } = found;
+    await this.deleteDataFor(found.organizationId, found.email);
+  }
 
+  /**
+   * Borrado de los datos de un correo en UNA empresa (el mismo del link del correo). Lo usa también
+   * "Mis aplicaciones" de la cuenta de candidato, con la empresa y el correo ya verificados.
+   */
+  async deleteDataFor(organizationId: string, email: string): Promise<void> {
     const plan = await this.db.asOrg(organizationId, async (tx) => {
       const apps = await tx.application.findMany({
         where: { email },

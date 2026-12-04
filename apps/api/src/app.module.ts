@@ -141,6 +141,16 @@ import {
   CareersSettingsController,
   CareersSitemapController,
 } from './careers/careers.controller.js';
+import {
+  CandidateAccountController,
+  CandidateApplyController,
+} from './candidate-account/candidate-account.controller.js';
+import { CandidateAccountGuard } from './candidate-account/candidate-account.guard.js';
+import { CandidateAccountService } from './candidate-account/candidate-account.service.js';
+import { CandidateApplyService } from './candidate-account/candidate-apply.service.js';
+import { CandidateAuthController } from './candidate-account/candidate-auth.controller.js';
+import { CandidateAuthService } from './candidate-account/candidate-auth.service.js';
+import { CandidateSessionService } from './candidate-account/candidate-session.service.js';
 
 export interface AppModuleOverrides extends AiProviderOverrides {
   /** Permite inyectar otro limitador (Redis en F8, o uno sin límites en tests). */
@@ -220,6 +230,10 @@ export class AppModule {
         ApplicationsController,
         CareersSettingsController,
         CareersSitemapController,
+        // Cuentas de candidato (reino propio).
+        CandidateAuthController,
+        CandidateAccountController,
+        CandidateApplyController,
       ],
       providers: [
         { provide: API_ENV, useValue: env },
@@ -358,6 +372,12 @@ export class AppModule {
         ApplicationsService,
         CareersSweepService,
         CareersProfileService,
+        // Cuentas de candidato · reino de autenticación propio y "Aplicar con mi perfil".
+        CandidateSessionService,
+        CandidateAuthService,
+        CandidateAccountGuard,
+        CandidateAccountService,
+        CandidateApplyService,
       ],
     };
   }

@@ -1,0 +1,335 @@
+import { z } from 'zod';
+import { emailSchema, localeSchema } from './auth.js';
+import {
+  APPLICATION_LINK_MAX,
+  APPLICATION_LINKS_MAX,
+  APPLICATION_MOTIVATION_MAX,
+} from './careers.js';
+
+/**
+ * Contrato de las cuentas de candidato (opcionales) de la página pública de empleos.
+ *
+ * Reino de autenticación PROPIO, separado del de las empresas: cookies, audiencia del JWT, tabla de
+ * refresh tokens y guard distintos. Una sesión de candidato nunca autoriza /app ni /v1/orgs/*, y
+ * una sesión de empresa nunca autoriza /v1/candidate-account/*. Sin contraseñas.
+ *
+ * Cookies (las pone y borra solo la API; httpOnly, Secure en prod, SameSite=Lax):
+ * - `hm_ca`:  access token JWT del candidato (audiencia propia), Path=/, 15 min.
+ * - `hm_cr`:  refresh token opaco (rotación con detección de reuso), Path=/api/v1/candidate-auth.
+ * - `hm_coa`: transacción OIDC de Google del candidato (state, nonce, PKCE), 10 min,
+ *             Path=/api/v1/candidate-auth/google.
+ *
+ * Autenticación (prefijo /v1/candidate-auth):
+ * - GET  /providers                -> 200 { google }
+ * - POST /magic-link   body candidateMagicLinkRequest -> 202 { status: 'sent' } SIEMPRE (neutro)
+ * - POST /magic-link/verify body candidateTokenRequest -> 200 candidateSession | 400 (inválido,
+ *                                     usado o vencido; un solo uso)
+ * - GET  /google/start?returnTo=&consent= -> 302 a Google (cookie hm_coa)
+ * - GET  /google/callback          -> 302 a returnTo (/careers/... o /candidate/...) o
+ *                                     /candidate/sign-in?error=<candidateAuthErrorCode>
+ * - POST /refresh                  -> 200 candidateSession | 401 (reuso: revoca la familia)
+ * - POST /logout                   -> 204
+ * - GET  /me                       -> 200 candidateSession | 401
+ *
+ * Cuenta (cookie hm_ca; prefijo /v1/candidate-account):
+ * - GET    /profile                -> 200 candidateAccountProfile
+ * - PUT    /profile  body candidateProfileInput -> 200 candidateAccountProfile
+ * - POST   /cv       multipart (cv PDF, 5 MB) -> 200 candidateAccountProfile (reemplaza el CV)
+ * - GET    /cv/url                 -> 200 { url, expiresAt } (URL firmada corta) | 404
+ * - POST   /import   multipart (cv PDF) -> 200 candidateProfileProposal (NO guarda nada)
+ *                                     | 429 rate_limited / quota_exceeded | 503 ai_unavailable
+ * - GET    /applications           -> 200 { items: candidateApplication[] }
+ * - POST   /applications/:id/delete-data -> 202 (borra sus datos en ESA empresa, como el link
+ *                                     del correo de la aplicación)
+ * - GET    /export                 -> 200 candidateDataExport (descarga JSON)
+ * - POST   /delete   body candidateAccountDeleteRequest -> 204 (borra la cuenta)
+ *
+ * Aplicar con el perfil (cookie hm_ca):
+ * - POST /v1/careers/:orgSlug/jobs/:jobId/applications/account body candidateAccountApply
+ *        -> 201 candidateAccountApplied | 400 cv_required / captcha_failed | 404 | 409 ya aplicó
+ */
+
+export const CANDIDATE_ACCOUNT_COOKIES = {
+  access: 'hm_ca',
+  refresh: 'hm_cr',
+  oauth: 'hm_coa',
+} as const;
+
+export const CANDIDATE_ACCESS_TTL_SECONDS = 15 * 60;
+export const CANDIDATE_REFRESH_TTL_SECONDS = 14 * 24 * 60 * 60;
+/** Vida del link mágico de entrada (un solo uso). */
+export const CANDIDATE_MAGIC_LINK_TTL_SECONDS = 15 * 60;
+export const CANDIDATE_OAUTH_TTL_SECONDS = 10 * 60;
+
+/** Versión del aviso de privacidad de las cuentas de candidato. Cambia si cambia el texto. */
+export const CANDIDATE_ACCOUNT_CONSENT_VERSION = 'candidate-account-2026-12';
+
+export const CANDIDATE_RETURN_TO_DEFAULT = '/candidate/profile';
+// Lista blanca de caracteres de una ruta relativa: sin esquema (':'), barras invertidas ni controles.
+const RETURN_TO_CHARS = /^[A-Za-z0-9\-._~/?#&=%+]*$/;
+
+/**
+ * Destino tras entrar: solo rutas propias del área de candidato o de la página de empleos.
+ * Cualquier otra cosa (incluido /app) se descarta y se usa el destino por defecto.
+ */
+export function sanitizeCandidateReturnTo(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length === 0 || value.length > 512) return null;
+  if (!RETURN_TO_CHARS.test(value)) return null;
+  if (!/^\/(?:careers|candidate)(?:[/?#]|$)/.test(value)) return null;
+  if (value.includes('//') || value.includes('..')) return null;
+  return value;
+}
+
+/** Códigos que la API pone en /candidate/sign-in?error=... cuando Google no termina. */
+export const candidateAuthErrorCodeSchema = z.enum([
+  'google_state',
+  'google_failed',
+  'google_unverified',
+  'google_cancelled',
+  'google_disabled',
+  'consent_required',
+]);
+export type CandidateAuthErrorCode = z.infer<typeof candidateAuthErrorCodeSchema>;
+
+export function parseCandidateAuthErrorCode(value: unknown): CandidateAuthErrorCode | null {
+  const parsed = candidateAuthErrorCodeSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+// ---------- Texto libre en lista blanca ----------
+
+// eslint-disable-next-line no-control-regex -- se buscan justo los caracteres de control.
+const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+// eslint-disable-next-line no-control-regex -- se buscan justo los caracteres de control.
+const LINE_CONTROL_CHARS = /[\u0000-\u001F\u007F]/;
+
+const lineText = (max: number, min = 0) =>
+  z
+    .string()
+    .trim()
+    .min(min)
+    .max(max)
+    .refine((value) => !LINE_CONTROL_CHARS.test(value), { error: 'invalid characters' });
+
+/** Texto opcional: '' o solo espacios cuenta como ausente (null). */
+const optionalLine = (max: number) =>
+  z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? null : value),
+    lineText(max).nullable(),
+  );
+
+export const CANDIDATE_NAME_MAX = 120;
+export const CANDIDATE_HEADLINE_MAX = 160;
+export const CANDIDATE_SUMMARY_MAX = 2000;
+export const CANDIDATE_LOCATION_MAX = 120;
+export const CANDIDATE_LANGUAGES_MAX = 10;
+export const CANDIDATE_LANGUAGE_MAX = 60;
+export const CANDIDATE_LINKS_MAX = APPLICATION_LINKS_MAX;
+
+/** Teléfono como texto (dígitos, espacios, +, guiones, puntos y paréntesis). Nunca se llama. */
+export const CANDIDATE_PHONE_PATTERN = /^\+?[0-9][0-9 ().-]{5,30}$/;
+
+/**
+ * Links del perfil: texto, el servidor NUNCA los visita (sin SSRF). Solo http(s) con dominio
+ * para que ninguna UI pinte esquemas peligrosos.
+ */
+export const candidateLinkSchema = z
+  .url({ protocol: /^https?$/, hostname: z.regexes.domain })
+  .max(APPLICATION_LINK_MAX);
+
+export const candidateProfileInputSchema = z.strictObject({
+  name: lineText(CANDIDATE_NAME_MAX, 2),
+  phone: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? null : value),
+    z.string().trim().regex(CANDIDATE_PHONE_PATTERN).nullable(),
+  ),
+  location: optionalLine(CANDIDATE_LOCATION_MAX),
+  headline: optionalLine(CANDIDATE_HEADLINE_MAX),
+  summary: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? null : value),
+    z
+      .string()
+      .trim()
+      .max(CANDIDATE_SUMMARY_MAX)
+      .refine((value) => !CONTROL_CHARS.test(value), { error: 'invalid characters' })
+      .nullable(),
+  ),
+  links: z.array(candidateLinkSchema).max(CANDIDATE_LINKS_MAX),
+  languages: z
+    .array(lineText(CANDIDATE_LANGUAGE_MAX, 1))
+    .max(CANDIDATE_LANGUAGES_MAX)
+    .refine((items) => new Set(items.map((i) => i.toLowerCase())).size === items.length, {
+      error: 'duplicate language',
+    }),
+  locale: localeSchema,
+});
+export type CandidateProfileInput = z.output<typeof candidateProfileInputSchema>;
+
+const isoDate = z.iso.datetime();
+
+export const candidateCvInfoSchema = z.object({
+  sizeBytes: z.number().int().min(1),
+  uploadedAt: isoDate,
+});
+export type CandidateCvInfo = z.infer<typeof candidateCvInfoSchema>;
+
+export const candidateAccountProfileSchema = z.object({
+  id: z.uuid(),
+  email: z.string(),
+  name: z.string(),
+  phone: z.string().nullable(),
+  location: z.string().nullable(),
+  headline: z.string().nullable(),
+  summary: z.string().nullable(),
+  links: z.array(z.string()),
+  languages: z.array(z.string()),
+  locale: localeSchema,
+  cv: candidateCvInfoSchema.nullable(),
+  /** Cómo entra la persona (solo para mostrarlo; no es un secreto). */
+  signInMethods: z.array(z.enum(['google', 'email'])),
+  consentVersion: z.string(),
+  createdAt: isoDate,
+  updatedAt: isoDate,
+});
+export type CandidateAccountProfile = z.infer<typeof candidateAccountProfileSchema>;
+
+export const candidateSessionSchema = z.object({
+  account: z.object({
+    id: z.uuid(),
+    email: z.string(),
+    name: z.string(),
+    locale: localeSchema,
+    hasCv: z.boolean(),
+  }),
+});
+export type CandidateSession = z.infer<typeof candidateSessionSchema>;
+
+export const candidateProvidersSchema = z.object({ google: z.boolean() });
+export type CandidateProviders = z.infer<typeof candidateProvidersSchema>;
+
+// ---------- Entrada por link mágico ----------
+
+export const candidateMagicLinkRequestSchema = z.strictObject({
+  email: emailSchema,
+  locale: localeSchema.default('es'),
+  /** Solo pesa al crear la cuenta: la casilla del aviso de privacidad, con la versión vigente. */
+  consent: z.literal(true),
+  consentVersion: z.literal(CANDIDATE_ACCOUNT_CONSENT_VERSION),
+  returnTo: z.string().max(512).optional(),
+});
+export type CandidateMagicLinkRequest = z.infer<typeof candidateMagicLinkRequestSchema>;
+
+export const candidateMagicLinkSentSchema = z.object({ status: z.literal('sent') });
+export type CandidateMagicLinkSent = z.infer<typeof candidateMagicLinkSentSchema>;
+
+export const candidateTokenRequestSchema = z.strictObject({
+  token: z
+    .string()
+    .min(32)
+    .max(128)
+    .regex(/^[A-Za-z0-9_-]+$/),
+});
+export type CandidateTokenRequest = z.infer<typeof candidateTokenRequestSchema>;
+
+/** Respuesta del canje: la sesión y a dónde seguir (ya saneado por la API). */
+export const candidateVerifiedSchema = candidateSessionSchema.extend({ returnTo: z.string() });
+export type CandidateVerified = z.infer<typeof candidateVerifiedSchema>;
+
+// ---------- Importar desde CV (IA) ----------
+
+/**
+ * Salida de la IA al leer un CV: todo texto, '' cuando no aparece. Se valida con Zod y luego la
+ * API la recorta a los topes del perfil (links inválidos se descartan): la persona la revisa y
+ * edita antes de guardar; nada se guarda solo.
+ */
+export const candidateProfileExtractionSchema = z.object({
+  name: z.string().max(200),
+  headline: z.string().max(400),
+  summary: z.string().max(4000),
+  location: z.string().max(200),
+  phone: z.string().max(60),
+  links: z.array(z.string().max(400)).max(10),
+  languages: z.array(z.string().max(80)).max(15),
+});
+export type CandidateProfileExtraction = z.infer<typeof candidateProfileExtractionSchema>;
+
+/** Propuesta ya saneada (null = la IA no encontró ese dato). */
+export const candidateProfileProposalSchema = z.object({
+  name: z.string().nullable(),
+  headline: z.string().nullable(),
+  summary: z.string().nullable(),
+  location: z.string().nullable(),
+  phone: z.string().nullable(),
+  links: z.array(z.string()),
+  languages: z.array(z.string()),
+  /** Versión del prompt que produjo la propuesta (trazabilidad). */
+  promptRef: z.string(),
+});
+export type CandidateProfileProposal = z.infer<typeof candidateProfileProposalSchema>;
+
+// ---------- Aplicaciones ----------
+
+/** Estado visible para el candidato: solo el avance, nunca notas, puntajes ni motivos. */
+export const candidateApplicationStatusSchema = z.enum([
+  'SUBMITTED',
+  'IN_REVIEW',
+  'INVITED',
+  'NOT_SELECTED',
+]);
+export type CandidateApplicationStatus = z.infer<typeof candidateApplicationStatusSchema>;
+
+export const candidateApplicationSchema = z.object({
+  id: z.uuid(),
+  status: candidateApplicationStatusSchema,
+  jobTitle: z.string(),
+  organizationName: z.string(),
+  /** Slug de la página pública (para enlazar la vacante); null si ya no es pública. */
+  organizationSlug: z.string().nullable(),
+  jobId: z.uuid(),
+  submittedAt: isoDate,
+});
+export type CandidateApplication = z.infer<typeof candidateApplicationSchema>;
+
+export const candidateApplicationListSchema = z.object({
+  items: z.array(candidateApplicationSchema),
+});
+
+export const candidateAccountApplySchema = z.strictObject({
+  consent: z.literal(true),
+  consentVersion: z.string().min(1).max(64),
+  motivation: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z
+      .string()
+      .trim()
+      .max(APPLICATION_MOTIVATION_MAX)
+      .refine((value) => !CONTROL_CHARS.test(value), { error: 'invalid characters' })
+      .optional(),
+  ),
+  turnstileToken: z.string().max(2048).optional(),
+  locale: localeSchema.default('es'),
+});
+export type CandidateAccountApply = z.infer<typeof candidateAccountApplySchema>;
+
+export const candidateAccountAppliedSchema = z.object({
+  status: z.literal('submitted'),
+  application: candidateApplicationSchema,
+});
+export type CandidateAccountApplied = z.infer<typeof candidateAccountAppliedSchema>;
+
+// ---------- Privacidad ----------
+
+export const candidateDataExportSchema = z.object({
+  exportedAt: isoDate,
+  format: z.literal('hiremind-candidate-export@1'),
+  profile: candidateAccountProfileSchema,
+  applications: z.array(candidateApplicationSchema),
+});
+export type CandidateDataExport = z.infer<typeof candidateDataExportSchema>;
+
+/** Confirmación explícita: escribir el propio correo. */
+export const candidateAccountDeleteRequestSchema = z.strictObject({ confirmEmail: emailSchema });
+export type CandidateAccountDeleteRequest = z.infer<typeof candidateAccountDeleteRequestSchema>;
+
+export const candidateCvUrlSchema = z.object({ url: z.url(), expiresAt: isoDate });
+export type CandidateCvUrl = z.infer<typeof candidateCvUrlSchema>;

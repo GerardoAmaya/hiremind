@@ -14,9 +14,12 @@ import { getTenantStore } from '../../db/tenant-context.js';
 import { clientIp, clientIpOptions } from '../client-ip.js';
 import { type RateLimitRule, RateLimiter } from './rate-limiter.js';
 
-/** Regla con el criterio de conteo: por IP (por defecto), por empresa o por usuario autenticado. */
+/**
+ * Regla con el criterio de conteo: por IP (por defecto), por empresa, por usuario autenticado o
+ * por cuenta de candidato autenticada.
+ */
 export interface RateLimitPolicyRule extends RateLimitRule {
-  by?: 'ip' | 'org' | 'user';
+  by?: 'ip' | 'org' | 'user' | 'candidate';
 }
 
 /** Políticas por endpoint sensible. */
@@ -86,6 +89,19 @@ export const RATE_LIMITS = {
   careersDelete: { limit: 5, windowSeconds: 60 * 60 },
   // Subida del logo de la marca (solo OWNER), por empresa.
   careersLogo: { limit: 20, windowSeconds: 60 * 60, by: 'org' },
+  // Cuentas de candidato. Entrada (sin sesión, por IP; el link mágico además por correo en el
+  // servicio) y acciones de la cuenta (por cuenta, después del CandidateAccountGuard). Importar
+  // desde CV gasta IA: por IP aquí, y por cuenta y tope global diario en el servicio.
+  candidateMagicLink: { limit: 10, windowSeconds: 60 * 60 },
+  candidateMagicLinkVerify: { limit: 20, windowSeconds: 15 * 60 },
+  candidateGoogleStart: { limit: 20, windowSeconds: 60 },
+  candidateGoogleCallback: { limit: 10, windowSeconds: 60 },
+  candidateRefresh: { limit: 30, windowSeconds: 60 },
+  candidateAccount: { limit: 120, windowSeconds: 60, by: 'candidate' },
+  candidateCvUpload: { limit: 20, windowSeconds: 60 * 60, by: 'candidate' },
+  candidateImport: { limit: 10, windowSeconds: 24 * 60 * 60 },
+  candidateExport: { limit: 10, windowSeconds: 60 * 60, by: 'candidate' },
+  candidateDelete: { limit: 5, windowSeconds: 60 * 60, by: 'candidate' },
   platformAdmin: { limit: 120, windowSeconds: 60, by: 'user' },
   platformAdminWrite: { limit: 20, windowSeconds: 15 * 60, by: 'user' },
 } as const satisfies Record<string, RateLimitPolicyRule>;
@@ -132,6 +148,13 @@ export class RateLimitGuard implements CanActivate {
       if (userId === undefined)
         throw new Error('User rate limit used without an authenticated user');
       subject = `user:${userId}`;
+    } else if (rule.by === 'candidate') {
+      // Solo después del CandidateAccountGuard: la cuenta viene del JWT de candidato verificado.
+      const accountId = getTenantStore()?.candidateAccountId;
+      if (accountId === undefined) {
+        throw new Error('Candidate rate limit used without an authenticated candidate');
+      }
+      subject = `candidate:${accountId}`;
     } else {
       // Nunca req.ip: clientIp ignora el X-Forwarded-For que manda el cliente (anti suplantación).
       subject = clientIp(req, clientIpOptions(this.env));

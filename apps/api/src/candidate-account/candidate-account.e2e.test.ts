@@ -1,0 +1,980 @@
+import { randomUUID } from 'node:crypto';
+import {
+  AUTH_COOKIES,
+  CANDIDATE_ACCOUNT_CONSENT_VERSION,
+  CANDIDATE_ACCOUNT_COOKIES,
+  CANDIDATE_SESSION_COOKIE,
+  CAREERS_CONSENT_VERSION,
+  CV_MAX_BYTES,
+  GOOGLE_COOKIES,
+  candidateAccountAppliedSchema,
+  candidateAccountProfileSchema,
+  candidateApplicationListSchema,
+  candidateDataExportSchema,
+  candidateProfileProposalSchema,
+  candidateVerifiedSchema,
+  type Application,
+  type CandidateAccountProfile,
+  type CareersSettings,
+  type Job,
+} from '@hiremind/shared';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { TokenService } from '../auth/token.service.js';
+import { CareersSweepService } from '../careers/careers-sweep.service.js';
+import { InMemoryRateLimiter } from '../common/rate-limit/rate-limiter.js';
+import { TurnstileVerifier } from '../demo/turnstile.js';
+import type { MemoryStorageService } from '../storage/storage.service.js';
+import { tinyPdf } from '../test/fake-ai.js';
+import { FakeGoogleOidcClient, googleSubject } from '../test/fake-google.js';
+import { createJob, cvForm } from '../test/hiring-fixtures.js';
+import {
+  createTestApp,
+  HttpClient,
+  registerOrg,
+  TEST_ORIGIN,
+  type TestApp,
+  uniqueEmail,
+} from '../test/test-app.js';
+import { TEST_DB, withPg } from '../test/test-db.js';
+
+class FakeTurnstile extends TurnstileVerifier {
+  override verify(_secret: string, token: string): Promise<boolean> {
+    return Promise.resolve(token === 'valid-token');
+  }
+}
+
+const CLIENT_ID = '1234567890-test.apps.googleusercontent.com';
+const ENV = {
+  TURNSTILE_SECRET_KEY: 'test-turnstile-secret',
+  GOOGLE_CLIENT_ID: CLIENT_ID,
+  GOOGLE_CLIENT_SECRET: 'test-google-secret',
+};
+
+const EXTRACTION = {
+  name: 'Ana Aspirante',
+  headline: 'Backend developer',
+  summary: 'Builds APIs with TypeScript and PostgreSQL.',
+  location: 'San Salvador, El Salvador',
+  phone: '+503 7000 0000',
+  links: ['https://github.com/ana', 'javascript:alert(1)', 'https://ana.dev', 'ftp://x.test'],
+  languages: ['Español (nativo)', 'English (C1)', 'english (c1)'],
+};
+
+function magicToken(text: string | undefined): string {
+  const match = /\/candidate\/verify#([A-Za-z0-9_-]+)/.exec(text ?? '');
+  if (match?.[1] === undefined) throw new Error('No magic link');
+  return match[1];
+}
+
+async function sql<T = Record<string, unknown>>(query: string, params: unknown[] = []) {
+  return withPg(TEST_DB.migrationUrl, async (pg) => (await pg.query(query, params)).rows as T[]);
+}
+
+const PROFILE_INPUT = {
+  name: 'Ana Aspirante',
+  phone: '+503 7000 0000',
+  location: 'San Salvador',
+  headline: 'Backend developer',
+  summary: 'APIs, PostgreSQL and good tests.',
+  links: ['https://github.com/ana'],
+  languages: ['Español', 'English (C1)'],
+  locale: 'es',
+};
+
+describe('candidate accounts (e2e)', () => {
+  let t: TestApp;
+  let google: FakeGoogleOidcClient;
+  let owner: Awaited<ReturnType<typeof registerOrg>>;
+  let orgId: string;
+  let slug: string;
+  let job: Job;
+  const storage = () => t.storage as MemoryStorageService;
+
+  async function requestLink(client: HttpClient, email: string, extra: object = {}) {
+    return client.post('/v1/candidate-auth/magic-link', {
+      email,
+      locale: 'es',
+      consent: true,
+      consentVersion: CANDIDATE_ACCOUNT_CONSENT_VERSION,
+      ...extra,
+    });
+  }
+
+  /** Entra con link mágico y devuelve el cliente con las cookies de candidato. */
+  async function signIn(
+    email = uniqueEmail('cand'),
+  ): Promise<{ client: HttpClient; email: string }> {
+    const client = new HttpClient(t.baseUrl);
+    expect((await requestLink(client, email)).status).toBe(202);
+    const res = await client.post('/v1/candidate-auth/magic-link/verify', {
+      token: magicToken(t.email.lastTo(email)?.text),
+    });
+    expect(res.status).toBe(200);
+    return { client, email };
+  }
+
+  async function uploadCv(client: HttpClient, bytes = tinyPdf('account cv')) {
+    return client.upload('/v1/candidate-account/cv', cvForm({}, { bytes }));
+  }
+
+  async function applyWith(client: HttpClient, jobId = job.id, extra: object = {}) {
+    return client.post(`/v1/careers/${slug}/jobs/${jobId}/applications/account`, {
+      consent: true,
+      consentVersion: CAREERS_CONSENT_VERSION,
+      motivation: 'Quiero construir APIs.',
+      turnstileToken: 'valid-token',
+      locale: 'es',
+      ...extra,
+    });
+  }
+
+  beforeAll(async () => {
+    google = new FakeGoogleOidcClient();
+    t = await createTestApp({ env: ENV, turnstile: new FakeTurnstile(), googleOidc: google });
+    owner = await registerOrg(t.baseUrl, 'Accounts Org');
+    orgId = owner.session.organization.id;
+    slug = ((await (await owner.client.get(`/v1/orgs/${orgId}/careers`)).json()) as CareersSettings)
+      .slug;
+    job = await createJob(owner.client, orgId, { title: 'Account Backend' });
+    expect(
+      (await owner.client.post(`/v1/orgs/${orgId}/jobs/${job.id}/publish`, { published: true }))
+        .status,
+    ).toBe(200);
+  });
+
+  afterAll(async () => {
+    await t.close();
+  });
+
+  beforeEach(() => {
+    t.ai.reset();
+  });
+
+  describe('magic link', () => {
+    it('answers the same for any email and stores only the token hash', async () => {
+      const email = uniqueEmail('neutral');
+      const client = new HttpClient(t.baseUrl);
+      const res = await requestLink(client, email, { returnTo: '/careers/x' });
+      expect(res.status).toBe(202);
+      expect(await res.json()).toEqual({ status: 'sent' });
+      const token = magicToken(t.email.lastTo(email)?.text);
+      const rows = await sql<{ tokenHash: string; returnTo: string | null }>(
+        'SELECT "tokenHash", "returnTo" FROM "CandidateMagicLink" WHERE email = $1',
+        [email],
+      );
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.tokenHash).toMatch(/^[0-9a-f]{64}$/);
+      expect(rows[0]?.tokenHash).not.toContain(token);
+      expect(rows[0]?.returnTo).toBe('/careers/x');
+      // Sin cuenta todavía: pedir el link no crea nada.
+      expect(await sql('SELECT 1 FROM "CandidateAccount" WHERE email = $1', [email])).toHaveLength(
+        0,
+      );
+    });
+
+    it('requires the versioned consent and whitelists the body', async () => {
+      const client = new HttpClient(t.baseUrl);
+      const email = uniqueEmail('consent');
+      expect((await requestLink(client, email, { consent: false })).status).toBe(400);
+      expect((await requestLink(client, email, { consentVersion: 'old' })).status).toBe(400);
+      expect((await requestLink(client, email, { role: 'OWNER' })).status).toBe(400);
+      expect(t.email.lastTo(email)).toBeUndefined();
+    });
+
+    it('creates the account with hardened cookies; the link is single use', async () => {
+      const email = uniqueEmail('single');
+      const client = new HttpClient(t.baseUrl);
+      await requestLink(client, email, { returnTo: '/app/jobs' });
+      const token = magicToken(t.email.lastTo(email)?.text);
+      const res = await client.post('/v1/candidate-auth/magic-link/verify', { token });
+      expect(res.status).toBe(200);
+      const verified = candidateVerifiedSchema.parse(await res.json());
+      expect(verified.account.email).toBe(email);
+      // /app no es un destino de candidato: se usa el de por defecto.
+      expect(verified.returnTo).toBe('/candidate/profile');
+      const access = client.cookies.get(CANDIDATE_ACCOUNT_COOKIES.access);
+      const refresh = client.cookies.get(CANDIDATE_ACCOUNT_COOKIES.refresh);
+      expect(access?.attributes).toEqual(
+        expect.arrayContaining(['HttpOnly', 'SameSite=Lax', 'Path=/']),
+      );
+      expect(refresh?.attributes).toEqual(
+        expect.arrayContaining(['HttpOnly', 'SameSite=Lax', 'Path=/api/v1/candidate-auth']),
+      );
+      expect(client.cookies.has(AUTH_COOKIES.access)).toBe(false);
+
+      const again = await new HttpClient(t.baseUrl).post('/v1/candidate-auth/magic-link/verify', {
+        token,
+      });
+      expect(again.status).toBe(400);
+      const rows = await sql<{ consentVersion: string; hasEmailSignIn: boolean }>(
+        'SELECT "consentVersion", "hasEmailSignIn" FROM "CandidateAccount" WHERE email = $1',
+        [email],
+      );
+      expect(rows).toEqual([
+        { consentVersion: CANDIDATE_ACCOUNT_CONSENT_VERSION, hasEmailSignIn: true },
+      ]);
+    });
+
+    it('rejects expired links and invalidates older unused links', async () => {
+      const email = uniqueEmail('expiry');
+      const client = new HttpClient(t.baseUrl);
+      await requestLink(client, email);
+      const first = magicToken(t.email.lastTo(email)?.text);
+      await requestLink(client, email);
+      const second = magicToken(t.email.lastTo(email)?.text);
+      expect(
+        (await client.post('/v1/candidate-auth/magic-link/verify', { token: first })).status,
+      ).toBe(400);
+      await sql(
+        `UPDATE "CandidateMagicLink" SET "expiresAt" = now() - interval '1 second' WHERE email = $1`,
+        [email],
+      );
+      expect(
+        (await client.post('/v1/candidate-auth/magic-link/verify', { token: second })).status,
+      ).toBe(400);
+      expect(client.cookies.has(CANDIDATE_ACCOUNT_COOKIES.access)).toBe(false);
+      // El barrido borra los vencidos.
+      await t.app.get(CareersSweepService).sweep();
+      expect(
+        await sql('SELECT 1 FROM "CandidateMagicLink" WHERE email = $1', [email]),
+      ).toHaveLength(0);
+    });
+
+    it('rejects malformed and unknown tokens', async () => {
+      const client = new HttpClient(t.baseUrl);
+      expect(
+        (await client.post('/v1/candidate-auth/magic-link/verify', { token: 'x' })).status,
+      ).toBe(400);
+      expect(
+        (
+          await client.post('/v1/candidate-auth/magic-link/verify', {
+            token: 'a'.repeat(43),
+          })
+        ).status,
+      ).toBe(400);
+    });
+  });
+
+  describe('session and refresh rotation', () => {
+    it('rotates the refresh token and revokes the family on reuse', async () => {
+      const { client } = await signIn();
+      const oldRefresh = client.cookies.get(CANDIDATE_ACCOUNT_COOKIES.refresh)?.value ?? '';
+      const rotated = await client.post('/v1/candidate-auth/refresh');
+      expect(rotated.status).toBe(200);
+      const newRefresh = client.cookies.get(CANDIDATE_ACCOUNT_COOKIES.refresh)?.value ?? '';
+      expect(newRefresh).not.toBe(oldRefresh);
+
+      const attacker = new HttpClient(t.baseUrl);
+      attacker.cookies.set(CANDIDATE_ACCOUNT_COOKIES.refresh, {
+        value: oldRefresh,
+        attributes: [],
+      });
+      const reuse = await attacker.post('/v1/candidate-auth/refresh');
+      expect(reuse.status).toBe(401);
+      expect(((await reuse.json()) as { message: string }).message).toBe('Session revoked');
+      // La familia entera quedó revocada: el token legítimo tampoco sirve.
+      expect((await client.post('/v1/candidate-auth/refresh')).status).toBe(401);
+    });
+
+    it('logout revokes the session', async () => {
+      const { client } = await signIn();
+      const refresh = client.cookies.get(CANDIDATE_ACCOUNT_COOKIES.refresh)?.value ?? '';
+      expect((await client.post('/v1/candidate-auth/logout')).status).toBe(204);
+      const replay = new HttpClient(t.baseUrl);
+      replay.cookies.set(CANDIDATE_ACCOUNT_COOKIES.refresh, { value: refresh, attributes: [] });
+      expect((await replay.post('/v1/candidate-auth/refresh')).status).toBe(401);
+    });
+
+    it('rejects an expired refresh token', async () => {
+      const { client, email } = await signIn();
+      await sql(
+        `UPDATE "CandidateRefreshToken" SET "expiresAt" = now() - interval '1 second'
+         WHERE "candidateAccountId" = (SELECT id FROM "CandidateAccount" WHERE email = $1)`,
+        [email],
+      );
+      expect((await client.post('/v1/candidate-auth/refresh')).status).toBe(401);
+    });
+  });
+
+  describe('realm isolation', () => {
+    it('a candidate session never authorizes org endpoints', async () => {
+      const { client } = await signIn();
+      const access = client.cookies.get(CANDIDATE_ACCOUNT_COOKIES.access)?.value ?? '';
+      expect((await client.get('/v1/auth/me')).status).toBe(401);
+      expect((await client.get(`/v1/orgs/${orgId}/applications`)).status).toBe(401);
+      // Ni siquiera puesto en la cookie de empresa.
+      const forged = new HttpClient(t.baseUrl);
+      forged.cookies.set(AUTH_COOKIES.access, { value: access, attributes: [] });
+      expect((await forged.get('/v1/auth/me')).status).toBe(401);
+      expect((await forged.get(`/v1/orgs/${orgId}/jobs`)).status).toBe(401);
+      // Ni como sesión de entrevista (hm_cs).
+      const asInterview = new HttpClient(t.baseUrl);
+      asInterview.cookies.set(CANDIDATE_SESSION_COOKIE, { value: access, attributes: [] });
+      expect((await asInterview.get('/v1/candidate/interview')).status).toBe(401);
+      // El refresh del candidato no sirve en el refresh de empresa.
+      const refresh = client.cookies.get(CANDIDATE_ACCOUNT_COOKIES.refresh)?.value ?? '';
+      const orgRefresh = new HttpClient(t.baseUrl);
+      orgRefresh.cookies.set(AUTH_COOKIES.refresh, { value: refresh, attributes: [] });
+      expect((await orgRefresh.post('/v1/auth/refresh')).status).toBe(401);
+    });
+
+    it('an org session never authorizes candidate-account endpoints', async () => {
+      expect((await owner.client.get('/v1/candidate-account/profile')).status).toBe(401);
+      expect((await owner.client.get('/v1/candidate-auth/me')).status).toBe(401);
+      const orgAccess = owner.client.cookies.get(AUTH_COOKIES.access)?.value ?? '';
+      const forged = new HttpClient(t.baseUrl);
+      forged.cookies.set(CANDIDATE_ACCOUNT_COOKIES.access, { value: orgAccess, attributes: [] });
+      expect((await forged.get('/v1/candidate-account/profile')).status).toBe(401);
+      expect(
+        (await forged.post(`/v1/careers/${slug}/jobs/${job.id}/applications/account`, {})).status,
+      ).toBe(401);
+      const orgRefresh = owner.client.cookies.get(AUTH_COOKIES.refresh)?.value ?? '';
+      const refresh = new HttpClient(t.baseUrl);
+      refresh.cookies.set(CANDIDATE_ACCOUNT_COOKIES.refresh, { value: orgRefresh, attributes: [] });
+      expect((await refresh.post('/v1/candidate-auth/refresh')).status).toBe(401);
+      // La sesión de entrevista (otra audiencia) tampoco.
+      const interviewToken = await t.app
+        .get(TokenService)
+        .signCandidate(
+          { interviewId: randomUUID(), orgId, linkHashPrefix: '0123456789abcdef' },
+          new Date(Date.now() + 60_000),
+        );
+      const asAccount = new HttpClient(t.baseUrl);
+      asAccount.cookies.set(CANDIDATE_ACCOUNT_COOKIES.access, {
+        value: interviewToken,
+        attributes: [],
+      });
+      expect((await asAccount.get('/v1/candidate-account/profile')).status).toBe(401);
+    });
+
+    it('both cookies at once: each realm only reads its own', async () => {
+      const { client } = await signIn();
+      for (const [name, cookie] of owner.client.cookies) client.cookies.set(name, cookie);
+      const me = await client.get('/v1/auth/me');
+      expect(me.status).toBe(200);
+      const profile = await client.get('/v1/candidate-account/profile');
+      expect(profile.status).toBe(200);
+      const parsed = candidateAccountProfileSchema.parse(await profile.json());
+      expect(parsed.email).not.toBe(owner.email);
+    });
+  });
+
+  describe('profile and CV', () => {
+    it('reads and updates the profile with whitelist validation', async () => {
+      const { client, email } = await signIn();
+      const initial = candidateAccountProfileSchema.parse(
+        await (await client.get('/v1/candidate-account/profile')).json(),
+      );
+      expect(initial).toMatchObject({ email, cv: null, signInMethods: ['email'] });
+
+      const res = await client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      expect(res.status).toBe(200);
+      expect(candidateAccountProfileSchema.parse(await res.json())).toMatchObject({
+        name: 'Ana Aspirante',
+        phone: '+503 7000 0000',
+        links: ['https://github.com/ana'],
+      });
+
+      for (const bad of [
+        { ...PROFILE_INPUT, links: ['javascript:alert(1)'] },
+        {
+          ...PROFILE_INPUT,
+          links: ['https://a.dev', 'https://b.dev', 'https://c.dev', 'https://d.dev'],
+        },
+        { ...PROFILE_INPUT, phone: 'call me maybe' },
+        { ...PROFILE_INPUT, name: 'A' },
+        { ...PROFILE_INPUT, languages: ['English', 'english'] },
+        { ...PROFILE_INPUT, email: 'other@example.test' },
+        { ...PROFILE_INPUT, id: randomUUID() },
+      ]) {
+        expect((await client.put('/v1/candidate-account/profile', bad)).status).toBe(400);
+      }
+      // Vaciar un opcional lo deja en null.
+      const cleared = await client.put('/v1/candidate-account/profile', {
+        ...PROFILE_INPUT,
+        phone: '',
+        location: '  ',
+      });
+      expect(candidateAccountProfileSchema.parse(await cleared.json())).toMatchObject({
+        phone: null,
+        location: null,
+      });
+    });
+
+    it('validates the CV like the public form and replaces the old object', async () => {
+      const { client } = await signIn();
+      expect((await uploadCv(client, new TextEncoder().encode('not a pdf'))).status).toBe(415);
+      expect(
+        (
+          await client.upload(
+            '/v1/candidate-account/cv',
+            cvForm({}, { bytes: tinyPdf(), type: 'text/plain' }),
+          )
+        ).status,
+      ).toBe(415);
+      const big = new Uint8Array(CV_MAX_BYTES + 10);
+      big.set(tinyPdf());
+      expect((await uploadCv(client, big)).status).toBe(413);
+
+      const before = new Set(storage().objects.keys());
+      const first = await uploadCv(client);
+      expect(first.status).toBe(200);
+      expect(candidateAccountProfileSchema.parse(await first.json()).cv).not.toBeNull();
+      const firstKey = [...storage().objects.keys()].find((k) => !before.has(k)) ?? '';
+      expect(firstKey).toMatch(/^candidate-accounts\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.pdf$/);
+      await uploadCv(client, tinyPdf('second'));
+      expect(storage().objects.has(firstKey)).toBe(false);
+
+      const url = await client.get('/v1/candidate-account/cv/url');
+      expect(url.status).toBe(200);
+      expect(((await url.json()) as { url: string }).url).toContain('X-Amz-Expires=300');
+    });
+  });
+
+  describe('import from CV (AI)', () => {
+    it('proposes sanitized fields, saves nothing and records AiCall with the prompt version', async () => {
+      const { client, email } = await signIn();
+      t.ai.respond('candidate_profile_import', () => EXTRACTION);
+      const res = await client.upload(
+        '/v1/candidate-account/import',
+        cvForm({}, { bytes: tinyPdf() }),
+      );
+      expect(res.status).toBe(200);
+      const proposal = candidateProfileProposalSchema.parse(await res.json());
+      expect(proposal).toEqual({
+        name: 'Ana Aspirante',
+        headline: 'Backend developer',
+        summary: 'Builds APIs with TypeScript and PostgreSQL.',
+        location: 'San Salvador, El Salvador',
+        phone: '+503 7000 0000',
+        links: ['https://github.com/ana', 'https://ana.dev'],
+        languages: ['Español (nativo)', 'English (C1)'],
+        promptRef: 'test-candidate-account-profile@1',
+      });
+      expect(t.ai.calls.at(-1)).toEqual({ task: 'candidate_profile_import', organizationId: null });
+      // Nada se guarda: ni el perfil ni el PDF.
+      const profile = candidateAccountProfileSchema.parse(
+        await (await client.get('/v1/candidate-account/profile')).json(),
+      );
+      expect(profile.headline).toBeNull();
+      expect(profile.cv).toBeNull();
+      const calls = await sql<{
+        organizationId: string | null;
+        promptRef: string;
+        correlationId: string;
+      }>(
+        `SELECT "organizationId", "promptRef", "correlationId" FROM "AiCall"
+         WHERE "correlationId" = 'candidate-account:' || (SELECT id::text FROM "CandidateAccount" WHERE email = $1)`,
+        [email],
+      );
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.organizationId).toBeNull();
+      expect(calls[0]?.promptRef).toBe('test-candidate-account-profile@1');
+      expect(calls[0]?.correlationId).toMatch(/^candidate-account:[0-9a-f-]{36}$/);
+    });
+
+    it('enforces the per-account daily cap (failed attempts count too)', async () => {
+      const { client } = await signIn();
+      // Salida inválida: 503 controlado, y cuenta.
+      t.ai.respond('candidate_profile_import', () => ({ nope: true }));
+      const form = () => cvForm({}, { bytes: tinyPdf() });
+      expect((await client.upload('/v1/candidate-account/import', form())).status).toBe(503);
+      t.ai.respond('candidate_profile_import', () => EXTRACTION);
+      expect((await client.upload('/v1/candidate-account/import', form())).status).toBe(200);
+      expect((await client.upload('/v1/candidate-account/import', form())).status).toBe(200);
+      const capped = await client.upload('/v1/candidate-account/import', form());
+      expect(capped.status).toBe(429);
+      expect(t.ai.calls).toHaveLength(3);
+    });
+
+    it('rejects non-PDF uploads before spending AI', async () => {
+      const { client } = await signIn();
+      t.ai.respond('candidate_profile_import', () => EXTRACTION);
+      const res = await client.upload(
+        '/v1/candidate-account/import',
+        cvForm({}, { bytes: new TextEncoder().encode('hello') }),
+      );
+      expect(res.status).toBe(415);
+      expect(t.ai.calls).toHaveLength(0);
+    });
+
+    it('requires a candidate session', async () => {
+      const res = await owner.client.upload(
+        '/v1/candidate-account/import',
+        cvForm({}, { bytes: tinyPdf() }),
+      );
+      expect(res.status).toBe(401);
+      expect(t.ai.calls).toHaveLength(0);
+    });
+  });
+
+  describe('one-click apply and my applications', () => {
+    it('creates the application in the org exactly like the guest flow, with a copied CV', async () => {
+      const { client, email } = await signIn();
+      await client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      expect((await applyWith(client)).status).toBe(400); // sin CV
+      await uploadCv(client);
+      const accountKey = (
+        await sql<{ cvKey: string }>('SELECT "cvKey" FROM "CandidateAccount" WHERE email = $1', [
+          email,
+        ])
+      )[0]?.cvKey;
+
+      expect((await applyWith(client, job.id, { turnstileToken: 'bad' })).status).toBe(400);
+      expect((await applyWith(client, job.id, { consentVersion: 'old' })).status).toBe(400);
+      const res = await applyWith(client);
+      expect(res.status).toBe(201);
+      const applied = candidateAccountAppliedSchema.parse(await res.json());
+      expect(applied.application).toMatchObject({
+        status: 'SUBMITTED',
+        jobTitle: 'Account Backend',
+        organizationName: 'Accounts Org',
+        organizationSlug: slug,
+      });
+      await t.queue.drain();
+
+      // La empresa la ve en su bandeja (confirmada: el correo ya estaba verificado).
+      const inbox = (await (
+        await owner.client.get(`/v1/orgs/${orgId}/applications?jobId=${job.id}`)
+      ).json()) as { items: Application[] };
+      const inOrg = inbox.items.find((a) => a.email === email);
+      expect(inOrg).toMatchObject({
+        status: 'NEW',
+        name: 'Ana Aspirante',
+        links: ['https://github.com/ana'],
+        motivation: 'Quiero construir APIs.',
+      });
+      // Candidato en el tenant con SU copia del CV (otra llave, dentro de la empresa).
+      const cand = await sql<{ cvKey: string; source: string }>(
+        'SELECT "cvKey", source FROM "Candidate" WHERE "organizationId" = $1 AND email = $2',
+        [orgId, email],
+      );
+      expect(cand[0]?.source).toBe('APPLICATION');
+      expect(cand[0]?.cvKey.startsWith(`${orgId}/`)).toBe(true);
+      expect(cand[0]?.cvKey).not.toBe(accountKey);
+      expect(storage().objects.has(accountKey ?? '')).toBe(true);
+      expect(storage().objects.has(cand[0]?.cvKey ?? '')).toBe(true);
+      // Acuse con el link de borrado de esa empresa.
+      expect(t.email.lastTo(email)?.text).toMatch(/\/careers\/delete#[A-Za-z0-9_-]{43}/);
+
+      // Mis aplicaciones: solo el avance.
+      const list = await client.get('/v1/candidate-account/applications');
+      const body = candidateApplicationListSchema.parse(await list.json());
+      expect(body.items.map((i) => i.status)).toEqual(['SUBMITTED']);
+      const raw = JSON.stringify(body);
+      for (const internal of ['motivation', 'profile', 'fit', 'decision', 'reason', 'score']) {
+        expect(raw).not.toContain(internal);
+      }
+      const id = inOrg?.id ?? '';
+      await owner.client.post(`/v1/orgs/${orgId}/applications/${id}/review`);
+      const reviewed = candidateApplicationListSchema.parse(
+        await (await client.get('/v1/candidate-account/applications')).json(),
+      );
+      expect(reviewed.items[0]?.status).toBe('IN_REVIEW');
+      await owner.client.post(`/v1/orgs/${orgId}/applications/${id}/reject`);
+      const rejected = candidateApplicationListSchema.parse(
+        await (await client.get('/v1/candidate-account/applications')).json(),
+      );
+      expect(rejected.items[0]?.status).toBe('NOT_SELECTED');
+
+      // Aplicar otra vez a la misma vacante: 409.
+      expect((await applyWith(client)).status).toBe(409);
+    });
+
+    it('a guest apply keeps working unchanged next to account applies', async () => {
+      const email = uniqueEmail('guest');
+      const form = cvForm({
+        name: 'Guest Person',
+        email,
+        consent: 'true',
+        consentVersion: CAREERS_CONSENT_VERSION,
+        turnstileToken: 'valid-token',
+        locale: 'es',
+      });
+      const res = await new HttpClient(t.baseUrl).upload(
+        `/v1/careers/${slug}/jobs/${job.id}/applications`,
+        form,
+      );
+      expect(res.status).toBe(202);
+      expect(t.email.lastTo(email)?.text).toContain('/careers/confirm#');
+    });
+  });
+
+  describe('anti-BOLA', () => {
+    it('candidate A cannot read or act on candidate B data', async () => {
+      const a = await signIn(uniqueEmail('a'));
+      const b = await signIn(uniqueEmail('b'));
+      await b.client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      await uploadCv(b.client);
+      const other = await createJob(owner.client, orgId, { title: 'Bola Job' });
+      await owner.client.post(`/v1/orgs/${orgId}/jobs/${other.id}/publish`, { published: true });
+      const applied = candidateAccountAppliedSchema.parse(
+        await (await applyWith(b.client, other.id)).json(),
+      );
+      const listA = candidateApplicationListSchema.parse(
+        await (await a.client.get('/v1/candidate-account/applications')).json(),
+      );
+      expect(listA.items).toEqual([]);
+      expect(
+        (
+          await a.client.post(
+            `/v1/candidate-account/applications/${applied.application.id}/delete-data`,
+          )
+        ).status,
+      ).toBe(404);
+      const exportA = candidateDataExportSchema.parse(
+        await (await a.client.get('/v1/candidate-account/export')).json(),
+      );
+      expect(exportA.profile.email).toBe(a.email);
+      expect(exportA.applications).toEqual([]);
+    });
+
+    it('RLS: the app role only sees the authenticated account and its applications', async () => {
+      const a = await signIn(uniqueEmail('rls-a'));
+      const b = await signIn(uniqueEmail('rls-b'));
+      const ids = await sql<{ id: string; email: string }>(
+        'SELECT id, email FROM "CandidateAccount" WHERE email = ANY($1)',
+        [[a.email, b.email]],
+      );
+      const idA = ids.find((r) => r.email === a.email)?.id ?? '';
+      await withPg(TEST_DB.appUrl, async (pg) => {
+        await pg.query('BEGIN');
+        await pg.query(`SELECT set_config('app.current_candidate_account', $1, true)`, [idA]);
+        const accounts = await pg.query('SELECT id FROM "CandidateAccount"');
+        expect(accounts.rows.map((r: { id: string }) => r.id)).toEqual([idA]);
+        const tokens = await pg.query(
+          'SELECT DISTINCT "candidateAccountId" FROM "CandidateRefreshToken"',
+        );
+        expect(
+          tokens.rows.map((r: { candidateAccountId: string }) => r.candidateAccountId),
+        ).toEqual([idA]);
+        // Ninguna tabla de empresa visible (salvo sus propias aplicaciones, que no tiene).
+        for (const table of [
+          'Organization',
+          'Job',
+          'Candidate',
+          'Application',
+          'User',
+          'Interview',
+        ]) {
+          const rows = await pg.query(`SELECT 1 FROM "${table}"`);
+          expect(rows.rowCount, table).toBe(0);
+        }
+        // Escribir otra cuenta o una aplicación: rechazado por RLS.
+        await expect(
+          pg.query(`UPDATE "CandidateAccount" SET name = 'x' WHERE email = $1 RETURNING id`, [
+            b.email,
+          ]),
+        ).resolves.toMatchObject({ rowCount: 0 });
+        await pg.query('SAVEPOINT s');
+        await expect(
+          pg.query(
+            `INSERT INTO "CandidateAccount" (id, email, "emailVerifiedAt", name, "consentVersion", "consentedAt", "updatedAt")
+             VALUES ($1, $2, now(), 'X', 'v', now(), now())`,
+            [randomUUID(), uniqueEmail('evil')],
+          ),
+        ).rejects.toThrow(/row-level security/);
+        await pg.query('ROLLBACK TO SAVEPOINT s');
+        await pg.query('ROLLBACK');
+      });
+      // Sin contexto: nada visible.
+      await withPg(TEST_DB.appUrl, async (pg) => {
+        expect((await pg.query('SELECT 1 FROM "CandidateAccount"')).rowCount).toBe(0);
+        expect((await pg.query('SELECT 1 FROM "CandidateMagicLink"')).rowCount).toBe(0);
+      });
+      // Un contexto de empresa no ve cuentas de candidato.
+      await withPg(TEST_DB.appUrl, async (pg) => {
+        await pg.query('BEGIN');
+        await pg.query(`SELECT set_config('app.current_org', $1, true)`, [orgId]);
+        await pg.query(`SELECT set_config('app.lookup_email', $1, true)`, [a.email]);
+        expect((await pg.query('SELECT 1 FROM "CandidateAccount"')).rowCount).toBe(0);
+        await pg.query('ROLLBACK');
+      });
+    });
+  });
+
+  describe('privacy', () => {
+    it('exports profile and applications as a JSON download', async () => {
+      const { client, email } = await signIn();
+      const res = await client.get('/v1/candidate-account/export');
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-disposition')).toContain('attachment');
+      const data = candidateDataExportSchema.parse(await res.json());
+      expect(data.profile.email).toBe(email);
+    });
+
+    it('deletes the account, its CV and sessions; org applications stay under org rules', async () => {
+      const { client, email } = await signIn();
+      await client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      await uploadCv(client);
+      const delJob = await createJob(owner.client, orgId, { title: 'Delete Job' });
+      await owner.client.post(`/v1/orgs/${orgId}/jobs/${delJob.id}/publish`, { published: true });
+      expect((await applyWith(client, delJob.id)).status).toBe(201);
+      const [account] = await sql<{ id: string; cvKey: string }>(
+        'SELECT id, "cvKey" FROM "CandidateAccount" WHERE email = $1',
+        [email],
+      );
+
+      expect(
+        (await client.post('/v1/candidate-account/delete', { confirmEmail: 'x@example.test' }))
+          .status,
+      ).toBe(400);
+      const access = client.cookies.get(CANDIDATE_ACCOUNT_COOKIES.access)?.value ?? '';
+      const res = await client.post('/v1/candidate-account/delete', { confirmEmail: email });
+      expect(res.status).toBe(204);
+      expect(client.cookies.has(CANDIDATE_ACCOUNT_COOKIES.access)).toBe(false);
+
+      expect(await sql('SELECT 1 FROM "CandidateAccount" WHERE email = $1', [email])).toHaveLength(
+        0,
+      );
+      expect(
+        await sql('SELECT 1 FROM "CandidateRefreshToken" WHERE "candidateAccountId" = $1', [
+          account?.id,
+        ]),
+      ).toHaveLength(0);
+      expect(storage().objects.has(account?.cvKey ?? '')).toBe(false);
+      // La aplicación enviada sigue en la empresa, sin vínculo a la cuenta.
+      const apps = await sql<{ candidateAccountId: string | null; status: string }>(
+        'SELECT "candidateAccountId", status FROM "Application" WHERE "organizationId" = $1 AND email = $2',
+        [orgId, email],
+      );
+      expect(apps).toEqual([{ candidateAccountId: null, status: 'NEW' }]);
+      // El access token anterior (aún vigente) ya no sirve.
+      const stale = new HttpClient(t.baseUrl);
+      stale.cookies.set(CANDIDATE_ACCOUNT_COOKIES.access, { value: access, attributes: [] });
+      expect((await stale.get('/v1/candidate-account/profile')).status).toBe(401);
+    });
+
+    it('deletes the data at one org from my applications', async () => {
+      const { client, email } = await signIn();
+      await client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      await uploadCv(client);
+      const dataJob = await createJob(owner.client, orgId, { title: 'Data Job' });
+      await owner.client.post(`/v1/orgs/${orgId}/jobs/${dataJob.id}/publish`, { published: true });
+      const applied = candidateAccountAppliedSchema.parse(
+        await (await applyWith(client, dataJob.id)).json(),
+      );
+      await t.queue.drain();
+      const res = await client.post(
+        `/v1/candidate-account/applications/${applied.application.id}/delete-data`,
+      );
+      expect(res.status).toBe(202);
+      expect(
+        await sql('SELECT 1 FROM "Application" WHERE "organizationId" = $1 AND email = $2', [
+          orgId,
+          email,
+        ]),
+      ).toHaveLength(0);
+      expect(
+        await sql('SELECT 1 FROM "Candidate" WHERE "organizationId" = $1 AND email = $2', [
+          orgId,
+          email,
+        ]),
+      ).toHaveLength(0);
+      const list = candidateApplicationListSchema.parse(
+        await (await client.get('/v1/candidate-account/applications')).json(),
+      );
+      expect(list.items).toEqual([]);
+    });
+  });
+
+  describe('google sign-in (candidate realm)', () => {
+    async function start(client: HttpClient, query: string): Promise<URL> {
+      const res = await client.get(`/v1/candidate-auth/google/start${query}`);
+      expect(res.status).toBe(302);
+      return new URL(res.headers.get('location') ?? '');
+    }
+
+    async function callback(client: HttpClient, params: Record<string, string>): Promise<string> {
+      const res = await client.get(
+        `/v1/candidate-auth/google/callback?${new URLSearchParams(params).toString()}`,
+      );
+      expect(res.status).toBe(302);
+      return res.headers.get('location') ?? '';
+    }
+
+    it('uses its own callback and cookie, and asks for consent before creating an account', async () => {
+      const client = new HttpClient(t.baseUrl);
+      const url = await start(client, '?returnTo=/careers/x');
+      expect(url.searchParams.get('redirect_uri')).toBe(
+        `${TEST_ORIGIN}/api/v1/candidate-auth/google/callback`,
+      );
+      expect(client.cookies.get(CANDIDATE_ACCOUNT_COOKIES.oauth)?.attributes).toEqual(
+        expect.arrayContaining(['HttpOnly', 'SameSite=Lax', 'Path=/api/v1/candidate-auth/google']),
+      );
+      expect(client.cookies.has(GOOGLE_COOKIES.oauth)).toBe(false);
+      const email = uniqueEmail('g-noconsent');
+      const location = await callback(client, {
+        state: url.searchParams.get('state') ?? '',
+        code: google.issueCode({ sub: googleSubject(), email }),
+      });
+      expect(location).toBe('/candidate/sign-in?error=consent_required');
+      expect(await sql('SELECT 1 FROM "CandidateAccount" WHERE email = $1', [email])).toHaveLength(
+        0,
+      );
+    });
+
+    it('creates the account with consent and redirects to a sanitized returnTo', async () => {
+      const client = new HttpClient(t.baseUrl);
+      const url = await start(
+        client,
+        `?returnTo=${encodeURIComponent(`/careers/${slug}/${job.id}`)}&consent=${CANDIDATE_ACCOUNT_CONSENT_VERSION}`,
+      );
+      const email = uniqueEmail('g-new');
+      const location = await callback(client, {
+        state: url.searchParams.get('state') ?? '',
+        code: google.issueCode({ sub: googleSubject(), email, name: 'Grace H' }),
+      });
+      expect(location).toBe(`/careers/${slug}/${job.id}`);
+      expect(client.cookies.has(CANDIDATE_ACCOUNT_COOKIES.access)).toBe(true);
+      expect(client.cookies.has(AUTH_COOKIES.access)).toBe(false);
+      const me = await client.get('/v1/candidate-auth/me');
+      expect(((await me.json()) as { account: { name: string } }).account.name).toBe('Grace H');
+      // Un returnTo de /app nunca se sigue.
+      const other = new HttpClient(t.baseUrl);
+      const url2 = await start(
+        other,
+        `?returnTo=/app&consent=${CANDIDATE_ACCOUNT_CONSENT_VERSION}`,
+      );
+      const location2 = await callback(other, {
+        state: url2.searchParams.get('state') ?? '',
+        code: google.issueCode({ sub: googleSubject(), email: uniqueEmail('g-app') }),
+      });
+      expect(location2).toBe('/candidate/profile');
+    });
+
+    it('links Google to an existing magic-link account by verified email', async () => {
+      const { email } = await signIn();
+      const client = new HttpClient(t.baseUrl);
+      const url = await start(client, '');
+      const sub = googleSubject();
+      const location = await callback(client, {
+        state: url.searchParams.get('state') ?? '',
+        code: google.issueCode({ sub, email }),
+      });
+      expect(location).toBe('/candidate/profile');
+      const profile = candidateAccountProfileSchema.parse(
+        await (await client.get('/v1/candidate-account/profile')).json(),
+      ) satisfies CandidateAccountProfile;
+      expect(profile.signInMethods.sort()).toEqual(['email', 'google']);
+      expect(profile.email).toBe(email);
+    });
+
+    it('rejects a state mismatch, a forged cookie and unverified emails', async () => {
+      const client = new HttpClient(t.baseUrl);
+      await start(client, `?consent=${CANDIDATE_ACCOUNT_CONSENT_VERSION}`);
+      expect(
+        await callback(client, {
+          state: 'x'.repeat(43),
+          code: google.issueCode({ sub: googleSubject(), email: uniqueEmail() }),
+        }),
+      ).toBe('/candidate/sign-in?error=google_state');
+
+      // La cookie OIDC de empresa (otro propósito) no sirve como la del candidato.
+      const orgFlow = new HttpClient(t.baseUrl);
+      const orgStart = await orgFlow.get('/v1/auth/google/start');
+      const orgUrl = new URL(orgStart.headers.get('location') ?? '');
+      const forged = new HttpClient(t.baseUrl);
+      forged.cookies.set(CANDIDATE_ACCOUNT_COOKIES.oauth, {
+        value: orgFlow.cookies.get(GOOGLE_COOKIES.oauth)?.value ?? '',
+        attributes: [],
+      });
+      expect(
+        await callback(forged, {
+          state: orgUrl.searchParams.get('state') ?? '',
+          code: google.issueCode({ sub: googleSubject(), email: uniqueEmail() }),
+        }),
+      ).toBe('/candidate/sign-in?error=google_state');
+
+      const unverified = new HttpClient(t.baseUrl);
+      const url = await start(unverified, `?consent=${CANDIDATE_ACCOUNT_CONSENT_VERSION}`);
+      expect(
+        await callback(unverified, {
+          state: url.searchParams.get('state') ?? '',
+          code: google.issueCode({
+            sub: googleSubject(),
+            email: uniqueEmail(),
+            emailVerified: false,
+          }),
+        }),
+      ).toBe('/candidate/sign-in?error=google_unverified');
+    });
+  });
+
+  describe('global import cap', () => {
+    it('stops at the global daily cap across accounts', async () => {
+      const { client } = await signIn();
+      t.ai.respond('candidate_profile_import', () => EXTRACTION);
+      // Simula el tope ya consumido por otras cuentas hoy.
+      await sql(
+        `INSERT INTO "AiCall" (id, "organizationId", task, provider, model, "promptRef", "inputTokens",
+           "outputTokens", "costUsd", "latencyMs", success, "correlationId")
+         SELECT gen_random_uuid(), NULL, 'candidate_profile_import', 'fake', 'm', 'p@1', 1, 1, 0, 1, true,
+           'candidate-account:' || gen_random_uuid()::text
+         FROM generate_series(1, 100)`,
+      );
+      const res = await client.upload(
+        '/v1/candidate-account/import',
+        cvForm({}, { bytes: tinyPdf() }),
+      );
+      expect(res.status).toBe(429);
+      expect(t.ai.calls).toHaveLength(0);
+      await sql(`DELETE FROM "AiCall" WHERE "promptRef" = 'p@1'`);
+    });
+  });
+});
+
+describe('candidate account rate limits (e2e)', () => {
+  let t: TestApp;
+
+  beforeAll(async () => {
+    t = await createTestApp({ env: ENV, rateLimiter: new InMemoryRateLimiter() });
+  });
+
+  afterAll(async () => {
+    await t.close();
+  });
+
+  it('limits magic links per email silently (neutral 202, no extra emails)', async () => {
+    const email = uniqueEmail('flood');
+    const client = new HttpClient(t.baseUrl);
+    for (let i = 0; i < 5; i += 1) {
+      const res = await client.post('/v1/candidate-auth/magic-link', {
+        email,
+        locale: 'en',
+        consent: true,
+        consentVersion: CANDIDATE_ACCOUNT_CONSENT_VERSION,
+      });
+      expect(res.status).toBe(202);
+    }
+    expect(t.email.sent.filter((m) => m.to === email)).toHaveLength(3);
+  });
+
+  it('limits AI imports per IP', async () => {
+    t.ai.respond('candidate_profile_import', () => EXTRACTION);
+    const statuses: number[] = [];
+    // Cuentas distintas desde la misma IP: el guard corta antes del tope por cuenta.
+    for (let i = 0; i < 4; i += 1) {
+      const email = uniqueEmail(`ip-${String(i)}`);
+      const client = new HttpClient(t.baseUrl);
+      await client.post('/v1/candidate-auth/magic-link', {
+        email,
+        locale: 'es',
+        consent: true,
+        consentVersion: CANDIDATE_ACCOUNT_CONSENT_VERSION,
+      });
+      await client.post('/v1/candidate-auth/magic-link/verify', {
+        token: magicToken(t.email.lastTo(email)?.text),
+      });
+      for (let j = 0; j < 3; j += 1) {
+        const res = await client.upload(
+          '/v1/candidate-account/import',
+          cvForm({}, { bytes: tinyPdf() }),
+        );
+        statuses.push(res.status);
+      }
+    }
+    expect(statuses.filter((s) => s === 200)).toHaveLength(10);
+    expect(statuses.slice(10).every((s) => s === 429)).toBe(true);
+  });
+});
