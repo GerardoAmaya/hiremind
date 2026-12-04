@@ -121,18 +121,20 @@ export function SampleReplay() {
                 key={event.id}
                 aria-current={i === index ? 'step' : undefined}
                 className={cn(
-                  'grid grid-cols-[3.25rem_minmax(0,1fr)] gap-3 border-l-2 py-2 pl-3 transition-opacity duration-200',
-                  style.bar,
-                  reached ? 'opacity-100' : 'opacity-35',
+                  // Lo que aún no llega se atenúa con color de texto tenue (AA), no con opacidad.
+                  'grid grid-cols-[3.25rem_minmax(0,1fr)] gap-3 border-l-2 py-2 pl-3 transition-colors duration-200',
+                  reached ? style.bar : 'border-dashed border-border',
                   i === index && 'bg-panel-raised',
                 )}
               >
                 <span className="font-mono text-xs tabular-nums text-text-3">{event.time}</span>
                 <span className="min-w-0 space-y-0.5">
-                  <span className={cn('label-mono block', style.label)}>
+                  <span className={cn('label-mono block', reached ? style.label : 'text-text-3')}>
                     {t(`events.${event.id}.who`)}
                   </span>
-                  <span className="block text-sm">{t(`events.${event.id}.text`)}</span>
+                  <span className={cn('block text-sm', !reached && 'text-text-3')}>
+                    {t(`events.${event.id}.text`)}
+                  </span>
                 </span>
               </li>
             );
@@ -163,12 +165,12 @@ export function SampleReplay() {
             label={t('progressLabel', { n: index + 1, total: EVENTS.length })}
           />
         </div>
-        <div className={cn('space-y-1 border-t border-border pt-4', index < last && 'opacity-40')}>
+        <div className="space-y-1 border-t border-border pt-4">
           <p className="label-mono text-text-3">{t('verdictLabel')}</p>
           <p className="font-condensed text-4xl font-semibold tabular-nums">
             {index >= last ? '82' : '··'}
           </p>
-          <p className="label-mono text-pass">
+          <p className={cn('label-mono', index >= last ? 'text-pass' : 'text-text-3')}>
             {index >= last ? `✓ ${t('verdict')}` : t('pending')}
           </p>
         </div>

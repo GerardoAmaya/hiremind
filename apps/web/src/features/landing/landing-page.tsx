@@ -324,9 +324,7 @@ function SectionHead({
 }) {
   return (
     <div className="max-w-2xl space-y-3">
-      <p className="label-mono text-amber-text">
-        {`${index} // ${eyebrow}`}
-      </p>
+      <p className="label-mono text-amber-text">{`${index} // ${eyebrow}`}</p>
       <h2
         id={id}
         className="text-balance font-condensed text-4xl font-semibold leading-tight tracking-tight sm:text-5xl"
