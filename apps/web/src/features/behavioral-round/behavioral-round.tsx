@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { BehavioralRoundSummary, PersonaPublic } from '@hiremind/shared';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { BehavioralRoundSummary } from '@hiremind/shared';
 import {
   Button,
   buttonVariants,
@@ -14,28 +14,24 @@ import {
   StatusIndicator,
 } from '@hiremind/ui';
 import { useApiErrorText } from '@/features/auth/use-form';
-import { behavioralApi, ticketErrorKind, type TicketErrorKind } from '@/lib/api/behavioral';
+import { AvatarStage } from '@/features/voice-room/avatar-stage';
+import { Message, Outcome, TicketError } from '@/features/voice-room/outcome';
+import { Precheck } from '@/features/voice-room/precheck';
+import { RoomPanel } from '@/features/voice-room/room-panel';
+import { useVoiceCall } from '@/features/voice-room/use-voice-call';
+import { behavioralApi } from '@/lib/api/behavioral';
 import { candidateApi, type CandidateHome } from '@/lib/api/candidate';
 import { isApiError, type ApiErrorCode } from '@/lib/api/errors';
 import { behavioralSummaryOf, canEnterRoom } from '@/lib/candidate/rounds';
 import { CANDIDATE_HOME } from '@/lib/candidate/token';
-import { recoveryDecision, type RecoveryDecision, type RoomOutcome } from '@/lib/voice/room';
-import { PcmPlayer, type SpeechOutput } from '@/lib/voice/speech-output';
-import { AvatarStage } from './avatar-stage';
-import { Precheck } from './precheck';
-import { RoomPanel } from './room-panel';
-import { useVoiceRoom } from './use-voice-room';
+import { safeAvatarPath } from '@/lib/voice/avatar';
+import { recoveryDecision } from '@/lib/voice/room';
 
 type Load =
   | { status: 'loading' }
   | { status: 'invalid' }
   | { status: 'error'; code: ApiErrorCode }
   | { status: 'ready'; interview: CandidateHome; summary: BehavioralRoundSummary };
-
-/** Avatar de la persona solo si es un .glb del propio origen (nunca una URL externa). */
-function safeAvatarPath(path: string | null | undefined): string | null {
-  return path && /^\/[\w\-/.]+\.glb$/.test(path) ? path : null;
-}
 
 /**
  * Ronda conductual del candidato: prueba de equipo -> conversación por voz -> cierre.
@@ -48,11 +44,17 @@ export function BehavioralRound({ wsUrl, avatarUrl }: { wsUrl: string; avatarUrl
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [step, setStep] = useState<'precheck' | 'room'>('precheck');
-  const [starting, setStarting] = useState(false);
-  const [ticketError, setTicketError] = useState<TicketErrorKind | null>(null);
-  const [persona, setPersona] = useState<PersonaPublic | null>(null);
-  const outputRef = useRef<SpeechOutput | null>(null);
-  const room = useVoiceRoom(wsUrl);
+  const {
+    room,
+    outputRef,
+    start: startCall,
+    starting,
+    ticketError,
+    persona,
+  } = useVoiceCall({
+    wsUrl,
+    requestTicket: behavioralApi.ticket,
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -79,28 +81,16 @@ export function BehavioralRound({ wsUrl, avatarUrl }: { wsUrl: string; avatarUrl
   }, [attempt]);
 
   const start = useCallback(async () => {
-    setStarting(true);
-    setTicketError(null);
-    try {
-      // Dentro del gesto del usuario: el navegador deja reanudar el audio.
-      outputRef.current ??= new PcmPlayer();
-      const output = outputRef.current;
-      await output.start();
-      const ticket = await behavioralApi.ticket();
-      setPersona(ticket.persona);
-      room.connect(ticket.ticket, output);
-      setStep('room');
-    } catch (error) {
-      const kind = ticketErrorKind(error);
-      if (kind === 'session') {
-        setLoad({ status: 'invalid' });
-        return;
-      }
-      setTicketError(kind);
-    } finally {
-      setStarting(false);
-    }
-  }, [room]);
+    const result = await startCall();
+    if (result === 'session') setLoad({ status: 'invalid' });
+    else if (result === 'started') setStep('room');
+  }, [startCall]);
+
+  const checkRecovery = useCallback(
+    (signal: AbortSignal) =>
+      candidateApi.current(signal).then((fresh) => recoveryDecision(fresh.behavioral ?? null)),
+    [],
+  );
 
   if (load.status === 'loading') {
     return (
@@ -227,6 +217,7 @@ export function BehavioralRound({ wsUrl, avatarUrl }: { wsUrl: string; avatarUrl
           organization={organization}
           starting={starting}
           ticketError={ticketError}
+          checkRecovery={checkRecovery}
           onReconnect={() => void start()}
           onBackToCheck={() => {
             setStep('precheck');
@@ -242,123 +233,6 @@ export function BehavioralRound({ wsUrl, avatarUrl }: { wsUrl: string; avatarUrl
           micLevel={room.micLevel}
         />
       )}
-    </div>
-  );
-}
-
-function TicketError({ kind, organization }: { kind: TicketErrorKind; organization: string }) {
-  const t = useTranslations('behavioral.ticketError');
-  return (
-    <Notice tone={kind === 'rate_limited' ? 'warn' : 'fail'}>{t(kind, { organization })}</Notice>
-  );
-}
-
-/** Cierre sin éxito: corte de conexión, cuota agotada o micrófono caído. */
-function Outcome({
-  outcome,
-  organization,
-  starting,
-  ticketError,
-  onReconnect,
-  onBackToCheck,
-}: {
-  outcome: RoomOutcome;
-  organization: string;
-  starting: boolean;
-  ticketError: TicketErrorKind | null;
-  onReconnect: () => void;
-  onBackToCheck: () => void;
-}) {
-  const t = useTranslations('behavioral.outcome');
-  const [decision, setDecision] = useState<RecoveryDecision | 'checking'>('checking');
-
-  // Tras un corte se pregunta a la API cuántas reconexiones quedan (o si ya cerró la ronda).
-  useEffect(() => {
-    if (outcome.kind !== 'dropped') return;
-    const controller = new AbortController();
-    candidateApi
-      .current(controller.signal)
-      .then((fresh) => {
-        setDecision(recoveryDecision(fresh.behavioral ?? null));
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setDecision(recoveryDecision(null));
-      });
-    return () => {
-      controller.abort();
-    };
-  }, [outcome]);
-
-  if (outcome.kind === 'quota') {
-    return (
-      <Panel tone="fail" title={t('quotaTitle')} body={t('quotaBody', { organization })} back />
-    );
-  }
-  if (outcome.kind === 'mic') {
-    return (
-      <Panel tone="fail" title={t('micTitle')} body={t(`micBody.${outcome.error}`)}>
-        <Button onClick={onBackToCheck}>{t('backToCheck')}</Button>
-      </Panel>
-    );
-  }
-  if (decision === 'checking') {
-    return (
-      <p role="status" className="label-mono text-text-3">
-        {t('checking')}
-      </p>
-    );
-  }
-  if (decision === 'finished') {
-    return <Panel tone="pass" title={t('savedTitle')} body={t('savedBody')} back />;
-  }
-  if (decision === 'contact') {
-    return (
-      <Panel tone="fail" title={t('contactTitle')} body={t('contactBody', { organization })} back />
-    );
-  }
-  return (
-    <Panel
-      tone="warn"
-      title={t('droppedTitle')}
-      body={t(
-        `droppedBody.${outcome.reason === 'provider_error' || outcome.reason === 'provider_unavailable' ? 'provider' : 'network'}`,
-      )}
-    >
-      {ticketError ? <TicketError kind={ticketError} organization={organization} /> : null}
-      <Button size="lg" onClick={onReconnect} loading={starting} className="w-full sm:w-auto">
-        {starting ? t('reconnecting') : t('reconnect')}
-      </Button>
-    </Panel>
-  );
-}
-
-function Panel({
-  tone,
-  title,
-  body,
-  back = false,
-  children,
-}: {
-  tone: 'pass' | 'warn' | 'fail';
-  title: string;
-  body: string;
-  back?: boolean;
-  children?: ReactNode;
-}) {
-  const t = useTranslations('behavioral');
-  return (
-    <div
-      className="space-y-4 border border-border bg-panel p-5"
-      role={tone === 'fail' ? 'alert' : 'status'}
-    >
-      <p className="font-condensed text-2xl font-semibold">{title}</p>
-      <p className="text-text-2">{body}</p>
-      {children ? <div className="space-y-3">{children}</div> : null}
-      {back ? (
-        <Link href={CANDIDATE_HOME} className={buttonVariants({ variant: 'outline' })}>
-          {t('backHome')}
-        </Link>
-      ) : null}
     </div>
   );
 }
@@ -404,32 +278,6 @@ function Thanks({
       <Link href={CANDIDATE_HOME} className={buttonVariants({ variant: 'outline' })}>
         {tb('backHome')}
       </Link>
-    </div>
-  );
-}
-
-function Message({
-  label,
-  title,
-  body,
-  back = false,
-}: {
-  label: string;
-  title: string;
-  body: string;
-  back?: boolean;
-}) {
-  const t = useTranslations('behavioral');
-  return (
-    <div className="space-y-5">
-      <MonoLabel className="block text-amber-text">{label}</MonoLabel>
-      <h1 className="font-condensed text-3xl font-semibold sm:text-4xl">{title}</h1>
-      <p className="text-text-2">{body}</p>
-      {back ? (
-        <Link href={CANDIDATE_HOME} className={buttonVariants({ variant: 'outline' })}>
-          {t('backHome')}
-        </Link>
-      ) : null}
     </div>
   );
 }

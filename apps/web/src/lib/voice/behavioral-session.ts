@@ -125,6 +125,8 @@ export class BehavioralSession {
         break;
       case 'transcript':
       case 'time':
+      case 'show_code':
+      case 'show_evidence':
         break;
     }
     this.emit({ type: 'server', message });

@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import type { ServerMessage } from '@hiremind/shared';
 import { BehavioralSession } from '@/lib/voice/behavioral-session';
 import { startMicrophone } from '@/lib/voice/microphone';
-import { initialRoomState, roomReducer } from '@/lib/voice/room';
+import { initialRoomState, roomReducer, type RoomEvent } from '@/lib/voice/room';
 import type { SpeechOutput } from '@/lib/voice/speech-output';
 
 /** Si el gateway no confirma el cierre tras "Terminar", se corta y se consulta el estado a la API. */
@@ -12,10 +13,19 @@ const FINISH_TIMEOUT_MS = 8_000;
 /**
  * Estado de la sala de voz (reducer puro de room.ts) + la sesión de WebSocket activa.
  * Limpia micrófono y socket al desmontar y al ocultar la página (pagehide); al volver, la sala
- * muestra el corte y ofrece reconectar.
+ * muestra el corte y ofrece reconectar. La comparten la ronda conductual (F3) y la defensa (F6):
+ * `onServerMessage` recibe cada mensaje ya validado (p. ej. `show_code` para el editor).
  */
-export function useVoiceRoom(wsUrl: string) {
-  const [state, dispatch] = useReducer(roomReducer, initialRoomState);
+export function useVoiceRoom(wsUrl: string, onServerMessage?: (message: ServerMessage) => void) {
+  const [state, dispatchRoom] = useReducer(roomReducer, initialRoomState);
+  const listenerRef = useRef(onServerMessage);
+  useEffect(() => {
+    listenerRef.current = onServerMessage;
+  }, [onServerMessage]);
+  const dispatch = useCallback((event: RoomEvent) => {
+    dispatchRoom(event);
+    if (event.type === 'server') listenerRef.current?.(event.message);
+  }, []);
   const sessionRef = useRef<BehavioralSession | null>(null);
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
@@ -25,7 +35,7 @@ export function useVoiceRoom(wsUrl: string) {
     sessionRef.current.dispose();
     sessionRef.current = null;
     dispatch({ type: 'socket_closed' });
-  }, []);
+  }, [dispatch]);
 
   const connect = useCallback(
     (ticket: string, output: SpeechOutput) => {
@@ -41,13 +51,13 @@ export function useVoiceRoom(wsUrl: string) {
       sessionRef.current = session;
       session.start(ticket);
     },
-    [wsUrl],
+    [wsUrl, dispatch],
   );
 
   const finish = useCallback(() => {
     dispatch({ type: 'finish_requested' });
     sessionRef.current?.finish();
-  }, []);
+  }, [dispatch]);
 
   const toggleMute = useCallback(() => {
     const next = !mutedRef.current;
@@ -67,7 +77,7 @@ export function useVoiceRoom(wsUrl: string) {
     return () => {
       window.clearInterval(id);
     };
-  }, [state.phase]);
+  }, [state.phase, dispatch]);
 
   // Red de seguridad para "Terminar".
   useEffect(() => {
