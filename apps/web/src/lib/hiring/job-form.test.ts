@@ -77,8 +77,8 @@ describe('job form', () => {
     if (!step0.ok) {
       expect(Object.keys(step0.errors).sort()).toEqual(['description', 'stack', 'title']);
     }
-    // El paso 3 (reto) es válido con los valores por defecto.
-    expect(validateJobStep(form, 2).ok).toBe(true);
+    // El paso 2 (evaluación técnica: reto por defecto) es válido con los valores por defecto.
+    expect(validateJobStep(form, 1).ok).toBe(true);
   });
 
   it('keeps category and template coherent (F4.5)', () => {
@@ -102,8 +102,8 @@ describe('job form', () => {
       template: 'PRODUCT',
     });
     expect(drafted.category).toBe('PRODUCT');
-    // Combinación inválida: el paso del reto la marca.
-    const bad = validateJobStep({ ...emptyJobForm('en'), category: 'QA', template: 'API' }, 2);
+    // Combinación inválida: el paso de evaluación técnica (reto) la marca.
+    const bad = validateJobStep({ ...emptyJobForm('en'), category: 'QA', template: 'API' }, 1);
     expect(bad.ok).toBe(false);
     if (!bad.ok) expect(bad.errors.template).toEqual({ kind: 'invalid' });
   });

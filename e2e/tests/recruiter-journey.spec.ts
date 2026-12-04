@@ -7,6 +7,7 @@ import {
   inviteCandidate,
   uploadCandidate,
 } from '../support/recruiter.js';
+import { technicalInterviewJourney } from '../support/technical-journey.js';
 
 const t = (key: string, values?: Record<string, string>) => msg('es', key, values);
 
@@ -14,13 +15,14 @@ const t = (key: string, values?: Record<string, string>) => msg('es', key, value
  * Journey 2 · reclutador de punta a punta, sin gastar IA: registra su empresa, crea una vacante de
  * ingeniería (plantilla API), genera el reto en modo fixture, lo valida en el runner (doble E2E),
  * lo publica, sube un candidato e invita por correo. El candidato abre el magic link desde Mailpit
- * y acepta el consentimiento; se detiene donde haría falta Gemini Live real.
+ * y acepta el consentimiento; se detiene donde haría falta Gemini Live real. Después, en la misma
+ * empresa, recorre el modo entrevista técnica (support/technical-journey.ts).
  */
 test('recruiter registers, publishes a validated challenge and invites; candidate consents', async ({
   page,
   browser,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   await muteTours(page.context());
   const organization = `Acme QA ${Date.now().toString(36)}`;
   const candidateName = 'Valeria Prueba';
@@ -61,4 +63,8 @@ test('recruiter registers, publishes a validated challenge and invites; candidat
   ).toBeVisible();
 
   await candidateContext.close();
+
+  // Misma empresa, modo TECHNICAL_INTERVIEW: preguntas fijas, voz y evaluación por pregunta.
+  await test.step('technical interview mode', () =>
+    technicalInterviewJourney(page, browser, organization));
 });

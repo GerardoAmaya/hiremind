@@ -7,6 +7,7 @@ import type {
   BehavioralRoundSummary,
   ChallengeTemplateKey,
   DefenseCandidateStatus,
+  TechnicalInterviewCandidateStatus,
 } from '@hiremind/shared';
 import { buttonVariants, cn, MonoLabel, Skeleton, StatusChip, Tag } from '@hiremind/ui';
 import { candidateApi, type CandidateHome as CandidateHomeData } from '@/lib/api/candidate';
@@ -31,6 +32,13 @@ import {
   defenseActionFromInterview,
   type DefenseAction,
 } from '@/lib/defense/status';
+import { technicalApi } from '@/lib/api/technical';
+import {
+  TECHNICAL_PATH,
+  technicalAction,
+  technicalActionFromInterview,
+  type TechnicalAction,
+} from '@/lib/technical/status';
 
 /** Estado de la defensa en el inicio: acción + persona (solo si se pidió GET /candidate/defense). */
 interface DefenseStep {
@@ -38,19 +46,26 @@ interface DefenseStep {
   readonly persona: string | null;
 }
 
-/**
- * Inicio del candidato tras el consentimiento: las cuatro rondas en orden, con la conductual
- * accionable según su estado (empezar, reconectar o lista) y las demás como próximas.
- */
-export function CandidateHome({
-  interview,
-  titleSlot,
-}: {
-  interview: CandidateHomeData;
+interface HomeProps {
+  readonly interview: CandidateHomeData;
   /** Título enfocable de la pantalla (lo pone el flujo para mover el foco al cambiar de vista). */
-  titleSlot: (text: string) => ReactNode;
-}) {
-  const t = useTranslations('candidate.home');
+  readonly titleSlot: (text: string) => ReactNode;
+}
+
+/**
+ * Inicio del candidato tras el consentimiento: las rondas de su vacante en orden. Modo CHALLENGE:
+ * conductual, reto, revisión y defensa. Modo TECHNICAL_INTERVIEW: conductual y entrevista técnica.
+ */
+export function CandidateHome(props: HomeProps) {
+  return props.interview.evaluationMode === 'TECHNICAL_INTERVIEW' ? (
+    <TechnicalHome {...props} />
+  ) : (
+    <ChallengeHome {...props} />
+  );
+}
+
+/** Resumen de la conductual: el de la respuesta o, en BEHAVIORAL sin resumen, el estado real. */
+function useBehavioralSummary(interview: CandidateHomeData): BehavioralRoundSummary | null {
   const [summary, setSummary] = useState<BehavioralRoundSummary | null>(() =>
     behavioralSummaryOf(interview),
   );
@@ -72,6 +87,13 @@ export function CandidateHome({
       controller.abort();
     };
   }, [summary]);
+  return summary;
+}
+
+/** Modo CHALLENGE: las cuatro rondas, con la conductual y la defensa accionables según su estado. */
+function ChallengeHome({ interview, titleSlot }: HomeProps) {
+  const t = useTranslations('candidate.home');
+  const summary = useBehavioralSummary(interview);
 
   // En DEFENSE se pide el estado de la defensa (banco en preparación, listo, no disponible...).
   const fromInterview = defenseActionFromInterview(interview.status);
@@ -193,6 +215,148 @@ export function CandidateHome({
 
       <DataDeletionPanel />
     </div>
+  );
+}
+
+/** Estado de la entrevista técnica en el inicio: acción + entrevistador (si se pidió el estado). */
+interface TechnicalStep {
+  readonly action: TechnicalAction;
+  readonly persona: string | null;
+}
+
+/**
+ * Modo TECHNICAL_INTERVIEW: conductual y luego la entrevista técnica por voz (sin reto, revisión
+ * ni defensa). El estado técnico solo se pide cuando la conductual terminó o ya está en TECHNICAL.
+ */
+function TechnicalHome({ interview, titleSlot }: HomeProps) {
+  const t = useTranslations('candidate.home');
+  const summary = useBehavioralSummary(interview);
+  const behavioralDone = summary !== null && behavioralAction(summary) === 'done';
+  const fromInterview = technicalActionFromInterview(interview.status, behavioralDone);
+  const [fetched, setFetched] = useState<TechnicalStep | null>(null);
+  const needsFetch = summary !== null && fromInterview === null;
+
+  useEffect(() => {
+    if (!needsFetch || fetched) return;
+    const controller = new AbortController();
+    technicalApi
+      .status(controller.signal)
+      .then((status: TechnicalInterviewCandidateStatus) => {
+        setFetched({ action: technicalAction(status), persona: status.persona.name });
+      })
+      .catch(() => {
+        // Sin estado: se ofrece entrar; la sala dice si ya se puede.
+        if (!controller.signal.aborted) setFetched({ action: 'start', persona: null });
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [needsFetch, fetched]);
+
+  const technical: TechnicalStep | null =
+    fromInterview !== null ? { action: fromInterview, persona: null } : fetched;
+
+  if (!summary || !technical) {
+    return (
+      <div className="space-y-6" aria-busy="true">
+        <p role="status" className="label-mono text-text-3">
+          {t('loading')}
+        </p>
+        <Skeleton className="h-10 w-2/3" />
+        <Skeleton className="h-64" />
+      </div>
+    );
+  }
+
+  const action = behavioralAction(summary);
+  const persona = interview.behavioralPersona.name;
+  const technicalActive = action === 'done';
+  const ledeKey = technicalActive
+    ? (`lede.technical_${technical.action}` as const)
+    : (`lede.${action}` as const);
+
+  return (
+    <div className="space-y-8">
+      <div className="space-y-3">
+        <MonoLabel className={cn('block', action === 'done' ? 'text-pass' : 'text-amber-text')}>
+          {interview.organizationName}
+          {' // '}
+          {interview.jobTitle}
+        </MonoLabel>
+        {titleSlot(technicalActive ? t('title.technical') : t(`title.${action}`))}
+        <p className="text-lg text-text-2">
+          {t(ledeKey, {
+            persona: technicalActive ? (technical.persona ?? t('technicalPersona')) : persona,
+            n: summary.reconnectsLeft,
+          })}
+        </p>
+      </div>
+
+      <section aria-labelledby="rounds-title" className="space-y-3">
+        <h2 id="rounds-title" className="label-mono text-text-3">
+          {t('roundsTitle')}
+        </h2>
+        <ol className="divide-y divide-border border border-border bg-panel">
+          <BehavioralRow action={action} persona={persona} active={!technicalActive} />
+          <TechnicalRow action={technical.action} active={technicalActive} />
+        </ol>
+        <p className="text-sm text-text-3">{t('devicesTechnical')}</p>
+      </section>
+
+      <DataDeletionPanel />
+    </div>
+  );
+}
+
+/** Fila de la entrevista técnica: próxima, accionable (empezar o reconectar), sin reconexiones o lista. */
+function TechnicalRow({ action, active }: { action: TechnicalAction; active: boolean }) {
+  const t = useTranslations('candidate.home');
+  const chip = {
+    locked: { tone: 'neutral' as const, label: t('upcoming') },
+    start: { tone: 'amber' as const, label: t('chip.start') },
+    reconnect: { tone: 'candidate' as const, label: t('chip.reconnect') },
+    contact: { tone: 'fail' as const, label: t('chip.contact') },
+    done: { tone: 'pass' as const, label: t('chip.done') },
+  }[action];
+  const open = action === 'start' || action === 'reconnect';
+  return (
+    <li
+      className={cn(
+        'relative grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 px-4',
+        active ? 'bg-panel-raised py-5' : 'py-4',
+      )}
+    >
+      {active ? <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-amber" /> : null}
+      <span
+        className={cn('font-mono text-xs', action === 'locked' ? 'text-text-3' : 'text-amber-text')}
+      >
+        02
+      </span>
+      <div className="min-w-0 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p
+            className={cn(
+              active ? 'font-condensed text-xl font-medium' : 'font-medium',
+              action === 'locked' && 'text-text-2',
+            )}
+          >
+            {t('rounds.technical.title')}
+          </p>
+          <StatusChip tone={chip.tone} label={chip.label} live={action === 'reconnect'} />
+        </div>
+        <p className={cn('text-sm', action === 'locked' ? 'text-text-3' : 'text-text-2')}>
+          {action === 'contact' ? t('contactBody') : t('rounds.technical.body')}
+        </p>
+        {open ? (
+          <Link
+            href={TECHNICAL_PATH}
+            className={cn(buttonVariants({ size: 'lg' }), 'w-full sm:w-auto')}
+          >
+            {action === 'start' ? t('technicalCta') : t('reconnectCta')}
+          </Link>
+        ) : null}
+      </div>
+    </li>
   );
 }
 
