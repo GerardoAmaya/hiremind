@@ -374,7 +374,9 @@
         "es": "Español",
         "en": "Inglés"
       },
-      "aiTag": "IA"
+      "aiTag": "IA",
+      "stackTooMany": "Hay más de {max} tecnologías: deja solo las {max} más importantes.",
+      "stackTooLong": "“{item}” es muy larga: cada tecnología admite hasta {max} caracteres."
     },
     "assistant": {
       "title": "Asistente de IA",
