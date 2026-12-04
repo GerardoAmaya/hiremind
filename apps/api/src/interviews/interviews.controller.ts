@@ -1,8 +1,10 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, UseGuards } from '@nestjs/common';
 import {
+  interviewDecisionInputSchema,
   interviewInputSchema,
   type ApiEnv,
   type Interview,
+  type InterviewDecision,
   type InterviewDetail,
   type InterviewInput,
 } from '@hiremind/shared';
@@ -63,6 +65,17 @@ export class InterviewsController {
     @Param('interviewId', UuidParamPipe) interviewId: string,
   ): Promise<Interview> {
     return this.interviews.cancel(auth, interviewId);
+  }
+
+  /** Decisión de contratación (descartar, avanzar, contratar o deshacer). OWNER y RECRUITER. */
+  @Post(':interviewId/decision')
+  @HttpCode(200)
+  decide(
+    @CurrentAuth() auth: AuthContext,
+    @Param('interviewId', UuidParamPipe) interviewId: string,
+    @Body(new ZodValidationPipe(interviewDecisionInputSchema)) body: InterviewDecision,
+  ): Promise<Interview> {
+    return this.interviews.decide(auth, interviewId, body);
   }
 
   @Post(':interviewId/resend')

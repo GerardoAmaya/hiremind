@@ -5,6 +5,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -12,9 +13,11 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   candidateInputSchema,
+  candidateListQuerySchema,
   CV_MAX_BYTES,
   type Candidate,
   type CandidateInput,
+  type CandidateListQuery,
   type SignedUrl,
 } from '@hiremind/shared';
 import {
@@ -59,8 +62,10 @@ export class CandidatesController {
   constructor(private readonly candidates: CandidatesService) {}
 
   @Get()
-  list(): Promise<{ items: Candidate[] }> {
-    return this.candidates.list();
+  list(
+    @Query(new ZodValidationPipe(candidateListQuerySchema)) query: CandidateListQuery,
+  ): Promise<{ items: Candidate[] }> {
+    return this.candidates.list(query);
   }
 
   // Los guards (auth, empresa, límite) corren antes del interceptor: nadie sin sesión sube bytes.
@@ -82,6 +87,25 @@ export class CandidatesController {
   @Get(':candidateId')
   get(@Param('candidateId', UuidParamPipe) candidateId: string): Promise<Candidate> {
     return this.candidates.get(candidateId);
+  }
+
+  /** Archivar: oculto por defecto y sin entrevistas nuevas. OWNER y RECRUITER. */
+  @Post(':candidateId/archive')
+  @HttpCode(200)
+  archive(
+    @CurrentAuth() auth: AuthContext,
+    @Param('candidateId', UuidParamPipe) candidateId: string,
+  ): Promise<Candidate> {
+    return this.candidates.setArchived(auth, candidateId, true);
+  }
+
+  @Post(':candidateId/restore')
+  @HttpCode(200)
+  restore(
+    @CurrentAuth() auth: AuthContext,
+    @Param('candidateId', UuidParamPipe) candidateId: string,
+  ): Promise<Candidate> {
+    return this.candidates.setArchived(auth, candidateId, false);
   }
 
   @Get(':candidateId/cv')

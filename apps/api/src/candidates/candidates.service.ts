@@ -4,6 +4,7 @@ import {
   SIGNED_URL_TTL_SECONDS,
   type Candidate,
   type CandidateInput,
+  type CandidateListQuery,
   type SignedUrl,
   DEMO_UPLOAD_MAX_BYTES,
 } from '@hiremind/shared';
@@ -29,6 +30,7 @@ export function toCandidate(row: CandidateRow): Candidate {
     hasCv: row.cvKey !== null,
     profileStatus: row.profileStatus,
     profile: profile?.success === true ? profile.data : null,
+    archivedAt: row.archivedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -44,11 +46,49 @@ export class CandidatesService {
     private readonly policy: OrgPolicyService,
   ) {}
 
-  async list(): Promise<{ items: Candidate[] }> {
+  /** Por defecto sin archivados; `includeArchived` los suma (el filtro "Mostrar archivados"). */
+  async list(query: CandidateListQuery): Promise<{ items: Candidate[] }> {
     const rows = await this.db.tenant((tx) =>
-      tx.candidate.findMany({ orderBy: { createdAt: 'desc' }, take: 500 }),
+      tx.candidate.findMany({
+        where: query.includeArchived ? {} : { archivedAt: null },
+        orderBy: { createdAt: 'desc' },
+        take: 500,
+      }),
     );
     return { items: rows.map(toCandidate) };
+  }
+
+  /**
+   * Archiva o restaura (a nivel empresa). No borra datos ni toca sus entrevistas: solo lo oculta
+   * de la lista y bloquea entrevistas nuevas. La extensión y RLS filtran por empresa (anti-BOLA).
+   */
+  async setArchived(auth: AuthContext, candidateId: string, archived: boolean): Promise<Candidate> {
+    return this.db.tenant(async (tx) => {
+      const current = await tx.candidate.findUnique({
+        where: { id: candidateId },
+        select: { archivedAt: true },
+      });
+      if (current === null) throw candidateNotFound();
+      if ((current.archivedAt !== null) === archived) {
+        throw conflict(
+          archived ? 'The candidate is already archived' : 'The candidate is not archived',
+        );
+      }
+      // Condicionado al estado leído: dos peticiones a la vez no se pisan.
+      const updated = await tx.candidate.updateMany({
+        where: { id: candidateId, archivedAt: archived ? null : { not: null } },
+        data: { archivedAt: archived ? new Date() : null },
+      });
+      if (updated.count !== 1) throw conflict('The candidate changed, try again');
+      await audit(tx, {
+        organizationId: auth.orgId,
+        actorId: auth.userId,
+        action: archived ? 'candidate.archived' : 'candidate.restored',
+        targetType: 'Candidate',
+        targetId: candidateId,
+      });
+      return toCandidate(await tx.candidate.findUniqueOrThrow({ where: { id: candidateId } }));
+    });
   }
 
   async get(candidateId: string): Promise<Candidate> {

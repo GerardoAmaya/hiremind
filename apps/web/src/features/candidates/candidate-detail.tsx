@@ -9,6 +9,7 @@ import type { Candidate, CandidateProfile, SignedUrl } from '@hiremind/shared';
 import {
   Button,
   buttonVariants,
+  ConfirmDialog,
   HudFrame,
   MonoLabel,
   Notice,
@@ -19,6 +20,7 @@ import {
   Tag,
 } from '@hiremind/ui';
 import { useApiErrorText } from '@/features/auth/use-form';
+import { DecisionChip } from '@/features/interviews/decision-controls';
 import { useDateFormat } from '@/features/shell/format';
 import { LoadState } from '@/features/shell/load-state';
 import { useSession } from '@/features/shell/session-context';
@@ -26,7 +28,7 @@ import { useResource } from '@/features/shell/use-resource';
 import { hiringApi } from '@/lib/api/hiring';
 import { ApiError, isApiError, type ApiErrorCode } from '@/lib/api/errors';
 import { backoffDelays } from '@/lib/hiring/backoff';
-import { profileTone } from '@/lib/hiring/status';
+import { interviewTone, profileTone } from '@/lib/hiring/status';
 
 const POLL_DELAYS = backoffDelays();
 
@@ -77,8 +79,31 @@ function Detail({
   const tc = useTranslations('candidates');
   const dates = useDateFormat();
   const { organization } = useSession();
+  const apiErrorText = useApiErrorText();
   const [pollRound, setPollRound] = useState(0);
   const gaveUp = pollRound >= POLL_DELAYS.length;
+  const archived = candidate.archivedAt !== null;
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [archiveOutcome, setArchiveOutcome] = useState<
+    { kind: 'ok'; archived: boolean } | { kind: 'error'; code: ApiErrorCode } | null
+  >(null);
+
+  const toggleArchive = async () => {
+    setBusy(true);
+    try {
+      const next = archived
+        ? await hiringApi.restoreCandidate(organization.id, candidate.id)
+        : await hiringApi.archiveCandidate(organization.id, candidate.id);
+      onRefresh(next);
+      setArchiveOutcome({ kind: 'ok', archived: next.archivedAt !== null });
+    } catch (error) {
+      setArchiveOutcome({ kind: 'error', code: isApiError(error) ? error.code : 'internal' });
+    } finally {
+      setBusy(false);
+      setConfirming(false);
+    }
+  };
 
   // Sondeo con retroceso mientras la IA extrae el perfil; se detiene al agotar el presupuesto.
   useEffect(() => {
@@ -116,6 +141,7 @@ function Detail({
               label={tc(`profileStatus.${candidate.profileStatus}`)}
               live={candidate.profileStatus === 'PENDING' && !gaveUp}
             />
+            {archived ? <StatusChip tone="neutral" label={tc('archived')} /> : null}
           </span>
         }
         actions={
@@ -123,15 +149,57 @@ function Detail({
             <Link href="/app/candidates" className={buttonVariants({ variant: 'ghost' })}>
               ← {t('back')}
             </Link>
-            <Link
-              href={`/app/interviews/new?candidateId=${encodeURIComponent(candidate.id)}`}
-              className={buttonVariants()}
+            <Button
+              variant={archived ? 'outline' : 'ghost'}
+              onClick={() => {
+                setArchiveOutcome(null);
+                setConfirming(true);
+              }}
             >
-              {t('invite')}
-            </Link>
+              {archived ? t('restore') : t('archive')}
+            </Button>
+            {archived ? null : (
+              <Link
+                href={`/app/interviews/new?candidateId=${encodeURIComponent(candidate.id)}`}
+                className={buttonVariants()}
+              >
+                {t('invite')}
+              </Link>
+            )}
           </>
         }
       />
+
+      <div aria-live="polite" className="-mt-4 space-y-3 empty:hidden">
+        {archiveOutcome?.kind === 'error' ? (
+          <Notice tone="fail">{apiErrorText(archiveOutcome.code)}</Notice>
+        ) : archiveOutcome?.kind === 'ok' && !archiveOutcome.archived ? (
+          <Notice tone="pass">{t('restored', { name: candidate.name })}</Notice>
+        ) : null}
+        {archived ? (
+          <Notice tone="info">
+            {t('archivedNotice', { at: dates.date(candidate.archivedAt ?? candidate.createdAt) })}
+          </Notice>
+        ) : null}
+      </div>
+
+      <ConfirmDialog
+        open={confirming}
+        busy={busy}
+        title={
+          archived
+            ? t('restoreTitle', { name: candidate.name })
+            : t('archiveTitle', { name: candidate.name })
+        }
+        confirmLabel={archived ? t('restoreConfirm') : t('archiveConfirm')}
+        cancelLabel={t('confirmBack')}
+        onCancel={() => {
+          setConfirming(false);
+        }}
+        onConfirm={() => void toggleArchive()}
+      >
+        {archived ? t('restoreBody') : t('archiveBody')}
+      </ConfirmDialog>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
         <div aria-live="polite">
@@ -166,6 +234,7 @@ function Detail({
         </div>
 
         <aside className="space-y-6">
+          <CandidateInterviews candidateId={candidate.id} />
           <CvPanel candidate={candidate} />
           <dl className="border border-border bg-panel">
             <div className="flex items-center justify-between gap-3 px-5 py-3">
@@ -358,6 +427,56 @@ function CvPanel({ candidate }: { candidate: Candidate }) {
         </Button>
       )}
       {error ? <Notice tone="fail">{apiErrorText(error)}</Notice> : null}
+    </section>
+  );
+}
+
+/** Entrevistas de este candidato con su estado y la decisión (descartado, avanzado...). */
+function CandidateInterviews({ candidateId }: { candidateId: string }) {
+  const t = useTranslations('candidateDetail');
+  const ts = useTranslations('interviews.statuses');
+  const { organization } = useSession();
+  const { state } = useResource(
+    `candidate-interviews:${organization.id}:${candidateId}`,
+    (signal) => hiringApi.listInterviews(organization.id, signal),
+  );
+  return (
+    <section
+      aria-labelledby="candidate-interviews-title"
+      className="space-y-3 border border-border bg-panel p-5"
+    >
+      <h2 id="candidate-interviews-title" className="label-mono text-text-3">
+        {t('interviewsTitle')}
+      </h2>
+      {state.status === 'loading' ? (
+        <Skeleton className="h-12" />
+      ) : state.status === 'error' ? (
+        <p className="text-sm text-text-3">{t('interviewsError')}</p>
+      ) : (
+        (() => {
+          const mine = state.data.filter((i) => i.candidateId === candidateId);
+          return mine.length === 0 ? (
+            <p className="text-sm text-text-3">{t('noInterviews')}</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {mine.map((i) => (
+                <li key={i.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
+                  <Link
+                    href={`/app/interviews/${i.id}`}
+                    className="block font-medium hover:text-amber-text"
+                  >
+                    {i.jobTitle}
+                  </Link>
+                  <span className="flex flex-wrap gap-2">
+                    <StatusChip tone={interviewTone(i.status)} label={ts(i.status)} />
+                    <DecisionChip decision={i.decision} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          );
+        })()
+      )}
     </section>
   );
 }

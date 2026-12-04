@@ -51,5 +51,8 @@ export const demoLiveRoundUsed = () =>
 /** F8 · Personas: cuenta suspendida por la plataforma (solo tras verificar la contraseña). */
 export const accountSuspended = () =>
   new ApiError(403, 'account_suspended', 'This account is suspended');
+// ---------- Decisiones y archivo de candidatos ----------
+export const candidateArchived = () =>
+  new ApiError(409, 'candidate_archived', 'The candidate is archived; restore it to invite again');
 export const captchaFailed = () =>
   new ApiError(400, 'captcha_failed', 'Anti-abuse verification failed');

@@ -277,6 +277,14 @@ enum EvaluationMode {
   TECHNICAL_INTERVIEW
 }
 
+// Decisión de contratación por entrevista, independiente del estado (REJECTED = descartado).
+enum HiringDecision {
+  PENDING
+  ADVANCED
+  REJECTED
+  HIRED
+}
+
 // Entrevistador virtual. Global (organizationId null, solo lectura para la app) o propio de la empresa.
 model Persona {
   id             String      @id @default(uuid(7)) @db.Uuid
@@ -348,6 +356,8 @@ model Candidate {
   // Perfil extraído por IA (validado con candidateProfileSchema) y la versión del prompt que lo generó.
   profile          Json?
   profilePromptRef String?
+  // Archivado por la empresa: oculto por defecto y sin entrevistas nuevas. No borra datos.
+  archivedAt       DateTime?     @db.Timestamptz(3)
   createdById      String?       @db.Uuid
   createdAt        DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime      @updatedAt @db.Timestamptz(3)
@@ -374,6 +384,11 @@ model Interview {
   // F7: "borrar mis datos" (pedido del candidato) y purga ejecutada (retención o pedido).
   dataDeletionRequestedAt DateTime?       @db.Timestamptz(3)
   dataPurgedAt            DateTime?       @db.Timestamptz(3)
+  // Decisión del reclutador; el motivo es una nota interna (CHECK de largo en la base).
+  decision                HiringDecision  @default(PENDING)
+  decisionReason          String?
+  decidedAt               DateTime?       @db.Timestamptz(3)
+  decidedById             String?         @db.Uuid
   createdById             String?         @db.Uuid
   createdAt               DateTime        @default(now()) @db.Timestamptz(3)
   updatedAt               DateTime        @updatedAt @db.Timestamptz(3)
@@ -395,6 +410,7 @@ model Interview {
   // Llave compuesta: una ronda solo puede apuntar a una entrevista de su misma empresa (F3).
   @@unique([organizationId, id])
   @@index([organizationId, createdAt])
+  @@index([organizationId, decision])
   @@index([candidateId])
   @@index([jobId])
 }

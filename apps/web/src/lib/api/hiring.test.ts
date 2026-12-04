@@ -42,6 +42,7 @@ const candidate: Candidate = {
   hasCv: true,
   profileStatus: 'PENDING',
   profile: null,
+  archivedAt: null,
   createdAt: now,
 };
 
@@ -54,6 +55,9 @@ const interview: Interview = {
   status: 'INVITED',
   linkExpiresAt: now,
   consentedAt: null,
+  decision: 'PENDING',
+  decisionReason: null,
+  decidedAt: null,
   createdAt: now,
   devOnlyMagicLink: 'http://localhost:3000/i/abc',
 };
@@ -123,6 +127,57 @@ describe('hiring API', () => {
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ code: 'quota_exceeded', status: 429 });
+  });
+
+  it('lists candidates without archived by default and with them on request', async () => {
+    const archived = { ...candidate, archivedAt: now };
+    const { fetch, hiring } = setup(
+      json(200, { items: [candidate] }),
+      json(200, { items: [candidate, archived] }),
+    );
+    await expect(hiring.listCandidates(ORG)).resolves.toEqual([candidate]);
+    await expect(
+      hiring.listCandidates(ORG, undefined, { includeArchived: true }),
+    ).resolves.toHaveLength(2);
+    expect(call(fetch, 0).url).toBe(`/api/v1/orgs/${ORG}/candidates`);
+    expect(call(fetch, 1).url).toBe(`/api/v1/orgs/${ORG}/candidates?includeArchived=true`);
+  });
+
+  it('archives and restores a candidate with POST', async () => {
+    const { fetch, hiring } = setup(
+      json(200, { ...candidate, archivedAt: now }),
+      json(200, candidate),
+    );
+    expect((await hiring.archiveCandidate(ORG, CAND)).archivedAt).toBe(now);
+    expect((await hiring.restoreCandidate(ORG, CAND)).archivedAt).toBeNull();
+    expect(call(fetch, 0).url).toBe(`/api/v1/orgs/${ORG}/candidates/${CAND}/archive`);
+    expect(call(fetch, 0).init.method).toBe('POST');
+    expect(call(fetch, 1).url).toBe(`/api/v1/orgs/${ORG}/candidates/${CAND}/restore`);
+  });
+
+  it('posts a hiring decision and maps 409 candidate_archived on invite', async () => {
+    const rejected = {
+      ...interview,
+      status: 'CANCELLED',
+      decision: 'REJECTED',
+      decisionReason: 'nota',
+      decidedAt: now,
+    };
+    const { fetch, hiring } = setup(
+      json(200, rejected),
+      json(409, { error: 'candidate_archived', message: 'archived' }),
+    );
+    const body = { decision: 'REJECTED', reason: 'nota', notifyCandidate: true } as const;
+    await expect(hiring.decideInterview(ORG, interview.id, body)).resolves.toMatchObject({
+      decision: 'REJECTED',
+    });
+    expect(call(fetch, 0).url).toBe(`/api/v1/orgs/${ORG}/interviews/${interview.id}/decision`);
+    expect(call(fetch, 0).init.method).toBe('POST');
+    expect(call(fetch, 0).init.body).toBe(JSON.stringify(body));
+
+    await expect(
+      hiring.createInterview(ORG, { jobId: JOB, candidateId: CAND }),
+    ).rejects.toMatchObject({ code: 'candidate_archived', status: 409 });
   });
 
   it('falls back to rate_limited for an unknown error code on 429', async () => {

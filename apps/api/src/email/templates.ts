@@ -28,14 +28,20 @@ function formatDate(date: Date, language: Locale): string {
   }).format(date);
 }
 
-function layout(paragraphs: string[], cta: { label: string; url: string }, footer: string): string {
+function layout(
+  paragraphs: string[],
+  cta: { label: string; url: string } | null,
+  footer: string,
+): string {
   const body = paragraphs.map((p) => `<p style="margin:0 0 16px">${p}</p>`).join('');
+  const button = cta
+    ? `<p style="margin:24px 0"><a href="${escapeHtml(cta.url)}" style="display:inline-block;background:#FFB224;color:#0B0C0E;padding:12px 20px;text-decoration:none;font-weight:600">${escapeHtml(cta.label)}</a></p>\n`
+    : '';
   return `<!doctype html><html><body style="margin:0;padding:24px;background:#0B0C0E;color:#ECEDEE;font-family:'IBM Plex Sans',Arial,sans-serif;font-size:15px;line-height:1.5">
 <div style="max-width:560px;margin:0 auto;background:#121418;border:1px solid #2A2F38;padding:24px">
 <p style="margin:0 0 20px;font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.08em;color:#FFB224">HIREMIND AI</p>
 ${body}
-<p style="margin:24px 0"><a href="${escapeHtml(cta.url)}" style="display:inline-block;background:#FFB224;color:#0B0C0E;padding:12px 20px;text-decoration:none;font-weight:600">${escapeHtml(cta.label)}</a></p>
-<p style="margin:0;color:#B7BCC6;font-size:13px">${footer}</p>
+${button}<p style="margin:0;color:#B7BCC6;font-size:13px">${footer}</p>
 </div></body></html>`;
 }
 
@@ -104,6 +110,70 @@ export function candidateInvitationEmail(input: CandidateInvitationInput): Email
     ],
     { label: 'Start the interview', url: input.link },
     'If you were not expecting this email, ignore it. Do not share the link: it is only for you.',
+  );
+  return { to: input.to, subject, text, html };
+}
+
+export interface CandidateRejectionInput {
+  to: string;
+  language: Locale;
+  candidateName: string;
+  organizationName: string;
+  jobTitle: string;
+}
+
+/**
+ * Aviso breve y respetuoso de que el proceso no sigue. A propósito no lleva el motivo interno del
+ * reclutador, ni links, ni datos de la evaluación.
+ */
+export function candidateRejectionEmail(input: CandidateRejectionInput): EmailMessage {
+  const name = input.candidateName;
+  const org = input.organizationName;
+  const job = input.jobTitle;
+
+  if (input.language === 'es') {
+    const subject = oneLine(`Actualización sobre tu proceso para ${job} en ${org}`);
+    const text = [
+      `Hola ${name}:`,
+      '',
+      `Gracias por tu interés en el puesto ${job} y por el tiempo que dedicaste al proceso.`,
+      `Después de revisarlo, ${org} decidió no continuar con tu candidatura para esta vacante.`,
+      'Te deseamos mucho éxito en tu búsqueda.',
+      '',
+      'Este es un mensaje automático; no hace falta responderlo.',
+    ].join('\n');
+    const html = layout(
+      [
+        `Hola ${escapeHtml(name)}:`,
+        `Gracias por tu interés en el puesto <strong>${escapeHtml(job)}</strong> y por el tiempo que dedicaste al proceso.`,
+        `Después de revisarlo, <strong>${escapeHtml(org)}</strong> decidió no continuar con tu candidatura para esta vacante.`,
+        'Te deseamos mucho éxito en tu búsqueda.',
+      ],
+      null,
+      'Este es un mensaje automático; no hace falta responderlo.',
+    );
+    return { to: input.to, subject, text, html };
+  }
+
+  const subject = oneLine(`An update on your application for ${job} at ${org}`);
+  const text = [
+    `Hi ${name},`,
+    '',
+    `Thank you for your interest in the ${job} role and for the time you put into the process.`,
+    `After careful review, ${org} has decided not to move forward with your application for this role.`,
+    'We wish you every success in your search.',
+    '',
+    'This is an automated message; there is no need to reply.',
+  ].join('\n');
+  const html = layout(
+    [
+      `Hi ${escapeHtml(name)},`,
+      `Thank you for your interest in the <strong>${escapeHtml(job)}</strong> role and for the time you put into the process.`,
+      `After careful review, <strong>${escapeHtml(org)}</strong> has decided not to move forward with your application for this role.`,
+      'We wish you every success in your search.',
+    ],
+    null,
+    'This is an automated message; there is no need to reply.',
   );
   return { to: input.to, subject, text, html };
 }
