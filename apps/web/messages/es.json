@@ -51,12 +51,13 @@
     "demo_capacity_reached": "El demo alcanzó su capacidad de hoy. Mira la entrevista de ejemplo o vuelve mañana.",
     "demo_feature_disabled": "Esta acción está desactivada en el demo.",
     "demo_live_round_used": "Ya usaste tu ronda en vivo. Puedes ver la grabación de ejemplo.",
-    "captcha_failed": "No pudimos verificar que eres una persona. Vuelve a intentarlo."
+    "captcha_failed": "No pudimos verificar que eres una persona. Vuelve a intentarlo.",
+    "account_suspended": "Tu cuenta está suspendida. Contacta al soporte de HireMind."
   },
   "shell": {
     "panelLabel": "Estado del sistema de identidad",
     "logLabel": "Registro de arranque del servicio de identidad",
-    "clock": "Hora UTC",
+    "clock": "Hora local",
     "nominal": "Sistemas nominales",
     "build": "Build F1 · Identidad",
     "prompt": "esperando credenciales del operador",
@@ -136,7 +137,8 @@
       "google_unverified": "Tu correo de Google no está verificado. Verifícalo en Google o entra con tu correo.",
       "google_cancelled": "Cancelaste la entrada con Google. Puedes intentarlo de nuevo cuando quieras.",
       "google_disabled": "La entrada con Google no está disponible ahora. Usa tu correo y contraseña.",
-      "google_invite": "La invitación ya se usó, venció o es para otro correo. Pide una nueva a tu equipo."
+      "google_invite": "La invitación ya se usó, venció o es para otro correo. Pide una nueva a tu equipo.",
+      "google_suspended": "Tu cuenta está suspendida. Contacta al soporte de HireMind."
     },
     "register": {
       "metaTitle": "Crear organización con Google",
@@ -3648,6 +3650,10 @@
     "adminOrgs": {
       "name": "Empresas",
       "steps": {
+        "create": {
+          "title": "Nueva empresa",
+          "body": "Da de alta una empresa e invita a su OWNER por correo. La persona crea su acceso al aceptar."
+        },
         "filters": {
           "title": "Buscar y filtrar",
           "body": "Por nombre o identificador, por estado y con o sin demos."
@@ -3673,6 +3679,10 @@
           "title": "IA por proveedor y modelo",
           "body": "Costo, tokens y latencias p50/p95 por modelo."
         },
+        "invites": {
+          "title": "Invitaciones",
+          "body": "Invita a alguien como OWNER o reclutador y reenvía las pendientes."
+        },
         "quotas": {
           "title": "Cuotas",
           "body": "Entrevistas por día y tope mensual de IA. Vacío = valor de la plataforma. Todo cambio pide motivo."
@@ -3680,6 +3690,40 @@
         "suspend": {
           "title": "Suspender",
           "body": "Corta el acceso de sus miembros con motivo obligatorio. Queda en la bitácora."
+        }
+      }
+    },
+    "adminUsers": {
+      "name": "Personas",
+      "steps": {
+        "counts": {
+          "title": "Cuentas de un vistazo",
+          "body": "Totales, activas, suspendidas y admins. Las cuentas de demos efímeras van aparte."
+        },
+        "filters": {
+          "title": "Buscar y filtrar",
+          "body": "Por nombre o correo, por estado, por admins y con o sin demos."
+        },
+        "table": {
+          "title": "Cada persona",
+          "body": "Sus empresas y rol, cómo entra y cuándo estuvo activa por última vez. Abre una para suspenderla."
+        }
+      }
+    },
+    "adminUserDetail": {
+      "name": "Detalle de persona",
+      "steps": {
+        "access": {
+          "title": "Acceso",
+          "body": "Métodos de entrada, última actividad y sesiones vivas. Nunca contraseñas ni tokens."
+        },
+        "orgs": {
+          "title": "Empresas",
+          "body": "Dónde es miembro y con qué rol."
+        },
+        "suspend": {
+          "title": "Suspender",
+          "body": "Corta el acceso y cierra sus sesiones al instante, con motivo obligatorio. Queda en la bitácora."
         }
       }
     },
@@ -3716,22 +3760,27 @@
     "nav": {
       "label": "Secciones del panel",
       "groupGo": "Ir a",
+      "groupActions": "Acciones",
       "skipToContent": "Saltar al contenido",
       "paletteButton": "Buscar o ejecutar…",
       "paletteLabel": "Paleta de comandos del panel",
       "palettePlaceholder": "Escribe una sección o una acción",
-      "paletteEmpty": "Sin coincidencias. Prueba con «empresas» o «bitácora».",
+      "paletteEmpty": "Sin coincidencias. Prueba con «empresas», «personas» o «bitácora».",
       "console": "Volver a la consola",
+      "createOrg": "Nueva empresa",
       "items": {
         "overview": "Resumen",
         "orgs": "Empresas",
+        "users": "Personas",
         "audit": "Bitácora"
       },
       "keywords": {
         "overview": "resumen overview costo ia gasto plataforma",
         "orgs": "empresas organizations orgs cuotas suspender",
+        "users": "personas usuarios users people cuentas suspender acceso",
         "audit": "bitácora audit log cambios",
-        "console": "consola app empresa"
+        "console": "consola app empresa",
+        "createOrg": "nueva empresa crear alta organización new company owner invitar"
       }
     },
     "overview": {
@@ -3806,6 +3855,7 @@
       "eyebrow": "01 // Plataforma",
       "title": "Empresas",
       "lede": "Metadatos, uso y gasto de cada empresa. Abre una para ajustar cuotas o suspenderla.",
+      "create": "Nueva empresa",
       "filters": "Filtrar empresas",
       "search": "Buscar",
       "searchPlaceholder": "Nombre o identificador",
@@ -3848,6 +3898,7 @@
       "suspend": "Suspender",
       "unsuspend": "Reactivar",
       "notice": {
+        "created": "Empresa creada. Enviamos la invitación de OWNER; la persona crea su acceso al aceptarla.",
         "suspended": "Empresa suspendida. Sus miembros ya no pueden entrar a la consola.",
         "unsuspended": "Empresa reactivada."
       },
@@ -3930,17 +3981,177 @@
         "reason": "Escribe un motivo de entre 10 y 500 caracteres."
       }
     },
+    "users": {
+      "metaTitle": "Personas",
+      "eyebrow": "02 // Plataforma",
+      "title": "Personas",
+      "lede": "Todas las cuentas con acceso: empresas, rol, cómo entran y su última actividad. Abre una para suspenderla o reactivarla.",
+      "filters": "Filtrar personas",
+      "search": "Buscar",
+      "searchPlaceholder": "Nombre o correo",
+      "status": "Estado",
+      "statusAll": "Todos",
+      "statuses": {
+        "ACTIVE": "Activa",
+        "SUSPENDED": "Suspendida"
+      },
+      "admin": "Admins",
+      "adminAll": "Todas las cuentas",
+      "adminOnly": "Solo admins de plataforma",
+      "adminNone": "Sin admins de plataforma",
+      "includeDemo": "Incluir cuentas de demos efímeras",
+      "loading": "Cargando personas",
+      "sortBy": "Ordenar por {column}",
+      "tableCaption": "Personas de la plataforma",
+      "columns": {
+        "name": "Persona",
+        "status": "Estado",
+        "orgs": "Empresas · rol",
+        "access": "Acceso",
+        "lastActive": "Última actividad",
+        "createdAt": "Alta"
+      },
+      "counts": {
+        "total": "Cuentas",
+        "active": "Activas",
+        "suspended": "Suspendidas",
+        "platformAdmins": "Admins"
+      },
+      "adminTag": "Admin plataforma",
+      "demoTag": "demo",
+      "noOrgs": "Sin empresa",
+      "moreOrgs": "+{n} más",
+      "never": "Nunca",
+      "empty": "Todavía no hay cuentas.",
+      "emptyFiltered": "Ninguna persona coincide con los filtros.",
+      "pagination": "Páginas de personas",
+      "methods": {
+        "password": "Contraseña",
+        "GOOGLE": "Google",
+        "none": "Solo invitación"
+      }
+    },
+    "userDetail": {
+      "metaTitle": "Detalle de persona",
+      "notFound": "Esa cuenta no existe o ya fue borrada.",
+      "back": "Volver a personas",
+      "loading": "Cargando persona",
+      "eyebrow": "Persona",
+      "lede": "{email} · alta {date} · {orgs, plural, one {# empresa} other {# empresas}}",
+      "suspend": "Suspender",
+      "reactivate": "Reactivar",
+      "locked": {
+        "self": "Es tu cuenta",
+        "admin": "Los admins se gestionan por CLI"
+      },
+      "notice": {
+        "suspended": "Cuenta suspendida. Sus sesiones se cerraron y ya no puede entrar.",
+        "reactivated": "Cuenta reactivada. Puede volver a entrar."
+      },
+      "suspendedSince": "Suspendida desde el {at}.",
+      "access": {
+        "title": "Acceso",
+        "methods": "Cómo entra",
+        "lastActive": "Última actividad",
+        "sessions": "Sesiones vivas",
+        "sessionsDetail": "sin revocar ni vencer"
+      },
+      "orgs": {
+        "title": "Empresas",
+        "empty": "No pertenece a ninguna empresa.",
+        "since": "Miembro desde el {date}"
+      },
+      "audit": {
+        "title": "Acciones de la plataforma",
+        "all": "Ver en la bitácora",
+        "empty": "Sin acciones de la plataforma sobre esta cuenta."
+      }
+    },
+    "userSuspend": {
+      "reason": "Motivo",
+      "reasonHint": "Entre {min} y {max} caracteres: letras, números y puntuación común. Queda en la bitácora.",
+      "reasonError": "Escribe un motivo de al menos {min} caracteres, sin símbolos especiales.",
+      "confirm": "Escribe {email} para confirmar",
+      "confirmError": "El correo no coincide.",
+      "cancel": "Volver",
+      "suspend": {
+        "title": "Suspender a {name}",
+        "body": "Se cierran todas sus sesiones al instante y no podrá entrar por ninguna vía (contraseña, Google ni invitaciones). Sus empresas siguen funcionando. Se puede revertir.",
+        "submit": "Suspender cuenta",
+        "conflict": "No se pudo suspender: ya está suspendida, es tu cuenta o es otro admin de la plataforma."
+      },
+      "reactivate": {
+        "title": "Reactivar a {name}",
+        "body": "Podrá volver a entrar con sus métodos de siempre.",
+        "submit": "Reactivar cuenta",
+        "conflict": "No se pudo reactivar: la cuenta no está suspendida."
+      }
+    },
+    "invite": {
+      "cancel": "Volver",
+      "name": "Nombre",
+      "nameError": "Escribe el nombre de la persona.",
+      "email": "Correo",
+      "emailError": "Escribe un correo válido.",
+      "locale": "Idioma del correo",
+      "localeHint": "La invitación llega en este idioma.",
+      "locales": {
+        "es": "Español",
+        "en": "Inglés"
+      },
+      "ownerLegend": "Quién será OWNER",
+      "createOrg": {
+        "title": "Nueva empresa",
+        "body": "Creamos la empresa y le mandamos a esta persona la invitación de OWNER de siempre (vence en 7 días). Ella crea su acceso al aceptar, con contraseña o con Google; el panel nunca crea contraseñas ni sesiones.",
+        "organizationName": "Nombre de la empresa",
+        "organizationNameError": "Usa entre 2 y 100 caracteres.",
+        "submit": "Crear e invitar",
+        "conflict": "No se pudo crear: revisa los datos e inténtalo de nuevo."
+      },
+      "person": {
+        "title": "Invitar a {name}",
+        "body": "Le llega la invitación de siempre por correo (vence en 7 días). Si ya tiene cuenta, entra con la suya; si no, la crea al aceptar.",
+        "role": "Rol",
+        "submit": "Enviar invitación",
+        "conflict": "No se pudo invitar: ya es miembro o la empresa está suspendida."
+      },
+      "pending": {
+        "title": "Invitaciones pendientes",
+        "invite": "Invitar persona",
+        "empty": "Sin invitaciones pendientes.",
+        "expires": "Vence el {date}",
+        "expiredOn": "Venció el {date}",
+        "statuses": {
+          "PENDING": "Pendiente",
+          "EXPIRED": "Vencida"
+        },
+        "resend": "Reenviar",
+        "resendLabel": "Reenviar la invitación a {email}",
+        "blocked": {
+          "demo": "Las demos no reciben invitaciones",
+          "suspended": "Reactívala para invitar"
+        },
+        "notice": {
+          "sent": "Invitación enviada a {email}.",
+          "resent": "Invitación reenviada a {email}. El link anterior ya no sirve."
+        }
+      }
+    },
     "audit": {
       "metaTitle": "Bitácora de la plataforma",
-      "eyebrow": "02 // Plataforma",
+      "eyebrow": "03 // Plataforma",
       "title": "Bitácora",
-      "lede": "Suspensiones, cambios de cuota y alertas de gasto de todas las empresas.",
+      "lede": "Suspensiones de empresas y personas, cambios de cuota y alertas de gasto.",
       "action": "Acción",
       "actionAll": "Todas las acciones",
       "actions": {
         "platform_org_suspended": "Suspendida",
         "platform_org_unsuspended": "Reactivada",
         "platform_org_quotas_updated": "Cuotas",
+        "platform_user_suspended": "Persona suspendida",
+        "platform_user_reactivated": "Persona reactivada",
+        "platform_org_created": "Empresa creada",
+        "platform_invitation_created": "Invitación",
         "org_ai_budget_warning": "IA al 80 %",
         "org_ai_budget_exceeded": "IA al 100 %",
         "org_interview_quota_exceeded": "Cuota diaria"
@@ -3948,6 +4159,9 @@
       "orgFilter": "Empresa: {name}",
       "openOrg": "Abrir empresa",
       "clearOrg": "Quitar filtro",
+      "userFilter": "Persona: {name}",
+      "openUser": "Abrir persona",
+      "clearUser": "Quitar filtro",
       "loading": "Cargando bitácora",
       "empty": "Sin entradas con estos filtros.",
       "pagination": "Páginas de la bitácora",
@@ -3955,7 +4169,7 @@
       "columns": {
         "when": "Cuándo",
         "action": "Acción",
-        "org": "Empresa",
+        "org": "Sobre",
         "actor": "Quién",
         "detail": "Motivo y cambios"
       },

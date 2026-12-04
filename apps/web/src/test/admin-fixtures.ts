@@ -2,6 +2,9 @@ import type {
   PlatformOrgDetail,
   PlatformOrgList,
   PlatformOrgListItem,
+  PlatformUserDetail,
+  PlatformUserList,
+  PlatformUserListItem,
   SessionResponse,
 } from '@hiremind/shared';
 
@@ -67,5 +70,53 @@ export function orgDetail(patch: Partial<PlatformOrgListItem> = {}): PlatformOrg
     interviewsByStatus: { INVITED: 2 },
     platformAudit: [],
     recentActivity: [],
+    pendingInvitations: [],
   };
+}
+
+export function userItem(
+  n: number,
+  patch: Partial<PlatformUserListItem> = {},
+): PlatformUserListItem {
+  return {
+    id: AID(500 + n),
+    name: `Person ${n}`,
+    email: `person-${n}@example.test`,
+    createdAt: '2026-10-01T10:00:00.000Z',
+    lastActiveAt: '2026-12-03T08:00:00.000Z',
+    activeSessions: 1,
+    authMethods: { password: true, providers: [] },
+    memberships: [
+      {
+        organization: { id: AID(100 + n), name: `Company ${n}`, isDemo: false, status: 'ACTIVE' },
+        role: 'OWNER',
+        createdAt: '2026-10-01T10:00:00.000Z',
+      },
+    ],
+    isPlatformAdmin: false,
+    status: 'ACTIVE',
+    suspendedAt: null,
+    ...patch,
+  };
+}
+
+export function userList(
+  total: number,
+  page = 1,
+  items = [userItem(1), userItem(2)],
+): PlatformUserList {
+  return {
+    items,
+    page,
+    pageSize: 20,
+    total,
+    counts: { total: 42, active: 40, suspended: 2, platformAdmins: 1 },
+  };
+}
+
+export function userDetail(
+  patch: Partial<PlatformUserListItem> = {},
+  suspendedReason: string | null = null,
+): PlatformUserDetail {
+  return { user: { ...userItem(1, patch), suspendedReason }, platformAudit: [] };
 }

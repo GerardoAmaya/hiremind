@@ -48,5 +48,8 @@ export const demoCapacityReached = () =>
   new ApiError(503, 'demo_capacity_reached', 'The demo is at capacity, try again later');
 export const demoLiveRoundUsed = () =>
   new ApiError(409, 'demo_live_round_used', 'The live round of this demo was already used');
+/** F8 · Personas: cuenta suspendida por la plataforma (solo tras verificar la contraseña). */
+export const accountSuspended = () =>
+  new ApiError(403, 'account_suspended', 'This account is suspended');
 export const captchaFailed = () =>
   new ApiError(400, 'captcha_failed', 'Anti-abuse verification failed');

@@ -31,6 +31,7 @@ export function AdminAudit() {
     adminApi.audit(
       {
         orgId: state.orgId ?? undefined,
+        userId: state.userId ?? undefined,
         action: state.action ?? undefined,
         page: state.page,
         pageSize: PAGE_SIZE,
@@ -41,7 +42,11 @@ export function AdminAudit() {
 
   const orgName =
     resource.status === 'ready' && state.orgId
-      ? resource.data.items.find((e) => e.organization.id === state.orgId)?.organization.name
+      ? resource.data.items.find((e) => e.organization?.id === state.orgId)?.organization?.name
+      : undefined;
+  const userName =
+    resource.status === 'ready' && state.userId
+      ? resource.data.items.find((e) => e.targetUser?.id === state.userId)?.targetUser?.name
       : undefined;
 
   return (
@@ -88,6 +93,28 @@ export function AdminAudit() {
               }}
             >
               {t('clearOrg')}
+            </Button>
+          </div>
+        ) : null}
+        {state.userId ? (
+          <div className="flex flex-wrap items-center gap-3 pb-2">
+            <span className="font-mono text-xs text-text-2">
+              {t('userFilter', { name: userName ?? state.userId.slice(0, 8) })}
+            </span>
+            <Link
+              href={`/admin/users/${encodeURIComponent(state.userId)}`}
+              className="font-mono text-xs text-amber-text hover:underline"
+            >
+              {t('openUser')}
+            </Link>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                navigate({ userId: null, page: 1 });
+              }}
+            >
+              {t('clearUser')}
             </Button>
           </div>
         ) : null}

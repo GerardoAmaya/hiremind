@@ -3,15 +3,24 @@ import {
   platformOrgDetailSchema,
   platformOrgListSchema,
   platformOverviewSchema,
+  platformUserDetailSchema,
+  platformUserListSchema,
   type PlatformAuditAction,
   type PlatformAuditList,
+  type PlatformCreateOrgRequest,
+  type PlatformInviteRequest,
   type PlatformOrgDetail,
   type PlatformOrgList,
   type PlatformOrgSort,
   type PlatformOverview,
   type PlatformQuotaUpdateRequest,
   type PlatformSuspendRequest,
+  type PlatformUserDetail,
+  type PlatformUserList,
+  type PlatformUserSort,
+  type PlatformUserSuspendRequest,
   type OrgStatus,
+  type UserStatus,
 } from '@hiremind/shared';
 import { apiClient, type ApiClient } from './client';
 
@@ -26,8 +35,21 @@ export interface OrgListParams {
   readonly pageSize?: number | undefined;
 }
 
+/** Filtros del listado de personas (antes de serializar). */
+export interface UserListParams {
+  readonly q?: string | undefined;
+  readonly status?: UserStatus | undefined;
+  readonly platformAdmin?: boolean | undefined;
+  readonly includeDemo?: boolean | undefined;
+  readonly sort?: PlatformUserSort | undefined;
+  readonly order?: 'asc' | 'desc' | undefined;
+  readonly page?: number | undefined;
+  readonly pageSize?: number | undefined;
+}
+
 export interface AuditListParams {
   readonly orgId?: string | undefined;
+  readonly userId?: string | undefined;
   readonly action?: PlatformAuditAction | undefined;
   readonly page?: number | undefined;
   readonly pageSize?: number | undefined;
@@ -59,9 +81,23 @@ export function orgListQuery(params: OrgListParams): string {
   });
 }
 
+export function userListQuery(params: UserListParams): string {
+  return toQuery({
+    q: params.q?.trim() || undefined,
+    status: params.status,
+    platformAdmin: params.platformAdmin,
+    includeDemo: params.includeDemo ? true : undefined,
+    sort: params.sort,
+    order: params.order,
+    page: params.page,
+    pageSize: params.pageSize,
+  });
+}
+
 export function auditListQuery(params: AuditListParams): string {
   return toQuery({
     orgId: params.orgId,
+    userId: params.userId,
     action: params.action,
     page: params.page,
     pageSize: params.pageSize,
@@ -71,6 +107,7 @@ export function auditListQuery(params: AuditListParams): string {
 /** Panel de la plataforma (contrato F8, packages/shared/src/platform-admin.ts). */
 export function createAdminApi(client: ApiClient = apiClient) {
   const org = (orgId: string) => `/admin/orgs/${encodeURIComponent(orgId)}`;
+  const user = (userId: string) => `/admin/users/${encodeURIComponent(userId)}`;
   return {
     overview(signal?: AbortSignal): Promise<PlatformOverview> {
       return client.json('/admin/overview', { schema: platformOverviewSchema, signal });
@@ -84,6 +121,12 @@ export function createAdminApi(client: ApiClient = apiClient) {
     getOrg(orgId: string, signal?: AbortSignal): Promise<PlatformOrgDetail> {
       return client.json(org(orgId), { schema: platformOrgDetailSchema, signal });
     },
+    createOrg(body: PlatformCreateOrgRequest): Promise<PlatformOrgDetail> {
+      return client.json('/admin/orgs', { body, schema: platformOrgDetailSchema });
+    },
+    invite(orgId: string, body: PlatformInviteRequest): Promise<PlatformOrgDetail> {
+      return client.json(`${org(orgId)}/invitations`, { body, schema: platformOrgDetailSchema });
+    },
     updateQuotas(orgId: string, body: PlatformQuotaUpdateRequest): Promise<PlatformOrgDetail> {
       return client.json(`${org(orgId)}/quotas`, {
         method: 'PATCH',
@@ -96,6 +139,21 @@ export function createAdminApi(client: ApiClient = apiClient) {
     },
     unsuspend(orgId: string, body: PlatformSuspendRequest): Promise<PlatformOrgDetail> {
       return client.json(`${org(orgId)}/unsuspend`, { body, schema: platformOrgDetailSchema });
+    },
+    listUsers(params: UserListParams, signal?: AbortSignal): Promise<PlatformUserList> {
+      return client.json(`/admin/users${userListQuery(params)}`, {
+        schema: platformUserListSchema,
+        signal,
+      });
+    },
+    getUser(userId: string, signal?: AbortSignal): Promise<PlatformUserDetail> {
+      return client.json(user(userId), { schema: platformUserDetailSchema, signal });
+    },
+    suspendUser(userId: string, body: PlatformUserSuspendRequest): Promise<PlatformUserDetail> {
+      return client.json(`${user(userId)}/suspend`, { body, schema: platformUserDetailSchema });
+    },
+    reactivateUser(userId: string, body: PlatformUserSuspendRequest): Promise<PlatformUserDetail> {
+      return client.json(`${user(userId)}/reactivate`, { body, schema: platformUserDetailSchema });
     },
     audit(params: AuditListParams, signal?: AbortSignal): Promise<PlatformAuditList> {
       return client.json(`/admin/audit${auditListQuery(params)}`, {

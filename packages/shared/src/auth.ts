@@ -40,10 +40,12 @@ export const localeSchema = z.enum(['es', 'en']);
 export type Locale = z.infer<typeof localeSchema>;
 
 // Normaliza antes de validar: " A@B.com " se acepta como "a@b.com".
-const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
+export const emailSchema = z.string().trim().toLowerCase().max(254).pipe(z.email());
+const email = emailSchema;
 // 12+ caracteres; el tope evita DoS con Argon2 sobre entradas enormes.
 export const passwordSchema = z.string().min(12).max(128);
-const name = z.string().trim().min(1).max(100);
+export const personNameSchema = z.string().trim().min(1).max(100);
+const name = personNameSchema;
 
 export const registerRequestSchema = z.strictObject({
   email,
@@ -139,6 +141,8 @@ export const errorResponseSchema = z.object({ error: errorCodeSchema, message: z
  * - 403 `demo_feature_disabled`: acción bloqueada dentro de una demo (correo externo, GitHub...).
  * - 409 `demo_live_round_used`: el visitante ya usó su única ronda en vivo.
  * - 400 `captcha_failed`: token anti-abuso (Turnstile) ausente o inválido.
+ * - 403 `account_suspended`: la cuenta fue suspendida por la plataforma (login con contraseña o al
+ *   aceptar una invitación con una cuenta existente; con la contraseña ya verificada).
  */
 export const platformErrorCodeSchema = z.enum([
   'org_suspended',
@@ -149,6 +153,7 @@ export const platformErrorCodeSchema = z.enum([
   'demo_feature_disabled',
   'demo_live_round_used',
   'captcha_failed',
+  'account_suspended',
 ]);
 export type PlatformErrorCode = z.infer<typeof platformErrorCodeSchema>;
 export const platformErrorResponseSchema = z.object({
@@ -179,6 +184,8 @@ export const googleErrorCodeSchema = z.enum([
   'google_disabled',
   // Invitación vencida, ya usada o para otro correo.
   'google_invite',
+  // F8 · Personas: la cuenta vinculada está suspendida por la plataforma.
+  'google_suspended',
 ]);
 export type GoogleErrorCode = z.infer<typeof googleErrorCodeSchema>;
 

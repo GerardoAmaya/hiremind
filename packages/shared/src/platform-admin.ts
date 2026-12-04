@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { emailSchema, localeSchema, personNameSchema, roleSchema } from './auth.js';
 import { interviewStatusSchema } from './hiring.js';
 
 /**
@@ -10,9 +11,10 @@ import { interviewStatusSchema } from './hiring.js';
  * La API la vuelve a leer de la base en cada petición (no confía en el JWT). La sesión expone
  * `user.isPlatformAdmin` (ver auth.ts) solo para que la web muestre la entrada a /admin.
  *
- * Qué ve: solo metadatos de empresa y agregados (conteos, consumo y latencias de IA, minutos de
- * voz). NUNCA datos de candidatos (nombres, correos, CV, transcripciones, grabaciones, informes)
- * ni de los miembros más allá de conteos. Sin suplantación de usuarios.
+ * Qué ve: metadatos de empresa y agregados (conteos, consumo y latencias de IA, minutos de voz) y,
+ * en Personas, las cuentas con acceso (nombre, correo, membresías, métodos de acceso y última
+ * actividad; nunca el hash de la contraseña ni tokens). NUNCA datos de candidatos (nombres,
+ * correos, CV, transcripciones, grabaciones, informes). Sin suplantación de usuarios.
  *
  * Cómo lee: con un rol de base de datos propio (`hiremind_platform`) con políticas RLS explícitas
  * y mínimas (SELECT de las columnas agregables, UPDATE solo de suspensión y cuotas, INSERT en
@@ -29,7 +31,19 @@ import { interviewStatusSchema } from './hiring.js';
  *        409 conflict si ya está suspendida o si el admin es miembro de esa empresa (anti autobloqueo).
  * - POST  /v1/admin/orgs/:orgId/unsuspend body platformSuspendRequest    -> 200 platformOrgDetail
  *        409 conflict si no está suspendida.
- * - GET   /v1/admin/audit?orgId&action&page&pageSize          -> 200 platformAuditList
+ * - POST  /v1/admin/orgs                body platformCreateOrgRequest     -> 201 platformOrgDetail
+ *        Crea la empresa (sin miembros) e invita a su OWNER con el flujo de invitaciones de
+ *        siempre (token de un solo uso, vence en 7 días, correo). Nunca crea contraseña ni sesión.
+ * - POST  /v1/admin/orgs/:orgId/invitations body platformInviteRequest   -> 201 platformOrgDetail
+ *        403 demo_feature_disabled en una empresa demo; 409 si ya es miembro o está suspendida.
+ * - GET   /v1/admin/audit?orgId&userId&action&page&pageSize   -> 200 platformAuditList
+ * - GET   /v1/admin/users?q&status&platformAdmin&includeDemo&sort&order&page&pageSize
+ *                                                             -> 200 platformUserList
+ * - GET   /v1/admin/users/:userId                             -> 200 platformUserDetail | 404
+ * - POST  /v1/admin/users/:userId/suspend    body platformUserSuspendRequest -> 200 platformUserDetail
+ *        409 conflict si ya está suspendida, si es la propia cuenta o si es otro admin.
+ * - POST  /v1/admin/users/:userId/reactivate body platformUserSuspendRequest -> 200 platformUserDetail
+ *        409 conflict si no está suspendida.
  *
  * Toda escritura (cuotas, suspender, reactivar) exige motivo y queda en AuditLog de la empresa con
  * el admin como actor (`platform.org.*`). Las alertas de gasto (80 % y 100 %) también quedan ahí
@@ -196,6 +210,10 @@ export const platformAuditActionSchema = z.enum([
   'platform.org.suspended',
   'platform.org.unsuspended',
   'platform.org.quotas_updated',
+  'platform.user.suspended',
+  'platform.user.reactivated',
+  'platform.org.created',
+  'platform.invitation.created',
   'org.ai_budget.warning',
   'org.ai_budget.exceeded',
   'org.interview_quota.exceeded',
@@ -206,7 +224,10 @@ export const platformAuditEntrySchema = z.object({
   id: z.uuid(),
   createdAt: isoDate,
   action: platformAuditActionSchema,
-  organization: z.object({ id: z.uuid(), name: z.string() }),
+  /** Empresa afectada; null en las acciones sobre una cuenta (Personas). */
+  organization: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  /** Cuenta afectada (suspender / reactivar); null en las acciones sobre una empresa. */
+  targetUser: z.object({ id: z.uuid(), name: z.string(), email: z.string() }).nullable(),
   /** Admin de la plataforma que hizo el cambio; null = el sistema (alertas automáticas). */
   actor: z.object({ id: z.uuid(), name: z.string(), email: z.string() }).nullable(),
   reason: z.string().nullable(),
@@ -218,6 +239,7 @@ export type PlatformAuditEntry = z.infer<typeof platformAuditEntrySchema>;
 
 export const platformAuditQuerySchema = z.strictObject({
   orgId: z.uuid().optional(),
+  userId: z.uuid().optional(),
   action: platformAuditActionSchema.optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   pageSize: z.coerce.number().int().min(1).max(PLATFORM_PAGE_SIZE_MAX).default(20),
@@ -259,6 +281,18 @@ export const aiUsageByTaskSchema = z.object({
 export type AiUsageByTask = z.infer<typeof aiUsageByTaskSchema>;
 
 export const PLATFORM_RECENT_ACTIVITY_MAX = 20;
+export const PLATFORM_PENDING_INVITATIONS_MAX = 50;
+
+export const platformInvitationSchema = z.object({
+  id: z.uuid(),
+  email: z.string(),
+  role: roleSchema,
+  createdAt: isoDate,
+  expiresAt: isoDate,
+  /** EXPIRED = venció sin aceptarse (se puede reenviar). */
+  status: z.enum(['PENDING', 'EXPIRED']),
+});
+export type PlatformInvitation = z.infer<typeof platformInvitationSchema>;
 
 export const platformOrgDetailSchema = z.object({
   organization: platformOrgListItemSchema,
@@ -271,6 +305,8 @@ export const platformOrgDetailSchema = z.object({
   platformAudit: z.array(platformAuditEntrySchema).max(PLATFORM_RECENT_ACTIVITY_MAX),
   /** Actividad reciente de la empresa, sin detalles ni identidades. */
   recentActivity: z.array(platformOrgActivitySchema).max(PLATFORM_RECENT_ACTIVITY_MAX),
+  /** Invitaciones sin aceptar (vigentes o vencidas), las más nuevas primero. Nunca el token. */
+  pendingInvitations: z.array(platformInvitationSchema).max(PLATFORM_PENDING_INVITATIONS_MAX),
 });
 export type PlatformOrgDetail = z.infer<typeof platformOrgDetailSchema>;
 
@@ -341,3 +377,139 @@ export const platformOverviewSchema = z.object({
   orgsOverBudgetWarning: count,
 });
 export type PlatformOverview = z.infer<typeof platformOverviewSchema>;
+
+// ---------- Personas (cuentas con acceso) ----------
+
+export const userStatusSchema = z.enum(['ACTIVE', 'SUSPENDED']);
+export type UserStatus = z.infer<typeof userStatusSchema>;
+
+export const oauthProviderSchema = z.enum(['GOOGLE']);
+export type OAuthProvider = z.infer<typeof oauthProviderSchema>;
+
+/** Membresías que se listan por cuenta (las más antiguas primero). */
+export const PLATFORM_USER_MEMBERSHIPS_MAX = 50;
+
+export const platformUserMembershipSchema = z.object({
+  organization: z.object({
+    id: z.uuid(),
+    name: z.string(),
+    isDemo: z.boolean(),
+    status: orgStatusSchema,
+  }),
+  role: roleSchema,
+  createdAt: isoDate,
+});
+export type PlatformUserMembership = z.infer<typeof platformUserMembershipSchema>;
+
+export const platformUserListItemSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  email: z.string(),
+  createdAt: isoDate,
+  /** Último inicio o renovación de sesión (RefreshToken más reciente); null = nunca. */
+  lastActiveAt: isoDate.nullable(),
+  /** Sesiones sin revocar ni vencer. */
+  activeSessions: count,
+  /** Cómo puede entrar: contraseña propia y proveedores vinculados (nunca el hash ni el `sub`). */
+  authMethods: z.object({
+    password: z.boolean(),
+    providers: z.array(oauthProviderSchema),
+  }),
+  memberships: z.array(platformUserMembershipSchema).max(PLATFORM_USER_MEMBERSHIPS_MAX),
+  isPlatformAdmin: z.boolean(),
+  status: userStatusSchema,
+  suspendedAt: isoDate.nullable(),
+});
+export type PlatformUserListItem = z.infer<typeof platformUserListItemSchema>;
+
+export const platformUserSortSchema = z.enum(['createdAt', 'name', 'lastActiveAt']);
+export type PlatformUserSort = z.infer<typeof platformUserSortSchema>;
+
+export const platformUserListQuerySchema = z.strictObject({
+  /** Nombre o correo (texto literal). */
+  q: z.string().trim().max(PLATFORM_SEARCH_MAX).optional(),
+  status: userStatusSchema.optional(),
+  /** true = solo admins de la plataforma; false = sin admins. */
+  platformAdmin: booleanQuery,
+  /** Por defecto no aparecen las cuentas que solo pertenecen a empresas demo efímeras. */
+  includeDemo: booleanQuery,
+  sort: platformUserSortSchema.default('createdAt'),
+  order: z.enum(['asc', 'desc']).default('desc'),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(PLATFORM_PAGE_SIZE_MAX).default(20),
+});
+export type PlatformUserListQuery = z.infer<typeof platformUserListQuerySchema>;
+
+export const platformUserListSchema = z.object({
+  items: z.array(platformUserListItemSchema),
+  ...pagination,
+  /** Totales del encabezado (respetan includeDemo, no la búsqueda ni los demás filtros). */
+  counts: z.object({
+    total: count,
+    active: count,
+    suspended: count,
+    platformAdmins: count,
+  }),
+});
+export type PlatformUserList = z.infer<typeof platformUserListSchema>;
+
+export const platformUserDetailSchema = z.object({
+  user: platformUserListItemSchema.extend({
+    /** Motivo de la suspensión vigente (null si está activa). */
+    suspendedReason: z.string().nullable(),
+  }),
+  /** Últimas acciones de la plataforma sobre esta cuenta. */
+  platformAudit: z.array(platformAuditEntrySchema).max(PLATFORM_RECENT_ACTIVITY_MAX),
+});
+export type PlatformUserDetail = z.infer<typeof platformUserDetailSchema>;
+
+export const PLATFORM_USER_REASON_MIN = 10;
+export const PLATFORM_USER_REASON_MAX = 300;
+
+/**
+ * Motivo corto, en lista blanca: letras, números, espacios y puntuación común (sin caracteres de
+ * control ni marcado). Queda en la bitácora de la plataforma.
+ */
+export const platformUserSuspendRequestSchema = z.strictObject({
+  reason: z
+    .string()
+    .trim()
+    .min(PLATFORM_USER_REASON_MIN)
+    .max(PLATFORM_USER_REASON_MAX)
+    .regex(
+      /^[\p{L}\p{N}\p{Zs}.,;:!?¿¡'"()\-_/#@&%+*=\n]+$/u,
+      'contains characters that are not allowed',
+    ),
+});
+export type PlatformUserSuspendRequest = z.infer<typeof platformUserSuspendRequestSchema>;
+
+// ---------- Alta de empresas e invitaciones desde el panel ----------
+
+/** Nombre de empresa (mismo rango que el registro). */
+export const platformOrgNameSchema = z.string().trim().min(2).max(100);
+
+/**
+ * Persona a invitar: nombre (solo para el saludo del correo y la bitácora), correo y el idioma del
+ * correo. La cuenta la crea la persona al aceptar (con contraseña o con Google).
+ */
+const invitee = {
+  name: personNameSchema,
+  email: emailSchema,
+  locale: localeSchema.default('es'),
+};
+
+export const platformCreateOrgRequestSchema = z.strictObject({
+  organizationName: platformOrgNameSchema,
+  owner: z.strictObject(invitee),
+});
+export type PlatformCreateOrgRequest = z.input<typeof platformCreateOrgRequestSchema>;
+export type PlatformCreateOrg = z.output<typeof platformCreateOrgRequestSchema>;
+
+/** `name` es opcional para reenviar una invitación pendiente (el panel no guarda el nombre). */
+export const platformInviteRequestSchema = z.strictObject({
+  ...invitee,
+  name: personNameSchema.optional(),
+  role: roleSchema,
+});
+export type PlatformInviteRequest = z.input<typeof platformInviteRequestSchema>;
+export type PlatformInvite = z.output<typeof platformInviteRequestSchema>;

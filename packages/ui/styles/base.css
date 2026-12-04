@@ -49,7 +49,7 @@
 @layer components {
   .hm-stagger > * {
     animation: hm-rise 480ms var(--hm-ease-out) both;
-    animation-delay: calc(var(--hm-stagger-index, 0) * 70ms + 60ms);
+    animation-delay: calc(var(--hm-stagger-index, 0) * 70ms + var(--hm-stagger-base, 60ms));
   }
   .hm-type-in > * {
     animation: hm-type 260ms steps(6, end) both;
@@ -86,6 +86,87 @@
   .hm-stagger > :nth-child(n + 9),
   .hm-type-in > :nth-child(n + 9) {
     --hm-stagger-index: 8;
+  }
+
+  /* Segmento de SegmentedMeter que se enciende como un instrumento al arrancar (retraso inline). */
+  .hm-segment-in {
+    animation: hm-segment-in 280ms var(--hm-ease-out) both;
+    animation-delay: calc(var(--hm-segment-index, 0) * 35ms + var(--hm-meter-delay, 120ms));
+  }
+  /* Índice por posición (sin estilos inline: la CSP estricta los bloquea en HTML de servidor). */
+  .hm-meter-in > :nth-child(2) {
+    --hm-segment-index: 1;
+  }
+  .hm-meter-in > :nth-child(3) {
+    --hm-segment-index: 2;
+  }
+  .hm-meter-in > :nth-child(4) {
+    --hm-segment-index: 3;
+  }
+  .hm-meter-in > :nth-child(5) {
+    --hm-segment-index: 4;
+  }
+  .hm-meter-in > :nth-child(6) {
+    --hm-segment-index: 5;
+  }
+  .hm-meter-in > :nth-child(7) {
+    --hm-segment-index: 6;
+  }
+  .hm-meter-in > :nth-child(8) {
+    --hm-segment-index: 7;
+  }
+  .hm-meter-in > :nth-child(9) {
+    --hm-segment-index: 8;
+  }
+  .hm-meter-in > :nth-child(10) {
+    --hm-segment-index: 9;
+  }
+  .hm-meter-in > :nth-child(11) {
+    --hm-segment-index: 10;
+  }
+  .hm-meter-in > :nth-child(12) {
+    --hm-segment-index: 11;
+  }
+  .hm-meter-in > :nth-child(13) {
+    --hm-segment-index: 12;
+  }
+  .hm-meter-in > :nth-child(14) {
+    --hm-segment-index: 13;
+  }
+  .hm-meter-in > :nth-child(15) {
+    --hm-segment-index: 14;
+  }
+  .hm-meter-in > :nth-child(16) {
+    --hm-segment-index: 15;
+  }
+  .hm-meter-in > :nth-child(17) {
+    --hm-segment-index: 16;
+  }
+  .hm-meter-in > :nth-child(18) {
+    --hm-segment-index: 17;
+  }
+  .hm-meter-in > :nth-child(19) {
+    --hm-segment-index: 18;
+  }
+  .hm-meter-in > :nth-child(20) {
+    --hm-segment-index: 19;
+  }
+  .hm-meter-in > :nth-child(21) {
+    --hm-segment-index: 20;
+  }
+  .hm-meter-in > :nth-child(22) {
+    --hm-segment-index: 21;
+  }
+  .hm-meter-in > :nth-child(23) {
+    --hm-segment-index: 22;
+  }
+  .hm-meter-in > :nth-child(24) {
+    --hm-segment-index: 23;
+  }
+
+  /* HudFrame con lockOn: las esquinas llegan desde fuera y se cierran sobre el panel. */
+  .hm-lock-on {
+    animation: hm-lock-on 520ms var(--hm-ease-out) 120ms both;
   }
 
   /* Barrido de carga para Skeleton */
@@ -308,6 +389,23 @@
   }
 }
 
+@keyframes hm-lock-on {
+  0% {
+    opacity: 0;
+    transform: translate(var(--hm-lock-x, 0), var(--hm-lock-y, 0));
+  }
+  60% {
+    opacity: 1;
+  }
+}
+
+@keyframes hm-segment-in {
+  from {
+    opacity: 0.15;
+    transform: scaleY(0.3);
+  }
+}
+
 @keyframes hm-shimmer {
   to {
     transform: translateX(100%);
@@ -317,6 +415,8 @@
 @media (prefers-reduced-motion: reduce) {
   .hm-stagger > *,
   .hm-type-in > *,
+  .hm-segment-in,
+  .hm-lock-on,
   .hm-skeleton::after {
     animation: none !important;
   }

@@ -9,4 +9,15 @@ describe('SegmentedMeter', () => {
     expect(meter.getAttribute('aria-valuenow')).toBe('100');
     expect(meter.children).toHaveLength(10);
   });
+
+  it('staggers only the filled segments when animated', () => {
+    render(<SegmentedMeter value={0.5} label="Load" segments={4} animate />);
+    const segments = [...screen.getByRole('meter', { name: 'Load' }).children];
+    expect(segments.map((s) => s.classList.contains('hm-segment-in'))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
 });

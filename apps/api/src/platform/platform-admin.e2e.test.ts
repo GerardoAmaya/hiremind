@@ -275,11 +275,7 @@ describe('platform role (direct SQL): nothing outside its explicit policies', ()
     await denied(`SELECT "passwordHash" FROM "User" LIMIT 1`);
   });
 
-  it('only sees platform admins among users and cannot write outside suspension and quotas', async () => {
-    const rows = await withPg(TEST_DB.platformUrl, (pg) =>
-      pg.query<{ isPlatformAdmin: boolean }>(`SELECT "isPlatformAdmin" FROM "User"`),
-    );
-    expect(rows.rows.every((r) => r.isPlatformAdmin)).toBe(true);
+  it('cannot write outside suspension and quotas (people policies: platform-users.e2e.test.ts)', async () => {
     await denied(`UPDATE "Organization" SET "name" = 'pwned'`);
     await denied(`UPDATE "Organization" SET "isDemo" = true`);
     await denied(`UPDATE "User" SET "isPlatformAdmin" = true`);

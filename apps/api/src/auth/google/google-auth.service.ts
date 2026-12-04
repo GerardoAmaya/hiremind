@@ -207,6 +207,10 @@ export class GoogleAuthService {
       };
     } catch (error) {
       if (error instanceof GoogleFlowError) return { kind: 'error', code: error.code };
+      // F8 · Personas: cuenta suspendida (la lanza SessionService al emitir la sesión).
+      if (error instanceof ApiError && error.code === 'account_suspended') {
+        return { kind: 'error', code: 'google_suspended' };
+      }
       // Solo el motivo técnico, nunca tokens, códigos ni correos.
       const reason =
         error instanceof GoogleOidcError
