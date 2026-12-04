@@ -15,6 +15,11 @@ export interface AvatarLoopProps {
   /** Tramos del bucle, en segundos, en los que el avatar habla (p. ej. para animar las barras). */
   readonly speaking?: readonly (readonly [number, number])[];
   readonly onSpeakingChange?: (speaking: boolean) => void;
+  /**
+   * Tiempo del bucle (s) en cada cuadro mientras se reproduce; `null` cuando no corre (póster,
+   * pausa o movimiento reducido). Sirve para sincronizar subtítulos con la boca.
+   */
+  readonly onTime?: ((seconds: number | null) => void) | undefined;
   readonly className?: string | undefined;
 }
 
@@ -30,6 +35,7 @@ export function AvatarLoop({
   size,
   speaking,
   onSpeakingChange,
+  onTime,
   className,
 }: AvatarLoopProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -37,9 +43,11 @@ export function AvatarLoop({
   // Refs para no reiniciar el observer cuando cambian los tramos o el callback.
   const speakingRef = useRef(speaking);
   const onChangeRef = useRef(onSpeakingChange);
+  const onTimeRef = useRef(onTime);
   useEffect(() => {
     speakingRef.current = speaking;
     onChangeRef.current = onSpeakingChange;
+    onTimeRef.current = onTime;
   });
 
   useEffect(() => {
@@ -59,10 +67,23 @@ export function AvatarLoop({
         !video.paused && (speakingRef.current ?? []).some(([from, to]) => t >= from && t < to),
       );
     };
+    // Reloj por cuadro (timeupdate llega ~4 veces por segundo: muy poco para seguir palabras).
+    let frame = 0;
+    const tick = () => {
+      onTimeRef.current?.(video.currentTime);
+      frame = requestAnimationFrame(tick);
+    };
+    const onPlaying = () => {
+      cancelAnimationFrame(frame);
+      if (onTimeRef.current) frame = requestAnimationFrame(tick);
+    };
     const onPause = () => {
+      cancelAnimationFrame(frame);
+      onTimeRef.current?.(null);
       report(false);
     };
     video.addEventListener('timeupdate', onTime);
+    video.addEventListener('playing', onPlaying);
     video.addEventListener('pause', onPause);
 
     let observer: IntersectionObserver | undefined;
@@ -88,8 +109,11 @@ export function AvatarLoop({
     return () => {
       observer?.disconnect();
       video.removeEventListener('timeupdate', onTime);
+      video.removeEventListener('playing', onPlaying);
       video.removeEventListener('pause', onPause);
+      cancelAnimationFrame(frame);
       video.pause();
+      onTimeRef.current?.(null);
       report(false);
     };
   }, [reduce]);

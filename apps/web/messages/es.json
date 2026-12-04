@@ -4058,10 +4058,14 @@
       "question": "Cuéntame de una vez que tuviste que cambiar de plan a mitad de un sprint.",
       "candidate": "Candidata",
       "answer": "Teníamos un pago duplicado en producción; pausé la HU, armé el rollback y…",
-      "grading": "hidden-tests run --sandbox",
-      "hu1": "HU-1 checkout · 6/6",
-      "hu2": "HU-3 idempotencia · 3/4",
-      "review": "orders.service.ts:42 · transacción"
+      "notes": {
+        "title": "Lo que Lucía va anotando",
+        "n1": "Explica con claridad el contexto del problema",
+        "n2": "Decide pausar la entrega a tiempo",
+        "n3": "Tiene listo un plan para revertir",
+        "missing": "No dijo cómo terminó: se lo va a preguntar",
+        "footer": "Cada nota llega al informe con el minuto exacto del audio."
+      }
     },
     "flow": {
       "eyebrow": "Cómo funciona",
