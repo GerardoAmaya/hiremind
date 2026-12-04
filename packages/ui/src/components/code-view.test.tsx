@@ -1,5 +1,5 @@
 import { cleanup, render, waitFor } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { bandClass, clampRange, CodeView, loadLanguage } from './code-view';
 
 afterEach(cleanup);
@@ -27,18 +27,22 @@ describe('CodeView', () => {
   it('renders the file as text, read-only, with the CSP nonce on its styles', () => {
     // El nonce tiene que estar en el <style> al insertarlo: si llega después, la CSP ya lo bloqueó.
     const insertedNonces: (string | null)[] = [];
-    const insertBefore = Node.prototype.insertBefore;
-    Node.prototype.insertBefore = function <T extends Node>(
+    const original = Object.getOwnPropertyDescriptor(Node.prototype, 'insertBefore')?.value as (
       this: Node,
-      node: T,
+      node: Node,
       child: Node | null,
+    ) => Node;
+    const spy = vi.spyOn(Node.prototype, 'insertBefore').mockImplementation(function (
+      this: Node,
+      node,
+      child,
     ) {
       if (node instanceof HTMLStyleElement) insertedNonces.push(node.getAttribute('nonce'));
-      return insertBefore.call(this, node, child) as T;
-    };
-    let rendered: ReturnType<typeof render>;
+      return original.call(this, node, child);
+    });
+    let container: HTMLElement;
     try {
-      rendered = render(
+      ({ container } = render(
         <CodeView
           path="src/app.ts"
           content={'<img src=x onerror="alert(1)">\n' + source}
@@ -47,11 +51,10 @@ describe('CodeView', () => {
           reducedMotion={false}
           label="Code"
         />,
-      );
+      ));
     } finally {
-      Node.prototype.insertBefore = insertBefore;
+      spy.mockRestore();
     }
-    const { container } = rendered;
     expect(insertedNonces.length).toBeGreaterThan(0);
     expect(insertedNonces.every((n) => n === 'n0nce')).toBe(true);
     const content = container.querySelector('.cm-content');
