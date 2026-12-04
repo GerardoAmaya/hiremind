@@ -26,7 +26,10 @@ export type AiTask =
   | 'match_bug_report'
   // F6: banco de preguntas y evaluación de la defensa por voz.
   | 'defense_bank'
-  | 'defense_eval';
+  | 'defense_eval'
+  // F7: veredicto del informe y resumen para el candidato.
+  | 'report_verdict'
+  | 'candidate_feedback';
 
 export type LlmProviderId = 'gemini' | 'anthropic' | 'fake';
 
