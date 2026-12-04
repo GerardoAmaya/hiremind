@@ -146,9 +146,16 @@ export class GithubConnectionService {
    * Callback de la instalación. Devuelve el resultado que la web muestra; nunca lanza hacia el
    * navegador (cualquier fallo es un resultado controlado). El token de usuario vive solo aquí.
    */
-  async completeSetup(rawQuery: unknown, stateCookie: string | undefined): Promise<GithubSetupResult> {
+  async completeSetup(
+    rawQuery: unknown,
+    stateCookie: string | undefined,
+  ): Promise<GithubSetupResult> {
     if (!this.enabled) return 'unavailable';
-    const claims = await this.tokens.verifyPurpose('github_install', stateCookie, stateClaimsSchema);
+    const claims = await this.tokens.verifyPurpose(
+      'github_install',
+      stateCookie,
+      stateClaimsSchema,
+    );
     const query = setupQuerySchema.safeParse(rawQuery);
     if (claims === null || !query.success) return 'invalid_state';
     // state en tiempo constante: liga la vuelta de GitHub al navegador que empezó la instalación.
@@ -189,7 +196,11 @@ export class GithubConnectionService {
 
     const found = installation;
     return this.db.authFlow(async (tx, ctx): Promise<GithubSetupResult> => {
-      await ctx.set({ orgId: claims.org, userId: claims.usr, lookupInstallation: String(found.id) });
+      await ctx.set({
+        orgId: claims.org,
+        userId: claims.usr,
+        lookupInstallation: String(found.id),
+      });
       const bound = await tx.githubConnection.findUnique({
         where: { installationId: BigInt(found.id) },
         select: { organizationId: true },
@@ -398,7 +409,8 @@ export class GithubConnectionService {
         }),
       );
     }
-    if (!validation.ok) throw conflict('The repository is not valid for HireMind (see hiremind.yml)');
+    if (!validation.ok)
+      throw conflict('The repository is not valid for HireMind (see hiremind.yml)');
     return {
       kind: 'org_repo',
       connectionId: row.id,
@@ -414,7 +426,12 @@ export class GithubConnectionService {
   async activeById(
     tx: Tx,
     connectionId: string,
-  ): Promise<{ installationId: bigint; accountLogin: string; accountType: string; candidateRepoHome: CandidateRepoHome } | null> {
+  ): Promise<{
+    installationId: bigint;
+    accountLogin: string;
+    accountType: string;
+    candidateRepoHome: CandidateRepoHome;
+  } | null> {
     const row = await tx.githubConnection.findUnique({
       where: { id: connectionId },
       select: {

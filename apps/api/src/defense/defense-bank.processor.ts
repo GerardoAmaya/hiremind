@@ -23,7 +23,12 @@ import {
 import { z } from 'zod';
 import { audit } from '../audit/audit.js';
 import { isRetryableAiFailure } from '../candidates/cv-profile.processor.js';
-import { assertRepoPath, GitHubError, GitHubGateway } from '../challenge/github/github.gateway.js';
+import {
+  assertRepoPath,
+  gatewayForRepo,
+  GitHubError,
+  GitHubGateway,
+} from '../challenge/github/github.gateway.js';
 import { DbService } from '../db/db.service.js';
 import { JobQueue } from '../queue/job-queue.js';
 import { StorageService } from '../storage/storage.service.js';
@@ -117,6 +122,8 @@ export function gradeFindings(grade: {
 interface BankContext {
   bank: { id: string; interviewId: string; attempt: number };
   repoFullName: string | null;
+  /** F4.6: instalación y owner del repo si vive en la organización de la empresa. */
+  repoInstallation: { installationId: bigint | null; owner: string | null };
   headSha: string | null;
   input: DefenseBankInput;
 }
@@ -209,6 +216,7 @@ export class DefenseBankProcessor implements OnModuleInit {
     if (ctx.input.mode === 'code' && ctx.repoFullName !== null && ctx.headSha !== null) {
       const paths = pathsToFetch(output.data);
       const fetched: (SnapshotFile | null)[] = [];
+      const github = gatewayForRepo(this.github, ctx.repoInstallation);
       for (const path of paths) {
         try {
           assertRepoPath(path);
@@ -216,7 +224,7 @@ export class DefenseBankProcessor implements OnModuleInit {
           fetched.push(null);
           continue;
         }
-        const raw = await this.github.getFileContent(ctx.repoFullName, path, ctx.headSha);
+        const raw = await github.getFileContent(ctx.repoFullName, path, ctx.headSha);
         fetched.push(raw === null ? null : capFile(path, raw));
       }
       for (const file of capTotal(fetched)) if (file !== null) files.set(file.path, file);
@@ -360,6 +368,7 @@ export class DefenseBankProcessor implements OnModuleInit {
       let code: DefenseBankInput['code'] = null;
       let sections: DefenseBankInput['sections'] = null;
       let repoFullName: string | null = null;
+      let repoInstallation: BankContext['repoInstallation'] = { installationId: null, owner: null };
       if (mode === 'code') {
         const diff = gradeDiffSchema.safeParse(grade?.diff);
         const comments =
@@ -378,9 +387,12 @@ export class DefenseBankProcessor implements OnModuleInit {
         };
         const repo = await tx.candidateRepo.findUnique({
           where: { interviewId: bank.interviewId },
-          select: { repoFullName: true },
+          select: { repoFullName: true, installationId: true, owner: true },
         });
         repoFullName = repo?.repoFullName ?? null;
+        if (repo !== null) {
+          repoInstallation = { installationId: repo.installationId, owner: repo.owner };
+        }
       } else {
         const deliverable = await tx.deliverable.findUnique({
           where: { interviewId: bank.interviewId },
@@ -396,6 +408,7 @@ export class DefenseBankProcessor implements OnModuleInit {
       return {
         bank,
         repoFullName,
+        repoInstallation,
         headSha: grade?.headSha ?? null,
         input: {
           language: j.language,

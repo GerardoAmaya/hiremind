@@ -272,6 +272,18 @@ export function resolveTemplateRepo(challenge: { templateSource: unknown }, org:
 }
 
 /**
+ * F4.6: gateway del repo de un candidato. Si vive en la organización de la empresa (home ORG) se
+ * usa SU instalación; si no, la instalación por defecto de la organización de retos.
+ */
+export function gatewayForRepo(
+  github: GitHubGateway,
+  repo: { installationId: bigint | number | null; owner: string | null },
+): GitHubGateway {
+  if (repo.installationId === null || repo.owner === null) return github;
+  return github.forInstallation(Number(repo.installationId), repo.owner);
+}
+
+/**
  * Nombre del repo del candidato: `ch-<slug corto de la vacante>-<aleatorio>`. Nunca lleva datos
  * del candidato (nombre, correo ni usuario de GitHub).
  */

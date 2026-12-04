@@ -8,8 +8,7 @@ import {
 import { parseDocument } from 'yaml';
 
 export type ConfigParseResult =
-  | { ok: true; config: HiremindConfig }
-  | { ok: false; issues: RepoValidationIssue[] };
+  { ok: true; config: HiremindConfig } | { ok: false; issues: RepoValidationIssue[] };
 
 const MAX_ISSUES = 20;
 
@@ -64,9 +63,7 @@ export function parseHiremindConfig(raw: string | null): ConfigParseResult {
       .filter((i) => !(issues.length > 0 && i.path.length === 1 && i.path[0] === 'runtime'))
       .slice(0, MAX_ISSUES)
       .map((i) => ({
-        path: i.path
-          .slice(0, 10)
-          .map((p) => (typeof p === 'number' ? p : String(p).slice(0, 100))),
+        path: i.path.slice(0, 10).map((p) => (typeof p === 'number' ? p : String(p).slice(0, 100))),
         message: i.message.slice(0, 300),
       }));
     if (zodIssues.length > 0) issues.push({ code: 'invalid_config', issues: zodIssues });

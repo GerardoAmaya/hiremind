@@ -74,13 +74,15 @@ export function validateOrgRepoChallenge(generated: GeneratedOrgRepoChallenge): 
   const errors: string[] = [];
   const criteria = new Set<string>();
   generated.stories.forEach((story, i) => {
-    if (story.key !== `HU-${String(i + 1)}`) errors.push(`story ${String(i + 1)} must be HU-${String(i + 1)}`);
+    if (story.key !== `HU-${String(i + 1)}`)
+      errors.push(`story ${String(i + 1)} must be HU-${String(i + 1)}`);
     for (const c of story.criteria) criteria.add(`${story.key}/${c.key}`);
   });
   const covered = new Set<string>();
   const testPaths = new Set<string>();
   for (const file of generated.hiddenTests) {
-    if (!TEST_FILE.test(file.path)) errors.push(`hidden test "${file.path}" must be named like hu-1.test.ts`);
+    if (!TEST_FILE.test(file.path))
+      errors.push(`hidden test "${file.path}" must be named like hu-1.test.ts`);
     if (testPaths.has(file.path)) errors.push(`hidden test "${file.path}" is repeated`);
     testPaths.add(file.path);
     for (const [pattern, label] of FORBIDDEN_TEST_CODE) {
@@ -105,7 +107,8 @@ export function validateOrgRepoChallenge(generated: GeneratedOrgRepoChallenge): 
         continue;
       }
       const key = `HU-${match[1] ?? ''}/AC-${match[2] ?? ''}`;
-      if (!criteria.has(key)) errors.push(`test "${name.slice(0, 80)}" points to an unknown criterion`);
+      if (!criteria.has(key))
+        errors.push(`test "${name.slice(0, 80)}" points to an unknown criterion`);
       covered.add(key);
     }
   }

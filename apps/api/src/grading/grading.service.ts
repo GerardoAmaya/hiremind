@@ -6,6 +6,7 @@ import {
   auditCaseAnswersDraftSchema,
   caseEvidenceSignalsSchema,
   casePartSchema,
+  challengeTemplateSourceSchema,
   codeReviewCommentSchema,
   generatedAccountingCaseSchema,
   generatedAuditCaseSchema,
@@ -44,6 +45,7 @@ import {
   type QaPart,
   type ReviewPart,
   type RubricPart,
+  type RunnerOrgRepo,
   type RunnerRequest,
   type StaticPart,
   type StaticSignals,
@@ -59,6 +61,7 @@ import { scoreCaseAnswers } from '../challenge/case/case-scoring.js';
 import { RUNNER_URL_TTL_SECONDS } from '../challenge/challenge-gen.processor.js';
 import {
   assertRepoPath,
+  gatewayForRepo,
   GitHubError,
   GitHubGateway,
   type ReviewCommentInput,
@@ -127,6 +130,15 @@ export class GradeConfigError extends Error {
     super(`Grade cannot be computed: ${reason}`);
     this.name = 'GradeConfigError';
   }
+}
+
+/** Entrega a calificar; installationId/owner solo si el repo vive en la org de la empresa (F4.6). */
+interface Submission {
+  repo: string;
+  base: string;
+  head: string;
+  installationId: bigint | null;
+  owner: string | null;
 }
 
 const hiddenTestNamesSchema = z.array(
@@ -484,8 +496,32 @@ export class GradingService implements OnModuleInit {
           referenceKey: true,
           bugsKey: true,
           qaBugs: true,
+          templateSource: true,
         },
       });
+      // F4.6: retos sobre el repo de la empresa. El runner necesita runtime + hiremind.yml fijados
+      // y la referencia del snapshot (con la instalación de la empresa, aunque ya esté desconectada:
+      // el repo del candidato tiene el código y no se vuelve a leer el de la empresa).
+      const source = challengeTemplateSourceSchema.safeParse(challenge.templateSource);
+      let orgRepo: RunnerOrgRepo | 'missing' | null = null;
+      if (source.success && source.data.kind === 'org_repo') {
+        const connection = await tx.githubConnection.findUnique({
+          where: { id: source.data.connectionId },
+          select: { installationId: true },
+        });
+        orgRepo =
+          connection === null
+            ? 'missing'
+            : {
+                runtime: source.data.runtime,
+                config: source.data.config,
+                source: {
+                  installationId: Number(connection.installationId),
+                  repoFullName: source.data.repoFullName,
+                  commitSha: source.data.commitSha,
+                },
+              };
+      }
       const interview = await tx.interview.findUniqueOrThrow({
         where: { id: grade.interviewId },
         select: {
@@ -496,13 +532,19 @@ export class GradingService implements OnModuleInit {
       });
       const repo = await tx.candidateRepo.findUnique({
         where: { interviewId: grade.interviewId },
-        select: { repoFullName: true, baseSha: true, submittedSha: true },
+        select: {
+          repoFullName: true,
+          baseSha: true,
+          submittedSha: true,
+          installationId: true,
+          owner: true,
+        },
       });
       const org = await tx.organization.findUniqueOrThrow({
         where: { id: grade.organizationId },
         select: { postReviewToPr: true },
       });
-      return { challenge, job: interview.job, repo, postReviewToPr: org.postReviewToPr };
+      return { challenge, job: interview.job, repo, postReviewToPr: org.postReviewToPr, orgRepo };
     });
   }
 
@@ -514,7 +556,13 @@ export class GradingService implements OnModuleInit {
       repo.baseSha !== null &&
       repo.submittedSha !== null &&
       repo.submittedSha !== repo.baseSha
-        ? { repo: repo.repoFullName, base: repo.baseSha, head: repo.submittedSha }
+        ? {
+            repo: repo.repoFullName,
+            base: repo.baseSha,
+            head: repo.submittedSha,
+            installationId: repo.installationId,
+            owner: repo.owner,
+          }
         : null;
     if (submission === null) return this.scoreCode(grade, ctx, null, null);
 
@@ -544,10 +592,12 @@ export class GradingService implements OnModuleInit {
   private async dispatch(
     grade: GradeRow,
     ctx: Awaited<ReturnType<GradingService['loadCode']>>,
-    submission: { repo: string; base: string; head: string },
+    submission: Submission,
   ): Promise<void> {
     const { challenge } = ctx;
     if (challenge.testsKey === null) throw new GradeConfigError('challenge_artifacts_missing');
+    // F4.6: sin la instalación de la empresa el contrato no se puede armar (conexión borrada).
+    if (ctx.orgRepo === 'missing') throw new GradeConfigError('org_repo_connection_missing');
     let qa: Pick<RunnerRequest, 'referenceAppUrl' | 'variants'> = {};
     if (grade.template === 'QA') {
       if (challenge.referenceKey === null || challenge.bugsKey === null) {
@@ -586,11 +636,19 @@ export class GradingService implements OnModuleInit {
       challengeId: challenge.id,
       purpose: 'GRADE',
       template: grade.template,
-      workspace: { kind: 'repo', fullName: submission.repo, sha: submission.head },
+      workspace: {
+        kind: 'repo',
+        fullName: submission.repo,
+        sha: submission.head,
+        ...(submission.installationId === null
+          ? {}
+          : { installationId: Number(submission.installationId) }),
+      },
       baseSha: submission.base,
       hiddenTestsUrl: await this.storage.signedGetUrl(challenge.testsKey, RUNNER_URL_TTL_SECONDS),
       callbackUrl: `${this.callbackBase()}/internal/v1/runner/runs/${runId}/result`,
       ...qa,
+      ...(ctx.orgRepo === null ? {} : { orgRepo: ctx.orgRepo }),
     };
     await this.runner.dispatch(request);
     const now = new Date();
@@ -634,7 +692,7 @@ export class GradingService implements OnModuleInit {
   private async scoreCode(
     grade: GradeRow,
     ctx: Awaited<ReturnType<GradingService['loadCode']>>,
-    submission: { repo: string; base: string; head: string } | null,
+    submission: Submission | null,
     run: {
       id: string;
       outcome: 'PENDING' | 'COMPLETED' | 'ERROR';
@@ -752,7 +810,7 @@ export class GradingService implements OnModuleInit {
   private async review(
     grade: GradeRow,
     ctx: Awaited<ReturnType<GradingService['loadCode']>>,
-    submission: { repo: string; base: string; head: string },
+    submission: Submission,
     input: {
       stories: CodeReviewInput['challenge']['stories'];
       tests: CodeReviewInput['tests'];
@@ -767,7 +825,7 @@ export class GradingService implements OnModuleInit {
   }> {
     let diff: GradeDiff;
     try {
-      const files = await this.github.compareCommits(
+      const files = await gatewayForRepo(this.github, submission).compareCommits(
         submission.repo,
         submission.base,
         submission.head,
@@ -885,7 +943,7 @@ export class GradingService implements OnModuleInit {
   private async bugReport(
     grade: GradeRow,
     ctx: Awaited<ReturnType<GradingService['loadCode']>>,
-    submission: { repo: string; base: string; head: string } | null,
+    submission: Submission | null,
     bugs: readonly QaBugRef[],
   ): Promise<{ part: QaPart['report']; score: number | null }> {
     const empty = (found: boolean, rows = 0) => ({
@@ -895,7 +953,11 @@ export class GradingService implements OnModuleInit {
     if (submission === null) return empty(false);
     let markdown: string | null;
     try {
-      markdown = await this.github.getFileContent(submission.repo, BUGS_FILE, submission.head);
+      markdown = await gatewayForRepo(this.github, submission).getFileContent(
+        submission.repo,
+        BUGS_FILE,
+        submission.head,
+      );
     } catch (error) {
       if (error instanceof GitHubError && !error.retryable) {
         return {
@@ -1416,7 +1478,7 @@ export class GradingService implements OnModuleInit {
       });
       const repo = await tx.candidateRepo.findUnique({
         where: { interviewId: grade.interviewId },
-        select: { repoFullName: true },
+        select: { repoFullName: true, installationId: true, owner: true },
       });
       const comments = await tx.codeReviewComment.findMany({
         where: { gradeId: grade.id, attempt: row.attempt },
@@ -1428,6 +1490,7 @@ export class GradingService implements OnModuleInit {
     if (!ctx.org.postReviewToPr || row.reviewPostedAt !== null) return;
     if (ctx.repo?.repoFullName == null || row.baseSha === null || row.headSha === null) return;
     const repo = ctx.repo.repoFullName;
+    const github = gatewayForRepo(this.github, ctx.repo);
     const review = parseOrNull(reviewPartSchema, row.review);
     // Solo rutas que la App acepta (el resto queda en la vista de HireMind).
     const postable = ctx.comments.filter((c) => {
@@ -1439,9 +1502,9 @@ export class GradingService implements OnModuleInit {
       }
     });
     try {
-      await this.github.ensureBranch(repo, PR_BASE_BRANCH, row.baseSha);
-      await this.github.ensureBranch(repo, PR_HEAD_BRANCH, row.headSha);
-      const pull = await this.github.findOrCreatePullRequest(repo, {
+      await github.ensureBranch(repo, PR_BASE_BRANCH, row.baseSha);
+      await github.ensureBranch(repo, PR_HEAD_BRANCH, row.headSha);
+      const pull = await github.findOrCreatePullRequest(repo, {
         head: PR_HEAD_BRANCH,
         base: PR_BASE_BRANCH,
         title: 'HireMind code review',
@@ -1457,7 +1520,7 @@ export class GradingService implements OnModuleInit {
           ...(c.suggestion === null ? [] : ['', 'Suggestion:', '```', c.suggestion, '```']),
         ].join('\n'),
       }));
-      await this.github.createReview(repo, pull.number, {
+      await github.createReview(repo, pull.number, {
         commitId: row.headSha,
         body: review?.summary ?? 'HireMind code review',
         comments,

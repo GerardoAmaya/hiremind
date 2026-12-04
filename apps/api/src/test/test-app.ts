@@ -16,6 +16,7 @@ import type { CloudTasksTokenVerifier } from '../queue/cloud-tasks-oidc.js';
 import { InlineJobQueue, type JobQueue } from '../queue/job-queue.js';
 import { MemoryStorageService, type StorageService } from '../storage/storage.service.js';
 import { FakeGitHubGateway } from '../challenge/github/fake-github.gateway.js';
+import { FakeGitHubUserAuth } from '../challenge/org-repo/github-user-auth.js';
 import { FakeRunner } from '../challenge/runner/test-runner.js';
 import { FakeAiService, fakeAiRequests } from './fake-ai.js';
 import { TEST_DB } from './test-db.js';
@@ -77,6 +78,8 @@ export interface TestApp {
   queue: InlineJobQueue;
   ai: FakeAiService;
   github: FakeGitHubGateway;
+  /** F4.6: OAuth de la App durante la instalación (códigos de un solo uso). */
+  githubUserAuth: FakeGitHubUserAuth;
   runner: FakeRunner;
   close(): Promise<void>;
 }
@@ -101,6 +104,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   const ai = new FakeAiService();
   const github = new FakeGitHubGateway();
   const runner = new FakeRunner();
+  const githubUserAuth = new FakeGitHubUserAuth();
   const moduleRef = await Test.createTestingModule({
     imports: [
       AppModule.register(env, {
@@ -111,6 +115,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
         aiService: ai,
         aiRequests: options.aiRequests ?? fakeAiRequests,
         github,
+        githubUserAuth,
         testRunner: runner,
         ...(options.googleOidc === undefined ? {} : { googleOidc: options.googleOidc }),
         ...(options.cloudTasksVerifier === undefined
@@ -138,6 +143,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     queue,
     ai,
     github,
+    githubUserAuth,
     runner,
     close: async () => {
       await queue.drain();
@@ -209,6 +215,14 @@ export class HttpClient {
 
   patch(path: string, body?: unknown): Promise<Response> {
     return this.request('PATCH', path, body);
+  }
+
+  put(path: string, body?: unknown): Promise<Response> {
+    return this.request('PUT', path, body);
+  }
+
+  delete(path: string): Promise<Response> {
+    return this.request('DELETE', path);
   }
 
   /** multipart/form-data (fetch arma el boundary). */

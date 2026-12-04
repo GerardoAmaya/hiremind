@@ -1,8 +1,5 @@
 import { gunzipSync } from 'node:zlib';
-import {
-  ORG_REPO_MAX_EXTRACTED_BYTES,
-  ORG_REPO_MAX_FILES,
-} from '@hiremind/shared';
+import { ORG_REPO_MAX_EXTRACTED_BYTES, ORG_REPO_MAX_FILES } from '@hiremind/shared';
 
 /**
  * Extracción segura del tarball de GitHub (`/repos/:o/:r/tarball/:sha`) EN MEMORIA: nunca se
