@@ -164,6 +164,14 @@
       "sent": "Invitación creada para {email} como {role}. Vence el {expiresAt}.",
       "ownerOnly": "Solo el OWNER puede invitar.",
       "devLink": "Enlace de prueba (solo local):"
+    },
+    "gradingSettings": {
+      "title": "Ajustes de calificación",
+      "postReviewToPr": "Publicar el code review con IA en GitHub",
+      "postReviewToPrDetail": "Abre un PR en el repo del candidato con el review de la IA como comentarios en línea.",
+      "saving": "Guardando…",
+      "saved": "Guardado",
+      "retry": "Reintentar"
     }
   },
   "nav": {
@@ -1223,7 +1231,10 @@
       "signalLabel": "Señal",
       "quote": "Cita del candidato",
       "noItems": "Ninguna respuesta con evidencia verificable."
-    }
+    },
+    "sections": "Secciones de la entrevista",
+    "sectionBehavioral": "Ronda conductual",
+    "sectionGrade": "Calificación del reto"
   },
   "challenge": {
     "untitled": "Reto sin título",
@@ -2131,6 +2142,368 @@
       "recommendation": "Recomendación",
       "risk": "Riesgo",
       "other": "Campo"
+    }
+  },
+  "grade": {
+    "title": "Calificación del reto",
+    "badge": "Solo reclutador",
+    "loading": "Cargando la calificación",
+    "emptyTitle": "El reto todavía no se ha calificado.",
+    "emptyBody": "La calificación arranca sola cuando el reto se cierra (plazo o entrega anticipada).",
+    "refresh": "Volver a consultar",
+    "reload": "Reintentar",
+    "liveBody": "Calificando. Los pasos y el log del runner se actualizan cada par de segundos.",
+    "failedLabel": "FALLO",
+    "failedTitle": "La calificación falló.",
+    "failedUnknown": "No se informó el motivo.",
+    "partialLabel": "PARCIAL",
+    "partialBody": "Algunas partes con IA se omitieron (presupuesto, cuota o salida inválida). El puntaje usa solo las partes disponibles, con sus pesos renormalizados.",
+    "skippedParts": "Partes omitidas",
+    "partMissing": "Esta parte no tiene datos en esta calificación.",
+    "status": {
+      "PENDING": "En cola",
+      "RUNNING": "Calificando",
+      "READY": "Calificado",
+      "FAILED": "Falló",
+      "PARTIAL": "Parcial"
+    },
+    "retry": {
+      "action": "Reintentar calificación",
+      "conflict": "Esta calificación no se puede reintentar en su estado actual.",
+      "rateLimited": "Demasiados reintentos. Espera un momento y vuelve a intentar.",
+      "confirmTitle": "¿Reintentar la calificación?",
+      "confirmBody": "El runner y las partes con IA vuelven a correr desde cero. El resultado actual se reemplaza cuando termine el nuevo intento.",
+      "confirm": "Reintentar",
+      "cancel": "Volver",
+      "hint": "Reintentar crea un intento nuevo; las partes con IA cuentan para el presupuesto mensual."
+    },
+    "parts": {
+      "tests": "Tests ocultos",
+      "static": "Señales estáticas",
+      "review": "Code review",
+      "qaBugs": "Fallas detectadas",
+      "bugReport": "BUGS.md",
+      "rubric": "Rúbrica",
+      "insights": "Puntos clave",
+      "traps": "Trampas detectadas",
+      "caseKey": "Clave",
+      "caseWriting": "Análisis redactado",
+      "caseEvidence": "Método en el Excel"
+    },
+    "tabs": {
+      "label": "Detalle de la calificación",
+      "tests": "Tests",
+      "static": "Señales estáticas",
+      "review": "Code review",
+      "bugs": "Matriz de fallas",
+      "report": "BUGS.md",
+      "rubric": "Rúbrica",
+      "insights": "Puntos clave",
+      "flags": "Sesgo y cumplimiento",
+      "key": "Clave",
+      "writing": "Redacción",
+      "evidence": "Evidencia"
+    },
+    "terminal": {
+      "command": "grade --attempt {attempt} --template {family}",
+      "waiting": "Esperando el primer evento…",
+      "steps": "Pasos",
+      "stepsMeter": "{done} de {total} pasos hechos",
+      "announce": "Ahora: {step}",
+      "title": "calificador // intento {attempt}",
+      "label": "Registro de la calificación",
+      "live": "En vivo",
+      "step": {
+        "queued": "En cola",
+        "runner_dispatched": "Runner lanzado",
+        "runner_completed": "Runner terminado",
+        "tests_scored": "Tests ocultos calificados",
+        "static_scored": "Señales estáticas calificadas",
+        "diff_fetched": "Diff obtenido",
+        "ai_review": "Code review con IA",
+        "bug_report": "BUGS.md emparejado",
+        "rubric": "Rúbrica calificada",
+        "case_scored": "Clave calificada",
+        "pr_posted": "Review publicado en el PR",
+        "finalized": "Calificación cerrada",
+        "failed": "Falló"
+      },
+      "state": {
+        "done": "hecho",
+        "active": "en curso",
+        "pending": "pendiente",
+        "failed": "falló",
+        "warn": "hecho con advertencias"
+      },
+      "status": {
+        "PENDING": "en cola",
+        "RUNNING": "corriendo",
+        "READY": "listo",
+        "FAILED": "falló"
+      }
+    },
+    "overview": {
+      "score": "Puntaje del reto",
+      "noScore": "Sin puntaje",
+      "partial": "Parcial",
+      "complete": "Completo",
+      "attempt": "Intento {n}",
+      "finished": "Terminó {at}",
+      "ledger": "Puntaje por parte",
+      "formula": "Σ puntaje × peso ÷ Σ peso",
+      "weightsLabel": "Pesos: {list}",
+      "part": "Parte",
+      "weight": "Peso",
+      "meter": "Barra de puntaje",
+      "partScore": "Puntaje",
+      "contribution": "Puntos",
+      "status": {
+        "failed": "Falló",
+        "skipped": "Omitida"
+      },
+      "effective": "efectivo {pct}%",
+      "partMeter": "Puntaje de {part}",
+      "prompts": "Prompts",
+      "noPrompts": "ninguno",
+      "discarded": "{n, plural, =0 {sin evidencia descartada} one {# elemento descartado (sin evidencia)} other {# elementos descartados (sin evidencia)}}"
+    },
+    "tests": {
+      "title": "Tests ocultos por HU y criterio",
+      "summary": "{passed}/{total} pasaron",
+      "outcome": {
+        "error": "El runner informó un error; los tests que faltan cuentan como fallidos.",
+        "timeout": "Se agotó el tiempo del runner; los tests que faltan cuentan como fallidos."
+      },
+      "storyMeter": "{story}: {pct}% pasaron",
+      "status": {
+        "complete": "Completa",
+        "partial": "Parcial",
+        "failed": "Fallida"
+      },
+      "criterionRatio": "Pasaron en {criterion}",
+      "failing": "{n, plural, one {# test fallido} other {# tests fallidos}}",
+      "testStatus": {
+        "failed": "FALLA",
+        "skipped": "OMITIDO",
+        "passed": "PASA"
+      },
+      "missing": "{n, plural, one {Falta # test esperado} other {Faltan # tests esperados}}"
+    },
+    "static": {
+      "title": "Señales estáticas",
+      "none": "El runner no informó señales estáticas.",
+      "signal": {
+        "typescript": "TypeScript",
+        "eslint": "ESLint",
+        "tests": "Tests propios",
+        "secrets": "Secretos",
+        "audit": "npm audit",
+        "git": "Historial de git"
+      },
+      "signalStatus": {
+        "skipped": "Omitida",
+        "error": "Error de la herramienta"
+      },
+      "notReported": "Sin reporte",
+      "componentMeter": "{name}: {pct}%",
+      "tsErrors": "{n, plural, =0 {sin errores} one {# error} other {# errores}}",
+      "showDiagnostics": "Ver {n} diagnósticos",
+      "eslintCounts": "{errors} errores · {warnings} advertencias · {config}",
+      "eslintConfig": {
+        "repo": "config del repo",
+        "default": "config por defecto"
+      },
+      "showMessages": "Ver {n} mensajes",
+      "noRule": "sin regla",
+      "ownTests": "{passed} pasan · {failed} fallan · {skipped} omitidos",
+      "noCoverage": "cobertura no medida",
+      "coverage": "{pct}% de cobertura de líneas",
+      "coverageMeter": "Cobertura de líneas",
+      "secretHits": "{n, plural, =0 {sin secretos} one {# posible secreto} other {# posibles secretos}}",
+      "secretList": "Posibles secretos (solo ubicación y regla)",
+      "commitCount": "{n, plural, one {# commit} other {# commits}}",
+      "conventional": "{pct}% convencionales",
+      "commitHeuristics": "{vague} mensajes vagos · {large} commits grandes · lapso {span} min",
+      "audit": {
+        "critical": "{n} críticas",
+        "high": "{n} altas",
+        "moderate": "{n} moderadas",
+        "low": "{n} bajas"
+      }
+    },
+    "commits": {
+      "title": "Commits en la ventana del reto ({n})",
+      "note": "Las fechas de git las pone el candidato: léelas como ritmo, no como prueba.",
+      "list": "Commits, del más viejo al más nuevo",
+      "size": "{n} líneas cambiadas"
+    },
+    "review": {
+      "aiSkipped": "Se omitió el code review con IA; el diff se muestra sin comentarios.",
+      "discarded": "{n, plural, =0 {Ningún comentario descartado} one {# comentario descartado (sin evidencia)} other {# comentarios descartados (sin evidencia)}}",
+      "pullRequest": "Abrir PR #{n} en GitHub",
+      "noReview": "Esta calificación no tiene code review con IA.",
+      "dimensions": "Dimensiones de la rúbrica",
+      "levelNone": "{name}: sin evidencia",
+      "levelLabel": "{name}: nivel {level} de 4",
+      "noEvidence": "Sin evidencia",
+      "evidence": "Evidencia",
+      "goToLine": "Ir a la línea en el diff",
+      "testEvidence": "test",
+      "noDiff": "No hay diff disponible.",
+      "diff": "Diff y comentarios en línea",
+      "files": "{n, plural, one {# archivo} other {# archivos}}",
+      "filter": "Filtrar por severidad",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "noComments": "Sin comentarios",
+      "position": "Comentario {n} de {total}",
+      "count": "{n, plural, one {# comentario} other {# comentarios}}",
+      "truncated": "El diff se recortó por tamaño; la IA vio el mismo diff recortado.",
+      "fileTree": "Archivos cambiados",
+      "fileComments": "{n, plural, one {comentario} other {comentarios}}",
+      "omitted": "{n} archivos omitidos",
+      "omitReason": {
+        "lockfile": "lockfile",
+        "generated": "generado",
+        "binary": "binario",
+        "too_large": "muy grande",
+        "limit": "fuera del tope"
+      },
+      "emptyDiff": "El diff no tiene archivos.",
+      "outside": "Comentarios en archivos fuera del diff mostrado",
+      "fileStatus": {
+        "added": "Nuevo",
+        "modified": "Modificado",
+        "removed": "Borrado",
+        "renamed": "Renombrado"
+      },
+      "fileTruncated": "Recortado",
+      "unanchored": "Comentarios en líneas fuera de los hunks mostrados",
+      "fileRegion": "Diff de {path}",
+      "lineKind": {
+        "add": "añadida",
+        "del": "borrada"
+      },
+      "showMore": "Ver {n} líneas más (quedan {remaining})",
+      "commentLabel": "{severity}: {title} ({path}:{line})",
+      "posted": "En GitHub",
+      "suggestion": "Sugerencia"
+    },
+    "severity": {
+      "HIGH": "Alta",
+      "MEDIUM": "Media",
+      "LOW": "Baja",
+      "INFO": "Info"
+    },
+    "dimension": {
+      "story_compliance": "Cumplimiento de HUs",
+      "architecture": "Arquitectura",
+      "validation_errors": "Validación y errores",
+      "security": "Seguridad",
+      "readability": "Legibilidad",
+      "tests": "Tests",
+      "git_hygiene": "Orden en git"
+    },
+    "qa": {
+      "outcome": {
+        "error": "El runner informó un error en algunas variantes.",
+        "timeout": "Se agotó el tiempo del runner en algunas variantes."
+      },
+      "matrix": "Fallas sembradas por resultado",
+      "matrixSummary": "{caught} de {total} detectadas · {tests} tests del candidato",
+      "bug": "Falla",
+      "severity": "Severidad",
+      "caught": "Detectada",
+      "missed": "No detectada",
+      "caughtBy": "Detectada por {n} tests",
+      "variantError": "Variante sin resultado utilizable: {code}",
+      "caughtMark": "Detectada",
+      "missedMark": "No detectada",
+      "math": "Cómo se calcula el puntaje",
+      "mathCaught": "{caught} de {total} detectadas",
+      "mathCaughtWeight": "Peso detectado / peso total",
+      "mathPenalty": "Penalización: {fp} falsos positivos × 1, con tope de {cap}",
+      "mathCapped": "con tope",
+      "mathFormula": "máx(0, detectado − penalización) ÷ total × 100",
+      "falsePositives": "Falsos positivos ({n})",
+      "noFalsePositives": "Ningún test del candidato falla contra la app correcta.",
+      "report": "BUGS.md emparejado con las fallas",
+      "reportMeta": "{rows} filas · {discarded} descartadas",
+      "reportSkipped": "Se omitió el emparejamiento con IA.",
+      "reportMissing": "El candidato no incluyó la tabla de BUGS.md.",
+      "noMatches": "No se emparejó ninguna fila.",
+      "row": "Fila {n}",
+      "unmatched": "Sin pareja"
+    },
+    "rubric": {
+      "level": {
+        "1": "Débil",
+        "2": "Básico",
+        "3": "Sólido",
+        "4": "Excelente"
+      },
+      "aiSkipped": "Se omitió la rúbrica con IA.",
+      "criteria": "Rúbrica",
+      "levelNone": "{name}: sin evidencia",
+      "levelLabel": "{name}: nivel {level} de 4",
+      "noEvidence": "Sin evidencia",
+      "quotes": "Citas textuales",
+      "noQuotes": "Sin cita verificable.",
+      "discarded": "{n, plural, =0 {sin citas descartadas} one {# cita descartada (no textual)} other {# citas descartadas (no textuales)}}",
+      "insights": "Puntos clave esperados",
+      "covered": "Cubiertos",
+      "missed": "No cubiertos",
+      "none": "Ninguno."
+    },
+    "hr": {
+      "flags": "Alertas de sesgo y cumplimiento en el texto del candidato ({n})",
+      "noFlags": "No se encontraron sesgos ni incumplimientos laborales en el texto del candidato.",
+      "kind": {
+        "BIAS": "Sesgo",
+        "LABOR_COMPLIANCE": "Cumplimiento laboral"
+      },
+      "traps": "Trampas del caso detectadas: {detected} de {total}",
+      "detected": "Detectada",
+      "notDetected": "No detectada"
+    },
+    "case": {
+      "keyScore": "Puntaje contra la clave",
+      "detected": "{detected} de {expected} detectados",
+      "parts": "Puntaje por parte",
+      "part": "Parte",
+      "weight": "Peso",
+      "partScore": "Puntaje",
+      "partKey": {
+        "reconciliation": "Conciliación",
+        "adjustingEntries": "Asientos de ajuste",
+        "exceptions": "Excepciones",
+        "sample": "Muestra"
+      },
+      "matched": "Emparejados con la clave ({n})",
+      "noMatched": "Ningún ítem coincidió con la clave.",
+      "reference": "Referencia",
+      "kind": "Tipo",
+      "amount": "Monto",
+      "correct": "Correcto",
+      "wrong": "Incorrecto",
+      "missed": "Faltantes ({n})",
+      "noMissed": "Se encontraron todos los ítems de la clave.",
+      "result": "Resultado",
+      "notFound": "No reportado",
+      "extra": "Extras, fuera de la clave ({n})",
+      "noExtra": "Sin referencias extra.",
+      "notInKey": "Fuera de la clave",
+      "noEvidence": "No se subió el Excel de trabajo.",
+      "sheets": "Hojas",
+      "pivots": "Tablas dinámicas",
+      "tables": "Tablas",
+      "externalLinks": "Vínculos externos",
+      "evidence": "Señales de método del Excel",
+      "formulas": "{n} celdas con fórmula",
+      "formulaRatio": "{pct}% fórmulas",
+      "values": "{n} valores escritos",
+      "formulaMeter": "Fórmulas: {pct}% de las celdas llenas",
+      "externalWarning": "El Excel enlaza archivos externos; los valores podrían no ser reproducibles."
     }
   }
 }
