@@ -3,11 +3,12 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 import en from '../../messages/en.json';
+import es from '../../messages/es.json';
 
 /** Renderiza con next-intl en inglés y zona UTC, como la app. */
-export function renderWithIntl(ui: ReactElement): RenderResult {
+export function renderWithIntl(ui: ReactElement, locale: 'en' | 'es' = 'en'): RenderResult {
   return render(
-    <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+    <NextIntlClientProvider locale={locale} messages={locale === 'es' ? es : en} timeZone="UTC">
       {ui}
     </NextIntlClientProvider>,
   );

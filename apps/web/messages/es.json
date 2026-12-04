@@ -4217,7 +4217,6 @@
       "label": "Secciones de la página",
       "flow": "Cómo funciona",
       "sample": "Ejemplo",
-      "roles": "Roles",
       "security": "Seguridad",
       "login": "Entrar",
       "console": "Ir a la consola"
@@ -4285,38 +4284,20 @@
     "flow": {
       "eyebrow": "Cómo funciona",
       "title": "Una entrevista moderna, de punta a punta.",
-      "lede": "Cinco etapas, una sola línea de tiempo. Usa las flechas para recorrerla o déjala correr.",
+      "lede": "Cinco etapas y seis roles. Elige un rol y recorre la línea de tiempo con las flechas, o déjala correr.",
       "label": "Etapas de la entrevista",
       "stages": {
         "behavioral": {
           "label": "Ronda conductual por voz",
-          "detail": "Avatar 3D · STAR · 15 min",
+          "detail": "Avatar 3D · repreguntas · 15 min",
           "title": "Habla con Lucía, la reclutadora.",
           "body": "Voz a voz con latencia meta de 1 s, subtítulos siempre activos y preguntas ancladas a tu CV y a la vacante."
-        },
-        "challenge": {
-          "label": "Reto de 1 hora",
-          "detail": "3 HUs · tests ocultos",
-          "title": "Tres historias de usuario, tu propio IDE.",
-          "body": "Un repo privado, dificultad escalonada y entrega con push. Los tests de aceptación no se ven."
-        },
-        "grading": {
-          "label": "Calificación y code review",
-          "detail": "Sandbox · diff verificado",
-          "title": "Tests ocultos en vivo y review de la IA.",
-          "body": "Cada entrega corre en una máquina desechable; la IA revisa el diff y ancla cada hallazgo a su línea."
-        },
-        "defense": {
-          "label": "Defensa por voz",
-          "detail": "Tu propio código",
-          "title": "Jason pregunta por tu código.",
-          "body": "Tres preguntas sobre lo que escribiste. El editor sigue al avatar y resalta la línea de la que habla."
         },
         "report": {
           "label": "Informe con veredicto",
           "detail": "Evidencia citada",
           "title": "Veredicto, puntaje y evidencia.",
-          "body": "Contratar, en duda o no contratar. Cada nota cita una línea de código o un minuto de audio verificado."
+          "body": "Contratar, en duda o no contratar. Cada nota cita su evidencia: una línea, una celda, un reporte o un minuto de audio."
         }
       },
       "behavioral": {
@@ -4332,37 +4313,697 @@
         "easy": "Fácil",
         "medium": "Media",
         "hard": "Difícil",
-        "hu1": "Listar pedidos con filtros y paginación",
-        "hu2": "Registrar un pago con validación",
-        "hu3": "Pagos idempotentes ante reintentos",
         "clock": "Tiempo restante",
-        "pushLabel": "Entregas recibidas",
-        "webhook": "webhook firmado verificado",
-        "queued": "calificación en cola"
+        "pushLabel": "Entregas recibidas"
       },
       "grading": {
         "terminalLabel": "Calificación en vivo",
         "prompt": "esperando el review",
-        "sandbox": "máquina desechable lista",
-        "failing": "reintento duplica el cobro",
-        "review": "code review del diff",
-        "severity": "media",
-        "comment": "El reintento puede marcar dos veces el pago: envuélvelo en una transacción."
+        "severities": {
+          "low": "baja",
+          "medium": "media",
+          "high": "alta"
+        }
       },
       "defense": {
-        "interviewer": "Jason · Tech lead",
-        "q": "¿Por qué un Map y no un Set en la línea 2? ¿Qué pasa con el orden?",
         "follows": "El editor sigue al avatar"
       },
       "report": {
         "score": "Puntaje ponderado",
-        "verdict": "Contratar",
         "evidence": "+ 11 citas",
         "parts": {
           "behavioral": "Conductual",
-          "challenge": "Reto",
-          "review": "Code review",
           "defense": "Defensa"
+        },
+        "verdicts": {
+          "hire": "Contratar",
+          "unsure": "En duda"
+        },
+        "audio": "audio"
+      },
+      "roleLegend": "Rol de la vacante",
+      "roles": {
+        "engineering": "Ingeniería",
+        "qa": "QA",
+        "product": "Producto",
+        "accounting": "Contabilidad",
+        "audit": "Auditoría",
+        "hr": "RRHH"
+      },
+      "byRole": {
+        "engineering": {
+          "challenge": {
+            "label": "Reto de 1 hora",
+            "detail": "3 HUs · tests ocultos",
+            "title": "Tres historias de usuario, tu propio IDE.",
+            "body": "Un repo privado, dificultad escalonada y entrega con push. Los tests de aceptación no se ven.",
+            "tasks": [
+              {
+                "id": "HU-1",
+                "title": "Listar pedidos con filtros y paginación",
+                "level": "easy"
+              },
+              {
+                "id": "HU-2",
+                "title": "Registrar un pago con validación",
+                "level": "medium"
+              },
+              {
+                "id": "HU-3",
+                "title": "Pagos idempotentes ante reintentos",
+                "level": "hard"
+              }
+            ],
+            "log": [
+              {
+                "tag": "git",
+                "text": "push origin main · 3 commits",
+                "status": "ok"
+              },
+              {
+                "tag": "hook",
+                "text": "webhook firmado verificado",
+                "status": "ok"
+              },
+              {
+                "tag": "queue",
+                "text": "calificación en cola",
+                "status": "wait"
+              }
+            ]
+          },
+          "grading": {
+            "label": "Calificación y code review",
+            "detail": "Sandbox · diff verificado",
+            "title": "Tests ocultos en vivo y review de la IA.",
+            "body": "Cada entrega corre en una máquina desechable; la IA revisa el diff y ancla cada hallazgo a su línea.",
+            "log": [
+              {
+                "tag": "gha",
+                "text": "máquina desechable lista",
+                "status": "info"
+              },
+              {
+                "tag": "HU-1",
+                "text": "acceptance 6/6",
+                "status": "ok"
+              },
+              {
+                "tag": "HU-2",
+                "text": "acceptance 5/5",
+                "status": "ok"
+              },
+              {
+                "tag": "HU-3",
+                "text": "acceptance 3/4 · reintento duplica el cobro",
+                "status": "fail"
+              },
+              {
+                "tag": "review",
+                "text": "code review del diff",
+                "status": "info"
+              }
+            ],
+            "artifact": {
+              "file": "src/orders/orders.service.ts",
+              "context": "41   const order = await this.repo.find(id);",
+              "removed": "- 42   await this.repo.save({ ...order, paid: true });",
+              "added": "+ 42   await this.tx.run(() => this.markPaid(order));"
+            },
+            "severity": "medium",
+            "comment": "El reintento puede marcar dos veces el pago: envuélvelo en una transacción."
+          },
+          "defense": {
+            "label": "Defensa por voz",
+            "detail": "Tu propio código",
+            "title": "Jason pregunta por tu código.",
+            "body": "Tres preguntas sobre lo que escribiste. El editor sigue al avatar y resalta la línea de la que habla.",
+            "interviewer": "Jason · Tech lead",
+            "q": "¿Por qué un Map y no un Set en la línea 2? ¿Qué pasa con el orden?",
+            "lines": [
+              "export function dedupe(events: Event[]) {",
+              "  const seen = new Map<string, Event>();",
+              "  for (const e of events) {",
+              "    if (!seen.has(e.id)) seen.set(e.id, e);",
+              "  }",
+              "  return [...seen.values()];",
+              "}"
+            ]
+          },
+          "report": {
+            "challenge": "Reto",
+            "review": "Code review",
+            "scores": ["78", "86", "74", "88"],
+            "score": "82",
+            "verdict": "hire",
+            "audio": "04:12",
+            "artifact": "orders.service.ts:42"
+          }
+        },
+        "qa": {
+          "challenge": {
+            "label": "Caza de bugs · 1 hora",
+            "detail": "Bugs sembrados · reportes",
+            "title": "Una app real con bugs sembrados.",
+            "body": "Exploras una build, reproduces cada falla y la reportas con pasos y evidencia. No sabes cuántos bugs hay.",
+            "tasks": [
+              {
+                "id": "T-1",
+                "title": "Explorar el checkout de punta a punta",
+                "level": "easy"
+              },
+              {
+                "id": "T-2",
+                "title": "Automatizar el flujo de login",
+                "level": "medium"
+              },
+              {
+                "id": "T-3",
+                "title": "Reportar cada bug con pasos para reproducirlo",
+                "level": "hard"
+              }
+            ],
+            "log": [
+              {
+                "tag": "app",
+                "text": "build lista · checkout v2.3",
+                "status": "ok"
+              },
+              {
+                "tag": "report",
+                "text": "BUG-1 el total no suma el envío",
+                "status": "ok"
+              },
+              {
+                "tag": "queue",
+                "text": "validación de reportes en cola",
+                "status": "wait"
+              }
+            ]
+          },
+          "grading": {
+            "label": "Validación y review",
+            "detail": "Bugs reales · falsos positivos",
+            "title": "Cada reporte contra los bugs sembrados.",
+            "body": "Comparamos tus reportes con los bugs reales y la IA revisa si cada uno se puede reproducir a la primera.",
+            "log": [
+              {
+                "tag": "ref",
+                "text": "build de referencia lista",
+                "status": "info"
+              },
+              {
+                "tag": "BUG-1",
+                "text": "confirmado · total sin envío",
+                "status": "ok"
+              },
+              {
+                "tag": "BUG-2",
+                "text": "confirmado · cupón aplicado dos veces",
+                "status": "ok"
+              },
+              {
+                "tag": "BUG-3",
+                "text": "falso positivo · comportamiento esperado",
+                "status": "fail"
+              },
+              {
+                "tag": "review",
+                "text": "review de los reportes",
+                "status": "info"
+              }
+            ],
+            "artifact": {
+              "file": "reports/BUG-2.md",
+              "context": "Pasos: 1) aplicar cupón  2) volver al carrito",
+              "removed": "- Resultado: a veces falla",
+              "added": "+ Resultado: el descuento se aplica dos veces (20% → 40%)"
+            },
+            "severity": "low",
+            "comment": "Buen hallazgo; agrega el entorno y una captura para reproducirlo a la primera."
+          },
+          "defense": {
+            "label": "Defensa por voz",
+            "detail": "Tus reportes",
+            "title": "Jason pregunta por tus reportes.",
+            "body": "Tres preguntas sobre lo que encontraste y lo que dejaste fuera. El reporte sigue al avatar y resalta la línea de la que habla.",
+            "interviewer": "Jason · QA lead",
+            "q": "¿Por qué automatizaste el login antes que el checkout? ¿Qué riesgo dejaste sin cubrir?",
+            "lines": [
+              "BUG-2 · Cupón aplicado dos veces",
+              "Severidad: alta · Prioridad: P1",
+              "Entorno: Chrome 131 · staging",
+              "1. Aplicar el cupón VERANO20",
+              "2. Volver al carrito y regresar",
+              "Esperado: 20% de descuento",
+              "Obtenido: 40% de descuento"
+            ]
+          },
+          "report": {
+            "challenge": "Caza de bugs",
+            "review": "Review",
+            "scores": ["81", "72", "79", "84"],
+            "score": "78",
+            "verdict": "hire",
+            "audio": "06:40",
+            "artifact": "BUG-2 · paso 2"
+          }
+        },
+        "product": {
+          "challenge": {
+            "label": "Caso de priorización",
+            "detail": "Datos reales · 1 hora",
+            "title": "Un roadmap con una restricción real.",
+            "body": "Datos de uso, un equipo pequeño y tres iniciativas compitiendo. Eliges, justificas y lo pones por escrito.",
+            "tasks": [
+              {
+                "id": "P-1",
+                "title": "Leer los datos de uso y abandono",
+                "level": "easy"
+              },
+              {
+                "id": "P-2",
+                "title": "Priorizar 3 iniciativas con RICE",
+                "level": "medium"
+              },
+              {
+                "id": "P-3",
+                "title": "Escribir el memo para dirección",
+                "level": "hard"
+              }
+            ],
+            "log": [
+              {
+                "tag": "data",
+                "text": "datos de uso cargados · 12 semanas",
+                "status": "ok"
+              },
+              {
+                "tag": "memo",
+                "text": "memo entregado · 640 palabras",
+                "status": "ok"
+              },
+              {
+                "tag": "queue",
+                "text": "evaluación en cola",
+                "status": "wait"
+              }
+            ]
+          },
+          "grading": {
+            "label": "Evaluación del caso",
+            "detail": "Rúbrica · criterio",
+            "title": "Rúbrica de producto y review de la IA.",
+            "body": "Cada decisión se contrasta con los datos del caso; la IA cita la frase exacta del memo que la sostiene.",
+            "log": [
+              {
+                "tag": "rubric",
+                "text": "rúbrica de producto cargada",
+                "status": "info"
+              },
+              {
+                "tag": "datos",
+                "text": "usa el abandono para priorizar",
+                "status": "ok"
+              },
+              {
+                "tag": "RICE",
+                "text": "cálculo consistente",
+                "status": "ok"
+              },
+              {
+                "tag": "riesgo",
+                "text": "no menciona la dependencia con pagos",
+                "status": "fail"
+              },
+              {
+                "tag": "review",
+                "text": "review del memo",
+                "status": "info"
+              }
+            ],
+            "artifact": {
+              "file": "memo.md · §2",
+              "context": "Prioridad 1: onboarding guiado",
+              "removed": "- Porque los usuarios lo piden",
+              "added": "+ Porque el 38% abandona en la primera semana"
+            },
+            "severity": "medium",
+            "comment": "Falta el riesgo: la iniciativa 2 depende del equipo de pagos."
+          },
+          "defense": {
+            "label": "Defensa por voz",
+            "detail": "Tus decisiones",
+            "title": "Jason pregunta por tus decisiones.",
+            "body": "Tres preguntas sobre tu priorización. El memo sigue al avatar y resalta la línea de la que habla.",
+            "interviewer": "Jason · Head of product",
+            "q": "¿Por qué el onboarding antes que la app móvil? ¿Qué dato te haría cambiar de opinión?",
+            "lines": [
+              "# Memo · tercer trimestre",
+              "Prioridad 1: onboarding guiado",
+              "  RICE 42 · 38% abandona en la semana 1",
+              "Prioridad 2: integración con pagos",
+              "  RICE 31 · depende del equipo de pagos",
+              "Prioridad 3: app móvil",
+              "  RICE 12 · se revisa el próximo trimestre"
+            ]
+          },
+          "report": {
+            "challenge": "Caso",
+            "review": "Review del memo",
+            "scores": ["85", "80", "76", "83"],
+            "score": "81",
+            "verdict": "hire",
+            "audio": "03:05",
+            "artifact": "memo.md §2"
+          }
+        },
+        "accounting": {
+          "challenge": {
+            "label": "Conciliación · 1 hora",
+            "detail": "Hoja de cálculo · diferencias",
+            "title": "Una conciliación que no cuadra.",
+            "body": "Estado de cuenta, libro mayor y una diferencia por explicar. Trabajas en una hoja de cálculo dentro del navegador.",
+            "tasks": [
+              {
+                "id": "C-1",
+                "title": "Cruzar los depósitos con el mayor",
+                "level": "easy"
+              },
+              {
+                "id": "C-2",
+                "title": "Identificar las partidas en tránsito",
+                "level": "medium"
+              },
+              {
+                "id": "C-3",
+                "title": "Explicar la diferencia de $90",
+                "level": "hard"
+              }
+            ],
+            "log": [
+              {
+                "tag": "hoja",
+                "text": "hoja guardada · 48 filas",
+                "status": "ok"
+              },
+              {
+                "tag": "cuadre",
+                "text": "partidas conciliadas 45/48",
+                "status": "ok"
+              },
+              {
+                "tag": "queue",
+                "text": "revisión en cola",
+                "status": "wait"
+              }
+            ]
+          },
+          "grading": {
+            "label": "Revisión de la conciliación",
+            "detail": "Cuadre · celdas verificadas",
+            "title": "Cada celda contra el cuadre esperado.",
+            "body": "Verificamos los saldos fila por fila; la IA marca la celda exacta donde está el error.",
+            "log": [
+              {
+                "tag": "ref",
+                "text": "conciliación de referencia lista",
+                "status": "info"
+              },
+              {
+                "tag": "depós.",
+                "text": "12/12 conciliados",
+                "status": "ok"
+              },
+              {
+                "tag": "cheques",
+                "text": "en tránsito identificados",
+                "status": "ok"
+              },
+              {
+                "tag": "C14",
+                "text": "diferencia de $90 sin explicar",
+                "status": "fail"
+              },
+              {
+                "tag": "review",
+                "text": "review de la hoja",
+                "status": "info"
+              }
+            ],
+            "artifact": {
+              "file": "conciliacion.xlsx · Hoja1",
+              "context": "C13   Comisión bancaria          -90,00",
+              "removed": "- C14   =SUMA(C2:C12)          12.430,00",
+              "added": "+ C14   =SUMA(C2:C13)          12.340,00"
+            },
+            "severity": "medium",
+            "comment": "La suma omite la comisión de la fila 13: por eso no cuadra."
+          },
+          "defense": {
+            "label": "Defensa por voz",
+            "detail": "Tus partidas",
+            "title": "Jason pregunta por tus partidas.",
+            "body": "Tres preguntas sobre tu conciliación. La hoja sigue al avatar y resalta la fila de la que habla.",
+            "interviewer": "Jason · Contralor",
+            "q": "¿Por qué tratas el cheque 0412 como partida en tránsito y no como error del banco?",
+            "lines": [
+              "Fila  Concepto               Monto",
+              "  10  Depósito 28/11       2.500,00",
+              "  11  Cheque 0412           -800,00",
+              "  12  Transferencia        1.200,00",
+              "  13  Comisión bancaria      -90,00",
+              "  14  Saldo según libros  12.340,00",
+              "  15  Diferencia               0,00"
+            ]
+          },
+          "report": {
+            "challenge": "Conciliación",
+            "review": "Review de la hoja",
+            "scores": ["74", "88", "82", "79"],
+            "score": "81",
+            "verdict": "hire",
+            "audio": "05:18",
+            "artifact": "conciliacion.xlsx C14"
+          }
+        },
+        "audit": {
+          "challenge": {
+            "label": "Muestreo · 1 hora",
+            "detail": "Población · hallazgos",
+            "title": "Una población, una muestra, tus hallazgos.",
+            "body": "Recibes 1.200 facturas y una matriz de riesgo. Eliges la muestra, la pruebas y documentas lo que encuentres.",
+            "tasks": [
+              {
+                "id": "A-1",
+                "title": "Definir el tamaño de la muestra",
+                "level": "easy"
+              },
+              {
+                "id": "A-2",
+                "title": "Probar 25 facturas contra su soporte",
+                "level": "medium"
+              },
+              {
+                "id": "A-3",
+                "title": "Redactar los hallazgos con su riesgo",
+                "level": "hard"
+              }
+            ],
+            "log": [
+              {
+                "tag": "muestra",
+                "text": "25 facturas · muestra estratificada",
+                "status": "ok"
+              },
+              {
+                "tag": "papeles",
+                "text": "papeles de trabajo guardados",
+                "status": "ok"
+              },
+              {
+                "tag": "queue",
+                "text": "revisión en cola",
+                "status": "wait"
+              }
+            ]
+          },
+          "grading": {
+            "label": "Revisión de papeles",
+            "detail": "Muestra · evidencia",
+            "title": "Papeles de trabajo contra la evidencia.",
+            "body": "Comparamos tu muestra con las excepciones sembradas; la IA revisa que cada hallazgo tenga condición, criterio y efecto.",
+            "log": [
+              {
+                "tag": "ref",
+                "text": "población de referencia lista",
+                "status": "info"
+              },
+              {
+                "tag": "muestra",
+                "text": "tamaño justificado por riesgo",
+                "status": "ok"
+              },
+              {
+                "tag": "F-0381",
+                "text": "excepción detectada · sin orden de compra",
+                "status": "ok"
+              },
+              {
+                "tag": "F-0977",
+                "text": "excepción no detectada · aprobación vencida",
+                "status": "fail"
+              },
+              {
+                "tag": "review",
+                "text": "review de los hallazgos",
+                "status": "info"
+              }
+            ],
+            "artifact": {
+              "file": "hallazgos.docx · H-1",
+              "context": "Condición: 3 facturas sin orden de compra",
+              "removed": "- Efecto: posible riesgo",
+              "added": "+ Efecto: $14.200 pagados sin autorización previa"
+            },
+            "severity": "medium",
+            "comment": "Cuantifica el efecto y cita el control que falló (C-07)."
+          },
+          "defense": {
+            "label": "Defensa por voz",
+            "detail": "Tu muestra",
+            "title": "Jason pregunta por tu muestra.",
+            "body": "Tres preguntas sobre cómo elegiste y qué concluiste. La tabla sigue al avatar y resalta la fila de la que habla.",
+            "interviewer": "Jason · Gerente de auditoría",
+            "q": "¿Por qué estratificaste por monto y no al azar? ¿Qué te dice la excepción F-0381?",
+            "lines": [
+              "Estrato          Población  Muestra",
+              "> $10.000               84       10",
+              "$1.000 a $10.000       412       10",
+              "< $1.000               704        5",
+              "Excepciones: F-0381, F-0412, F-0518",
+              "Error proyectado: 1,8%",
+              "Conclusión: el control C-07 no es efectivo"
+            ]
+          },
+          "report": {
+            "challenge": "Muestreo",
+            "review": "Review de hallazgos",
+            "scores": ["79", "70", "75", "77"],
+            "score": "74",
+            "verdict": "unsure",
+            "audio": "07:02",
+            "artifact": "H-1 · condición"
+          }
+        },
+        "hr": {
+          "challenge": {
+            "label": "Scorecard · 1 hora",
+            "detail": "Rúbrica · trampas de sesgo",
+            "title": "Un scorecard justo para una vacante real.",
+            "body": "Diseñas la rúbrica de una vacante y evalúas tres perfiles con trampas de sesgo sembradas.",
+            "tasks": [
+              {
+                "id": "R-1",
+                "title": "Definir 5 criterios con evidencia",
+                "level": "easy"
+              },
+              {
+                "id": "R-2",
+                "title": "Calificar 3 perfiles con la rúbrica",
+                "level": "medium"
+              },
+              {
+                "id": "R-3",
+                "title": "Detectar y justificar los sesgos",
+                "level": "hard"
+              }
+            ],
+            "log": [
+              {
+                "tag": "rúbrica",
+                "text": "5 criterios con anclas de conducta",
+                "status": "ok"
+              },
+              {
+                "tag": "perfiles",
+                "text": "3 perfiles evaluados",
+                "status": "ok"
+              },
+              {
+                "tag": "queue",
+                "text": "revisión en cola",
+                "status": "wait"
+              }
+            ]
+          },
+          "grading": {
+            "label": "Revisión del scorecard",
+            "detail": "Equidad · consistencia",
+            "title": "Tu rúbrica contra las trampas sembradas.",
+            "body": "Revisamos si la rúbrica mide conducta y no afinidad; la IA marca el criterio exacto donde se cuela un sesgo.",
+            "log": [
+              {
+                "tag": "ref",
+                "text": "perfiles de referencia listos",
+                "status": "info"
+              },
+              {
+                "tag": "criterios",
+                "text": "medibles y con anclas",
+                "status": "ok"
+              },
+              {
+                "tag": "sesgo",
+                "text": "detecta la preferencia por universidad",
+                "status": "ok"
+              },
+              {
+                "tag": "edad",
+                "text": "no detecta el sesgo por años de experiencia",
+                "status": "fail"
+              },
+              {
+                "tag": "review",
+                "text": "review del scorecard",
+                "status": "info"
+              }
+            ],
+            "artifact": {
+              "file": "scorecard.xlsx · Criterios",
+              "context": "Criterio 3: Comunicación",
+              "removed": "- Ancla: “buena presencia”",
+              "added": "+ Ancla: explica un problema técnico a alguien no técnico"
+            },
+            "severity": "high",
+            "comment": "“Buena presencia” no es observable y abre la puerta a sesgos."
+          },
+          "defense": {
+            "label": "Defensa por voz",
+            "detail": "Tu rúbrica",
+            "title": "Jason pregunta por tu rúbrica.",
+            "body": "Tres preguntas sobre tus criterios y cómo calificaste. El scorecard sigue al avatar y resalta la fila de la que habla.",
+            "interviewer": "Jason · Head of people",
+            "q": "¿Por qué pesaste comunicación igual que experiencia? ¿Cómo evitas que se califique por afinidad?",
+            "lines": [
+              "Criterio        Peso  Ancla",
+              "Resolución       30%  un caso real",
+              "Experiencia      20%  logros medibles",
+              "Comunicación     20%  explica a no técnicos",
+              "Colaboración     15%  un conflicto resuelto",
+              "Aprendizaje      15%  algo nuevo en 6 meses",
+              "Total           100%"
+            ]
+          },
+          "report": {
+            "challenge": "Scorecard",
+            "review": "Review",
+            "scores": ["83", "68", "71", "80"],
+            "score": "74",
+            "verdict": "unsure",
+            "audio": "02:47",
+            "artifact": "scorecard · criterio 3"
+          }
         }
       }
     },
@@ -4424,56 +5065,6 @@
         "e9": {
           "who": "Sistema",
           "text": "Informe listo: 82/100, contratar. 11 citas verificadas."
-        }
-      }
-    },
-    "roles": {
-      "eyebrow": "Más allá del código",
-      "title": "Cada rol con su propio reto.",
-      "lede": "La misma entrevista se adapta a la categoría de la vacante: preguntas de criterio por voz y un reto propio del oficio.",
-      "caption": "Qué cambia en la entrevista según el rol",
-      "columns": {
-        "role": "Rol",
-        "voice": "Pregunta técnica por voz",
-        "challenge": "Reto",
-        "signal": "Qué se evalúa"
-      },
-      "items": {
-        "engineering": {
-          "name": "Ingeniería",
-          "voice": "Decisiones de diseño y trade-offs",
-          "challenge": "3 HUs en 1 hora con tests ocultos",
-          "signal": "tests · review · defensa"
-        },
-        "qa": {
-          "name": "QA",
-          "voice": "Qué automatizar primero y por qué",
-          "challenge": "Cazar bugs sembrados y reportarlos",
-          "signal": "cobertura · falsos positivos"
-        },
-        "product": {
-          "name": "Producto",
-          "voice": "Priorizar con una restricción real",
-          "challenge": "Caso de priorización con datos",
-          "signal": "criterio · comunicación"
-        },
-        "accounting": {
-          "name": "Contabilidad",
-          "voice": "Explicar una diferencia de conciliación",
-          "challenge": "Conciliación en hoja de cálculo",
-          "signal": "exactitud · balance"
-        },
-        "audit": {
-          "name": "Auditoría",
-          "voice": "Cómo elegir la muestra",
-          "challenge": "Muestreo y hallazgos",
-          "signal": "riesgo · evidencia"
-        },
-        "hr": {
-          "name": "RRHH",
-          "voice": "Armar un scorecard justo",
-          "challenge": "Scorecard y trampas de sesgo",
-          "signal": "equidad · rúbrica"
         }
       }
     },
