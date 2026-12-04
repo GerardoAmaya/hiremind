@@ -22,6 +22,7 @@ import {
   createTestApp,
   HttpClient,
   registerOrg,
+  STRONG_PASSWORD,
   TEST_ORIGIN,
   type TestApp,
 } from '../../test/test-app.js';
@@ -313,6 +314,36 @@ describe('F4.6 company repo via the GitHub App (e2e)', () => {
         return result.rows;
       });
       expect(rows).toEqual([]);
+    });
+
+    it('lets a RECRUITER read the connection but not change it', async () => {
+      const a = await connectedOrg('Gh Roles Org');
+      const inv = await a.owner.post(`/v1/orgs/${a.orgId}/invitations`, {
+        email: `recruiter-${randomUUID()}@example.test`,
+        role: 'RECRUITER',
+      });
+      const { devOnlyToken } = (await inv.json()) as { devOnlyToken: string };
+      const recruiter = new HttpClient(t.baseUrl);
+      await recruiter.post('/v1/invitations/accept', {
+        token: devOnlyToken,
+        name: 'Recruiter',
+        password: STRONG_PASSWORD,
+      });
+
+      // Lectura permitida.
+      expect((await connection(recruiter)).connection?.accountLogin).toBe(a.repo.owner);
+      // Escrituras e instalación: solo OWNER.
+      expect((await recruiter.get('/v1/github/install')).status).toBe(403);
+      expect(
+        (await recruiter.put('/v1/github/connection/repo', { repoId: a.repo.id })).status,
+      ).toBe(403);
+      expect(
+        (await recruiter.put('/v1/github/connection/home', { candidateRepoHome: 'HIREMIND' }))
+          .status,
+      ).toBe(403);
+      expect((await recruiter.delete('/v1/github/connection')).status).toBe(403);
+      // La conexión sigue intacta.
+      expect((await connection(a.owner)).connection).toMatchObject({ status: 'ACTIVE' });
     });
 
     it('validates the input of every write (whitelist)', async () => {
