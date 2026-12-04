@@ -6,6 +6,10 @@
     background: var(--background);
     color: var(--foreground);
   }
+  /* Islas de tema (p. ej. la terminal oscura en una página clara): heredan su propio texto. */
+  [data-theme]:not(html) {
+    color: var(--foreground);
+  }
   body {
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -111,7 +115,7 @@
     pointer-events: none;
     outline: 2px solid var(--hm-amber);
     outline-offset: 0;
-    box-shadow: 0 0 0 9999px color-mix(in srgb, var(--hm-bg) 72%, transparent);
+    box-shadow: 0 0 0 9999px var(--hm-scrim);
     transition:
       top var(--hm-duration-base) var(--hm-ease-out),
       left var(--hm-duration-base) var(--hm-ease-out),
@@ -126,7 +130,7 @@
     inset: 0;
     z-index: 65;
     pointer-events: none;
-    background: color-mix(in srgb, var(--hm-bg) 60%, transparent);
+    background: var(--hm-scrim);
   }
   .hm-tour-card {
     animation: hm-rise 260ms var(--hm-ease-out) both;
@@ -257,6 +261,20 @@
     opacity: 0;
     transform: translateY(10px);
   }
+}
+
+/*
+ * Cambio de tema (ThemeSwitch + document.startViewTransition): la paleta nueva se revela en un
+ * círculo que nace en el control pulsado; el clip-path lo anima applyThemePreference (WAAPI).
+ */
+:root.hm-theme-vt::view-transition-old(root),
+:root.hm-theme-vt::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root.hm-theme-vt::view-transition-new(root) {
+  /* El círculo lo anima el script (radio exacto hasta la esquina más lejana). */
+  z-index: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {

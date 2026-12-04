@@ -1,34 +1,110 @@
 /*
  * Tokens de Mission Control: ÚNICA fuente de colores del producto.
- * Oscuro por defecto; claro con [data-theme='light'] en <html>.
- * Los nombres shadcn (--background, --primary, ...) se mapean a estos tokens.
+ *
+ * Temas por atributo data-theme (en <html> o en cualquier contenedor):
+ * - 'dark' (por defecto, también sin atributo) y 'light': fijos.
+ * - 'system': sigue a prefers-color-scheme sin JavaScript (sin parpadeo en el primer pintado).
+ * Un contenedor con data-theme='dark' dentro de una página clara es una "isla oscura": el editor,
+ * la terminal y el escenario del avatar se ven igual en ambos temas y sus acentos siguen siendo AA.
+ *
+ * Los nombres shadcn (--background, --primary, ...) se mapean a estos tokens en cada ámbito.
+ * Los pares de contraste se comprueban en src/tokens.test.ts (falla por debajo de AA).
  */
-:root {
+
+/* Paleta oscura (por defecto) */
+:root,
+[data-theme='dark'] {
   color-scheme: dark;
 
-  /* Paleta base */
   --hm-bg: #0b0c0e;
   --hm-grid: #15181d;
   --hm-panel: #121418;
   --hm-panel-raised: #181b20;
   --hm-border: #2a2f38;
+  /* Borde de controles de formulario: 3:1 o más sobre fondo y paneles (WCAG 1.4.11) */
+  --hm-control-border: #646b78;
   --hm-text: #ecedee;
   --hm-text-2: #b7bcc6;
   --hm-text-3: #8a919e;
   --hm-amber: #ffb224;
   --hm-amber-text: #ffb224;
+  /* Marcas de datos (barras, segmentos): 3:1 sobre la superficie, como pide AA para gráficos. */
+  --hm-amber-mark: #ffb224;
   --hm-on-amber: #0b0c0e;
   --hm-cyan: #5ce1e6;
   --hm-pass: #3ddc97;
   --hm-fail: #ff6b6b;
+  --hm-ring: #ffb224;
 
+  /* Elevación: solo capas flotantes (no hay sombras decorativas) */
+  --hm-shadow-pop: 0 24px 80px -24px rgb(0 0 0 / 0.75);
+  /* Velo de capas modales y del foco del recorrido: oscurece en ambos temas */
+  --hm-scrim: rgb(11 12 14 / 0.78);
+}
+
+/* Paleta clara. Bloque idéntico al de 'system' + claro de abajo (el test lo comprueba). */
+[data-theme='light'] {
+  color-scheme: light;
+
+  --hm-bg: #f3f4f6;
+  --hm-grid: #e4e6eb;
+  --hm-panel: #ffffff;
+  --hm-panel-raised: #ffffff;
+  --hm-border: #d5d8de;
+  --hm-control-border: #7b828e;
+  --hm-text: #14161a;
+  --hm-text-2: #3e4450;
+  --hm-text-3: #5b6270;
+  --hm-amber: #ffb224;
+  /* Más oscuros que la tabla del plan para seguir en AA sobre los tintes (bg-amber/10, etc.) */
+  --hm-amber-text: #8a5800;
+  --hm-amber-mark: #a87200;
+  --hm-on-amber: #14161a;
+  --hm-cyan: #08707a;
+  --hm-pass: #117548;
+  --hm-fail: #b02a2a;
+  --hm-ring: #8a5800;
+
+  --hm-shadow-pop: 0 24px 60px -28px rgb(20 22 26 / 0.35);
+  --hm-scrim: rgb(20 22 26 / 0.45);
+}
+
+@media (prefers-color-scheme: light) {
+  [data-theme='system'] {
+    color-scheme: light;
+
+    --hm-bg: #f3f4f6;
+    --hm-grid: #e4e6eb;
+    --hm-panel: #ffffff;
+    --hm-panel-raised: #ffffff;
+    --hm-border: #d5d8de;
+    --hm-control-border: #7b828e;
+    --hm-text: #14161a;
+    --hm-text-2: #3e4450;
+    --hm-text-3: #5b6270;
+    --hm-amber: #ffb224;
+    --hm-amber-text: #8a5800;
+    --hm-amber-mark: #a87200;
+    --hm-on-amber: #14161a;
+    --hm-cyan: #08707a;
+    --hm-pass: #117548;
+    --hm-fail: #b02a2a;
+    --hm-ring: #8a5800;
+
+    --hm-shadow-pop: 0 24px 60px -28px rgb(20 22 26 / 0.35);
+    --hm-scrim: rgb(20 22 26 / 0.45);
+  }
+}
+
+/* Tokens iguales en ambos temas */
+:root {
   /* Marca de Google ("G" oficial): colores fijados por sus guías de marca, iguales en ambos modos */
   --hm-google-blue: #4285f4;
   --hm-google-green: #34a853;
   --hm-google-yellow: #fbbc05;
   --hm-google-red: #ea4335;
 
-  /* Editor y terminal: oscuros en ambos modos */
+  /* Editor y terminal: oscuros en ambos modos (sus contenedores llevan data-theme='dark') */
   --hm-code-bg: #0b0c0e;
   --hm-code-text: #ecedee;
   /* Sintaxis del editor (sobre --hm-code-bg en ambos modos; todas AA o más sobre ese fondo) */
@@ -50,11 +126,18 @@
   --hm-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --hm-duration-fast: 120ms;
   --hm-duration-base: 220ms;
+}
 
-  /* Elevación: solo capas flotantes (no hay sombras decorativas) */
-  --hm-shadow-pop: 0 24px 80px -24px rgb(0 0 0 / 0.75);
+/*
+ * Mapeo semántico. Se declara en cada ámbito con data-theme: una variable que usa var() se
+ * resuelve donde se declara, así que una isla oscura necesita su propio mapeo.
+ */
+:root,
+[data-theme] {
+  /* Pozo: campos, cabeceras de tabla y chips hundidos. Sigue al tema (el código no). */
+  --hm-inset: var(--hm-bg);
+  --hm-inset-text: var(--hm-text);
 
-  /* Mapeo shadcn */
   --background: var(--hm-bg);
   --foreground: var(--hm-text);
   --card: var(--hm-panel);
@@ -71,26 +154,6 @@
   --accent-foreground: var(--hm-text);
   --destructive: var(--hm-fail);
   --border: var(--hm-border);
-  --input: var(--hm-border);
-  --ring: var(--hm-amber);
-}
-
-[data-theme='light'] {
-  color-scheme: light;
-  --hm-bg: #f3f4f6;
-  --hm-grid: #e4e6eb;
-  --hm-panel: #ffffff;
-  --hm-panel-raised: #ffffff;
-  --hm-border: #d5d8de;
-  --hm-text: #14161a;
-  --hm-text-2: #3e4450;
-  --hm-text-3: #5b6270;
-  --hm-amber: #ffb224;
-  --hm-amber-text: #9a6200;
-  --hm-on-amber: #14161a;
-  --hm-cyan: #0a7c82;
-  --hm-pass: #13804f;
-  --hm-fail: #c43030;
-  --ring: #9a6200;
-  --hm-shadow-pop: 0 24px 60px -28px rgb(20 22 26 / 0.35);
+  --input: var(--hm-control-border);
+  --ring: var(--hm-ring);
 }

@@ -29,7 +29,7 @@ const CELLS = 50;
 const fill: Record<VerdictBandTone, { on: string; dim: string; text: string }> = {
   pass: { on: 'bg-pass', dim: 'bg-pass/25', text: 'text-pass' },
   candidate: { on: 'bg-candidate', dim: 'bg-candidate/25', text: 'text-candidate' },
-  amber: { on: 'bg-amber', dim: 'bg-amber/25', text: 'text-amber-text' },
+  amber: { on: 'bg-amber-mark', dim: 'bg-amber/25', text: 'text-amber-text' },
   fail: { on: 'bg-fail', dim: 'bg-fail/25', text: 'text-fail' },
 };
 
@@ -67,7 +67,7 @@ export function VerdictScale({ bands, score, active, label, className }: Verdict
             </span>
             <span
               aria-hidden
-              className="grid h-2.5 grid-cols-[repeat(50,minmax(0,1fr))] gap-px bg-code"
+              className="grid h-2.5 grid-cols-[repeat(50,minmax(0,1fr))] gap-px bg-inset"
             >
               {Array.from({ length: CELLS }, (_, i) => {
                 const at = (i / CELLS) * 100;

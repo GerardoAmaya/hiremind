@@ -32,14 +32,12 @@ export function QuoteChip({
       {source !== undefined ? (
         <span className="shrink-0 font-mono text-candidate">{source}</span>
       ) : null}
-      <span className={cn('min-w-0 text-code-foreground/90', clamp && 'line-clamp-2')}>
-        “{quote}”
-      </span>
+      <span className={cn('min-w-0 text-text-2', clamp && 'line-clamp-2')}>“{quote}”</span>
       {onSelect && actionLabel ? <span className="sr-only">{actionLabel}</span> : null}
     </>
   );
   const base =
-    'flex max-w-full items-baseline gap-2 border border-candidate/40 bg-code px-2 py-1 text-left text-xs';
+    'flex max-w-full items-baseline gap-2 border border-candidate/40 bg-inset px-2 py-1 text-left text-xs';
   if (onSelect) {
     return (
       <button

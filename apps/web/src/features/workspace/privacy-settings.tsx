@@ -137,9 +137,7 @@ export function PrivacySettingsForm({ orgId }: { orgId: string }) {
                 ? t('retentionInvalid', { min: RETENTION_MIN_DAYS, max: RETENTION_MAX_DAYS })
                 : undefined
             }
-            trailing={
-              <span className="pr-3 font-mono text-xs text-code-foreground/60">{t('days')}</span>
-            }
+            trailing={<span className="pr-3 font-mono text-xs text-text-3">{t('days')}</span>}
             onChange={(e) => {
               setDays(e.target.value);
               setInvalid(false);

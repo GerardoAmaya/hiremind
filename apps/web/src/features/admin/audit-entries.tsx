@@ -55,7 +55,7 @@ export function AuditEntries({
   const t = useTranslations('admin.audit');
   const dates = useDateFormat();
   const none = t('none');
-  const th = 'label-mono whitespace-nowrap px-4 py-2.5 font-normal text-code-foreground/60';
+  const th = 'label-mono whitespace-nowrap px-4 py-2.5 font-normal text-text-3';
   return (
     <div
       role="region"
@@ -67,7 +67,7 @@ export function AuditEntries({
       <table className="w-full border-collapse text-left text-sm">
         <caption className="sr-only">{t('tableCaption')}</caption>
         <thead>
-          <tr className="border-b border-border bg-code">
+          <tr className="border-b border-border bg-inset">
             <th scope="col" className={th}>
               {t('columns.when')}
             </th>

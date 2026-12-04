@@ -8,7 +8,21 @@
     },
     "showPassword": "Mostrar contraseña",
     "skipToForm": "Saltar al formulario",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "theme": {
+      "legend": "Tema",
+      "system": "Tema del sistema",
+      "dark": "Tema oscuro",
+      "light": "Tema claro",
+      "group": "Preferencias",
+      "current": "actual",
+      "keywords": "tema modo apariencia theme appearance claro oscuro sistema light dark system",
+      "command": {
+        "light": "Tema: claro",
+        "dark": "Tema: oscuro",
+        "system": "Tema: sistema"
+      }
+    }
   },
   "field": {
     "required": "Este campo es obligatorio.",

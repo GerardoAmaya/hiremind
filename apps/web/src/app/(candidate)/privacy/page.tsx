@@ -37,22 +37,16 @@ export default async function PrivacyPage() {
         >
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-border bg-code">
-                <th
-                  scope="col"
-                  className="label-mono px-4 py-2.5 font-normal text-code-foreground/60"
-                >
+              <tr className="border-b border-border bg-inset">
+                <th scope="col" className="label-mono px-4 py-2.5 font-normal text-text-3">
                   {t('columns.data')}
                 </th>
-                <th
-                  scope="col"
-                  className="label-mono px-4 py-2.5 font-normal text-code-foreground/60"
-                >
+                <th scope="col" className="label-mono px-4 py-2.5 font-normal text-text-3">
                   {t('columns.why')}
                 </th>
                 <th
                   scope="col"
-                  className="label-mono hidden px-4 py-2.5 font-normal text-code-foreground/60 sm:table-cell"
+                  className="label-mono hidden px-4 py-2.5 font-normal text-text-3 sm:table-cell"
                 >
                   {t('columns.when')}
                 </th>

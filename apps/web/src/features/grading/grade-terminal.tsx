@@ -18,9 +18,9 @@ const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', 
 
 const MARK: Record<StepState, { glyph: string; tone: string }> = {
   done: { glyph: '✓', tone: 'text-pass' },
-  warn: { glyph: '!', tone: 'text-amber' },
+  warn: { glyph: '!', tone: 'text-amber-text' },
   failed: { glyph: '✗', tone: 'text-fail' },
-  active: { glyph: '›', tone: 'text-amber' },
+  active: { glyph: '›', tone: 'text-amber-text' },
   pending: { glyph: '·', tone: 'text-code-foreground/40' },
 };
 
@@ -84,7 +84,10 @@ export function GradeTerminal({
   }, [progress.events, progress.logTail, attempt, family, live, t]);
 
   return (
-    <div className="grid gap-px border border-border bg-border lg:grid-cols-[17rem_minmax(0,1fr)]">
+    <div
+      data-theme="dark"
+      className="grid gap-px border border-border bg-border lg:grid-cols-[17rem_minmax(0,1fr)]"
+    >
       <div className="space-y-4 bg-code px-4 py-4 text-code-foreground">
         <div className="space-y-2">
           <p className="flex items-baseline justify-between font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-code-foreground/70">

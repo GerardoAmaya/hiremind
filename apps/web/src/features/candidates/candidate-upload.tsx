@@ -114,7 +114,7 @@ export function CandidateUpload() {
               prompt={
                 <>
                   <span className="block font-medium">{t('dropTitle')}</span>
-                  <span className="mt-1 block text-code-foreground/60">{t('dropBody')}</span>
+                  <span className="mt-1 block text-text-3">{t('dropBody')}</span>
                 </>
               }
               hint={t('cvHint', { mb: CV_MAX_MB })}

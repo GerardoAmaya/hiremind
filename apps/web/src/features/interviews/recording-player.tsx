@@ -240,7 +240,7 @@ export function RecordingPlayer({
         />
         <div className="flex flex-wrap gap-4 text-xs text-text-3">
           <span className="flex items-center gap-2">
-            <span aria-hidden className="inline-block h-2 w-4 bg-amber/70" /> {personaName}
+            <span aria-hidden className="inline-block h-2 w-4 bg-amber-mark" /> {personaName}
           </span>
           <span className="flex items-center gap-2">
             <span aria-hidden className="inline-block h-2 w-4 bg-candidate/80" /> {candidateName}

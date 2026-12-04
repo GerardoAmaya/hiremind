@@ -239,13 +239,13 @@ export function PartsLedger({ view, onAdjust }: { view: ReportView; onAdjust: On
       <table className="w-full border-collapse text-left text-sm">
         <caption className="sr-only">{t('caption')}</caption>
         <thead>
-          <tr className="border-b border-border bg-code">
+          <tr className="border-b border-border bg-inset">
             {(['part', 'weight', 'score', 'contribution', 'status'] as const).map((col) => (
               <th
                 key={col}
                 scope="col"
                 className={cn(
-                  'label-mono whitespace-nowrap px-4 py-2.5 font-normal text-code-foreground/60',
+                  'label-mono whitespace-nowrap px-4 py-2.5 font-normal text-text-3',
                   col !== 'part' && col !== 'status' && 'text-right',
                 )}
               >

@@ -111,6 +111,7 @@ function PanelHead({ title, body }: { title: string; body: string }) {
 function Code({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div
+      data-theme="dark"
       className={`relative overflow-hidden border border-border bg-code font-mono text-xs leading-6 text-code-foreground ${className ?? ''}`}
     >
       {children}
@@ -222,7 +223,8 @@ function StagePanel({ stage }: { stage: Stage }) {
             </div>
           </div>
           <div className="border-t border-amber/40 bg-amber/10 px-3 py-2 text-code-foreground">
-            <span className="text-amber">● {t('grading.severity')}</span> {t('grading.comment')}
+            <span className="text-amber-text">● {t('grading.severity')}</span>{' '}
+            {t('grading.comment')}
           </div>
         </Code>
       </>

@@ -61,8 +61,8 @@ export function HrCaseBrief({
             {t('managerRequest')}
           </H>
           {/* Memo tal cual lo escribió el gerente: se lee con ojo crítico. */}
-          <figure className="space-y-3 border border-border bg-code p-5 text-code-foreground">
-            <figcaption className="flex flex-wrap items-baseline justify-between gap-2 border-b border-dashed border-border pb-2 font-mono text-xs text-code-foreground/70">
+          <figure className="space-y-3 border border-border bg-inset p-5 text-inset-foreground">
+            <figcaption className="flex flex-wrap items-baseline justify-between gap-2 border-b border-dashed border-border pb-2 font-mono text-xs text-text-3">
               <span>
                 {t('from')}: {content.stakeholder.name}
               </span>

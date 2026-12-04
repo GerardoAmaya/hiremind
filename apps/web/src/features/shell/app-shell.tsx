@@ -21,6 +21,7 @@ import {
 import { useApiErrorText } from '@/features/auth/use-form';
 import { DemoBanner } from '@/features/demo/demo-banner';
 import { DemoProvider, useDemo } from '@/features/demo/demo-context';
+import { ThemePreferenceSwitch, useThemeCommands } from '@/features/theme/theme-preference';
 import { TourButton } from '@/features/tour/tour-button';
 import { TourProvider, useTours } from '@/features/tour/tour-provider';
 import { tourCommands } from '@/features/tour/tour-commands';
@@ -191,6 +192,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
   const t = useTranslations('nav');
   const tt = useTranslations('tours');
   const tr = useTranslations('roles');
+  const tTheme = useTranslations('common.theme');
   const apiErrorText = useApiErrorText();
   const router = useRouter();
   const pathname = usePathname();
@@ -207,6 +209,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
   useCommandPaletteHotkey(togglePalette);
   useGoShortcuts(router.push, !paletteOpen);
   const interviews = usePaletteInterviews(session.organization.id, paletteOpen);
+  const themeCommands = useThemeCommands();
 
   const commands = useMemo<Command[]>(() => {
     const go = t('groupGo');
@@ -277,6 +280,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
             },
           ]
         : []),
+      ...themeCommands,
       ...tourCommands(tt, tours, (title) => {
         setToast((current) => ({ id: String(Number(current?.id ?? 0) + 1), title }));
       }),
@@ -290,7 +294,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
         },
       },
     ];
-  }, [t, tt, router, logout, interviews, session.user.isPlatformAdmin, tours]);
+  }, [t, tt, router, logout, interviews, session.user.isPlatformAdmin, tours, themeCommands]);
 
   const navLinks = (variant: 'rail' | 'bar') =>
     NAV.map((item, index) => {
@@ -352,9 +356,9 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
             onClick={togglePalette}
             aria-haspopup="dialog"
             data-tour="palette"
-            className="flex w-full items-center gap-2 border border-border bg-code px-3 py-2 text-left font-mono text-xs text-code-foreground/70 transition-colors hover:border-amber/70"
+            className="flex w-full items-center gap-2 border border-border bg-inset px-3 py-2 text-left font-mono text-xs text-text-2 transition-colors hover:border-amber/70"
           >
-            <span aria-hidden className="text-amber">
+            <span aria-hidden className="text-amber-text">
               &gt;
             </span>
             <span className="flex-1">{t('paletteButton')}</span>
@@ -379,6 +383,12 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
             <p className="truncate font-mono text-xs text-text-3">{session.user.email}</p>
           </div>
           <div className="flex items-center justify-between gap-2">
+            <span aria-hidden className="label-mono text-text-3">
+              {tTheme('legend')}
+            </span>
+            <ThemePreferenceSwitch />
+          </div>
+          <div className="flex items-center justify-between gap-2">
             <Tag tone={session.role === 'OWNER' ? 'amber' : 'candidate'}>{tr(session.role)}</Tag>
             <Button variant="ghost" size="sm" onClick={() => void logout()} loading={loggingOut}>
               {loggingOut ? t('loggingOut') : t('logout')}
@@ -395,6 +405,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
             <span className="truncate font-condensed text-lg">{session.organization.name}</span>
           </div>
           <div className="flex items-center gap-2">
+            <ThemePreferenceSwitch className="hidden sm:block" />
             <Button
               variant="outline"
               size="sm"

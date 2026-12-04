@@ -44,10 +44,10 @@ export function TextArea({
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
         className={cn(
-          'block w-full resize-y border border-border bg-code px-3 py-2.5 font-mono text-sm leading-6 text-code-foreground',
-          'placeholder:text-code-foreground/40 focus:outline-none',
+          'block w-full resize-y border border-control bg-inset px-3 py-2.5 font-mono text-sm leading-6 text-inset-foreground',
+          'placeholder:text-text-3 focus:outline-none',
           'transition-[border-color,box-shadow] duration-150 ease-hm-out',
-          'focus:border-amber focus:shadow-[inset_2px_0_0_var(--hm-amber)]',
+          'focus:border-ring focus:shadow-[inset_2px_0_0_var(--ring)]',
           'aria-[invalid=true]:border-fail/70',
           disabled && 'opacity-60',
         )}

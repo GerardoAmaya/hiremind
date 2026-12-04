@@ -44,13 +44,13 @@ export function DataTable<Row>({
       <table className="w-full border-collapse text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="border-b border-border bg-code">
+          <tr className="border-b border-border bg-inset">
             {columns.map((column) => (
               <th
                 key={column.id}
                 scope="col"
                 className={cn(
-                  'label-mono whitespace-nowrap px-4 py-2.5 font-normal text-code-foreground/60',
+                  'label-mono whitespace-nowrap px-4 py-2.5 font-normal text-text-3',
                   column.className,
                 )}
               >
@@ -84,7 +84,7 @@ export function DataTable<Row>({
                       className={cn(
                         'px-4 py-3 align-middle font-normal tabular-nums',
                         index === 0 &&
-                          'shadow-[inset_2px_0_0_transparent] group-hover:shadow-[inset_2px_0_0_var(--hm-amber)] group-focus-within:shadow-[inset_2px_0_0_var(--hm-amber)]',
+                          'shadow-[inset_2px_0_0_transparent] group-hover:shadow-[inset_2px_0_0_var(--ring)] group-focus-within:shadow-[inset_2px_0_0_var(--ring)]',
                         column.className,
                       )}
                     >

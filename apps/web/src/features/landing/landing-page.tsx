@@ -10,6 +10,7 @@ import {
   type TerminalLine,
 } from '@hiremind/ui';
 import { LocaleSwitch } from '@/features/auth/locale-switch';
+import { ThemePreferenceSwitch } from '@/features/theme/theme-preference';
 import { DemoLauncher } from './demo-launcher';
 import { FlowTimeline } from './flow-timeline';
 import { LuciaLoop } from './lucia-loop';
@@ -95,7 +96,8 @@ export async function LandingPage({
             ))}
           </nav>
           <div className="flex items-center gap-3">
-            <div className="hidden sm:block">
+            <div className="hidden items-center gap-3 sm:flex">
+              <ThemePreferenceSwitch />
               <LocaleSwitch />
             </div>
             <Link
@@ -192,12 +194,12 @@ export async function LandingPage({
             <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
               <caption className="sr-only">{t('roles.caption')}</caption>
               <thead>
-                <tr className="border-b border-border bg-code">
+                <tr className="border-b border-border bg-inset">
                   {(['role', 'voice', 'challenge', 'signal'] as const).map((col) => (
                     <th
                       key={col}
                       scope="col"
-                      className="label-mono px-4 py-2.5 font-normal text-code-foreground/70"
+                      className="label-mono px-4 py-2.5 font-normal text-text-3"
                     >
                       {t(`roles.columns.${col}`)}
                     </th>
@@ -376,7 +378,10 @@ function HeroConsole({
           </div>
         </div>
       </HudFrame>
-      <div className="border border-border bg-code p-4 font-mono text-xs leading-6 text-code-foreground">
+      <div
+        data-theme="dark"
+        className="border border-border bg-code p-4 font-mono text-xs leading-6 text-code-foreground"
+      >
         <p className="text-code-foreground/60">$ {labels.grading}</p>
         <div className="hm-type-in">
           <p>
@@ -386,7 +391,7 @@ function HeroConsole({
             <span className="text-fail">FAIL</span> {labels.hu2}
           </p>
           <p>
-            <span className="text-amber">REVIEW</span> {labels.review}
+            <span className="text-amber-text">REVIEW</span> {labels.review}
             <span className="ml-1 inline-block h-3 w-1.5 animate-hm-blink bg-amber align-middle" />
           </p>
         </div>

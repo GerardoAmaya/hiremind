@@ -179,16 +179,16 @@ function IssueCard({
       body = (
         <div className="space-y-2">
           <p>{ti('invalid_config.body', { file })}</p>
-          <dl className="divide-y divide-border border border-border bg-code font-mono text-xs text-code-foreground">
+          <dl className="divide-y divide-border border border-border bg-inset font-mono text-xs text-inset-foreground">
             {issue.issues.map((detail, index) => (
               <div
                 key={`${detail.path.join('.')}-${index}`}
                 className="grid gap-1 px-3 py-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:gap-3"
               >
-                <dt className="text-amber">
+                <dt className="text-amber-text">
                   {issuePath(detail.path) ?? ti('invalid_config.wholeFile')}
                 </dt>
-                <dd className="break-words text-code-foreground/80">{detail.message}</dd>
+                <dd className="break-words text-text-2">{detail.message}</dd>
               </div>
             ))}
           </dl>
@@ -282,7 +282,7 @@ function Requirements({ open, showExample }: { open: boolean; showExample: boole
   return (
     <details open={open || undefined} className="group border border-border bg-panel">
       <summary className="label-mono flex cursor-pointer items-center gap-2 px-4 py-3 text-text-2 hover:text-foreground">
-        <span aria-hidden className="text-amber transition-transform group-open:rotate-90">
+        <span aria-hidden className="text-amber-text transition-transform group-open:rotate-90">
           ›
         </span>
         {t('title', { file: HIREMIND_CONFIG_FILE })}

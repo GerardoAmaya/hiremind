@@ -22,7 +22,7 @@ export function PasswordField(props: Omit<TextFieldProps, 'type' | 'trailing'>) 
           // Etiqueta fija + aria-pressed: el estado lo anuncia el botón conmutador.
           aria-label={t('showPassword')}
           onClick={() => setVisible((v) => !v)}
-          className="h-11 shrink-0 px-3 font-mono text-xs text-code-foreground/70 transition-colors hover:text-amber focus-visible:outline-offset-[-2px]"
+          className="h-11 shrink-0 px-3 font-mono text-xs text-text-3 transition-colors hover:text-amber-text focus-visible:outline-offset-[-2px]"
         >
           <span aria-hidden>{visible ? 'abc' : '•••'}</span>
         </button>

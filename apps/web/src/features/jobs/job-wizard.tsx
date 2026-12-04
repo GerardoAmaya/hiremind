@@ -351,14 +351,14 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
             // Una sola plantilla para la categoría: queda elegida sola y se muestra como lectura.
             <div className="space-y-1.5">
               <p className="label-mono text-text-2">{t('challenge.template')}</p>
-              <div className="flex flex-wrap items-center gap-3 border border-border bg-code px-3 py-2.5">
+              <div className="flex flex-wrap items-center gap-3 border border-border bg-inset px-3 py-2.5">
                 <span className="font-mono text-xs uppercase tracking-[0.12em] text-amber-text">
                   ■ {tj(`templates.${form.template}`)}
                 </span>
-                <span className="text-xs text-code-foreground/70">
+                <span className="text-xs text-text-3">
                   {t(`challenge.templates.${form.template}`)}
                 </span>
-                <span className="label-mono ml-auto text-code-foreground/60">
+                <span className="label-mono ml-auto text-text-3">
                   {t('challenge.autoSelected')}
                 </span>
               </div>

@@ -5,7 +5,7 @@ export type CheckStatus = 'pending' | 'running' | 'ok' | 'warn' | 'fail';
 
 const glyphs: Record<CheckStatus, { glyph: string; tone: string }> = {
   pending: { glyph: '□', tone: 'text-text-3' },
-  running: { glyph: '■', tone: 'text-amber animate-hm-blink' },
+  running: { glyph: '■', tone: 'text-amber-text animate-hm-blink' },
   ok: { glyph: '✓', tone: 'text-pass' },
   warn: { glyph: '!', tone: 'text-amber-text' },
   fail: { glyph: '✗', tone: 'text-fail' },
