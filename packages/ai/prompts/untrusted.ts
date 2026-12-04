@@ -35,9 +35,10 @@ export function blockData(value: string, maxLength = 8_000): string {
     .slice(0, maxLength);
 }
 
-// Etiquetas que usan los prompts de calificación (F5) para delimitar datos.
+// Etiquetas que usan los prompts de calificación (F5) y del banco de la defensa (F6) para
+// delimitar datos.
 const GRADING_TAGS =
-  /<(\/?)(diff|file|commits|tests|signals|challenge|deliverable|case|rubric|insights|traps|bugs|bug_report|job|written)\b/gi;
+  /<(\/?)(diff|file|commits|tests|signals|challenge|deliverable|case|rubric|insights|traps|bugs|bug_report|job|written|review|submission|section|grade|questions|transcript)\b/gi;
 // Control salvo salto de línea y tabulador (el código los necesita).
 const CONTROL_EXCEPT_CODE_WHITESPACE = /(?:[\p{Zl}\p{Zp}]|[^\P{Cc}\n\t])+/gu;
 

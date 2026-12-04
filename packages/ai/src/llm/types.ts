@@ -23,7 +23,10 @@ export type AiTask =
   | 'grade_product'
   | 'grade_hr'
   | 'grade_case_writing'
-  | 'match_bug_report';
+  | 'match_bug_report'
+  // F6: banco de preguntas y evaluación de la defensa por voz.
+  | 'defense_bank'
+  | 'defense_eval';
 
 export type LlmProviderId = 'gemini' | 'anthropic' | 'fake';
 

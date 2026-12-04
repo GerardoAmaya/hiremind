@@ -21,9 +21,16 @@ export function mapLiveMessage(
   message: Pick<LiveServerMessage, 'serverContent' | 'toolCall'>,
 ): VoiceEvent[] {
   const events: VoiceEvent[] = [];
-  // Llamadas a funciones: solo nombre e id; los argumentos no se usan (ninguna tool los declara).
+  // Llamadas a funciones: nombre, id y argumentos (objeto plano). Los argumentos son datos del
+  // modelo, no confiables: quien los use los valida (F6: el gateway con Zod y su lista blanca).
   for (const call of message.toolCall?.functionCalls ?? []) {
-    if (call.name) events.push({ type: 'tool_call', id: call.id ?? '', name: call.name });
+    if (!call.name) continue;
+    const args = call.args;
+    events.push(
+      args === undefined
+        ? { type: 'tool_call', id: call.id ?? '', name: call.name }
+        : { type: 'tool_call', id: call.id ?? '', name: call.name, args: { ...args } },
+    );
   }
 
   const content = message.serverContent;
@@ -93,6 +100,7 @@ export function buildLiveConnectConfig(
               functionDeclarations: tools.map((t) => ({
                 name: t.name,
                 description: t.description,
+                ...(t.parameters === undefined ? {} : { parametersJsonSchema: t.parameters }),
               })),
             },
           ],

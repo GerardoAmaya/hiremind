@@ -59,6 +59,8 @@ export const DEFAULT_AI_ROUTES: Readonly<Record<AiTask, AiRoute>> = {
   grade_hr: { provider: 'gemini' },
   grade_case_writing: { provider: 'gemini' },
   match_bug_report: { provider: 'gemini' },
+  defense_bank: { provider: 'gemini' },
+  defense_eval: { provider: 'gemini' },
 };
 
 export const DEFAULT_AI_TIMEOUT_MS = 30_000;

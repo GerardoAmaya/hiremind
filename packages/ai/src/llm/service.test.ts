@@ -325,6 +325,8 @@ describe('routesForProviders', () => {
       grade_hr: { provider: 'anthropic', fallback: 'gemini' },
       grade_case_writing: { provider: 'anthropic', fallback: 'gemini' },
       match_bug_report: { provider: 'anthropic', fallback: 'gemini' },
+      defense_bank: { provider: 'anthropic', fallback: 'gemini' },
+      defense_eval: { provider: 'anthropic', fallback: 'gemini' },
     });
     expect(routesForProviders({ anthropic })).toEqual({
       behavioral_eval: { provider: 'anthropic' },
@@ -339,6 +341,8 @@ describe('routesForProviders', () => {
       grade_hr: { provider: 'anthropic' },
       grade_case_writing: { provider: 'anthropic' },
       match_bug_report: { provider: 'anthropic' },
+      defense_bank: { provider: 'anthropic' },
+      defense_eval: { provider: 'anthropic' },
     });
   });
 

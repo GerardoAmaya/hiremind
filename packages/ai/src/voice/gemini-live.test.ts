@@ -44,11 +44,20 @@ describe('mapLiveMessage', () => {
 });
 
 describe('mapLiveMessage · F3', () => {
-  it('maps tool calls (name and id, no args)', () => {
+  it('maps tool calls (name, id and plain-object args; nameless calls are dropped)', () => {
     const events = mapLiveMessage({
-      toolCall: { functionCalls: [{ id: 'c1', name: 'end_interview', args: { x: 1 } }, {}] },
+      toolCall: {
+        functionCalls: [
+          { id: 'c1', name: 'end_interview' },
+          { id: 'c2', name: 'show_code', args: { questionId: 'q1', startLine: 3 } },
+          {},
+        ],
+      },
     });
-    expect(events).toEqual([{ type: 'tool_call', id: 'c1', name: 'end_interview' }]);
+    expect(events).toEqual([
+      { type: 'tool_call', id: 'c1', name: 'end_interview' },
+      { type: 'tool_call', id: 'c2', name: 'show_code', args: { questionId: 'q1', startLine: 3 } },
+    ]);
   });
 
   it('propagates the finished flag of transcription chunks', () => {
@@ -111,5 +120,20 @@ describe('buildLiveConnectConfig', () => {
         silenceDurationMs: 500,
       },
     });
+  });
+
+  it('declares tool parameters as JSON Schema (F6 show_code)', () => {
+    const parameters = { type: 'object', properties: { questionId: { type: 'string' } } };
+    const config = buildLiveConnectConfig({
+      ...base,
+      tools: [{ name: 'show_code', description: 'Highlights code', parameters }],
+    });
+    expect(config.tools).toEqual([
+      {
+        functionDeclarations: [
+          { name: 'show_code', description: 'Highlights code', parametersJsonSchema: parameters },
+        ],
+      },
+    ]);
   });
 });
