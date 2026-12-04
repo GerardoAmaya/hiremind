@@ -41,7 +41,9 @@ describe('strategyFor', () => {
     for (const t of ['ACCOUNTING', 'AUDIT', 'HR'] as const) expect(strategyFor(t)).toBeNull();
     // QA usa la imagen y el reporte de vitest de API, solo VALIDATE_QA y con variantes.
     expect(QA_STRATEGY.tests.imageRepository).toBe(API_STRATEGY.tests.imageRepository);
-    expect(QA_STRATEGY.purposes).toEqual(['VALIDATE_QA']);
+    expect(QA_STRATEGY.purposes).toEqual(['VALIDATE_QA', 'GRADE']);
+    expect(QA_STRATEGY.grade).toBe('candidate-tests');
+    expect(API_STRATEGY.grade).toBe('static-signals');
     expect(QA_STRATEGY.variants).not.toBeNull();
     expect(API_STRATEGY.variants).toBeNull();
     expect(API_STRATEGY.purposes).not.toContain('VALIDATE_QA');

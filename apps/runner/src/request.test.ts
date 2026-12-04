@@ -50,6 +50,11 @@ describe('parseRequest', () => {
     ],
     ['http URL', JSON.stringify({ ...valid, callbackUrl: 'http://api.example.com/x' })],
     ['file URL', JSON.stringify({ ...valid, hiddenTestsUrl: 'file:///etc/passwd' })],
+    [
+      'http reference app',
+      JSON.stringify({ ...valid, referenceAppUrl: 'http://r2.example.com/a' }),
+    ],
+    ['short baseSha', JSON.stringify({ ...valid, baseSha: 'abc' })],
     ['too large', JSON.stringify({ ...valid, pad: 'x'.repeat(20_000) })],
   ])('rejects %s', (_label, raw) => {
     expect(() => parseRequest(raw)).toThrow(InvalidRequestError);

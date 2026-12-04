@@ -45,6 +45,12 @@ export interface TemplateStrategy {
     healthTimeoutMs: number;
     testsTimeoutMs: number;
   } | null;
+  /**
+   * Qué hace GRADE (F5): `static-signals` = tests ocultos contra la app del repo + señales
+   * estáticas (tsc, ESLint, tests propios, secretos, npm audit, commits). `candidate-tests` (QA) =
+   * los tests DEL CANDIDATO contra la app de referencia y sus variantes, más secretos y commits.
+   */
+  grade: 'static-signals' | 'candidate-tests';
 }
 
 /** Propósitos de las plantillas de código de F4 (API y FULLSTACK). */
@@ -72,6 +78,7 @@ export const API_STRATEGY: TemplateStrategy = {
   },
   parseReport: (raw, redact) => toTestCases(parseVitestReport(raw), redact),
   variants: null,
+  grade: 'static-signals',
 };
 
 export const FULLSTACK_STRATEGY: TemplateStrategy = {
@@ -96,6 +103,7 @@ export const FULLSTACK_STRATEGY: TemplateStrategy = {
   },
   parseReport: (raw, redact) => playwrightToTestCases(parsePlaywrightReport(raw), redact),
   variants: null,
+  grade: 'static-signals',
 };
 
 /**
@@ -103,17 +111,17 @@ export const FULLSTACK_STRATEGY: TemplateStrategy = {
  * fallas sembradas (ver docs/qa.md). La referencia tiene 2 min para sus tests (no 4) para dejar
  * tiempo a las variantes dentro de RUNNER_MAX_SECONDS.
  *
- * Costura para F5 (GRADE de QA, sin implementar): el workspace será el repo del candidato y lo que
- * corre son SUS tests (`tests/**` con el vitest de su lockfile) contra la app de referencia y
- * contra cada variante de una sola falla. Se agrega 'GRADE' a `purposes` y un paso que, en vez de
- * montar los tests ocultos, monta los tests del repo del candidato en solo lectura; la app
- * (referencia y variantes) sale del paquete de referencia de la API, nunca del repo.
+ * GRADE de QA (F5, ver docs/qa.md): el workspace de la app es el paquete de referencia de la API
+ * (`referenceAppUrl`), nunca el repo; lo que se monta en el contenedor de tests son los tests del
+ * candidato (`tests/**` de su repo, copiados con las comprobaciones de rutas) y corren con el
+ * vitest fijo de la imagen, contra la referencia y contra cada variante de una sola falla.
  */
 export const QA_STRATEGY: TemplateStrategy = {
   ...API_STRATEGY,
   key: 'QA',
-  purposes: ['VALIDATE_QA'],
+  purposes: ['VALIDATE_QA', 'GRADE'],
   tests: { ...API_STRATEGY.tests, timeoutMs: 2 * 60_000 },
+  grade: 'candidate-tests',
   variants: {
     // La app de referencia ya arrancó con el mismo node_modules: una variante tarda 1-3 s.
     healthTimeoutMs: 20_000,

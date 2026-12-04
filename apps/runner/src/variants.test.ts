@@ -235,7 +235,7 @@ describe('variantResult', () => {
   it('maps completed variants with their tests', () => {
     const v = variantResult('BUG-1', { tests });
     expect(v).toEqual({ key: 'BUG-1', outcome: 'completed', tests });
-    expect(describeVariant(v)).toBe('BUG-1: 1/2 hidden tests failed');
+    expect(describeVariant(v)).toBe('BUG-1: 1/2 tests failed');
   });
 
   it('maps errors with their code and no tests', () => {

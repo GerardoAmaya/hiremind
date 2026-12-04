@@ -37,19 +37,48 @@ describe('checkPlan', () => {
     }
   });
 
-  it('rejects VALIDATE_QA outside the QA template and QA purposes it does not support yet', () => {
+  it('rejects VALIDATE_QA outside the QA template and unknown templates', () => {
     expect(plan({ template: 'API' })).toThrow(/purpose_not_supported: VALIDATE_QA for API/);
-    // GRADE de QA llega en F5.
-    expect(plan({ purpose: 'GRADE', variants: undefined })).toThrow(
-      /purpose_not_supported: GRADE for QA/,
-    );
     expect(plan({ template: 'PRODUCT' })).toThrow(/template_not_supported: PRODUCT/);
+  });
+
+  it('GRADE of QA needs the candidate repo and the reference app; variants are allowed', () => {
+    const repo = { kind: 'repo' as const, fullName: 'org/repo', sha: 'a'.repeat(40) };
+    const grade = { purpose: 'GRADE' as const, workspace: repo, baseSha: 'b'.repeat(40) };
+    expect(plan({ ...grade, referenceAppUrl: 'https://r2.example.com/ref.gz?sig=3' })()).toBe(
+      QA_STRATEGY,
+    );
+    expect(plan({ ...grade })).toThrow(/qa_grade_needs_reference_app/);
+    expect(
+      plan({ ...grade, workspace: base.workspace, referenceAppUrl: 'https://r2.example.com/r' }),
+    ).toThrow(/qa_grade_needs_repo/);
+  });
+
+  it('keeps baseSha for GRADE and referenceAppUrl for GRADE of QA only', () => {
+    const noVariants = { ...base, variants: undefined };
+    expect(() =>
+      checkPlan(
+        { ...noVariants, template: 'API', purpose: 'VALIDATE_REFERENCE', baseSha: 'b'.repeat(40) },
+        API_STRATEGY,
+      ),
+    ).toThrow(/base_sha_only_for_grade/);
+    expect(() =>
+      checkPlan(
+        {
+          ...noVariants,
+          template: 'API',
+          purpose: 'GRADE',
+          referenceAppUrl: 'https://r2.example.com/r',
+        },
+        API_STRATEGY,
+      ),
+    ).toThrow(/reference_app_only_for_qa_grade/);
   });
 
   it('rejects variants on other purposes, repo workspaces and duplicate keys', () => {
     expect(() =>
       checkPlan({ ...base, template: 'API', purpose: 'VALIDATE_REFERENCE' }, API_STRATEGY),
-    ).toThrow(/variants_only_for_validate_qa/);
+    ).toThrow(/variants_only_for_qa/);
     expect(
       plan({ workspace: { kind: 'repo', fullName: 'org/repo', sha: 'a'.repeat(40) } }),
     ).toThrow(/validate_qa_needs_bundle/);

@@ -10,7 +10,7 @@ el runner comprueba que el reto generado por la IA sea válido antes de publicar
 | Ruta | Qué es |
 | --- | --- |
 | `templates/qa/` | Repo inicial del candidato: la misma app Fastify + TS + tsx que `templates/api` (`buildApp()`, `GET /health`, `PORT` en `0.0.0.0`), más un arnés vitest listo (`vitest.config.ts`, `tests/support/api.ts`, `tests/health.test.ts`) y `BUGS.md`. Proyecto npm independiente, fuera del workspace pnpm (`pnpm-workspace.yaml` solo toma `apps/*`), con `package-lock.json` (mismas versiones que `templates/api`). Se publica como `hiremind-challenges/template-qa` (`scripts/publish-templates.mjs`). |
-| `src/strategy.ts` → `QA_STRATEGY` | Imagen y reporte de tests de API (vitest), `purposes: ['VALIDATE_QA']`, topes de variantes. |
+| `src/strategy.ts` → `QA_STRATEGY` | Imagen y reporte de tests de API (vitest), `purposes: ['VALIDATE_QA', 'GRADE']`, `grade: 'candidate-tests'`, topes de variantes. |
 | `src/variants.ts` | Aplicación de reemplazos exactos, copia del workspace por variante y mapeo del resultado. |
 | `fixtures/sample-qa/` | Reto de muestra "Checkout coupon service": `challenge.json`, `reference/src/**`, `bugs.json` (5 fallas), `reference-tests/*.test.ts` (18 tests). `loadSampleQaChallenge()` lo valida con `generatedQaChallengeSchema` y comprueba cada `find`. |
 
@@ -80,7 +80,7 @@ Pasos (`src/run.ts`):
    `node_modules/` vacío como punto de montaje), health check, mismos tests ocultos, reporte en
    `out/v<i>`. El fallo de una variante solo marca esa variante; sus contenedores se borran al
    terminarla. Su salida (vitest, logs de la app) solo va al log si algo falló.
-8. Resumen en el log: `BUG-1: 1/18 hidden tests failed`, `BUG-9: error (internal): find_not_found: ...`.
+8. Resumen en el log: `BUG-1: 1/18 tests failed`, `BUG-9: error (internal): find_not_found: ...`.
 9. `finally`: borra todos los contenedores (también los de variantes), la red y los temporales.
    Redacción y callback firmado sin cambios.
 
@@ -164,14 +164,14 @@ Tests de referencia (`referenceTests`, vitest)
 - Rápidos: sin esperas por tiempo fijo. Con una falla, el test debe fallar por aserción, no por
   timeout.
 
-## F5 · GRADE de QA (pendiente)
+## F5 · GRADE de QA
 
-La costura está en `QA_STRATEGY` (comentario) y en `checkPlan`: hoy `GRADE` sobre `QA` termina en
-`purpose_not_supported`. En F5 corren los tests DEL CANDIDATO (`tests/**` de su repo, con el vitest
-de su lockfile) contra la app de referencia (los que fallan ahí son falsos positivos) y contra cada
-variante de una sola falla (detectada si un test que pasó en la referencia falla en la variante).
-La app sale del paquete de referencia de la API, no del repo; se reutilizan `prepareVariant`,
-`runVariants` y `startAndTest`, cambiando qué se monta en el contenedor de tests.
+Implementado: ver `docs/grading.md` (flujo QA). Corren los tests DEL CANDIDATO (`tests/` de su
+repo, copiados con comprobaciones de rutas, con el vitest fijo de la imagen de tests y no el de su
+lockfile) contra la app de referencia (`referenceAppUrl`; los que fallan ahí son falsos positivos)
+y contra cada variante de una sola falla (detectada si un test que pasó en la referencia falla en
+la variante). Se reutilizan `prepareVariant`, `runVariants` y `startAndTest`; solo cambia lo que se
+monta en el contenedor de tests y el nombre de cada test (`tests/<ruta> > <describe> > <test>`).
 
 ## Verificación local
 

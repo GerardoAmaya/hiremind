@@ -30,9 +30,16 @@ updates:
       # Node se sube a mano, todo junto (voice, runner, plantillas, .nvmrc), y solo a versiones LTS.
       - dependency-name: node
         update-types: [version-update:semver-major]
-  # Runner: plantilla de reto y toolchain de tests ocultos (repos npm fuera del workspace).
+  # Runner: plantillas de reto y toolchains de tests ocultos y de señales de GRADE (repos npm fuera
+  # del workspace).
   - package-ecosystem: npm
-    directories: [/apps/runner/templates/api, /apps/runner/templates/qa, /apps/runner/docker/tests]
+    directories:
+      [
+        /apps/runner/templates/api,
+        /apps/runner/templates/qa,
+        /apps/runner/docker/tests,
+        /apps/runner/docker/signals,
+      ]
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -46,7 +53,7 @@ updates:
       - dependency-name: typescript
         update-types: [version-update:semver-major]
   - package-ecosystem: docker
-    directories: [/apps/runner/docker/app, /apps/runner/docker/tests]
+    directories: [/apps/runner/docker/app, /apps/runner/docker/tests, /apps/runner/docker/signals]
     schedule:
       interval: monthly
     ignore:

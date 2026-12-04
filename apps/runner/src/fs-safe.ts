@@ -1,4 +1,4 @@
-import { cp, lstat, mkdir, realpath, unlink, writeFile } from 'node:fs/promises';
+import { cp, lstat, mkdir, readdir, readFile, realpath, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { GeneratedFile } from '@hiremind/shared';
 
@@ -71,4 +71,72 @@ export async function copyTemplate(templateDir: string, dest: string): Promise<v
       return !SKIPPED_TEMPLATE_ENTRIES.has(name);
     },
   });
+}
+
+export interface CollectLimits {
+  maxFiles: number;
+  maxFileBytes: number;
+  maxTotalBytes: number;
+  maxDepth: number;
+}
+
+/**
+ * Lee los archivos regulares bajo `root/subdir` (p. ej. `tests/` del repo del candidato) para
+ * copiarlos con writeFilesInside. No sigue symlinks, salta `node_modules`, nombres fuera de la
+ * lista blanca de resolveInside y archivos grandes; corta en los topes. Las rutas devueltas son
+ * relativas a `subdir`. `skipped` cuenta lo descartado (va al log, sin nombres).
+ */
+export async function collectFilesInside(
+  root: string,
+  subdir: string,
+  limits: CollectLimits,
+): Promise<{ files: { path: string; content: string }[]; skipped: number }> {
+  const files: { path: string; content: string }[] = [];
+  let skipped = 0;
+  let total = 0;
+  const base = resolveInside(root, subdir);
+  const info = await lstat(base).catch(() => null);
+  if (!info?.isDirectory()) return { files, skipped };
+  const walk = async (dir: string, rel: string, depth: number): Promise<void> => {
+    const entries = (await readdir(dir, { withFileTypes: true })).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+    for (const entry of entries) {
+      const relPath = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isSymbolicLink() || entry.name === 'node_modules') {
+        skipped++;
+        continue;
+      }
+      try {
+        resolveInside(base, relPath);
+      } catch {
+        skipped++;
+        continue;
+      }
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (depth >= limits.maxDepth) skipped++;
+        else await walk(full, relPath, depth + 1);
+        continue;
+      }
+      if (!entry.isFile()) {
+        skipped++;
+        continue;
+      }
+      const st = await lstat(full);
+      if (
+        !st.isFile() ||
+        st.size > limits.maxFileBytes ||
+        total + st.size > limits.maxTotalBytes ||
+        files.length >= limits.maxFiles
+      ) {
+        skipped++;
+        continue;
+      }
+      total += st.size;
+      files.push({ path: relPath, content: await readFile(full, 'utf8') });
+    }
+  };
+  await walk(base, '', 0);
+  return { files, skipped };
 }
