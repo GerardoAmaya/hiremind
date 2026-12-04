@@ -23,7 +23,7 @@ export interface TerminalLogProps {
 
 const statusStyle: Record<TerminalStatus, { text: string; className: string }> = {
   ok: { text: ' OK ', className: 'text-pass' },
-  wait: { text: 'WAIT', className: 'text-amber' },
+  wait: { text: 'WAIT', className: 'text-amber-text' },
   fail: { text: 'FAIL', className: 'text-fail' },
   info: { text: 'INFO', className: 'text-candidate' },
 };
@@ -45,6 +45,7 @@ export function TerminalLog({
     <div
       role="log"
       aria-label={label}
+      data-theme="dark"
       className={cn(
         'overflow-hidden bg-code font-mono text-[0.75rem] leading-6 text-code-foreground',
         className,
@@ -62,7 +63,7 @@ export function TerminalLog({
           );
         })}
         {prompt ? (
-          <li className="mt-2 flex items-center gap-2 text-amber">
+          <li className="mt-2 flex items-center gap-2 text-amber-text">
             <span aria-hidden>$</span>
             <span>{prompt}</span>
             <span aria-hidden className="inline-block h-4 w-2 animate-hm-blink bg-amber" />

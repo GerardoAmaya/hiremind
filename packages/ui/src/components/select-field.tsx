@@ -32,8 +32,8 @@ export function SelectField({
       <div
         data-invalid={error ? '' : undefined}
         className={cn(
-          'relative flex items-center border border-border bg-code text-code-foreground',
-          'focus-within:border-amber focus-within:shadow-[inset_2px_0_0_var(--hm-amber)]',
+          'relative flex items-center border border-control bg-inset text-inset-foreground',
+          'focus-within:border-ring focus-within:shadow-[inset_2px_0_0_var(--ring)]',
           'data-[invalid]:border-fail/70',
           disabled && 'opacity-60',
         )}
@@ -44,14 +44,14 @@ export function SelectField({
           disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className="h-11 w-full min-w-0 appearance-none bg-transparent pl-3 pr-9 font-mono text-sm text-code-foreground focus:outline-none [&>option]:bg-code"
+          className="h-11 w-full min-w-0 appearance-none bg-transparent pl-3 pr-9 font-mono text-sm text-inset-foreground focus:outline-none [&>option]:bg-inset"
           {...props}
         >
           {children}
         </select>
         <span
           aria-hidden
-          className="pointer-events-none absolute right-3 font-mono text-xs text-amber"
+          className="pointer-events-none absolute right-3 font-mono text-xs text-amber-text"
         >
           ▾
         </span>

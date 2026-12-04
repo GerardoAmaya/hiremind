@@ -40,7 +40,7 @@ export function SegmentedControl<V extends string>({
       <legend className={cn('label-mono mb-1.5 text-text-2', hideLegend && 'sr-only')}>
         {legend}
       </legend>
-      <div className="flex border border-border bg-code">
+      <div className="flex border border-control bg-inset">
         {options.map((option) => {
           const id = `${name}-${option.value}`;
           const checked = option.value === value;
@@ -54,7 +54,7 @@ export function SegmentedControl<V extends string>({
                 size === 'sm' ? 'min-h-8 px-2.5' : 'min-h-11 px-3',
                 checked
                   ? 'bg-amber text-on-amber'
-                  : 'text-code-foreground/80 hover:bg-amber/10 hover:text-code-foreground',
+                  : 'text-text-2 hover:bg-amber/10 hover:text-inset-foreground',
                 'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
               )}
             >
@@ -77,7 +77,7 @@ export function SegmentedControl<V extends string>({
                 <span
                   className={cn(
                     'text-[0.6875rem] leading-tight',
-                    checked ? 'text-on-amber/80' : 'text-code-foreground/60',
+                    checked ? 'text-on-amber/80' : 'text-text-3',
                   )}
                 >
                   {option.detail}

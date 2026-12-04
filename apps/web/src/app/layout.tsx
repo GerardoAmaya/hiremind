@@ -4,6 +4,8 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import { sentryDsn } from '@/env';
 import { ErrorReporter } from '@/features/observability/error-reporter';
+import { getThemePreference, themeViewport } from '@/features/theme/theme-cookie';
+import { ThemeProvider } from '@/features/theme/theme-preference';
 import { siteUrl } from '@/lib/site';
 import './globals.css';
 
@@ -38,23 +40,33 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = { themeColor: '#0b0c0e', colorScheme: 'dark light' };
+// Barra del navegador y esquema de color según la preferencia guardada (cookie hm_theme).
+export async function generateViewport(): Promise<Viewport> {
+  return themeViewport(await getThemePreference());
+}
 
 export default async function RootLayout({ children }: LayoutProps<'/'>) {
   // Idioma real del documento (cookie o Accept-Language), no uno fijo.
   const locale = await getLocale();
   const messages = await getMessages();
+  // Tema desde la cookie: el servidor pinta el atributo correcto y no hay destello ni script inline.
+  // 'system' lo resuelve el CSS con prefers-color-scheme (ver tokens.css).
+  const theme = await getThemePreference();
   return (
     <html
       lang={locale}
-      data-theme="dark"
+      data-theme={theme}
+      // Next desactiva el scroll suave durante los cambios de ruta y lo deja para los anclas.
+      data-scroll-behavior="smooth"
       className={`${plexSans.variable} ${plexCondensed.variable} ${plexMono.variable} h-full`}
     >
       <body className="bg-grid min-h-full">
         {/* Solo los textos del límite de error: cada sección pasa los suyos más abajo. */}
-        <NextIntlClientProvider messages={{ errorBoundary: messages.errorBoundary }}>
-          {children}
-        </NextIntlClientProvider>
+        <ThemeProvider initial={theme}>
+          <NextIntlClientProvider messages={{ errorBoundary: messages.errorBoundary }}>
+            {children}
+          </NextIntlClientProvider>
+        </ThemeProvider>
         <ErrorReporter
           dsn={sentryDsn ? process.env.NEXT_PUBLIC_SENTRY_DSN : undefined}
           environment={process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT}

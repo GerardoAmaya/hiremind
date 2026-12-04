@@ -31,6 +31,8 @@ next-env.d.ts
 prisma/*.db
 apps/web/public/vendor/
 apps/web/public/avatars/*.glb
+# Lucía (cara generada por IA, persona que no existe) se sirve en producción como estático.
+!apps/web/public/avatars/lucia.glb
 .playwright-mcp/
 .vercel
 .env*

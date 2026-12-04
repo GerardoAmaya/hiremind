@@ -36,8 +36,8 @@ export function Checkbox({ id, label, detail, error, className, ...props }: Chec
         <span
           aria-hidden
           className={cn(
-            'mt-0.5 flex size-5 shrink-0 items-center justify-center border border-border bg-code font-mono text-xs text-transparent',
-            'peer-checked:border-amber peer-checked:text-amber',
+            'mt-0.5 flex size-5 shrink-0 items-center justify-center border border-control bg-inset font-mono text-xs text-transparent',
+            'peer-checked:border-ring peer-checked:text-amber-text',
             'peer-disabled:opacity-50',
           )}
         >

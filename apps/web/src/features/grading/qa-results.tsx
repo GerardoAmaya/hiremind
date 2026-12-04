@@ -45,28 +45,22 @@ export function QaResults({ qa }: { qa: QaPart }) {
           <table className="w-full border-collapse text-sm">
             <caption className="sr-only">{t('matrix')}</caption>
             <thead>
-              <tr className="border-b border-border bg-code text-left">
-                <th
-                  scope="col"
-                  className="label-mono px-4 py-2 font-normal text-code-foreground/70"
-                >
+              <tr className="border-b border-border bg-inset text-left">
+                <th scope="col" className="label-mono px-4 py-2 font-normal text-text-3">
                   {t('bug')}
                 </th>
-                <th
-                  scope="col"
-                  className="label-mono px-4 py-2 font-normal text-code-foreground/70"
-                >
+                <th scope="col" className="label-mono px-4 py-2 font-normal text-text-3">
                   {t('severity')}
                 </th>
                 <th
                   scope="col"
-                  className="label-mono w-28 px-4 py-2 text-center font-normal text-code-foreground/70"
+                  className="label-mono w-28 px-4 py-2 text-center font-normal text-text-3"
                 >
                   {t('caught')}
                 </th>
                 <th
                   scope="col"
-                  className="label-mono w-28 px-4 py-2 text-center font-normal text-code-foreground/70"
+                  className="label-mono w-28 px-4 py-2 text-center font-normal text-text-3"
                 >
                   {t('missed')}
                 </th>
@@ -146,7 +140,7 @@ export function QaResults({ qa }: { qa: QaPart }) {
           <h3 id="qa-math-title" className="label-mono text-text-3">
             {t('math')}
           </h3>
-          <div className="space-y-1 border border-border bg-code px-4 py-3 font-mono text-xs leading-6 text-code-foreground/90">
+          <div className="space-y-1 border border-border bg-inset px-4 py-3 font-mono text-xs leading-6 text-text-2">
             {math.bySeverity.map((s) => (
               <p key={s.severity} className="flex justify-between gap-4">
                 <span>
@@ -156,7 +150,7 @@ export function QaResults({ qa }: { qa: QaPart }) {
                 <span className="tabular-nums">{s.caught * s.weight}</span>
               </p>
             ))}
-            <p className="flex justify-between gap-4 border-t border-code-foreground/15 pt-1">
+            <p className="flex justify-between gap-4 border-t border-border pt-1">
               <span>{t('mathCaughtWeight')}</span>
               <span className="tabular-nums">
                 {math.caughtWeight} / {math.totalWeight}
@@ -168,13 +162,15 @@ export function QaResults({ qa }: { qa: QaPart }) {
                   fp: math.falsePositives,
                   cap: math.cap,
                 })}
-                {math.capped ? <span className="ml-2 text-amber">{t('mathCapped')}</span> : null}
+                {math.capped ? (
+                  <span className="ml-2 text-amber-text">{t('mathCapped')}</span>
+                ) : null}
               </span>
               <span className="tabular-nums text-fail">−{math.penalty}</span>
             </p>
-            <p className="flex justify-between gap-4 border-t border-code-foreground/15 pt-1 text-code-foreground">
+            <p className="flex justify-between gap-4 border-t border-border pt-1 text-inset-foreground">
               <span>{t('mathFormula')}</span>
-              <span className="tabular-nums text-amber">{math.score.toFixed(1)}</span>
+              <span className="tabular-nums text-amber-text">{math.score.toFixed(1)}</span>
             </p>
           </div>
         </section>
@@ -196,7 +192,7 @@ export function QaResults({ qa }: { qa: QaPart }) {
                     {fp.name}
                   </p>
                   {fp.message ? (
-                    <pre className="whitespace-pre-wrap break-words bg-code px-2 py-1 font-mono text-[0.6875rem] text-code-foreground/80">
+                    <pre className="whitespace-pre-wrap break-words bg-inset px-2 py-1 font-mono text-[0.6875rem] text-text-2">
                       {fp.message}
                     </pre>
                   ) : null}

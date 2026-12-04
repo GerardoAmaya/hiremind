@@ -232,7 +232,7 @@ function CodePane({
         </p>
         <Suspense
           fallback={
-            <div className="flex-1 space-y-2 bg-code p-4" aria-busy="true">
+            <div data-theme="dark" className="flex-1 space-y-2 bg-code p-4" aria-busy="true">
               <span className="sr-only">{t('loadingEditor')}</span>
               <Skeleton className="h-4 w-3/4" />
               <Skeleton className="h-4 w-1/2" />
@@ -319,6 +319,7 @@ function EvidencePane({
         role="tabpanel"
         id={tabPanelId(ITEMS_ID, item.ref)}
         aria-label={item.label || item.ref}
+        data-theme="dark"
         className="min-h-0 flex-1 overflow-y-auto bg-code p-4"
       >
         <div

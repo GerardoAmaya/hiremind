@@ -8,7 +8,21 @@
     },
     "showPassword": "Show password",
     "skipToForm": "Skip to form",
-    "retry": "Retry"
+    "retry": "Retry",
+    "theme": {
+      "legend": "Theme",
+      "system": "System theme",
+      "dark": "Dark theme",
+      "light": "Light theme",
+      "group": "Preferences",
+      "current": "current",
+      "keywords": "theme mode appearance tema apariencia light dark system claro oscuro sistema",
+      "command": {
+        "light": "Theme: light",
+        "dark": "Theme: dark",
+        "system": "Theme: system"
+      }
+    }
   },
   "field": {
     "required": "This field is required.",
@@ -3995,6 +4009,7 @@
       "console": "Go to console"
     },
     "eyebrow": "HireMind AI // Mission Control",
+    "heroLogin": "Sign in",
     "titleLead": "The full technical interview, led by AI.",
     "titleAccent": "With evidence.",
     "lede": "Voice with an avatar, a real challenge with hidden tests, code review, a defense on the candidate's own code and a report where every score cites its line or its minute of audio.",
@@ -4044,10 +4059,14 @@
       "question": "Tell me about a time you had to change plans mid-sprint.",
       "candidate": "Candidate",
       "answer": "We had a duplicate charge in production; I paused the story, prepared the rollback and…",
-      "grading": "hidden-tests run --sandbox",
-      "hu1": "US-1 checkout · 6/6",
-      "hu2": "US-3 idempotency · 3/4",
-      "review": "orders.service.ts:42 · transaction"
+      "notes": {
+        "title": "What Lucía is noting",
+        "n1": "Explains the context of the problem clearly",
+        "n2": "Decides to pause the delivery in time",
+        "n3": "Has a rollback plan ready",
+        "missing": "Didn't say how it ended: she'll ask",
+        "footer": "Every note reaches the report with the exact minute of audio."
+      }
     },
     "flow": {
       "eyebrow": "How it works",
@@ -4091,7 +4110,7 @@
         "q": "What did you do when the scope changed two days before delivery?",
         "candidate": "Candidate",
         "a": "I negotiated what shipped in this version, put it in writing and we delivered the critical part on time.",
-        "star": "situation · task · action · result",
+        "followUp": "follows up when something is missing",
         "latency": "≤ 1 s latency",
         "captions": "captions"
       },

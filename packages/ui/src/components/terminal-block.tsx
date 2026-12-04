@@ -30,7 +30,7 @@ export interface TerminalBlockProps {
 const prefix: Record<Exclude<TerminalEntryKind, 'command' | 'output'>, [string, string]> = {
   ok: [' OK ', 'text-pass'],
   fail: ['FAIL', 'text-fail'],
-  wait: ['WAIT', 'text-amber'],
+  wait: ['WAIT', 'text-amber-text'],
   info: ['INFO', 'text-candidate'],
 };
 
@@ -58,10 +58,13 @@ export function TerminalBlock({
   }, [entries]);
 
   return (
-    <div className={cn('border border-border bg-code text-code-foreground', className)}>
+    <div
+      data-theme="dark"
+      className={cn('border border-border bg-code text-code-foreground', className)}
+    >
       <div className="flex items-center justify-between gap-3 border-b border-code-foreground/15 px-4 py-2">
         <span className="flex min-w-0 items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-code-foreground/70">
-          <span aria-hidden className="text-amber">
+          <span aria-hidden className="text-amber-text">
             ▍
           </span>
           <span className="truncate">{title}</span>
@@ -69,7 +72,7 @@ export function TerminalBlock({
         <span className="flex shrink-0 items-center gap-3 font-mono text-[0.6875rem] uppercase tracking-[0.12em]">
           {status}
           {live && liveLabel ? (
-            <span className="flex items-center gap-1.5 text-amber">
+            <span className="flex items-center gap-1.5 text-amber-text">
               <span aria-hidden className="relative inline-flex size-1.5">
                 <span className="absolute inset-0 animate-hm-ping bg-amber" />
                 <span className="relative size-1.5 bg-amber" />
@@ -97,7 +100,7 @@ export function TerminalBlock({
             </li>
           ))}
           {live ? (
-            <li aria-hidden className="flex items-center gap-2 pt-1 text-amber">
+            <li aria-hidden className="flex items-center gap-2 pt-1 text-amber-text">
               <span>$</span>
               <span className="inline-block h-4 w-2 animate-hm-blink bg-amber" />
             </li>
@@ -112,7 +115,7 @@ function Line({ entry }: { entry: TerminalEntry }) {
   if (entry.kind === 'command') {
     return (
       <p className="flex gap-2 text-code-foreground">
-        <span aria-hidden className="text-amber">
+        <span aria-hidden className="text-amber-text">
           $
         </span>
         <span className="min-w-0 break-words">{entry.text}</span>

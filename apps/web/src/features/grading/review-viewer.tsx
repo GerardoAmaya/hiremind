@@ -273,7 +273,7 @@ export function CodeReviewViewer({
                           ) : e.kind === 'commit' ? (
                             <QuoteChip source={shortSha(e.sha)} quote={e.quote} />
                           ) : (
-                            <span className="inline-flex max-w-full items-baseline gap-2 border border-border bg-code px-2 py-1 font-mono text-xs text-code-foreground/90">
+                            <span className="inline-flex max-w-full items-baseline gap-2 border border-border bg-inset px-2 py-1 font-mono text-xs text-text-2">
                               <span className="text-candidate">{t('testEvidence')}</span>
                               <span className="truncate">{e.name}</span>
                             </span>
@@ -387,7 +387,7 @@ export function CodeReviewViewer({
               ) : null}
             </nav>
 
-            <div className="min-w-0 bg-code text-code-foreground">
+            <div data-theme="dark" className="min-w-0 bg-code text-code-foreground">
               {file ? (
                 <FileDiff
                   key={selectedFile}
@@ -494,7 +494,7 @@ function Tree({
               className={cn(
                 'flex w-full items-center gap-2 px-3 py-1 text-left font-mono text-xs transition-colors duration-150',
                 isSelected
-                  ? 'bg-amber/10 text-foreground shadow-[inset_2px_0_0_var(--hm-amber)]'
+                  ? 'bg-amber/10 text-foreground shadow-[inset_2px_0_0_var(--ring)]'
                   : 'text-text-2 hover:bg-panel-raised hover:text-foreground',
               )}
             >
@@ -619,7 +619,7 @@ function FileDiff({
                   kindLabel={line.kind === 'context' ? undefined : t(`lineKind.${line.kind}`)}
                   marker={
                     threads ? (
-                      <span aria-hidden className="text-amber">
+                      <span aria-hidden className="text-amber-text">
                         ●
                       </span>
                     ) : undefined
@@ -711,7 +711,10 @@ function CommentThread({
             <figcaption className="label-mono border-b border-pass/30 bg-pass/10 px-2 py-1 text-pass">
               {t('suggestion')}
             </figcaption>
-            <pre className="overflow-x-auto bg-code px-3 py-2 font-mono text-[0.75rem] leading-5 text-code-foreground/90">
+            <pre
+              data-theme="dark"
+              className="overflow-x-auto bg-code px-3 py-2 font-mono text-[0.75rem] leading-5 text-code-foreground/90"
+            >
               {comment.suggestion}
             </pre>
           </figure>

@@ -268,7 +268,7 @@ function Profile({ profile }: { profile: CandidateProfile }) {
                   <ul className="mt-2 space-y-1 text-sm text-text-2">
                     {item.highlights.map((h, i) => (
                       <li key={i} className="flex gap-2">
-                        <span aria-hidden className="text-amber">
+                        <span aria-hidden className="text-amber-text">
                           ›
                         </span>
                         <span>{h}</span>

@@ -122,6 +122,21 @@ export class PcmPlayer implements SpeechOutput {
   }
 }
 
+/**
+ * Tono de piel algo más cálido: la textura del modelo es clara y el mapa de entorno la lavaba
+ * (se veía pálida). Multiplica el color base solo de la piel; el video de la landing usa el mismo.
+ */
+export const SKIN_TINT = 0xf0d2bc;
+
+function warmSkin(head: import('@met4citizen/talkinghead').TalkingHead): void {
+  head.armature.traverse((o) => {
+    const materials = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of materials) {
+      if (m.name === 'Body' || m.name === 'Head') m.color?.setHex(SKIN_TINT);
+    }
+  });
+}
+
 /** Avatar 3D (TalkingHead) con lip sync guiado por el audio (HeadAudio). */
 export class TalkingHeadOutput implements SpeechOutput {
   readonly kind = 'avatar' as const;
@@ -157,6 +172,7 @@ export class TalkingHeadOutput implements SpeechOutput {
       lightDirectIntensity: 20,
     });
     await head.showAvatar({ url: avatarUrl, body: 'F', avatarMood: 'neutral', lipsyncLang: 'en' });
+    warmSkin(head);
 
     const output = new TalkingHeadOutput(head, options.reducedMotion ?? false);
     // Importante: streamStart a 24 kHz RECREA el AudioContext y sus nodos (initAudioGraph) si la

@@ -92,7 +92,7 @@ export function ConversationStrip({
       onClick={onClick}
       onKeyDown={onKeyDown}
       className={cn(
-        'block h-11 w-full touch-manipulation bg-code',
+        'block h-11 w-full touch-manipulation bg-inset',
         disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
         className,
       )}
@@ -113,7 +113,7 @@ export function ConversationStrip({
           width={Math.max(1.5, x(s.endMs) - x(s.startMs))}
           y={s.speaker === 'interviewer' ? 6 : 25}
           height={13}
-          className={s.speaker === 'interviewer' ? 'fill-amber/70' : 'fill-candidate/80'}
+          className={s.speaker === 'interviewer' ? 'fill-amber-mark' : 'fill-candidate/80'}
         />
       ))}
       {markers.map((m, i) => (

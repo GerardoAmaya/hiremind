@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Button, cn, Notice } from '@hiremind/ui';
 import { demoApi } from '@/lib/api/demo';
 import { isApiError } from '@/lib/api/errors';
@@ -28,10 +28,13 @@ export function DemoLauncher({
   turnstileSiteKey,
   size = 'lg',
   className,
+  secondary,
 }: {
   turnstileSiteKey?: string | undefined;
   size?: 'md' | 'lg';
   className?: string;
+  /** Acción junto al botón principal; por defecto, el enlace a la entrevista de ejemplo. */
+  secondary?: ReactNode;
 }) {
   const t = useTranslations('landing.demo');
   const locale = useLocale();
@@ -74,13 +77,15 @@ export function DemoLauncher({
         >
           {starting ? t('starting') : problem && canRetry ? t('retry') : t('cta')}
         </Button>
-        <a
-          href="#sample"
-          onClick={playSample}
-          className="font-mono text-xs uppercase tracking-[0.12em] text-text-2 underline-offset-4 hover:text-amber-text hover:underline"
-        >
-          {t('watchSample')} →
-        </a>
+        {secondary ?? (
+          <a
+            href="#sample"
+            onClick={playSample}
+            className="font-mono text-xs uppercase tracking-[0.12em] text-text-2 underline-offset-4 hover:text-amber-text hover:underline"
+          >
+            {t('watchSample')} →
+          </a>
+        )}
       </div>
       <div ref={captchaRef} />
       <div aria-live="polite">

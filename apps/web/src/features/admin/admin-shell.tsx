@@ -18,6 +18,7 @@ import {
 } from '@hiremind/ui';
 import { useApiErrorText } from '@/features/auth/use-form';
 import { NotFoundView } from '@/features/shell/not-found-view';
+import { ThemePreferenceSwitch, useThemeCommands } from '@/features/theme/theme-preference';
 import { TourButton } from '@/features/tour/tour-button';
 import { TourProvider, useTours } from '@/features/tour/tour-provider';
 import { authApi } from '@/lib/api/auth';
@@ -126,6 +127,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 function AdminFrame({ session, children }: { session: SessionResponse; children: ReactNode }) {
   const t = useTranslations('admin');
   const tt = useTranslations('tours');
+  const tTheme = useTranslations('common.theme');
   const router = useRouter();
   const pathname = usePathname();
   const tours = useTours();
@@ -138,6 +140,7 @@ function AdminFrame({ session, children }: { session: SessionResponse; children:
   }, []);
   useCommandPaletteHotkey(togglePalette);
   useAdminShortcuts(router.push, !paletteOpen);
+  const themeCommands = useThemeCommands();
 
   const commands = useMemo<Command[]>(() => {
     const go = t('nav.groupGo');
@@ -189,8 +192,9 @@ function AdminFrame({ session, children }: { session: SessionResponse; children:
         setResetDone(true);
       },
     });
+    list.push(...themeCommands);
     return list;
-  }, [t, tt, router, tours]);
+  }, [t, tt, router, tours, themeCommands]);
 
   const navLinks = ADMIN_NAV.map((item, index) => {
     const active = isActive(pathname, item.href);
@@ -244,9 +248,9 @@ function AdminFrame({ session, children }: { session: SessionResponse; children:
             data-tour="palette"
             onClick={togglePalette}
             aria-haspopup="dialog"
-            className="flex w-full items-center gap-2 border border-border bg-code px-3 py-2 text-left font-mono text-xs text-code-foreground/70 transition-colors hover:border-amber/70"
+            className="flex w-full items-center gap-2 border border-border bg-inset px-3 py-2 text-left font-mono text-xs text-text-2 transition-colors hover:border-amber/70"
           >
-            <span aria-hidden className="text-amber">
+            <span aria-hidden className="text-amber-text">
               &gt;
             </span>
             <span className="flex-1">{t('nav.paletteButton')}</span>
@@ -260,6 +264,12 @@ function AdminFrame({ session, children }: { session: SessionResponse; children:
           <div className="min-w-0">
             <p className="truncate text-sm">{session.user.name}</p>
             <p className="truncate font-mono text-xs text-text-3">{session.user.email}</p>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span aria-hidden className="label-mono text-text-3">
+              {tTheme('legend')}
+            </span>
+            <ThemePreferenceSwitch />
           </div>
           <Link href="/app" className="font-mono text-xs text-amber-text hover:underline">
             ← {t('nav.console')}
@@ -276,6 +286,7 @@ function AdminFrame({ session, children }: { session: SessionResponse; children:
               </p>
             ) : null}
             <TourButton />
+            <ThemePreferenceSwitch className="lg:hidden" />
           </div>
           <ViewTransition key={pathname} enter="hm-page-in" exit="hm-page-out" default="none">
             <div>{children}</div>

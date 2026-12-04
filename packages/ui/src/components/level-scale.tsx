@@ -39,7 +39,7 @@ export function LevelScale({
               <span
                 className={cn(
                   'flex h-6 items-center justify-center border font-mono text-[0.625rem] tabular-nums',
-                  reached ? 'border-amber bg-amber/15' : 'border-border bg-code',
+                  reached ? 'border-amber bg-amber/15' : 'border-border bg-inset',
                   isCurrent
                     ? 'bg-amber text-on-amber'
                     : reached

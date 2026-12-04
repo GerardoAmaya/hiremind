@@ -123,7 +123,7 @@ export function ComparisonTable({ data }: { data: JobComparison }) {
             })}
           </caption>
           <thead>
-            <tr className="border-b border-border bg-code">
+            <tr className="border-b border-border bg-inset">
               {header('name', t('columns.name'), 'left')}
               {header('score', t('columns.score'))}
               {header('verdict', t('columns.verdict'), 'left')}

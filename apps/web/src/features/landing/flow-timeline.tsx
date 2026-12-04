@@ -11,6 +11,8 @@ import {
   usePrefersReducedMotion,
   type MissionStage,
 } from '@hiremind/ui';
+import { SpokenText, useSpokenLines } from './hero-conversation';
+import { LuciaLoop } from './lucia-loop';
 
 const STAGES = ['behavioral', 'challenge', 'grading', 'defense', 'report'] as const;
 type Stage = (typeof STAGES)[number];
@@ -23,6 +25,12 @@ const TIMES: Record<Stage, string> = {
 };
 /** Igual que la barra CSS hm-stage-progress (base.css). */
 const AUTOPLAY_MS = 6000;
+/**
+ * La etapa conductual dura un bucle completo del video de Lucía (10 s) y un respiro para leer la
+ * respuesta: igual que .hm-stage-progress-long.
+ */
+const LONG_STAGE: Stage = 'behavioral';
+const LONG_AUTOPLAY_MS = 11_000;
 
 /**
  * "Mission timeline" de la landing: las 5 etapas de una entrevista como una línea de tiempo con
@@ -55,10 +63,15 @@ export function FlowTimeline() {
 
   useEffect(() => {
     if (!playing) return;
-    const id = setTimeout(() => {
-      if (document.visibilityState === 'hidden') return;
-      setStage((current) => STAGES[(STAGES.indexOf(current) + 1) % STAGES.length] ?? 'behavioral');
-    }, AUTOPLAY_MS);
+    const id = setTimeout(
+      () => {
+        if (document.visibilityState === 'hidden') return;
+        setStage(
+          (current) => STAGES[(STAGES.indexOf(current) + 1) % STAGES.length] ?? 'behavioral',
+        );
+      },
+      stage === LONG_STAGE ? LONG_AUTOPLAY_MS : AUTOPLAY_MS,
+    );
     return () => {
       clearTimeout(id);
     };
@@ -69,6 +82,7 @@ export function FlowTimeline() {
     time: TIMES[value],
     label: t(`stages.${value}.label`),
     detail: t(`stages.${value}.detail`),
+    long: value === LONG_STAGE,
   }));
 
   return (
@@ -110,6 +124,7 @@ function PanelHead({ title, body }: { title: string; body: string }) {
 function Code({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div
+      data-theme="dark"
       className={`relative overflow-hidden border border-border bg-code font-mono text-xs leading-6 text-code-foreground ${className ?? ''}`}
     >
       {children}
@@ -125,29 +140,7 @@ function StagePanel({ stage }: { stage: Stage }) {
     return (
       <>
         {head}
-        <div className="grid gap-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
-          <HudFrame className="flex aspect-square flex-col items-center justify-center gap-3 p-4">
-            <AvatarGlyph />
-            <SignalBars tone="amber" bars={10} />
-          </HudFrame>
-          <ol className="space-y-3 text-sm">
-            <li className="border-l-2 border-amber pl-3">
-              <p className="label-mono text-amber-text">{t('behavioral.interviewer')}</p>
-              <p className="text-foreground">{t('behavioral.q')}</p>
-            </li>
-            <li className="border-l-2 border-candidate pl-3">
-              <p className="label-mono text-candidate">{t('behavioral.candidate')}</p>
-              <p className="text-text-2">{t('behavioral.a')}</p>
-            </li>
-            <li className="flex flex-wrap gap-2 font-mono text-[0.6875rem] text-text-3">
-              <span className="border border-border px-2 py-0.5">
-                STAR · {t('behavioral.star')}
-              </span>
-              <span className="border border-border px-2 py-0.5">{t('behavioral.latency')}</span>
-              <span className="border border-border px-2 py-0.5">{t('behavioral.captions')}</span>
-            </li>
-          </ol>
-        </div>
+        <BehavioralStage />
       </>
     );
   }
@@ -224,7 +217,8 @@ function StagePanel({ stage }: { stage: Stage }) {
             </div>
           </div>
           <div className="border-t border-amber/40 bg-amber/10 px-3 py-2 text-code-foreground">
-            <span className="text-amber">● {t('grading.severity')}</span> {t('grading.comment')}
+            <span className="text-amber-text">● {t('grading.severity')}</span>{' '}
+            {t('grading.comment')}
           </div>
         </Code>
       </>
@@ -314,26 +308,35 @@ function StagePanel({ stage }: { stage: Stage }) {
   );
 }
 
-/** Avatar estilizado en trazo (sin 3D en la carga inicial; el 3D real vive en la sala). */
-export function AvatarGlyph({ className }: { className?: string }) {
+/** Etapa conductual: Lucía pregunta y la candidata responde palabra por palabra, al ritmo del video. */
+function BehavioralStage() {
+  const t = useTranslations('landing.flow');
+  const { onTime, questionWords, answerWords, q, a } = useSpokenLines(
+    t('behavioral.q'),
+    t('behavioral.a'),
+  );
   return (
-    <svg
-      aria-hidden
-      viewBox="0 0 64 64"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.25"
-      className={`size-16 text-amber ${className ?? ''}`}
-    >
-      <path d="M32 8c-9 0-15 7-15 16 0 6 2 10 5 13l-1 5h22l-1-5c3-3 5-7 5-13 0-9-6-16-15-16Z" />
-      <path d="M24 26h6M34 26h6" strokeLinecap="square" />
-      <path d="M28 34c2 1.5 6 1.5 8 0" />
-      <path d="M14 58c2-8 9-12 18-12s16 4 18 12" />
-      <path
-        d="M8 24h4M52 24h4M10 18l3 2M54 18l-3 2"
-        className="text-text-3"
-        stroke="currentColor"
-      />
-    </svg>
+    <div className="grid gap-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
+      <LuciaLoop bars={10} className="w-36" frameClassName="w-full" onTime={onTime} />
+      <ol className="space-y-3 text-sm">
+        <li className="border-l-2 border-amber pl-3">
+          <p className="label-mono text-amber-text">{t('behavioral.interviewer')}</p>
+          <p className="text-foreground">
+            <SpokenText words={questionWords} shown={q} />
+          </p>
+        </li>
+        <li className="border-l-2 border-candidate pl-3">
+          <p className="label-mono text-candidate">{t('behavioral.candidate')}</p>
+          <p className="text-text-2">
+            <SpokenText words={answerWords} shown={a} />
+          </p>
+        </li>
+        <li className="flex flex-wrap gap-2 font-mono text-[0.6875rem] text-text-3">
+          <span className="border border-border px-2 py-0.5">{t('behavioral.followUp')}</span>
+          <span className="border border-border px-2 py-0.5">{t('behavioral.latency')}</span>
+          <span className="border border-border px-2 py-0.5">{t('behavioral.captions')}</span>
+        </li>
+      </ol>
+    </div>
   );
 }

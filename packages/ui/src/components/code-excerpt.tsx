@@ -28,7 +28,7 @@ export function CodeExcerpt({
 }: CodeExcerptProps) {
   const lines = code.replace(/\n$/, '').split('\n');
   return (
-    <figure className={cn('border border-border bg-code', className)}>
+    <figure data-theme="dark" className={cn('border border-border bg-code', className)}>
       {caption ? (
         <figcaption className="border-b border-code-foreground/10 px-3 py-1.5 font-mono text-[0.6875rem] text-code-foreground/70">
           {caption}

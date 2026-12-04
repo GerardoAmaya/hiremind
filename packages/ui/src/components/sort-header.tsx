@@ -37,7 +37,7 @@ export function SortHeader({
         onClick={onSort}
         className={cn(
           'label-mono inline-flex h-8 items-center gap-1.5 px-2 transition-colors duration-150',
-          direction ? 'text-amber' : 'text-code-foreground/60 hover:text-code-foreground',
+          direction ? 'text-amber-text' : 'text-text-3 hover:text-inset-foreground',
           align === 'right' && 'flex-row-reverse',
         )}
       >

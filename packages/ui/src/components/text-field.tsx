@@ -40,14 +40,14 @@ export function TextField({
       <div
         data-invalid={error ? '' : undefined}
         className={cn(
-          'flex items-center border border-border bg-code text-code-foreground',
+          'flex items-center border border-control bg-inset text-inset-foreground',
           'transition-[border-color,box-shadow] duration-150 ease-hm-out',
-          'focus-within:border-amber focus-within:shadow-[inset_2px_0_0_var(--hm-amber)]',
+          'focus-within:border-ring focus-within:shadow-[inset_2px_0_0_var(--ring)]',
           'data-[invalid]:border-fail/70 data-[invalid]:focus-within:shadow-[inset_2px_0_0_var(--hm-fail)]',
           disabled && 'opacity-60',
         )}
       >
-        <span aria-hidden className="select-none pl-3 font-mono text-sm text-amber">
+        <span aria-hidden className="select-none pl-3 font-mono text-sm text-amber-text">
           &gt;
         </span>
         <input
@@ -57,8 +57,8 @@ export function TextField({
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className={cn(
-            'h-11 w-full min-w-0 bg-transparent px-2.5 font-mono text-sm text-code-foreground',
-            'placeholder:text-code-foreground/40 focus:outline-none',
+            'h-11 w-full min-w-0 bg-transparent px-2.5 font-mono text-sm text-inset-foreground',
+            'placeholder:text-text-3 focus:outline-none',
           )}
           {...props}
         />

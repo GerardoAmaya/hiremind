@@ -18,7 +18,7 @@ export interface WeightDistributionProps {
 }
 
 const fill: Record<DistributionTone, string> = {
-  amber: 'bg-amber',
+  amber: 'bg-amber-mark',
   candidate: 'bg-candidate',
   text: 'bg-foreground/80',
   muted: 'bg-text-3',
@@ -51,7 +51,7 @@ export function WeightDistribution({ parts, label, className }: WeightDistributi
       aria-label={label}
       data-state={overflow > 0 ? 'over' : empty > 0 ? 'under' : 'ok'}
       className={cn(
-        'grid h-8 grid-cols-[repeat(100,minmax(0,1fr))] gap-px border border-border bg-code p-1',
+        'grid h-8 grid-cols-[repeat(100,minmax(0,1fr))] gap-px border border-border bg-inset p-1',
         'data-[state=over]:border-fail',
         className,
       )}

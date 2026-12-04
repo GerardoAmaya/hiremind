@@ -10,7 +10,7 @@ export interface SegmentedMeterProps {
 }
 
 const tones = {
-  amber: 'bg-amber',
+  amber: 'bg-amber-mark',
   candidate: 'bg-candidate',
   pass: 'bg-pass',
   fail: 'bg-fail',

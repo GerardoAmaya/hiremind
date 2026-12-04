@@ -99,7 +99,7 @@ export function GradeOverview({ grade }: { grade: GradeView }) {
                         aria-hidden
                         className={cn(
                           'size-2',
-                          ['bg-amber', 'bg-candidate', 'bg-foreground/80', 'bg-text-3'][i % 4],
+                          ['bg-amber-mark', 'bg-candidate', 'bg-foreground/80', 'bg-text-3'][i % 4],
                         )}
                       />
                       {tp(row.key)}

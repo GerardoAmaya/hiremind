@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { isThemePreference, type ThemePreference } from '@hiremind/ui';
+import { THEME_COOKIE } from '@/features/theme/theme-constants';
 import { reportError } from '@/lib/sentry/reporter';
 import './globals.css';
 
@@ -15,11 +17,17 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  // Respeta el tema elegido (cookie); sin ella, el del sistema operativo.
+  const [theme] = useState<ThemePreference>(() => {
+    if (typeof document === 'undefined') return 'system';
+    const value = new RegExp(`(?:^|; )${THEME_COOKIE}=([^;]+)`).exec(document.cookie)?.[1];
+    return isThemePreference(value) ? value : 'system';
+  });
   useEffect(() => {
     reportError(error, { mechanism: 'global-boundary' });
   }, [error]);
   return (
-    <html lang="es" data-theme="dark">
+    <html lang="es" data-theme={theme} suppressHydrationWarning>
       <body className="bg-grid min-h-screen">
         <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-6">
           <p className="label-mono text-fail">ERR</p>

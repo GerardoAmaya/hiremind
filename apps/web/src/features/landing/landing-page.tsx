@@ -1,18 +1,12 @@
 import Link from 'next/link';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
-import {
-  buttonVariants,
-  HudFrame,
-  MonoLabel,
-  SignalBars,
-  StatusChip,
-  TerminalLog,
-  type TerminalLine,
-} from '@hiremind/ui';
+import { buttonVariants, MonoLabel, TerminalLog, type TerminalLine } from '@hiremind/ui';
 import { LocaleSwitch } from '@/features/auth/locale-switch';
+import { ThemePreferenceSwitch } from '@/features/theme/theme-preference';
 import { DemoLauncher } from './demo-launcher';
-import { AvatarGlyph, FlowTimeline } from './flow-timeline';
+import { FlowTimeline } from './flow-timeline';
+import { HeroConversation, type HeroLabels } from './hero-conversation';
 import { SampleReplay } from './sample-replay';
 
 export const REPO_URL = 'https://github.com/GerardoAmaya/hiremind';
@@ -47,7 +41,7 @@ const STACK = [
 /**
  * Landing pública: la puerta del portafolio. Servidor salvo tres islas de cliente (botón del demo,
  * línea de tiempo y entrevista de ejemplo), que reciben solo los textos que usan. Sin 3D en la
- * carga inicial: el avatar es un trazo SVG y el movimiento es CSS.
+ * carga inicial: el avatar es un video pregrabado que solo corre a la vista; el resto es CSS.
  */
 export async function LandingPage({
   signedIn,
@@ -78,10 +72,11 @@ export async function LandingPage({
       </a>
       <header className="sticky top-0 z-30 border-b border-border bg-background/95">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link href="/" className="label-mono flex items-center gap-2 text-amber-text">
+          {/* "#top" sube al inicio de la página (el HTML lo resuelve aunque no exista ese id). */}
+          <a href="#top" className="label-mono flex items-center gap-2 text-amber-text">
             <span aria-hidden className="size-2 bg-amber" />
             HireMind AI
-          </Link>
+          </a>
           <nav aria-label={t('nav.label')} className="hidden items-center gap-6 md:flex">
             {(['flow', 'sample', 'roles', 'security'] as const).map((id) => (
               <a
@@ -94,7 +89,8 @@ export async function LandingPage({
             ))}
           </nav>
           <div className="flex items-center gap-3">
-            <div className="hidden sm:block">
+            <div className="hidden items-center gap-3 sm:flex">
+              <ThemePreferenceSwitch />
               <LocaleSwitch />
             </div>
             <Link
@@ -122,7 +118,17 @@ export async function LandingPage({
               {t('titleLead')} <span className="text-amber-text">{t('titleAccent')}</span>
             </h1>
             <p className="max-w-xl text-lg text-text-2">{t('lede')}</p>
-            <DemoLauncher turnstileSiteKey={turnstileSiteKey} />
+            <DemoLauncher
+              turnstileSiteKey={turnstileSiteKey}
+              secondary={
+                <Link
+                  href={signedIn ? '/app' : '/login'}
+                  className={buttonVariants({ variant: 'outline', size: 'lg' })}
+                >
+                  {signedIn ? t('nav.console') : t('heroLogin')}
+                </Link>
+              }
+            />
             <ul className="flex flex-wrap gap-x-5 gap-y-2 font-mono text-xs text-text-3">
               <li>· {t('facts.noSignup')}</li>
               <li>· {t('facts.fictional')}</li>
@@ -137,10 +143,12 @@ export async function LandingPage({
               question: t('hero.question'),
               candidate: t('hero.candidate'),
               answer: t('hero.answer'),
-              grading: t('hero.grading'),
-              hu1: t('hero.hu1'),
-              hu2: t('hero.hu2'),
-              review: t('hero.review'),
+              notesTitle: t('hero.notes.title'),
+              note1: t('hero.notes.n1'),
+              note2: t('hero.notes.n2'),
+              note3: t('hero.notes.n3'),
+              noteMissing: t('hero.notes.missing'),
+              notesFooter: t('hero.notes.footer'),
             }}
           />
         </section>
@@ -191,12 +199,12 @@ export async function LandingPage({
             <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
               <caption className="sr-only">{t('roles.caption')}</caption>
               <thead>
-                <tr className="border-b border-border bg-code">
+                <tr className="border-b border-border bg-inset">
                   {(['role', 'voice', 'challenge', 'signal'] as const).map((col) => (
                     <th
                       key={col}
                       scope="col"
-                      className="label-mono px-4 py-2.5 font-normal text-code-foreground/70"
+                      className="label-mono px-4 py-2.5 font-normal text-text-3"
                     >
                       {t(`roles.columns.${col}`)}
                     </th>
@@ -336,63 +344,11 @@ function SectionHead({
   );
 }
 
-/** Consola del hero: sala en vivo + calificación, todo CSS (sin JS ni 3D). */
-function HeroConsole({
-  labels,
-}: {
-  labels: Record<
-    | 'live'
-    | 'room'
-    | 'interviewer'
-    | 'question'
-    | 'candidate'
-    | 'answer'
-    | 'grading'
-    | 'hu1'
-    | 'hu2'
-    | 'review',
-    string
-  >;
-}) {
+/** Consola del hero: sala en vivo + evidencia STAR. Lucía es un video corto (sin WebGL ni 3D). */
+function HeroConsole({ labels }: { labels: HeroLabels }) {
   return (
-    <div aria-hidden className="space-y-3">
-      <HudFrame className="p-5">
-        <div className="flex items-center justify-between">
-          <span className="label-mono text-text-3">{labels.room}</span>
-          <StatusChip tone="fail" label={labels.live} live />
-        </div>
-        <div className="mt-5 grid grid-cols-[5rem_minmax(0,1fr)] gap-4">
-          <div className="flex flex-col items-center gap-3">
-            <AvatarGlyph />
-            <SignalBars tone="amber" bars={9} />
-          </div>
-          <div className="hm-type-in space-y-3 text-sm">
-            <p className="border-l-2 border-amber pl-3">
-              <span className="label-mono block text-amber-text">{labels.interviewer}</span>
-              {labels.question}
-            </p>
-            <p className="border-l-2 border-candidate pl-3 text-text-2">
-              <span className="label-mono block text-candidate">{labels.candidate}</span>
-              {labels.answer}
-            </p>
-          </div>
-        </div>
-      </HudFrame>
-      <div className="border border-border bg-code p-4 font-mono text-xs leading-6 text-code-foreground">
-        <p className="text-code-foreground/60">$ {labels.grading}</p>
-        <div className="hm-type-in">
-          <p>
-            <span className="text-pass">PASS</span> {labels.hu1}
-          </p>
-          <p>
-            <span className="text-fail">FAIL</span> {labels.hu2}
-          </p>
-          <p>
-            <span className="text-amber">REVIEW</span> {labels.review}
-            <span className="ml-1 inline-block h-3 w-1.5 animate-hm-blink bg-amber align-middle" />
-          </p>
-        </div>
-      </div>
+    <div aria-hidden>
+      <HeroConversation labels={labels} />
     </div>
   );
 }

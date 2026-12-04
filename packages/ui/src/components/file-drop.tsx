@@ -63,7 +63,7 @@ export function FileDrop({
         }}
         onDrop={onDrop}
         className={cn(
-          'relative flex min-h-36 cursor-pointer flex-col items-center justify-center gap-2 border border-dashed border-border bg-code px-4 py-6 text-center text-code-foreground',
+          'relative flex min-h-36 cursor-pointer flex-col items-center justify-center gap-2 border border-dashed border-control bg-inset px-4 py-6 text-center text-inset-foreground',
           'transition-[border-color,background-color] duration-150 ease-hm-out',
           'hover:border-amber/70',
           'data-[over]:border-amber data-[over]:bg-amber/8',
@@ -107,10 +107,10 @@ export function FileDrop({
         {file ? (
           <span className="space-y-1">
             <span className="block break-all font-mono text-sm text-candidate">{file.name}</span>
-            <span className="label-mono block text-code-foreground/60">{file.sizeLabel}</span>
+            <span className="label-mono block text-text-3">{file.sizeLabel}</span>
           </span>
         ) : (
-          <span className="text-sm text-code-foreground/80">{prompt}</span>
+          <span className="text-sm text-text-2">{prompt}</span>
         )}
       </label>
       {error ? (
