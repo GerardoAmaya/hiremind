@@ -93,10 +93,10 @@ function CompleteForm({ profile }: { profile: GooglePendingResponse }) {
       </h2>
 
       {/* Identidad confirmada por Google: solo lectura */}
-      <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 border border-border bg-code p-4 font-mono text-xs text-code-foreground">
-        <dt className="label-mono text-code-foreground/60">{t('name')}</dt>
+      <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 border border-border bg-inset p-4 font-mono text-xs text-inset-foreground">
+        <dt className="label-mono text-text-3">{t('name')}</dt>
         <dd className="truncate">{profile.name}</dd>
-        <dt className="label-mono text-code-foreground/60">{t('email')}</dt>
+        <dt className="label-mono text-text-3">{t('email')}</dt>
         <dd className="truncate text-candidate">{profile.email}</dd>
       </dl>
 

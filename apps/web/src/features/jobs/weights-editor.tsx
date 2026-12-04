@@ -114,7 +114,7 @@ export function WeightsEditor({
                 }}
                 className="col-span-3 h-6 w-full cursor-pointer accent-amber sm:col-span-1"
               />
-              <div className="col-start-3 row-start-1 flex items-center border border-border bg-code focus-within:border-amber sm:col-start-4">
+              <div className="col-start-3 row-start-1 flex items-center border border-control bg-inset focus-within:border-ring sm:col-start-4">
                 <input
                   id={id}
                   type="number"
@@ -127,9 +127,9 @@ export function WeightsEditor({
                   onChange={(event) => {
                     update(key, parseWeight(event.target.value));
                   }}
-                  className="h-10 w-full min-w-0 bg-transparent px-2 text-right font-mono text-sm tabular-nums text-code-foreground focus:outline-none"
+                  className="h-10 w-full min-w-0 bg-transparent px-2 text-right font-mono text-sm tabular-nums text-inset-foreground focus:outline-none"
                 />
-                <span aria-hidden className="pr-2 font-mono text-xs text-code-foreground/60">
+                <span aria-hidden className="pr-2 font-mono text-xs text-text-3">
                   %
                 </span>
               </div>

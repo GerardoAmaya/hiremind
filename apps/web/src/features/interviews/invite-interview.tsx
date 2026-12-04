@@ -126,12 +126,12 @@ function InviteForm({
         <p className="font-condensed text-3xl font-semibold">
           {t('sentTitle', { name: created.candidateName })}
         </p>
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 border border-border bg-code p-4 font-mono text-xs text-code-foreground">
-          <dt className="label-mono text-code-foreground/60">{t('job')}</dt>
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 border border-border bg-inset p-4 font-mono text-xs text-inset-foreground">
+          <dt className="label-mono text-text-3">{t('job')}</dt>
           <dd className="truncate">{created.jobTitle}</dd>
-          <dt className="label-mono text-code-foreground/60">{t('candidate')}</dt>
+          <dt className="label-mono text-text-3">{t('candidate')}</dt>
           <dd className="truncate text-candidate">{created.candidateName}</dd>
-          <dt className="label-mono text-code-foreground/60">{t('expires')}</dt>
+          <dt className="label-mono text-text-3">{t('expires')}</dt>
           <dd>{dates.dateTime(created.linkExpiresAt)}</dd>
         </dl>
         <Notice tone="pass">

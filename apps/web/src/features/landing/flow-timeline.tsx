@@ -110,6 +110,7 @@ function PanelHead({ title, body }: { title: string; body: string }) {
 function Code({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div
+      data-theme="dark"
       className={`relative overflow-hidden border border-border bg-code font-mono text-xs leading-6 text-code-foreground ${className ?? ''}`}
     >
       {children}
@@ -224,7 +225,8 @@ function StagePanel({ stage }: { stage: Stage }) {
             </div>
           </div>
           <div className="border-t border-amber/40 bg-amber/10 px-3 py-2 text-code-foreground">
-            <span className="text-amber">● {t('grading.severity')}</span> {t('grading.comment')}
+            <span className="text-amber-text">● {t('grading.severity')}</span>{' '}
+            {t('grading.comment')}
           </div>
         </Code>
       </>
@@ -323,7 +325,7 @@ export function AvatarGlyph({ className }: { className?: string }) {
       fill="none"
       stroke="currentColor"
       strokeWidth="1.25"
-      className={`size-16 text-amber ${className ?? ''}`}
+      className={`size-16 text-amber-text ${className ?? ''}`}
     >
       <path d="M32 8c-9 0-15 7-15 16 0 6 2 10 5 13l-1 5h22l-1-5c3-3 5-7 5-13 0-9-6-16-15-16Z" />
       <path d="M24 26h6M34 26h6" strokeLinecap="square" />

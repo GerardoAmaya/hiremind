@@ -100,7 +100,7 @@ export function TestsResults({ tests }: { tests: TestsPart }) {
                                 {displayTestName(test.name)}
                               </p>
                               {test.message ? (
-                                <pre className="whitespace-pre-wrap break-words bg-code px-2 py-1 font-mono text-[0.6875rem] text-code-foreground/80">
+                                <pre className="whitespace-pre-wrap break-words bg-inset px-2 py-1 font-mono text-[0.6875rem] text-text-2">
                                   {test.message}
                                 </pre>
                               ) : null}
@@ -332,7 +332,7 @@ export function StaticSignalsPanel({
 
 function Loc({ path, line }: { path: string; line: number }) {
   return (
-    <span className="text-code-foreground/90">
+    <span className="text-text-2">
       {path}:<span className="text-amber-text">{line}</span>
     </span>
   );
@@ -344,7 +344,7 @@ function Expand({ label, children }: { label: string; children: ReactNode }) {
       <summary className="cursor-pointer font-mono text-xs text-text-2 marker:text-text-3">
         {label}
       </summary>
-      <ul className="mt-2 max-h-60 space-y-1 overflow-y-auto bg-code px-3 py-2 font-mono text-xs text-code-foreground/80">
+      <ul className="mt-2 max-h-60 space-y-1 overflow-y-auto bg-inset px-3 py-2 font-mono text-xs text-text-2">
         {children}
       </ul>
     </details>
@@ -406,7 +406,7 @@ export function CommitTimeline({
         </h4>
         <span className="font-mono text-[0.6875rem] text-text-3">{t('note')}</span>
       </div>
-      <div className="border border-border bg-code px-4 pb-2 pt-4">
+      <div className="border border-border bg-inset px-4 pb-2 pt-4">
         <div
           aria-hidden
           className="grid h-20 grid-cols-[repeat(32,minmax(0,1fr))] items-end gap-0.5"
@@ -421,12 +421,12 @@ export function CommitTimeline({
                   tone={slot.size > 800 ? 'fail' : 'candidate'}
                 />
               ) : (
-                <span className="block h-full border-b border-code-foreground/15" />
+                <span className="block h-full border-b border-border" />
               )}
             </div>
           ))}
         </div>
-        <div className="mt-2 flex justify-between font-mono text-[0.625rem] tabular-nums text-code-foreground/60">
+        <div className="mt-2 flex justify-between font-mono text-[0.625rem] tabular-nums text-text-3">
           <span>{from ? dates.dateTime(from) : first ? dates.dateTime(first.authoredAt) : ''}</span>
           <span>{to ? dates.dateTime(to) : last ? dates.dateTime(last.authoredAt) : ''}</span>
         </div>

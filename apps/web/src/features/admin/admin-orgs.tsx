@@ -177,7 +177,7 @@ function OrgTable({
   const plain = (label: string, className = '') => (
     <th
       scope="col"
-      className={`label-mono whitespace-nowrap px-4 py-2.5 font-normal text-code-foreground/60 ${className}`}
+      className={`label-mono whitespace-nowrap px-4 py-2.5 font-normal text-text-3 ${className}`}
     >
       {label}
     </th>
@@ -195,7 +195,7 @@ function OrgTable({
         <table className="w-full border-collapse text-left text-sm">
           <caption className="sr-only">{t('tableCaption')}</caption>
           <thead>
-            <tr className="border-b border-border bg-code">
+            <tr className="border-b border-border bg-inset">
               {header('name', t('columns.name'))}
               {plain(t('columns.status'))}
               {plain(t('columns.members'), 'text-right')}

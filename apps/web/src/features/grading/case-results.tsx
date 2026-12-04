@@ -39,23 +39,14 @@ export function CaseKeyResults({ score }: { score: CaseScore }) {
         <table className="w-full border-collapse bg-panel text-sm">
           <caption className="sr-only">{t('parts')}</caption>
           <thead>
-            <tr className="border-b border-border bg-code">
-              <th
-                scope="col"
-                className="label-mono px-4 py-2 text-left font-normal text-code-foreground/70"
-              >
+            <tr className="border-b border-border bg-inset">
+              <th scope="col" className="label-mono px-4 py-2 text-left font-normal text-text-3">
                 {t('part')}
               </th>
-              <th
-                scope="col"
-                className="label-mono px-4 py-2 text-right font-normal text-code-foreground/70"
-              >
+              <th scope="col" className="label-mono px-4 py-2 text-right font-normal text-text-3">
                 {t('weight')}
               </th>
-              <th
-                scope="col"
-                className="label-mono px-4 py-2 text-right font-normal text-code-foreground/70"
-              >
+              <th scope="col" className="label-mono px-4 py-2 text-right font-normal text-text-3">
                 {t('partScore')}
               </th>
             </tr>

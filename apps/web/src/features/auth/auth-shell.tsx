@@ -10,6 +10,7 @@ import {
   TerminalLog,
   type TerminalLine,
 } from '@hiremind/ui';
+import { ThemePreferenceSwitch } from '@/features/theme/theme-preference';
 import { LocaleSwitch } from './locale-switch';
 import { UtcClock } from './utc-clock';
 
@@ -105,7 +106,8 @@ export async function AuthShell({ step, headline, lede, children }: AuthShellPro
 
       {/* Formulario */}
       <section className="flex flex-col px-6 py-6 sm:px-10 lg:py-10">
-        <div className="flex justify-end">
+        <div className="flex items-center justify-end gap-3">
+          <ThemePreferenceSwitch />
           <LocaleSwitch />
         </div>
         <div className="flex flex-1 items-center justify-center py-10">
