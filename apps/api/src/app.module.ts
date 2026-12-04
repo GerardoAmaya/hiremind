@@ -112,6 +112,11 @@ import {
   ReportController,
 } from './report/report.controller.js';
 import { ReportProcessor } from './report/report.processor.js';
+import {
+  PublicReportShareController,
+  ReportShareController,
+} from './report/report-share.controller.js';
+import { ReportShareService } from './report/report-share.service.js';
 import { ReportService } from './report/report.service.js';
 import { RetentionService } from './report/retention.service.js';
 import { DemoController } from './demo/demo.controller.js';
@@ -197,6 +202,8 @@ export class AppModule {
         JobCompareController,
         PrivacySettingsController,
         CandidateReportController,
+        ReportShareController,
+        PublicReportShareController,
         DemoController,
         PlatformAdminController,
       ],
@@ -320,6 +327,7 @@ export class AppModule {
         },
         ReportProcessor,
         ReportService,
+        ReportShareService,
         RetentionService,
         // F8 · Demo pública efímera y su barrido.
         { provide: TurnstileVerifier, useValue: overrides.turnstile ?? new TurnstileVerifier() },

@@ -20,4 +20,5 @@ export * from './report.js';
 export * from './comparison.js';
 export * from './platform-admin.js';
 export * from './demo.js';
+export * from './report-share.js';
 export * from './sentry-scrub.js';

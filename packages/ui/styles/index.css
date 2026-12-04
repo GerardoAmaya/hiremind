@@ -3,4 +3,5 @@
 @import './theme.css';
 @import './base.css';
 @import './code.css';
+@import './print.css';
 @source '../src';

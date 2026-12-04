@@ -90,7 +90,7 @@ const reportSelect = {
 
 type ReportRow = NonNullable<Awaited<ReturnType<typeof findReport>>>;
 
-function findReport(tx: Tx, interviewId: string) {
+export function findReport(tx: Tx, interviewId: string) {
   return tx.report.findUnique({ where: { interviewId }, select: reportSelect });
 }
 
@@ -696,6 +696,8 @@ export class ReportService {
         before: { status: interview.status },
         after: { status: cancel ? 'CANCELLED' : interview.status, source: 'candidate' },
       });
+      // Sus enlaces compartidos del informe mueren de inmediato (no esperan a la purga).
+      await tx.reportShare.deleteMany({ where: { interviewId: interview.id } });
       return {
         status: deletionStatus({ dataDeletionRequestedAt: now, dataPurgedAt: null }),
         schedule: true,

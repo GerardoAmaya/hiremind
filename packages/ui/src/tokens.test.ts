@@ -55,6 +55,7 @@ function tint(color: Rgb, alpha: number, over: Rgb): Rgb {
 const dark = block(":root,\n[data-theme='dark']");
 const light = block("[data-theme='light']");
 const systemLight = block("  [data-theme='system']");
+const printLight = block('  :root,\n  [data-theme]');
 const shared = block(':root');
 
 const TEXT = 4.5;
@@ -108,6 +109,10 @@ function pairs(theme: Record<string, string>) {
 describe('tokens de color', () => {
   it('el bloque system + claro es idéntico al tema claro', () => {
     expect(systemLight).toEqual(light);
+  });
+
+  it('la impresión (PDF del informe) usa exactamente la paleta clara', () => {
+    expect(printLight).toEqual(light);
   });
 
   it('theme-color coincide con --hm-bg de cada tema', () => {

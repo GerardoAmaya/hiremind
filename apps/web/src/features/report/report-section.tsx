@@ -1,10 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReportAdjustmentTarget, ReportView } from '@hiremind/shared';
 import {
   Button,
+  buttonVariants,
   ConfirmDialog,
   LockGlyph,
   Notice,
@@ -26,6 +28,7 @@ import { useEvidenceGo } from './evidence-nav';
 import { PdfButton } from './pdf-button';
 import { FindingList, Justification } from './report-findings';
 import { PartsLedger, ScoreHero } from './report-hero';
+import { ShareDialog } from './share-dialog';
 
 const STATUS_TONE: Record<ReportView['status'], StatusChipTone> = {
   PENDING: 'neutral',
@@ -56,6 +59,7 @@ export function ReportSection({
   technical?: boolean;
 }) {
   const t = useTranslations('report');
+  const ts = useTranslations('share');
   const apiErrorText = useApiErrorText();
   const { state, reload, replace } = usePolledResource(
     (signal) => reportApi.get(orgId, interviewId, signal),
@@ -89,6 +93,7 @@ export function ReportSection({
   const [adjusting, setAdjusting] = useState<ReportAdjustmentTarget | null>(null);
   const [confirmRegen, setConfirmRegen] = useState(false);
   const [regen, setRegen] = useState<'idle' | 'busy' | 'done' | ApiErrorCode>('idle');
+  const [sharing, setSharing] = useState(false);
 
   /** Tras un 409: vuelve a pedir el informe y el historial (la versión vigente). */
   const refetch = useCallback(async () => {
@@ -176,6 +181,25 @@ export function ReportSection({
                 {t('regenerate.action')}
               </Button>
             ) : null}
+            {ready ? (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSharing(true);
+                  }}
+                >
+                  {ts('open')}
+                </Button>
+                <Link
+                  href={`/app/interviews/${encodeURIComponent(interviewId)}/report/print?auto=1`}
+                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                >
+                  {ts('print.action')}
+                </Link>
+              </>
+            ) : null}
             <PdfButton orgId={orgId} interviewId={interviewId} disabled={!ready} />
           </div>
         ) : null}
@@ -253,6 +277,17 @@ export function ReportSection({
       >
         {t('regenerate.confirmBody')}
       </ConfirmDialog>
+
+      {sharing ? (
+        <ShareDialog
+          open
+          orgId={orgId}
+          interviewId={interviewId}
+          onClose={() => {
+            setSharing(false);
+          }}
+        />
+      ) : null}
     </section>
   );
 }

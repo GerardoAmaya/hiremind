@@ -96,6 +96,38 @@
   }
 }
 
+/*
+ * Impresión (PDF del informe con window.print()): siempre la paleta clara, sea cual sea el tema en
+ * pantalla, también en las islas oscuras. Bloque idéntico al claro (el test lo comprueba).
+ */
+@media print {
+  :root,
+  [data-theme] {
+    color-scheme: light;
+
+    --hm-bg: #f3f4f6;
+    --hm-grid: #e4e6eb;
+    --hm-panel: #ffffff;
+    --hm-panel-raised: #ffffff;
+    --hm-border: #d5d8de;
+    --hm-control-border: #7b828e;
+    --hm-text: #14161a;
+    --hm-text-2: #3e4450;
+    --hm-text-3: #5b6270;
+    --hm-amber: #ffb224;
+    --hm-amber-text: #8a5800;
+    --hm-amber-mark: #a87200;
+    --hm-on-amber: #14161a;
+    --hm-cyan: #08707a;
+    --hm-pass: #117548;
+    --hm-fail: #b02a2a;
+    --hm-ring: #8a5800;
+
+    --hm-shadow-pop: none;
+    --hm-scrim: rgb(20 22 26 / 0.45);
+  }
+}
+
 /* Tokens iguales en ambos temas */
 :root {
   /* Marca de Google ("G" oficial): colores fijados por sus guías de marca, iguales en ambos modos */
