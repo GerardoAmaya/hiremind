@@ -203,12 +203,15 @@ export class CandidateDeliverableService {
           job: {
             select: {
               challengeMinutes: true,
+              evaluationMode: true,
               challenge: { select: { id: true, type: true, status: true } },
             },
           },
         },
       });
       const challenge = row.job.challenge;
+      // Modo TECHNICAL_INTERVIEW: la vacante no tiene reto (aunque alguien haya generado uno).
+      if (row.job.evaluationMode !== 'CHALLENGE') throw conflict('This job has no challenge');
       if (challenge?.type !== type) throw noChallenge(type);
       const existing = await tx.deliverable.findUnique({
         where: { interviewId: interview.id },
@@ -262,7 +265,12 @@ export class CandidateDeliverableService {
       });
       assertTransition('BEHAVIORAL', 'CHALLENGE');
       const moved = await tx.interview.updateMany({
-        where: { id: interview.id, status: 'BEHAVIORAL' },
+        where: {
+          id: interview.id,
+          status: 'BEHAVIORAL',
+          // Una vacante en modo TECHNICAL_INTERVIEW nunca tiene reto.
+          job: { evaluationMode: 'CHALLENGE' },
+        },
         data: { status: 'CHALLENGE' },
       });
       if (moved.count !== 1) {

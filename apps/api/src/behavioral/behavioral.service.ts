@@ -5,6 +5,7 @@ import {
   BEHAVIORAL_MAX_RECONNECTS,
   behavioralEvaluationSchema,
   DEFENSE_MAX_RECONNECTS,
+  TECHNICAL_MAX_RECONNECTS,
   candidateProfileSchema,
   ROUND_CLOSING_END_REASONS,
   SIGNED_URL_TTL_SECONDS,
@@ -36,6 +37,11 @@ import { DbService, type Tx } from '../db/db.service.js';
 import { DefenseEvalProcessor } from '../defense/defense-eval.processor.js';
 import { DEFENSE_MAX_MS, DefenseService } from '../defense/defense.service.js';
 import { StorageService } from '../storage/storage.service.js';
+import { TechnicalEvalProcessor } from '../technical-interview/technical-eval.processor.js';
+import {
+  TECHNICAL_MAX_MS,
+  TechnicalInterviewService,
+} from '../technical-interview/technical-interview.service.js';
 import { BehavioralEvalProcessor } from './behavioral-eval.processor.js';
 import { BEHAVIORAL_MAX_MS, orgVoiceUsageMs, recordingKeyFor, roundUsage } from './round-state.js';
 import { VoiceTicketService } from './voice-ticket.service.js';
@@ -52,7 +58,7 @@ type SessionClose = Omit<VoiceCompleteRequest, 'provider' | 'model'> & {
 
 /** Ronda a evaluar tras cerrar una sesión (se encola después del commit). */
 interface ClosedRound {
-  type: 'BEHAVIORAL' | 'DEFENSE';
+  type: 'BEHAVIORAL' | 'DEFENSE' | 'TECHNICAL';
   organizationId: string;
   roundId: string;
   generation: number;
@@ -98,6 +104,8 @@ export class BehavioralService {
     private readonly evaluations: BehavioralEvalProcessor,
     private readonly defense: DefenseService,
     private readonly defenseEvaluations: DefenseEvalProcessor,
+    private readonly technical: TechnicalInterviewService,
+    private readonly technicalEvaluations: TechnicalEvalProcessor,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
@@ -238,6 +246,20 @@ export class BehavioralService {
         // La demo solo tiene la ronda conductual en vivo.
         if (demo) throw demoFeatureDisabled();
         return this.defense.redeemInTx(
+          tx,
+          {
+            organizationId: claims.organizationId,
+            voiceSessionId: claims.voiceSessionId,
+            interviewId: claims.interviewId,
+          },
+          round,
+          now,
+        );
+      }
+      // Modo TECHNICAL_INTERVIEW: la entrevista técnica por voz usa la misma ruta de canje.
+      if (round.type === 'TECHNICAL') {
+        if (demo) throw demoFeatureDisabled();
+        return this.technical.redeemInTx(
           tx,
           {
             organizationId: claims.organizationId,
@@ -451,6 +473,12 @@ export class BehavioralService {
           closed.roundId,
           closed.generation,
         );
+      } else if (closed.type === 'TECHNICAL') {
+        await this.technicalEvaluations.enqueue(
+          closed.organizationId,
+          closed.roundId,
+          closed.generation,
+        );
       } else {
         await this.evaluations.enqueue(closed.organizationId, closed.roundId, closed.generation);
       }
@@ -491,11 +519,22 @@ export class BehavioralService {
     });
     if (session.status === 'ENDED') return { ended: false, closedRound: null };
     const roundType = session.round.type;
-    if (roundType !== 'BEHAVIORAL' && roundType !== 'DEFENSE') throw conflict('Not a voice round');
-    // Topes por tipo de ronda (F3 conductual, F6 defensa).
-    const maxMs = roundType === 'DEFENSE' ? DEFENSE_MAX_MS : BEHAVIORAL_MAX_MS;
+    if (roundType !== 'BEHAVIORAL' && roundType !== 'DEFENSE' && roundType !== 'TECHNICAL') {
+      throw conflict('Not a voice round');
+    }
+    // Topes por tipo de ronda (F3 conductual, F6 defensa, entrevista técnica).
+    const maxMs =
+      roundType === 'DEFENSE'
+        ? DEFENSE_MAX_MS
+        : roundType === 'TECHNICAL'
+          ? TECHNICAL_MAX_MS
+          : BEHAVIORAL_MAX_MS;
     const maxReconnects =
-      roundType === 'DEFENSE' ? DEFENSE_MAX_RECONNECTS : BEHAVIORAL_MAX_RECONNECTS;
+      roundType === 'DEFENSE'
+        ? DEFENSE_MAX_RECONNECTS
+        : roundType === 'TECHNICAL'
+          ? TECHNICAL_MAX_RECONNECTS
+          : BEHAVIORAL_MAX_RECONNECTS;
     if (session.status !== 'ACTIVE') throw conflict('Voice session was never started');
 
     // Nunca se confía en otra llave: el gateway solo puede reportar la de esta sesión.
@@ -624,6 +663,25 @@ export class BehavioralService {
           targetType: 'Interview',
           targetId: session.round.interviewId,
           before: { status: 'DEFENSE' },
+          after: { status: 'EVALUATING' },
+        });
+      }
+    }
+    if (closesNow && roundType === 'TECHNICAL') {
+      // Modo TECHNICAL_INTERVIEW: al cerrarse la entrevista técnica, TECHNICAL -> EVALUATING.
+      assertTransition('TECHNICAL', 'EVALUATING');
+      const moved = await tx.interview.updateMany({
+        where: { id: session.round.interviewId, status: 'TECHNICAL' },
+        data: { status: 'EVALUATING' },
+      });
+      if (moved.count === 1) {
+        await audit(tx, {
+          organizationId,
+          actorId: null,
+          action: 'interview.technical_completed',
+          targetType: 'Interview',
+          targetId: session.round.interviewId,
+          before: { status: 'TECHNICAL' },
           after: { status: 'EVALUATING' },
         });
       }

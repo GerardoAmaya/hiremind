@@ -119,6 +119,7 @@ export class ReportProcessor implements OnModuleInit {
         where: { id: interviewId },
         select: {
           status: true,
+          job: { select: { evaluationMode: true } },
           rounds: { select: { type: true, status: true } },
           grade: { select: { status: true } },
           report: { select: { id: true, status: true, attempt: true } },
@@ -131,11 +132,14 @@ export class ReportProcessor implements OnModuleInit {
       const busy = interview.rounds.some((r) =>
         ['IN_PROGRESS', 'COMPLETED', 'EVALUATING'].includes(r.status),
       );
-      const defense = interview.rounds.find((r) => r.type === 'DEFENSE');
+      // La última ronda del modo de la vacante: la defensa (CHALLENGE) o la entrevista técnica.
+      const lastType =
+        interview.job.evaluationMode === 'TECHNICAL_INTERVIEW' ? 'TECHNICAL' : 'DEFENSE';
+      const last = interview.rounds.find((r) => r.type === lastType);
       const gradeBusy =
         interview.grade?.status === 'PENDING' || interview.grade?.status === 'RUNNING';
-      if (busy || gradeBusy || defense === undefined) return null;
-      if (defense.status !== 'EVALUATED' && defense.status !== 'FAILED') return null;
+      if (busy || gradeBusy || last === undefined) return null;
+      if (last.status !== 'EVALUATED' && last.status !== 'FAILED') return null;
       const report = await tx.report.create({
         data: { organizationId, interviewId },
         select: { id: true, status: true, attempt: true },
@@ -190,7 +194,10 @@ export class ReportProcessor implements OnModuleInit {
     const totals = withTotals(
       carryAdjustments(
         computeParts({
+          evaluationMode: interview.job.evaluationMode,
           weights: interview.weights,
+          technicalWeights: interview.technicalWeights,
+          technicalScore: interview.technicalScore,
           template: interview.template,
           behavioralScore: interview.behavioralScore,
           defenseScore: interview.defenseScore,
@@ -222,6 +229,7 @@ export class ReportProcessor implements OnModuleInit {
               level: interview.job.level,
               category: interview.job.category,
               template: interview.template,
+              evaluationMode: interview.job.evaluationMode,
             },
             score: totals.score,
             allowedVerdicts: allowedVerdicts(totals.score),
@@ -238,6 +246,10 @@ export class ReportProcessor implements OnModuleInit {
                 text: s.text,
               })),
               defenseSegments: interview.catalog.defense.map((s) => ({
+                index: s.index,
+                text: s.text,
+              })),
+              technicalSegments: interview.catalog.technical.map((s) => ({
                 index: s.index,
                 text: s.text,
               })),

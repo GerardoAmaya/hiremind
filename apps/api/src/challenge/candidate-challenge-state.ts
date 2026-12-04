@@ -61,11 +61,17 @@ export async function challengeSummary(
     where: { id: interviewId },
     select: {
       status: true,
-      job: { select: { challenge: { select: { status: true, type: true, template: true } } } },
+      job: {
+        select: {
+          evaluationMode: true,
+          challenge: { select: { status: true, type: true, template: true } },
+        },
+      },
     },
   });
   const challenge = interview.job.challenge;
-  if (challenge === null) return null;
+  // Modo TECHNICAL_INTERVIEW: sin reto para el candidato.
+  if (challenge === null || interview.job.evaluationMode !== 'CHALLENGE') return null;
   // CODE: el estado sale del repo; DELIVERABLE (F4.5) y CASE (F4.5b): de la fila Deliverable.
   const [behavioral, repo, deliverable] = await Promise.all([
     tx.round.findUnique({

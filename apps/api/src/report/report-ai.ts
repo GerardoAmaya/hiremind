@@ -4,6 +4,7 @@ import {
   buildVerdictRequest,
   candidateFeedbackPrompt,
   promptRef,
+  technicalVerdictPrompt,
   verdictPrompt,
   type AiService,
   type CandidateFeedbackInput,
@@ -174,7 +175,10 @@ export class FixtureReportAi extends ReportAi {
     const t = T[input.language];
     const strengths: VerdictOutput['strengths'] = [];
     const concerns: VerdictOutput['concerns'] = [];
-    const voice = (kind: 'behavioral_quote' | 'defense_quote', seg: (typeof c.behavioral)[0]) => ({
+    const voice = (
+      kind: 'behavioral_quote' | 'defense_quote' | 'technical_quote',
+      seg: (typeof c.behavioral)[0],
+    ) => ({
       kind,
       segmentIndex: seg.index,
       quote: firstWords(seg.text),
@@ -244,7 +248,18 @@ export class FixtureReportAi extends ReportAi {
         evidence: [voice('defense_quote', defense)],
       });
     }
+    // Modo TECHNICAL_INTERVIEW: una fortaleza con la primera respuesta citable de la entrevista.
+    const technical = c.technical.filter(usable)[0];
+    if (technical !== undefined) {
+      strengths.push({
+        title: t.strength,
+        detail: t.voice,
+        evidence: [voice('technical_quote', technical)],
+      });
+    }
     const suggested = suggestedVerdict(input.score);
+    const ref =
+      input.job.evaluationMode === 'TECHNICAL_INTERVIEW' ? technicalVerdictPrompt : verdictPrompt;
     return Promise.resolve({
       data: {
         verdict: input.allowedVerdicts.includes(suggested)
@@ -255,7 +270,7 @@ export class FixtureReportAi extends ReportAi {
         concerns: concerns.slice(0, 6),
       },
       ...FIXTURE,
-      promptRef: `${promptRef(verdictPrompt)}#fixture`,
+      promptRef: `${promptRef(ref)}#fixture`,
     });
   }
 

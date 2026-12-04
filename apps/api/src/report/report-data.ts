@@ -10,13 +10,18 @@ import {
   roundWeightsSchema,
   rubricPartSchema,
   speakerSchema,
+  technicalInterviewEvaluationResultSchema,
+  technicalInterviewWeightsSchema,
   testsPartSchema,
   DEFAULT_ROUND_WEIGHTS,
+  DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
   type ChallengeTemplateKey,
+  type EvaluationMode,
   type JobCategory,
   type Language,
   type ReportPart,
   type RoundWeights,
+  type TechnicalInterviewWeights,
 } from '@hiremind/shared';
 import { z } from 'zod';
 import type { Tx } from '../db/db.service.js';
@@ -42,14 +47,22 @@ export interface InterviewForReport {
     level: 'JUNIOR' | 'MID' | 'SENIOR';
     language: Language;
     category: JobCategory;
+    evaluationMode: EvaluationMode;
   };
   weights: RoundWeights;
+  technicalWeights: TechnicalInterviewWeights;
   template: ChallengeTemplateKey | null;
   behavioralScore: number | null;
   defenseScore: number | null;
+  technicalScore: number | null;
   gradeParts: z.infer<typeof gradePartsSchema> | null;
   gradePartial: boolean;
-  summaries: { behavioral: string | null; challenge: string | null; defense: string | null };
+  summaries: {
+    behavioral: string | null;
+    challenge: string | null;
+    defense: string | null;
+    technical: string | null;
+  };
   catalog: EvidenceCatalog;
   candidateFeedbackEnabled: boolean;
 }
@@ -95,6 +108,8 @@ export async function loadInterviewForReport(
           category: true,
           template: true,
           weights: true,
+          evaluationMode: true,
+          technicalInterviewWeights: true,
         },
       },
       rounds: {
@@ -127,6 +142,10 @@ export async function loadInterviewForReport(
   const weights = roundWeightsSchema.safeParse(row.job.weights);
   const behavioral = row.rounds.find((r) => r.type === 'BEHAVIORAL');
   const defense = row.rounds.find((r) => r.type === 'DEFENSE');
+  const technical = row.rounds.find((r) => r.type === 'TECHNICAL');
+  const technicalWeights = technicalInterviewWeightsSchema.safeParse(
+    row.job.technicalInterviewWeights,
+  );
   const grade = row.grade?.status === 'READY' ? row.grade : null;
   const template = challengeTemplateKeySchema.safeParse(grade?.template ?? row.job.template);
   const language = row.job.language;
@@ -134,6 +153,7 @@ export async function loadInterviewForReport(
   const catalog = emptyCatalog(language);
   catalog.behavioral = await candidateSegments(tx, behavioral?.id);
   catalog.defense = await candidateSegments(tx, defense?.id);
+  catalog.technical = await candidateSegments(tx, technical?.id);
 
   let challengeSummary: string | null = null;
   if (grade !== null) {
@@ -196,6 +216,9 @@ export async function loadInterviewForReport(
 
   const behavioralEval = behavioralEvaluationSchema.safeParse(behavioral?.evaluation?.result);
   const defenseEval = defenseEvaluationResultSchema.safeParse(defense?.evaluation?.result);
+  const technicalEval = technicalInterviewEvaluationResultSchema.safeParse(
+    technical?.evaluation?.result,
+  );
   const gradeParts = grade === null ? null : gradePartsSchema.safeParse(grade.parts);
   return {
     id: row.id,
@@ -209,17 +232,23 @@ export async function loadInterviewForReport(
       level: row.job.level,
       language,
       category: row.job.category,
+      evaluationMode: row.job.evaluationMode,
     },
     weights: weights.success ? weights.data : DEFAULT_ROUND_WEIGHTS,
+    technicalWeights: technicalWeights.success
+      ? technicalWeights.data
+      : DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
     template: template.success ? template.data : null,
     behavioralScore: behavioral?.status === 'EVALUATED' ? (behavioral.score ?? null) : null,
     defenseScore: defense?.status === 'EVALUATED' ? (defense.score ?? null) : null,
+    technicalScore: technical?.status === 'EVALUATED' ? (technical.score ?? null) : null,
     gradeParts: gradeParts?.success === true ? gradeParts.data : null,
     gradePartial: grade?.partial === true,
     summaries: {
       behavioral: behavioralEval.success ? behavioralEval.data.summary : null,
       challenge: challengeSummary,
       defense: defenseEval.success ? defenseEval.data.summary : null,
+      technical: technicalEval.success ? technicalEval.data.summary : null,
     },
     catalog,
     candidateFeedbackEnabled: row.organization.candidateFeedback,
