@@ -64,6 +64,10 @@ export function routesForProviders(
     // F6: banco de la defensa y su evaluación (otro modelo que el entrevistador de Gemini Live).
     defense_bank: claude,
     defense_eval: claude,
+    // Modo TECHNICAL_INTERVIEW: las preguntas (instrumento de evaluación igual para todos, como
+    // las HUs y los tests) y su evaluación son texto de alto valor.
+    technical_questions: claude,
+    technical_eval: claude,
     // F7: veredicto y resumen para el candidato (texto de alto valor sobre toda la entrevista).
     report_verdict: claude,
     candidate_feedback: claude,

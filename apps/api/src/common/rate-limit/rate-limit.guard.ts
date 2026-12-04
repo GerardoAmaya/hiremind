@@ -62,6 +62,8 @@ export const RATE_LIMITS = {
   // candidato durante su sesión (el editor lo pide al abrir y al reconectar), por IP.
   defenseBankRegenerate: { limit: 5, windowSeconds: 60 * 60, by: 'org' },
   defenseSnapshot: { limit: 60, windowSeconds: 15 * 60 },
+  // Modo TECHNICAL_INTERVIEW: generar o regenerar preguntas de la vacante (IA), por empresa.
+  technicalQuestions: { limit: 30, windowSeconds: 60 * 60, by: 'org' },
   // F7: regenerar la narrativa del informe (vuelve a gastar IA) y exportar el PDF (CPU), por
   // empresa; resumen del candidato (puede encolar IA una vez) y "borrar mis datos", por IP.
   reportRegenerate: { limit: 5, windowSeconds: 60 * 60, by: 'org' },
