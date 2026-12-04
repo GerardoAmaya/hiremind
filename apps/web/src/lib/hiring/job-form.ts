@@ -4,6 +4,8 @@ import {
   isTemplateAllowed,
   jobInputSchema,
   jobPatchSchema,
+  STACK_ITEM_MAX_LENGTH,
+  STACK_MAX_ITEMS,
   SUPPORTED_JOB_CATEGORIES,
   TEMPLATES_BY_CATEGORY,
   type JobCategory,
@@ -57,8 +59,9 @@ export function emptyJobForm(language: Locale): JobForm {
 export function parseStack(text: string): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const raw of text.split(/[,\n]/)) {
-    const item = raw.trim();
+  for (const raw of text.split(/[,;\n]/)) {
+    // Sin el punto final de una frase ("SQL Server." -> "SQL Server").
+    const item = raw.trim().replace(/[.\s]+$/, '');
     const key = item.toLowerCase();
     if (!item || seen.has(key)) continue;
     seen.add(key);
@@ -112,6 +115,19 @@ export function selectCategory(form: JobForm, category: JobCategory): JobForm {
   const allowed = templatesFor(category);
   const template = allowed.includes(form.template) ? form.template : (allowed[0] ?? form.template);
   return { ...form, category, template };
+}
+
+export type StackProblem =
+  | { readonly kind: 'required' }
+  | { readonly kind: 'tooMany' }
+  | { readonly kind: 'tooLong'; readonly item: string };
+
+/** Por qué el stack no pasa el contrato, para decirlo con precisión (o null si está bien). */
+export function stackProblem(stack: readonly string[]): StackProblem | null {
+  if (stack.length === 0) return { kind: 'required' };
+  if (stack.length > STACK_MAX_ITEMS) return { kind: 'tooMany' };
+  const long = stack.find((item) => item.length > STACK_ITEM_MAX_LENGTH);
+  return long === undefined ? null : { kind: 'tooLong', item: long };
 }
 
 /** Vuelca el borrador de la IA en el formulario sin tocar lo que no propone (pesos, personas). */

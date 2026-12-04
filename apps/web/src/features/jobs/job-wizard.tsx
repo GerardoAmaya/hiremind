@@ -5,7 +5,13 @@ import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
-import type { JobCategory, Locale, Persona } from '@hiremind/shared';
+import {
+  STACK_ITEM_MAX_LENGTH,
+  STACK_MAX_ITEMS,
+  type JobCategory,
+  type Locale,
+  type Persona,
+} from '@hiremind/shared';
 import {
   Button,
   Checkbox,
@@ -32,6 +38,7 @@ import {
   jobRejection,
   keepMatchingPersonas,
   parseStack,
+  stackProblem,
   personasFor,
   selectCategory,
   templatesFor,
@@ -195,6 +202,16 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
   const behavioral = personasFor(personas, 'BEHAVIORAL', form.language);
   const defense = personasFor(personas, 'DEFENSE', form.language);
   const stack = parseStack(form.stackText);
+  const problem = stackProblem(stack);
+  const stackError =
+    problem?.kind === 'tooMany'
+      ? t('data.stackTooMany', { max: STACK_MAX_ITEMS })
+      : problem?.kind === 'tooLong'
+        ? t('data.stackTooLong', {
+            item: problem.item.length > 40 ? `${problem.item.slice(0, 40)}…` : problem.item,
+            max: STACK_ITEM_MAX_LENGTH,
+          })
+        : t('data.stackRequired');
   const weightsOk = checkWeights(form.weights).ok;
   const err = (field: JobField) => fieldText(errors[field]);
   const templates = templatesFor(form.category);
@@ -256,7 +273,7 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
               placeholder="TypeScript, NestJS, PostgreSQL"
               value={form.stackText}
               required
-              error={errors.stack ? t('data.stackRequired') : undefined}
+              error={errors.stack ? stackError : undefined}
               onChange={(event) => {
                 patch({ stackText: event.target.value });
               }}

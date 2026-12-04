@@ -7,6 +7,7 @@ import {
   jobRejection,
   keepMatchingPersonas,
   parseStack,
+  stackProblem,
   personasFor,
   selectCategory,
   templatesFor,
@@ -126,5 +127,21 @@ describe('job form', () => {
     expect(parsed.success).toBe(true);
     expect(parsed.data).toMatchObject({ status: 'OPEN', stack: ['React', 'TypeScript'] });
     expect(buildJobInput({ ...form, defensePersonaId: '' }, 'DRAFT').success).toBe(false);
+  });
+});
+
+describe('stack parsing and problems', () => {
+  it('drops a trailing period and splits on semicolons', () => {
+    expect(parseStack('MySQL; SQL Server.')).toEqual(['MySQL', 'SQL Server']);
+  });
+
+  it('accepts long names up to the limit and names the one that is too long', () => {
+    expect(stackProblem(['Sistemas tributarios del Ministerio de Hacienda'])).toBeNull();
+    expect(stackProblem([])).toEqual({ kind: 'required' });
+    expect(stackProblem(Array.from({ length: 16 }, (_, i) => `t${i}`))).toEqual({
+      kind: 'tooMany',
+    });
+    const long = 'x'.repeat(81);
+    expect(stackProblem(['React', long])).toEqual({ kind: 'tooLong', item: long });
   });
 });

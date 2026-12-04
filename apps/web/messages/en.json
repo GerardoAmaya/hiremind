@@ -374,7 +374,9 @@
         "es": "Spanish",
         "en": "English"
       },
-      "aiTag": "AI"
+      "aiTag": "AI",
+      "stackTooMany": "There are more than {max} technologies: keep the {max} most important ones.",
+      "stackTooLong": "“{item}” is too long: each technology allows up to {max} characters."
     },
     "assistant": {
       "title": "AI assistant",
@@ -4084,7 +4086,10 @@
         "password": "Password",
         "GOOGLE": "Google",
         "none": "Invite only"
-      }
+      },
+      "invite": "Invite person",
+      "sent": "Invitation sent to {email} for {org}. They will show up here once they accept.",
+      "sentLink": "View company"
     },
     "userDetail": {
       "metaTitle": "Person detail",
@@ -4168,7 +4173,14 @@
         "body": "They get the usual invitation by email (expires in 7 days). If they already have an account they use it; otherwise they create one when accepting.",
         "role": "Role",
         "submit": "Send invitation",
-        "conflict": "Could not invite: they are already a member or the company is suspended."
+        "conflict": "Could not invite: they are already a member or the company is suspended.",
+        "titleAny": "Invite a person",
+        "org": "Company",
+        "orgPlaceholder": "Choose a company",
+        "orgLoading": "Loading companies…",
+        "orgRequired": "Choose the company they join.",
+        "orgFailed": "Companies could not be loaded. Close and try again.",
+        "orgMore": "Only the first 50 by name are shown. If it is missing, invite from its page in Companies."
       },
       "pending": {
         "title": "Pending invitations",
