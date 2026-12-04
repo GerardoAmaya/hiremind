@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { AvatarLoop, cn, HudFrame, SignalBars } from '@hiremind/ui';
 
 /**
- * Lucía (la entrevistadora 3D) pregrabada: video de 8 s que alterna hablar y escuchar, renderizado
+ * Lucía (la entrevistadora 3D) pregrabada: video de 10 s que alterna hablar y escuchar, renderizado
  * con TalkingHead a partir de public/avatars/lucia.glb. Así la landing no carga three.js ni el
  * modelo de 13.8 MB.
  */
@@ -15,7 +15,7 @@ const LUCIA = {
   size: 320,
 } as const;
 /** Tramo del bucle (s) en el que mueve la boca; el resto asiente mientras escucha. */
-export const SPEAKING = [[0.3, 4.25]] as const;
+export const SPEAKING = [[0.3, 6.1]] as const;
 
 /**
  * Avatar en video dentro del marco con esquinas (HUD) + barras de voz que solo se mueven mientras
