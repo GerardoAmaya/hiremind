@@ -157,3 +157,12 @@ export {
 } from './components/combobox';
 export { Toast, type ToastProps, type ToastTone } from './components/toast';
 export { CopyBlock, type CopyBlockProps } from './components/copy-block';
+export {
+  CHART_TONE_ORDER,
+  StackedBarChart,
+  type ChartCategory,
+  type ChartSeries,
+  type ChartTone,
+  type StackedBarChartProps,
+} from './components/stacked-bar-chart';
+export { Tour, type TourLabels, type TourProps, type TourStep } from './components/tour';
