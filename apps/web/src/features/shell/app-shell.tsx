@@ -35,6 +35,7 @@ const NAV = [
   { id: 'jobs', href: '/app/jobs', key: 'J' },
   { id: 'candidates', href: '/app/candidates', key: 'C' },
   { id: 'interviews', href: '/app/interviews', key: 'I' },
+  { id: 'integrations', href: '/app/settings/github', key: 'S' },
 ] as const;
 
 function isActive(pathname: string, href: string): boolean {
@@ -382,7 +383,8 @@ function usePaletteInterviews(orgId: string, open: boolean): Interview[] {
 }
 
 /**
- * Atajos G + tecla (estilo Gmail/GitHub): G D panel, G J vacantes, G C candidatos, G I entrevistas.
+ * Atajos G + tecla (estilo Gmail/GitHub): G D panel, G J vacantes, G C candidatos, G I entrevistas,
+ * G S integraciones.
  * Se ignoran mientras se escribe en un campo o con modificadores.
  */
 function useGoShortcuts(push: (href: string) => void, enabled: boolean) {

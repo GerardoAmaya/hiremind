@@ -46,6 +46,13 @@ const nextConfig: NextConfig = {
       { source: '/privacy', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
     ]);
   },
+  // F4.6: el callback de la GitHub App vuelve a {WEB}/settings/github?result=… (GITHUB_SETTINGS_PATH
+  // del contrato). Los ajustes viven bajo /app; la redirección conserva la query.
+  redirects() {
+    return Promise.resolve([
+      { source: '/settings/:path*', destination: '/app/settings/:path*', permanent: false },
+    ]);
+  },
   // Mismo origen: el navegador llama a /api/v1/... y Next lo reenvía a la API.
   // Así las cookies httpOnly de sesión son de primera parte (SameSite=Lax) aunque la API viva aparte.
   rewrites() {
