@@ -166,3 +166,9 @@ export {
   type StackedBarChartProps,
 } from './components/stacked-bar-chart';
 export { Tour, type TourLabels, type TourProps, type TourStep } from './components/tour';
+export {
+  MissionTimeline,
+  type MissionStage,
+  type MissionTimelineProps,
+} from './components/mission-timeline';
+export { SignalBars, type SignalBarsProps } from './components/signal-bars';

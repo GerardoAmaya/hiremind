@@ -80,9 +80,7 @@ function advance(ms: number) {
 beforeEach(() => {
   vi.useFakeTimers();
   window.localStorage.clear();
-  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([
-    {},
-  ] as unknown as DOMRectList);
+  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
   HTMLElement.prototype.scrollIntoView = vi.fn();
 });
 afterEach(() => {

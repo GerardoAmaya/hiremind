@@ -139,6 +139,103 @@
 }
 
 /*
+ * Momentos de la landing (todo CSS, sin estilos inline; se apagan con prefers-reduced-motion).
+ * - .hm-bars: barras de voz con alturas escalonadas que respiran (SignalBars).
+ * - .hm-stage-progress: avance de la etapa activa de MissionTimeline (horizontal en móvil,
+ *   vertical en escritorio). Dura lo mismo que la reproducción automática (6 s).
+ * - .hm-follow: la banda del editor que "sigue al avatar" saltando entre líneas resaltadas.
+ */
+@layer components {
+  .hm-bars > span {
+    height: 30%;
+  }
+  .hm-bars > span:nth-child(3n + 1) {
+    height: 55%;
+  }
+  .hm-bars > span:nth-child(4n + 2) {
+    height: 85%;
+  }
+  .hm-bars > span:nth-child(5n + 3) {
+    height: 40%;
+  }
+  .hm-bars-live > span {
+    transform-origin: bottom;
+    animation: hm-bar 900ms ease-in-out infinite alternate;
+  }
+  .hm-bars-live > span:nth-child(2n) {
+    animation-delay: -300ms;
+  }
+  .hm-bars-live > span:nth-child(3n) {
+    animation-delay: -600ms;
+    animation-duration: 700ms;
+  }
+  .hm-bars-live > span:nth-child(5n) {
+    animation-delay: -150ms;
+    animation-duration: 1100ms;
+  }
+
+  .hm-stage-progress {
+    height: 100%;
+    width: 0;
+    animation: hm-fill-x 6s linear forwards;
+  }
+  @media (min-width: 64rem) {
+    .hm-stage-progress {
+      width: 100%;
+      height: 0;
+      animation-name: hm-fill-y;
+    }
+  }
+
+  .hm-follow {
+    animation: hm-follow 7.2s steps(1, end) infinite;
+  }
+}
+
+@keyframes hm-bar {
+  from {
+    transform: scaleY(0.35);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes hm-fill-x {
+  to {
+    width: 100%;
+  }
+}
+@keyframes hm-fill-y {
+  to {
+    height: 100%;
+  }
+}
+/* La banda baja a la línea 3, luego a la 6 y vuelve a la 2 (cada línea mide 1.5rem). */
+@keyframes hm-follow {
+  0% {
+    transform: translateY(1.5rem);
+  }
+  33% {
+    transform: translateY(4.5rem);
+  }
+  66% {
+    transform: translateY(7.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-bars-live > span,
+  .hm-stage-progress,
+  .hm-follow {
+    animation: none !important;
+  }
+  .hm-stage-progress {
+    width: 100%;
+    height: 100%;
+  }
+}
+
+/*
  * View Transitions entre secciones de /app (React <ViewTransition enter="hm-page-in" exit="hm-page-out">).
  * Salida rápida, entrada que sube un poco: la nueva sección "llega" a la consola.
  */

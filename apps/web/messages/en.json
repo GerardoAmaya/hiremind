@@ -2894,34 +2894,8 @@
     }
   },
   "meta": {
-    "description": "AI-led technical interviews, with evidence behind every score."
-  },
-  "landing": {
-    "brand": "HireMind // Mission Control",
-    "build": "Build F7 · Report",
-    "titleLead": "The technical interview,",
-    "titleAccent": "with evidence.",
-    "lede": "Voice avatars, a real challenge with hidden tests and a report where every score cites its line of code or its minute of audio.",
-    "rounds": {
-      "r1": {
-        "name": "Behavioral",
-        "detail": "Voice with Lucía · STAR"
-      },
-      "r2": {
-        "name": "Challenge",
-        "detail": "3 user stories · 60 min · hidden tests"
-      },
-      "r3": {
-        "name": "Code review",
-        "detail": "Diff verified line by line"
-      },
-      "r4": {
-        "name": "Defense",
-        "detail": "Voice with Jason · your own code"
-      }
-    },
-    "cta": "Enter the console",
-    "latency": "Voice latency target ≤ 1 s"
+    "description": "AI-led technical interviews: a voice round with a 3D avatar, a challenge with hidden tests, code review, a defense on your own code and an evidence-backed report.",
+    "ogAlt": "HireMind AI: the full technical interview, led by AI, with evidence behind every score."
   },
   "comparison": {
     "title": "Candidate comparison",
@@ -4008,5 +3982,328 @@
     "candidates": "Candidate links show that the interview is unavailable, without details.",
     "contact": "If you think this is a mistake, write to HireMind support from the OWNER's email.",
     "logout": "Log out"
+  },
+  "landing": {
+    "skip": "Skip to content",
+    "nav": {
+      "label": "Page sections",
+      "flow": "How it works",
+      "sample": "Sample",
+      "roles": "Roles",
+      "security": "Security",
+      "login": "Log in",
+      "console": "Go to console"
+    },
+    "eyebrow": "HireMind AI // Mission Control",
+    "titleLead": "The full technical interview, led by AI.",
+    "titleAccent": "With evidence.",
+    "lede": "Voice with an avatar, a real challenge with hidden tests, code review, a defense on the candidate's own code and a report where every score cites its line or its minute of audio.",
+    "facts": {
+      "noSignup": "No sign-up",
+      "fictional": "Fictional company and candidates",
+      "liveRound": "1 live 3-min round"
+    },
+    "demo": {
+      "cta": "Try the demo (2 min)",
+      "starting": "Preparing your demo",
+      "startingDetail": "Creating TechTeam Solutions with sample data…",
+      "retry": "Retry the demo",
+      "watchSample": "Watch a sample interview",
+      "fallback": "Watch the prerecorded sample interview",
+      "problems": {
+        "quota": {
+          "title": "You've used today's demos from this network.",
+          "body": "Each network gets a few demos a day so the demo stays free. They reset tomorrow."
+        },
+        "rateLimited": {
+          "title": "Too many attempts in a row.",
+          "body": "Wait a minute and try again."
+        },
+        "capacity": {
+          "title": "The demo is full for today.",
+          "body": "There's a daily cap on live demos. The sample interview shows the full walkthrough."
+        },
+        "disabled": {
+          "title": "The live demo is off right now.",
+          "body": "It may be under maintenance. The sample interview is still available."
+        },
+        "captcha": {
+          "title": "We couldn't verify you're a person.",
+          "body": "Try again; if you use a strict blocker, allow the Cloudflare challenge."
+        },
+        "retry": {
+          "title": "We couldn't create your demo.",
+          "body": "It may be your connection or our server. Try again in a few seconds."
+        }
+      }
+    },
+    "hero": {
+      "room": "Behavioral room · EN",
+      "live": "Live",
+      "interviewer": "Lucía · HR",
+      "question": "Tell me about a time you had to change plans mid-sprint.",
+      "candidate": "Candidate",
+      "answer": "We had a duplicate charge in production; I paused the story, prepared the rollback and…",
+      "grading": "hidden-tests run --sandbox",
+      "hu1": "US-1 checkout · 6/6",
+      "hu2": "US-3 idempotency · 3/4",
+      "review": "orders.service.ts:42 · transaction"
+    },
+    "flow": {
+      "eyebrow": "How it works",
+      "title": "A modern interview, end to end.",
+      "lede": "Five stages, one timeline. Use the arrow keys to walk through it or let it play.",
+      "label": "Interview stages",
+      "stages": {
+        "behavioral": {
+          "label": "Behavioral voice round",
+          "detail": "3D avatar · STAR · 15 min",
+          "title": "Talk to Lucía, the recruiter.",
+          "body": "Voice to voice with a 1 s latency target, captions always on and questions anchored to the CV and the job."
+        },
+        "challenge": {
+          "label": "1-hour challenge",
+          "detail": "3 user stories · hidden tests",
+          "title": "Three user stories, your own IDE.",
+          "body": "A private repo, escalating difficulty and delivery by push. The acceptance tests stay hidden."
+        },
+        "grading": {
+          "label": "Grading and code review",
+          "detail": "Sandbox · verified diff",
+          "title": "Hidden tests live and an AI review.",
+          "body": "Each delivery runs on a disposable machine; the AI reviews the diff and anchors every finding to its line."
+        },
+        "defense": {
+          "label": "Voice defense",
+          "detail": "Your own code",
+          "title": "Jason asks about your code.",
+          "body": "Three questions about what you wrote. The editor follows the avatar and highlights the line being discussed."
+        },
+        "report": {
+          "label": "Report with verdict",
+          "detail": "Cited evidence",
+          "title": "Verdict, score and evidence.",
+          "body": "Hire, unsure or no hire. Every score cites a line of code or a verified minute of audio."
+        }
+      },
+      "behavioral": {
+        "interviewer": "Lucía · HR",
+        "q": "What did you do when the scope changed two days before delivery?",
+        "candidate": "Candidate",
+        "a": "I negotiated what shipped in this version, put it in writing and we delivered the critical part on time.",
+        "star": "situation · task · action · result",
+        "latency": "≤ 1 s latency",
+        "captions": "captions"
+      },
+      "challenge": {
+        "easy": "Easy",
+        "medium": "Medium",
+        "hard": "Hard",
+        "hu1": "List orders with filters and pagination",
+        "hu2": "Record a payment with validation",
+        "hu3": "Idempotent payments on retries",
+        "clock": "Time left",
+        "pushLabel": "Deliveries received",
+        "webhook": "signed webhook verified",
+        "queued": "grading queued"
+      },
+      "grading": {
+        "terminalLabel": "Live grading",
+        "prompt": "waiting for the review",
+        "sandbox": "disposable machine ready",
+        "failing": "retry charges twice",
+        "review": "code review of the diff",
+        "severity": "medium",
+        "comment": "A retry can mark the payment twice: wrap it in a transaction."
+      },
+      "defense": {
+        "interviewer": "Jason · Tech lead",
+        "q": "Why a Map and not a Set on line 2? What happens to ordering?",
+        "follows": "The editor follows the avatar"
+      },
+      "report": {
+        "score": "Weighted score",
+        "verdict": "Hire",
+        "evidence": "+ 11 citations",
+        "parts": {
+          "behavioral": "Behavioral",
+          "challenge": "Challenge",
+          "review": "Code review",
+          "defense": "Defense"
+        }
+      }
+    },
+    "sample": {
+      "eyebrow": "Sample interview",
+      "title": "Watch it end to end, at zero cost.",
+      "lede": "A prerecorded TechTeam Solutions interview with a fictional candidate: from the first question to the verdict.",
+      "playing": "Playing",
+      "paused": "Paused",
+      "ended": "Finished",
+      "play": "Play",
+      "pause": "Pause",
+      "restart": "Replay",
+      "next": "Next",
+      "transcriptLabel": "Interview moments",
+      "summaryLabel": "Candidate summary",
+      "candidate": "Candidate",
+      "candidateName": "Valeria Ríos",
+      "job": "Backend Engineer · NestJS · TechTeam Solutions",
+      "progress": "Progress",
+      "progressLabel": "Moment {n} of {total}",
+      "verdictLabel": "Verdict",
+      "verdict": "Hire",
+      "pending": "Pending",
+      "fictional": "Fictional person, company and data.",
+      "events": {
+        "e1": {
+          "who": "Lucía · HR",
+          "text": "Welcome, Valeria. Let's start: tell me about an incident you had to solve."
+        },
+        "e2": {
+          "who": "Valeria",
+          "text": "A duplicate charge in production. I contained it with a feature flag and then wrote the postmortem."
+        },
+        "e3": {
+          "who": "Lucía · HR",
+          "text": "Technical question: what would you automate first in that flow, and why?"
+        },
+        "e4": {
+          "who": "Valeria",
+          "text": "A contract test for the bank's webhook: that's where the duplicate came from."
+        },
+        "e5": {
+          "who": "System",
+          "text": "Challenge started: 3 user stories, 60 minutes, private repo created."
+        },
+        "e6": {
+          "who": "System",
+          "text": "Hidden tests: US-1 6/6, US-2 5/5, US-3 3/4. Review: 1 medium finding."
+        },
+        "e7": {
+          "who": "Jason · Tech lead",
+          "text": "In orders.service.ts:42, what happens if the bank retries the webhook?"
+        },
+        "e8": {
+          "who": "Valeria",
+          "text": "It would be marked twice. I'd fix it with an idempotency key and a transaction."
+        },
+        "e9": {
+          "who": "System",
+          "text": "Report ready: 82/100, hire. 11 verified citations."
+        }
+      }
+    },
+    "roles": {
+      "eyebrow": "Beyond code",
+      "title": "Every role gets its own challenge.",
+      "lede": "The same interview adapts to the job category: judgment questions by voice and a challenge native to the craft.",
+      "caption": "What changes in the interview by role",
+      "columns": {
+        "role": "Role",
+        "voice": "Technical voice question",
+        "challenge": "Challenge",
+        "signal": "What's assessed"
+      },
+      "items": {
+        "engineering": {
+          "name": "Engineering",
+          "voice": "Design decisions and trade-offs",
+          "challenge": "3 user stories in 1 hour with hidden tests",
+          "signal": "tests · review · defense"
+        },
+        "qa": {
+          "name": "QA",
+          "voice": "What to automate first and why",
+          "challenge": "Hunt seeded bugs and report them",
+          "signal": "coverage · false positives"
+        },
+        "product": {
+          "name": "Product",
+          "voice": "Prioritize under a real constraint",
+          "challenge": "Data-backed prioritization case",
+          "signal": "judgment · communication"
+        },
+        "accounting": {
+          "name": "Accounting",
+          "voice": "Explain a reconciliation difference",
+          "challenge": "Spreadsheet reconciliation",
+          "signal": "accuracy · balance"
+        },
+        "audit": {
+          "name": "Audit",
+          "voice": "How to choose the sample",
+          "challenge": "Sampling and findings",
+          "signal": "risk · evidence"
+        },
+        "hr": {
+          "name": "HR",
+          "voice": "Build a fair scorecard",
+          "challenge": "Scorecard and bias traps",
+          "signal": "fairness · rubric"
+        }
+      }
+    },
+    "security": {
+      "eyebrow": "Security and privacy",
+      "title": "Built for real people's data.",
+      "lede": "OWASP from the first line, per-company isolation in the database and candidate control over their data.",
+      "terminalLabel": "Security audit",
+      "prompt": "hiremind audit --security",
+      "items": {
+        "owasp": {
+          "tag": "owasp",
+          "text": "OWASP Top 10 and API Security Top 10 on every PR"
+        },
+        "isolation": {
+          "tag": "rls",
+          "text": "Per-company isolation: Prisma filter + PostgreSQL RLS"
+        },
+        "auth": {
+          "tag": "auth",
+          "text": "Argon2, short tokens and rotated refresh with reuse detection"
+        },
+        "consent": {
+          "tag": "consent",
+          "text": "Explicit consent before recording"
+        },
+        "delete": {
+          "tag": "erase",
+          "text": "Candidates delete their data from their own link"
+        },
+        "retention": {
+          "tag": "ttl",
+          "text": "Per-company retention with automatic deletion"
+        },
+        "signed": {
+          "tag": "r2",
+          "text": "Audio and CVs only behind expiring signed URLs"
+        },
+        "logs": {
+          "tag": "logs",
+          "text": "No secrets or personal data in logs; strict nonce CSP"
+        }
+      }
+    },
+    "closing": {
+      "title": "Try it as a recruiter in 2 minutes.",
+      "body": "A demo company just for you, with a complete interview ready and one live voice round."
+    },
+    "footer": {
+      "about": "Portfolio project: a multi-company SaaS that simulates a modern technical interview end to end.",
+      "repo": "Code on GitHub",
+      "newTab": "(opens in a new tab)",
+      "stack": "Built with",
+      "legal": "Demo with fictional data",
+      "privacy": "Privacy"
+    }
+  },
+  "errorBoundary": {
+    "eyebrow": "ERR · page failure",
+    "title": "Something went wrong showing this page.",
+    "body": "You can retry or go back home; your data wasn't lost.",
+    "reference": "Reference: {digest}",
+    "retry": "Retry",
+    "home": "Back to home"
   }
 }

@@ -11,9 +11,16 @@ import {
   type TourDef,
 } from './tours';
 
-const ALL: TourDef[] = [...APP_TOURS, ...ADMIN_TOURS, demoTour('00000000-0000-4000-8000-000000000000')];
+const ALL: TourDef[] = [
+  ...APP_TOURS,
+  ...ADMIN_TOURS,
+  demoTour('00000000-0000-4000-8000-000000000000'),
+];
 
-type Catalog = Record<string, { name?: string; steps?: Record<string, { title?: string; body?: string }> }>;
+type Catalog = Record<
+  string,
+  { name?: string; steps?: Record<string, { title?: string; body?: string }> }
+>;
 
 describe('tour catalog', () => {
   it('covers every tour id exactly once', () => {

@@ -63,9 +63,7 @@ function Harness({
 beforeEach(() => {
   vi.useFakeTimers();
   // jsdom no calcula layout: todo elemento conectado "ocupa espacio".
-  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([
-    {},
-  ] as unknown as DOMRectList);
+  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
   HTMLElement.prototype.scrollIntoView = vi.fn();
 });
 afterEach(() => {
