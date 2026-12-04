@@ -28,6 +28,9 @@ import {
   OWN_STORIES_FILE_YML,
   OWN_STORIES_INLINE_YML,
   OWN_STORIES_MARKDOWN,
+  OWN_TESTS_EXAMPLE,
+  OWN_TESTS_EXAMPLE_PATH,
+  OWN_TESTS_YML,
   shortSha,
   toYaml,
 } from '@/lib/github/github';
@@ -61,7 +64,10 @@ export function RepoValidation({
     (i) => i.code === 'invalid_config' || i.code === 'unsupported_runtime',
   );
   const storiesProblem = issues.some(
-    (i) => i.code === 'stories_missing' || i.code === 'stories_invalid',
+    (i) =>
+      i.code === 'stories_missing' ||
+      i.code === 'stories_invalid' ||
+      i.code === 'hidden_tests_missing',
   );
 
   return (
@@ -104,6 +110,23 @@ export function RepoValidation({
   );
 }
 
+/** Línea del modo detectado (IA, nivel 1 o nivel 2). */
+function levelLine(
+  t: ReturnType<typeof useTranslations<'githubSettings.validation'>>,
+  validation: Extract<RepoValidationResult, { ok: true }>,
+): string {
+  const level = ownChallengeLevel(validation.config);
+  if (level === 'own_tests') {
+    return t('lines.levelOwnTests', {
+      n: validation.storyCount ?? 1,
+      files: validation.hiddenTestFiles ?? 0,
+      dir: validation.config.hidden_tests ?? '',
+    });
+  }
+  if (level === 'own_stories') return t('lines.levelOwnStories', { n: validation.storyCount ?? 1 });
+  return t('lines.levelAi');
+}
+
 /** Líneas de la terminal según el resultado (sin inventar comprobaciones que no se hicieron). */
 function useCheckEntries(
   validation: RepoValidationResult | null,
@@ -137,10 +160,7 @@ function useCheckEntries(
       {
         id: 'level',
         kind: 'info',
-        text:
-          ownChallengeLevel(config) === 'own_stories'
-            ? t('lines.levelOwnStories', { n: validation.storyCount ?? 1 })
-            : t('lines.levelAi'),
+        text: levelLine(t, validation),
       },
       {
         id: 'size',
@@ -244,6 +264,10 @@ function IssueCard({
       body = <p>{ti('not_accessible.body')}</p>;
       fix = ti('not_accessible.fix', { account });
       break;
+    case 'hidden_tests_missing':
+      body = <p>{ti('hidden_tests_missing.body', { file, path: issue.path, branch })}</p>;
+      fix = ti('hidden_tests_missing.fix', { file });
+      break;
     case 'stories_missing':
       body = <p>{ti('stories_missing.body', { file, path: issue.path, branch })}</p>;
       fix = ti('stories_missing.fix', { file });
@@ -333,12 +357,19 @@ const FIELDS = [
   'health',
   'workdir',
   'stories',
+  'hidden_tests',
+  'test',
 ] as const;
-const OPTIONAL_FIELDS: ReadonlySet<string> = new Set(['workdir', 'stories']);
+const OPTIONAL_FIELDS: ReadonlySet<string> = new Set([
+  'workdir',
+  'stories',
+  'hidden_tests',
+  'test',
+]);
 
 /** Ruta del archivo de historias de un problema (para la línea de la terminal). */
 function storiesPathOf(issue: RepoValidationIssue): string {
-  if (issue.code === 'stories_missing') return issue.path;
+  if (issue.code === 'stories_missing' || issue.code === 'hidden_tests_missing') return issue.path;
   if (issue.code === 'stories_invalid') return issue.path ?? '';
   return '';
 }
@@ -462,6 +493,31 @@ function OwnChallengeGuide({ open }: { open: boolean }) {
               {...copy}
             />
           )}
+        </section>
+        <section aria-labelledby="own-level-2" className="space-y-3 border-l-2 border-amber pl-4">
+          <h5 id="own-level-2" className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <MonoLabel className="text-amber-text">{t('level2.badge')}</MonoLabel>
+            <span className="font-medium">{t('level2.title')}</span>
+          </h5>
+          <p className="text-sm text-text-2">{t('level2.body')}</p>
+          <CopyBlock
+            title={HIREMIND_CONFIG_FILE}
+            label={t('level2.labels.yml')}
+            code={OWN_TESTS_YML}
+            {...copy}
+          />
+          <h6 className="label-mono text-text-3">{t('level2.rulesTitle')}</h6>
+          <ul className="list-disc space-y-1 pl-5 text-sm text-text-2">
+            {(['strip', 'tag', 'report', 'network', 'deps', 'validation'] as const).map((rule) => (
+              <li key={rule}>{t.rich(`level2.rules.${rule}`, { code })}</li>
+            ))}
+          </ul>
+          <CopyBlock
+            title={OWN_TESTS_EXAMPLE_PATH}
+            label={t('level2.labels.test')}
+            code={OWN_TESTS_EXAMPLE}
+            {...copy}
+          />
         </section>
       </div>
     </details>

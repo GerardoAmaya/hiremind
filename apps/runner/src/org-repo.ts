@@ -87,6 +87,8 @@ const CONFIG_KEYS: readonly (keyof HiremindConfig)[] = [
   'health',
   'workdir',
   'stories',
+  'hidden_tests',
+  'test',
 ];
 
 /**

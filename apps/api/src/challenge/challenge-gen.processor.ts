@@ -102,6 +102,8 @@ import {
   storiesFailureDetail,
   storiesFileFromSnapshot,
 } from './org-repo/own-stories.js';
+import { hiddenTestFileCount } from './org-repo/hidden-tests.js';
+import { OWN_TESTS_PROMPT_REF } from './org-repo/own-tests.js';
 import { buildRepoContext } from './org-repo/repo-context.js';
 import { SnapshotError, type SnapshotEntry } from './org-repo/tarball.js';
 
@@ -490,6 +492,16 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
       return;
     }
 
+    // Reto propio nivel 2: tests ocultos de la empresa, sin IA.
+    if (own?.ok && source.config.hidden_tests !== undefined) {
+      await this.processOwnTests(job, input, source, {
+        installationId: Number(connection.installationId),
+        snapshot,
+        stories: own.stories,
+      });
+      return;
+    }
+
     let produced: Produced<GeneratedOrgRepoChallenge> | null;
     if (own?.ok) {
       produced = await this.ownStoryTests(job, input, source, snapshot, own.stories);
@@ -628,6 +640,116 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
           },
         });
         return { runs, testsKey: keys.tests, orgRepo };
+      },
+    );
+    if (plan === null) return;
+    await this.dispatchRuns(job, 'API', plan);
+  }
+
+  /**
+   * Reto propio nivel 2: HUs y tests ocultos de la empresa. No hay IA ni artefactos generados: los
+   * tests viven en `hidden_tests` del commit fijado y el runner los restaura en el sandbox (de
+   * nuevo desde ese commit al calificar). La única corrida (VALIDATE_TEMPLATE con un paquete vacío)
+   * comprueba que `test` corre, deja un reporte JUnit legible y etiqueta cada HU y criterio; al
+   * volver, ChallengeService guarda los nombres etiquetados como tests esperados.
+   */
+  private async processOwnTests(
+    job: GenerateChallengeJob,
+    input: GenerationInput,
+    source: OrgRepoTemplateSource,
+    ctx: { installationId: number; snapshot: readonly SnapshotEntry[]; stories: UserStory[] },
+  ): Promise<void> {
+    const dir = source.config.hidden_tests ?? '';
+    if (hiddenTestFileCount(ctx.snapshot, source.config) === 0) {
+      await this.failGeneration(job, 'own_tests_invalid', [
+        {
+          storyKey: null,
+          message: `The hidden_tests directory "${dir}" has no files at the pinned commit.`,
+        },
+      ]);
+      return;
+    }
+    const hiddenKey = this.env.HIDDEN_TESTS_KEY;
+    if (hiddenKey === undefined) throw new Error('HIDDEN_TESTS_KEY is not configured');
+    const keys = challengeArtifactKeys(job.organizationId, job.challengeId, job.generation);
+    // Artefactos vacíos con la misma forma que los demás retos (la calificación exige testsKey):
+    // los tests reales nunca salen del repo de la empresa ni se copian a R2.
+    await this.storage.put({
+      key: keys.tests,
+      body: Buffer.from(encryptHiddenTests([], hiddenKey, job.challengeId)),
+      contentType: 'text/plain',
+    });
+    await this.storage.put({
+      key: keys.template,
+      body: encodeBundle([]),
+      contentType: 'application/gzip',
+    });
+    const orgRepo: RunnerOrgRepo = {
+      runtime: source.runtime,
+      config: source.config,
+      source: {
+        installationId: ctx.installationId,
+        repoFullName: source.repoFullName,
+        commitSha: source.commitSha,
+      },
+    };
+    const plan = await this.db.asOrg(
+      job.organizationId,
+      async (tx): Promise<DispatchPlan | null> => {
+        await lockChallenge(tx, job.challengeId);
+        const current = await tx.challenge.findUnique({
+          where: { id: job.challengeId },
+          select: { status: true, generation: true },
+        });
+        if (current?.generation !== job.generation || current.status !== 'GENERATING') return null;
+        await tx.challenge.update({
+          where: { id: job.challengeId },
+          data: {
+            status: 'VALIDATING',
+            title: input.job.title,
+            businessContext: null,
+            stories: ctx.stories,
+            contract: [],
+            hiddenTestNames: [],
+            testsKey: keys.tests,
+            referenceKey: null,
+            templateKey: keys.template,
+            promptVersion: OWN_TESTS_PROMPT_REF,
+            model: null,
+            failureReason: null,
+          },
+        });
+        const run = await tx.challengeRun.create({
+          data: {
+            organizationId: job.organizationId,
+            challengeId: job.challengeId,
+            purpose: 'VALIDATE_TEMPLATE',
+            generation: job.generation,
+          },
+          select: { id: true },
+        });
+        await audit(tx, {
+          organizationId: job.organizationId,
+          actorId: null,
+          action: 'challenge.generated',
+          targetType: 'Challenge',
+          targetId: job.challengeId,
+          after: {
+            generation: job.generation,
+            attempt: input.attempt,
+            promptRef: OWN_TESTS_PROMPT_REF,
+            source: 'org_repo',
+            level: 'own_tests',
+            commitSha: source.commitSha,
+            snapshotFiles: ctx.snapshot.length,
+            hiddenTestFiles: hiddenTestFileCount(ctx.snapshot, source.config),
+          },
+        });
+        return {
+          runs: [{ id: run.id, purpose: 'VALIDATE_TEMPLATE', bundleKey: keys.template }],
+          testsKey: keys.tests,
+          orgRepo,
+        };
       },
     );
     if (plan === null) return;

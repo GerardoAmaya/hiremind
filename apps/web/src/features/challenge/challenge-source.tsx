@@ -123,15 +123,18 @@ function LevelNote({ orgRepo }: { orgRepo: OrgRepoOption }) {
       data-testid="org-repo-level"
     >
       <MonoLabel className="mr-2 text-amber-text">{levelLabel(orgRepo.level)}</MonoLabel>
-      {orgRepo.level === 'own_stories'
-        ? t('levelOwnStories', { n: orgRepo.storyCount ?? 1 })
-        : t('levelAi')}
+      {orgRepo.level === 'own_tests'
+        ? t('levelOwnTests', { n: orgRepo.storyCount ?? 1 })
+        : orgRepo.level === 'own_stories'
+          ? t('levelOwnStories', { n: orgRepo.storyCount ?? 1 })
+          : t('levelAi')}
     </p>
   );
 }
 
 /** Etiqueta corta del modo (mono, igual en ambos idiomas). */
 function levelLabel(level: OwnChallengeLevel): string {
+  if (level === 'own_tests') return 'L2';
   return level === 'own_stories' ? 'L1' : 'AI';
 }
 
@@ -156,7 +159,11 @@ export function SourceSummary({ source }: { source: ChallengeSourceView | undefi
           {source.level === undefined ? null : (
             <span className="block text-xs text-text-2">
               <MonoLabel className="mr-2 text-amber-text">{levelLabel(source.level)}</MonoLabel>
-              {source.level === 'own_stories' ? t('reviewLevelOwnStories') : t('reviewLevelAi')}
+              {source.level === 'own_tests'
+                ? t('reviewLevelOwnTests')
+                : source.level === 'own_stories'
+                  ? t('reviewLevelOwnStories')
+                  : t('reviewLevelAi')}
             </span>
           )}
           <span className="block break-all font-mono text-[0.6875rem] text-text-3">

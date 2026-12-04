@@ -1658,8 +1658,10 @@
       "wholeFile": "General",
       "reasons": {
         "own_stories_invalid": "The stories in your repository could not be read at the pinned commit.",
-        "stories_untestable": "The AI could not write objective tests for some of your stories. Clarify them and regenerate."
-      }
+        "stories_untestable": "The AI could not write objective tests for some of your stories. Clarify them and regenerate.",
+        "own_tests_invalid": "Your hidden tests did not pass the sandbox check. Fix them in the repository, revalidate and regenerate."
+      },
+      "detailTitleTests": "What to fix in your tests"
     },
     "errors": {
       "conflict": "The challenge changed in the meantime: a generation is running or it is already published. We refreshed the view.",
@@ -1694,7 +1696,9 @@
       "levelAi": "The AI writes the stories, hidden tests and reference on top of your repo.",
       "levelOwnStories": "Own challenge: {n, plural, one {your story is used} other {your # stories are used}} verbatim and the AI only writes the hidden tests, validated in the sandbox.",
       "reviewLevelAi": "Stories written by the AI",
-      "reviewLevelOwnStories": "Your team's stories · AI tests"
+      "reviewLevelOwnStories": "Your team's stories · AI tests",
+      "levelOwnTests": "Own challenge level 2: {n, plural, one {your story} other {your # stories}} and your hidden tests, no AI. One sandbox run checks that the JUnit report covers every criterion.",
+      "reviewLevelOwnTests": "Your team's stories and tests"
     }
   },
   "candidateChallenge": {
@@ -3268,7 +3272,8 @@
         "ready": "ready for challenges",
         "problems": "{n, plural, one {# problem to fix} other {# problems to fix}}",
         "levelAi": "AI mode · HireMind writes the stories, hidden tests and reference",
-        "levelOwnStories": "own challenge · {n, plural, one {# story from your team} other {# stories from your team}} · the AI only writes the tests"
+        "levelOwnStories": "own challenge · {n, plural, one {# story from your team} other {# stories from your team}} · the AI only writes the tests",
+        "levelOwnTests": "own challenge level 2 · {n, plural, one {# story} other {# stories}} from your team · {files, plural, one {# test file} other {# test files}} in {dir} (kept out of the candidate repo) · no AI"
       },
       "meta": {
         "size": "{size} / {max}",
@@ -3328,6 +3333,12 @@
           "fix": "Fix each point, commit and revalidate. HireMind never guesses or rewrites your stories.",
           "wholeFile": "(whole file)",
           "lineLabel": "line {line}"
+        },
+        "hidden_tests_missing": {
+          "title": "The hidden tests folder was not found",
+          "line": "{path}/ has no files",
+          "body": "{file} declares hidden_tests: {path}, but that folder does not exist or is empty on the default branch ({branch}).",
+          "fix": "Push your tests to that folder (or fix the path in {file}), commit and revalidate."
         }
       },
       "requirements": {
@@ -3342,7 +3353,9 @@
           "port": "Port the app listens on, between 1024 and 65535.",
           "health": "Path that answers 2xx when the app is ready, e.g. /health.",
           "workdir": "Folder inside the repository where the commands run, e.g. services/api.",
-          "stories": "Own challenge, level 1: path to a .md file in the repository or an inline list of 1 to 5 stories. HireMind uses them verbatim."
+          "stories": "Own challenge, level 1: path to a .md file in the repository or an inline list of 1 to 5 stories. HireMind uses them verbatim.",
+          "hidden_tests": "Own challenge, level 2: folder with your hidden tests, e.g. hiremind-tests. It is removed from the candidate repo. Requires stories and test.",
+          "test": "Own challenge, level 2: single-line command that runs your tests and writes JUnit XML to $HIREMIND_REPORT_DIR."
         }
       },
       "example": {
@@ -3353,7 +3366,7 @@
         "label": "Example hiremind.yml for {runtime}"
       },
       "own": {
-        "title": "Own challenge: bring your stories",
+        "title": "Own challenge: bring your stories and tests",
         "lede": "By default, the AI writes the stories, the hidden tests and a reference solution on top of your repository. If you add stories to {file}, the challenge uses your stories.",
         "level1": {
           "badge": "Level 1",
@@ -3378,6 +3391,24 @@
           "yml": "hiremind.yml with stories in a file",
           "md": "Example stories file",
           "inline": "hiremind.yml with inline stories"
+        },
+        "level2": {
+          "badge": "Level 2",
+          "title": "Your stories, your tests",
+          "body": "You bring the stories and the hidden tests. No AI: HireMind runs your test command in the sandbox, reads the JUnit report and maps each test to its story and criterion for grading.",
+          "rulesTitle": "How it works",
+          "rules": {
+            "strip": "The <code>hidden_tests</code> folder is removed from the candidate repo: candidates get a new repo with a single commit, without your history. The tests only come back inside the sandbox at grading, from your pinned commit.",
+            "tag": "Put <code>HU-n AC-m</code> in each test name (or class), e.g. <code>HU-1 AC-2 rejects a zero quantity</code>. Every criterion needs at least one test.",
+            "report": "<code>test</code> must write one or more JUnit <code>*.xml</code> files to <code>$HIREMIND_REPORT_DIR</code> (up to 4 MB). Failing tests are expected: the report decides, not the exit code.",
+            "network": "Tests run without internet, with your app already started at <code>$CHALLENGE_BASE_URL</code>, for up to 240 s.",
+            "deps": "Test dependencies are installed by your <code>install</code> (e.g. devDependencies): your tests are not visible while installing.",
+            "validation": "At generation, one sandbox run checks that the command runs, the report is readable and every criterion has a test. Your base code does not have to pass the tests."
+          },
+          "labels": {
+            "yml": "hiremind.yml with your own tests",
+            "test": "Example hidden test (node --test)"
+          }
         }
       }
     },

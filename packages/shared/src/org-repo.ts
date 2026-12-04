@@ -93,6 +93,8 @@ export const repoValidationIssueSchema = z.discriminatedUnion('code', [
     path: z.string().max(200).nullable(),
     issues: z.array(ownStoryIssueSchema).min(1).max(20),
   }),
+  /** Reto propio nivel 2: la carpeta `hidden_tests` no tiene archivos en el commit. */
+  z.object({ code: z.literal('hidden_tests_missing'), path: z.string().max(200) }),
 ]);
 export type RepoValidationIssue = z.infer<typeof repoValidationIssueSchema>;
 
@@ -105,6 +107,8 @@ export const repoValidationResultSchema = z.discriminatedUnion('ok', [
     bytes: z.number().int().nonnegative(),
     /** Reto propio: cuántas HUs de la empresa se leyeron (ausente = la IA escribe las HUs). */
     storyCount: z.number().int().min(1).max(5).optional(),
+    /** Reto propio nivel 2: archivos en `hidden_tests` (nunca llegan al repo del candidato). */
+    hiddenTestFiles: z.number().int().min(1).optional(),
     checkedAt: z.iso.datetime(),
   }),
   z.object({

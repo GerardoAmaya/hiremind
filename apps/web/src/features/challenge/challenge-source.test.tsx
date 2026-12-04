@@ -236,6 +236,67 @@ describe('challenge source choice', () => {
     expect(screen.getByText("Your team's stories · AI tests")).toBeTruthy();
   });
 
+  it('explains level 2 (own tests) and lists what to fix in the company tests', async () => {
+    const own = validationOk();
+    if (!own.ok) throw new Error('fixture');
+    mockFetch([
+      { method: 'GET', path: PATH, status: 404, body: NOT_FOUND },
+      {
+        method: 'GET',
+        path: CONN,
+        status: 200,
+        body: connectionResponse({
+          lastValidation: {
+            ...own,
+            config: {
+              ...own.config,
+              stories: 'docs/historias.md',
+              hidden_tests: 'hiremind-tests',
+              test: 'npm test',
+            },
+            storyCount: 3,
+            hiddenTestFiles: 2,
+          },
+        }),
+      },
+    ]);
+    renderPanel();
+    const group = await screen.findByRole('group', { name: 'Challenge base' });
+    fireEvent.click(within(group).getByRole('radio', { name: /Our repo/ }));
+    const note = screen.getByTestId('org-repo-level');
+    expect(note.textContent).toContain('L2');
+    expect(note.textContent).toContain('your 3 stories and your hidden tests, no AI');
+    cleanup();
+
+    mockFetch([
+      {
+        method: 'GET',
+        path: PATH,
+        status: 200,
+        body: challengeDetail({
+          status: 'FAILED',
+          failureReason: 'own_tests_invalid',
+          failureDetail: [{ storyKey: 'HU-1', message: 'No test is tagged "HU-1 AC-2".' }],
+          source: {
+            kind: 'org_repo',
+            repoFullName: 'acme/orders-api',
+            commitSha: SHA,
+            runtime: 'node22',
+            level: 'own_tests',
+          },
+        }),
+      },
+      { method: 'GET', path: CONN, status: 200, body: connectionResponse() },
+    ]);
+    renderPanel();
+    expect(await screen.findByText('What to fix in your tests')).toBeTruthy();
+    expect(screen.getByText(/did not pass the sandbox check/)).toBeTruthy();
+    expect(screen.getByText('No test is tagged "HU-1 AC-2".').closest('li')?.textContent).toContain(
+      'HU-1',
+    );
+    expect(screen.getByText("Your team's stories and tests")).toBeTruthy();
+  });
+
   it('labels builtin challenges on the review', async () => {
     mockFetch([
       {
