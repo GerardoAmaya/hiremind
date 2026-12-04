@@ -58,7 +58,7 @@ const sha40 = z.string().regex(/^[0-9a-f]{40}$/);
  *    empiece la sesión).
  * 4. Sesión de voz (como la conductual, F3): el candidato pide un ticket, la web abre el gateway
  *    con `start {ticket}` y el canje (misma ruta interna de F3) devuelve el prompt
- *    `defense-interviewer@1` ya armado, `roundType: 'DEFENSE'` y `defense` (lista blanca: ids,
+ *    `defense-interviewer@2` ya armado, `roundType: 'DEFENSE'` y `defense` (lista blanca: ids,
  *    anclas, archivos y referencias). Unos DEFENSE_TARGET_MINUTES minutos, tope duro
  *    DEFENSE_MAX_SECONDS, hasta DEFENSE_MAX_RECONNECTS reconexiones; grabación, transcripción,
  *    latencias y barrido de sesiones colgadas iguales que en F3; el consentimiento ya se dio.

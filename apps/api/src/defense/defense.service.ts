@@ -353,7 +353,7 @@ export class DefenseService {
 
   /**
    * Canje de una sesión de la ronda DEFENSE: la sesión ya pasó de ISSUED a ACTIVE en esta misma
-   * transacción. Arranca la ronda, arma `defense-interviewer@1` con las 3 preguntas elegidas y
+   * transacción. Arranca la ronda, arma `defense-interviewer@2` con las 3 preguntas elegidas y
    * devuelve la lista blanca de resaltados. Cualquier error revierte también el canje.
    */
   async redeemInTx(
