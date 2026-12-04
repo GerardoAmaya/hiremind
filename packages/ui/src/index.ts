@@ -134,3 +134,4 @@ export {
   type DiffLineRowProps,
 } from './components/diff-view';
 export { usePrefersReducedMotion } from './components/use-reduced-motion';
+export { CodeExcerpt, type CodeExcerptProps } from './components/code-excerpt';

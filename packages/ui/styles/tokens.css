@@ -31,6 +31,16 @@
   /* Editor y terminal: oscuros en ambos modos */
   --hm-code-bg: #0b0c0e;
   --hm-code-text: #ecedee;
+  /* Sintaxis del editor (sobre --hm-code-bg en ambos modos; todas AA o más sobre ese fondo) */
+  --hm-syntax-keyword: #ffb224;
+  --hm-syntax-string: #3ddc97;
+  --hm-syntax-literal: #5ce1e6;
+  --hm-syntax-type: #f2c46d;
+  --hm-syntax-comment: #8a919e;
+  --hm-syntax-punctuation: #b7bcc6;
+  /* Banda de "el entrevistador señala aquí" (ámbar translúcido sobre el editor) */
+  --hm-code-band: rgb(255 178 36 / 0.14);
+  --hm-code-band-edge: #ffb224;
 
   /* Geometría */
   --hm-grid-size: 32px;
