@@ -1,0 +1,105 @@
+{
+  "sample": {
+    "method": "SYSTEMATIC",
+    "size": 36,
+    "justification": "Muestra sistemática de 1 de cada 15 facturas desde un inicio aleatorio, complementada con una prueba analítica sobre el 100% de la población (filtros y tablas dinámicas por proveedor, número de factura, fecha y aprobador). Las excepciones encontradas en la prueba analítica se agregaron a la muestra para su inspección.",
+    "transactionRefs": [
+      "FAC-0001",
+      "FAC-0016",
+      "FAC-0031",
+      "FAC-0046",
+      "FAC-0061",
+      "FAC-0076",
+      "FAC-0091",
+      "FAC-0106",
+      "FAC-0121",
+      "FAC-0136",
+      "FAC-0150",
+      "FAC-0151",
+      "FAC-0166",
+      "FAC-0181",
+      "FAC-0189",
+      "FAC-0196",
+      "FAC-0209",
+      "FAC-0211",
+      "FAC-0226",
+      "FAC-0241",
+      "FAC-0251",
+      "FAC-0256",
+      "FAC-0271",
+      "FAC-0286",
+      "FAC-0301",
+      "FAC-0309",
+      "FAC-0316",
+      "FAC-0331",
+      "FAC-0346",
+      "FAC-0361",
+      "FAC-0362",
+      "FAC-0366",
+      "FAC-0376",
+      "FAC-0391",
+      "FAC-0406",
+      "FAC-0421"
+    ]
+  },
+  "exceptions": [
+    {
+      "transactionRef": "FAC-0366",
+      "deviationType": "INVOICE_WITHOUT_PO"
+    },
+    {
+      "transactionRef": "FAC-0251",
+      "deviationType": "DUPLICATE_PAYMENT"
+    },
+    {
+      "transactionRef": "FAC-0362",
+      "deviationType": "APPROVAL_ABOVE_LIMIT"
+    },
+    {
+      "transactionRef": "FAC-0150",
+      "deviationType": "SOD_VENDOR_APPROVAL"
+    },
+    {
+      "transactionRef": "FAC-0189",
+      "deviationType": "PAYMENT_BEFORE_RECEIPT"
+    },
+    {
+      "transactionRef": "FAC-0309",
+      "deviationType": "SPLIT_INVOICE"
+    },
+    {
+      "transactionRef": "FAC-0310",
+      "deviationType": "SPLIT_INVOICE"
+    },
+    {
+      "transactionRef": "FAC-0209",
+      "deviationType": "DUPLICATE_PAYMENT"
+    }
+  ],
+  "findings": [
+    {
+      "condition": "Se identificaron dos facturas pagadas dos veces (mismo proveedor, mismo número de factura y monto) con pagos separados por una semana.",
+      "criteria": "El control C-2 exige revisar facturas repetidas por proveedor y número antes de cada lote de pagos.",
+      "cause": "La revisión es manual y el ERP no bloquea números de factura repetidos por proveedor.",
+      "effect": "Pagos en exceso que deben recuperarse y riesgo de pérdidas recurrentes.",
+      "recommendation": "Configurar en el ERP el bloqueo de facturas duplicadas y recuperar los pagos en exceso con los proveedores.",
+      "risk": "HIGH"
+    },
+    {
+      "condition": "Un aprobador dio de alta a un proveedor y luego aprobó su factura; además, una compra se partió en varias facturas del mismo día para quedar bajo su límite.",
+      "criteria": "Los controles C-4 y C-6 prohíben aprobar facturas de un proveedor creado por uno mismo y fraccionar compras.",
+      "cause": "Los permisos del ERP permiten que aprobadores modifiquen el maestro de proveedores y no hay alerta de fraccionamiento.",
+      "effect": "Riesgo de proveedores ficticios y de evasión de los niveles de autorización.",
+      "recommendation": "Quitar a los aprobadores el acceso al maestro de proveedores y activar una alerta de facturas del mismo proveedor y fecha.",
+      "risk": "HIGH"
+    },
+    {
+      "condition": "Se encontraron una factura aprobada por encima del límite del aprobador, una factura sin orden de compra sobre el umbral y un pago liberado antes de la recepción.",
+      "criteria": "Los controles C-1, C-3 y C-5 exigen orden de compra, aprobación dentro del límite y recepción previa al pago.",
+      "cause": "Tesorería y cuentas por pagar no validan sistemáticamente la OC, el límite y la fecha de recepción antes de pagar.",
+      "effect": "Pagos no autorizados o por bienes no recibidos.",
+      "recommendation": "Hacer obligatoria en el ERP la conciliación a tres vías y el límite de aprobación como bloqueo del pago.",
+      "risk": "MEDIUM"
+    }
+  ]
+}

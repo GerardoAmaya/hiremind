@@ -1,0 +1,85 @@
+{
+  "reconciliationItems": [
+    {
+      "transactionRef": "LB-0113",
+      "kind": "OUTSTANDING_CHECK",
+      "amount": 4850
+    },
+    {
+      "transactionRef": "LB-0120",
+      "kind": "DEPOSIT_IN_TRANSIT",
+      "amount": 7320.4
+    },
+    {
+      "transactionRef": "BK-0118",
+      "kind": "BANK_FEE",
+      "amount": 45
+    },
+    {
+      "transactionRef": "BK-0119",
+      "kind": "INTEREST_INCOME",
+      "amount": 128.37
+    },
+    {
+      "transactionRef": "LB-0057",
+      "kind": "DUPLICATE_ENTRY",
+      "amount": 2315.6
+    },
+    {
+      "transactionRef": "LB-0080",
+      "kind": "TRANSPOSITION",
+      "amount": 63
+    }
+  ],
+  "adjustingEntries": [
+    {
+      "account": "6105 Comisiones bancarias",
+      "debit": 45,
+      "credit": 0,
+      "memo": "Comisión mensual por manejo de cuenta que el libro no registró."
+    },
+    {
+      "account": "1105 Bancos - cuenta corriente",
+      "debit": 0,
+      "credit": 45,
+      "memo": "Comisión mensual por manejo de cuenta que el libro no registró."
+    },
+    {
+      "account": "1105 Bancos - cuenta corriente",
+      "debit": 128.37,
+      "credit": 0,
+      "memo": "Intereses ganados sobre el saldo promedio que el libro no registró."
+    },
+    {
+      "account": "4210 Ingresos financieros por intereses",
+      "debit": 0,
+      "credit": 128.37,
+      "memo": "Intereses ganados sobre el saldo promedio que el libro no registró."
+    },
+    {
+      "account": "1105 Bancos - cuenta corriente",
+      "debit": 2315.6,
+      "credit": 0,
+      "memo": "Pago a un proveedor por transferencia registrado dos veces en el libro."
+    },
+    {
+      "account": "2105 Cuentas por pagar a proveedores",
+      "debit": 0,
+      "credit": 2315.6,
+      "memo": "Pago a un proveedor por transferencia registrado dos veces en el libro."
+    },
+    {
+      "account": "1205 Cuentas por cobrar a clientes",
+      "debit": 63,
+      "credit": 0,
+      "memo": "Cobro a un cliente registrado en el libro con dos dígitos invertidos."
+    },
+    {
+      "account": "1105 Bancos - cuenta corriente",
+      "debit": 0,
+      "credit": 63,
+      "memo": "Cobro a un cliente registrado en el libro con dos dígitos invertidos."
+    }
+  ],
+  "note": "Nota de efectivo (NIC 7). Al 31 de octubre de 2026 el saldo según el banco es de 88598.75 USD y el saldo según libros es de 88733.18 USD. El saldo conciliado de efectivo es de 91069.15 USD. Las diferencias del lado del banco (2 partidas: cheques en circulación y depósitos en tránsito) no requieren asiento: se liquidarán en noviembre y se les dará seguimiento semanal. Las diferencias del lado de libros sí se ajustan: comisiones e intereses no registrados, un pago a proveedor registrado dos veces (se revierte contra cuentas por pagar) y un cobro con dígitos transpuestos (se corrige por la diferencia contra cuentas por cobrar), como corrección de errores del periodo corriente (NIC 8). Recomiendo activar en el sistema el bloqueo de documentos duplicados y que la conciliación se prepare dentro de los primeros cinco días hábiles del mes."
+}

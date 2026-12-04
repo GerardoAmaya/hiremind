@@ -1,0 +1,100 @@
+{
+  "jobProfile": {
+    "mission": "Liderar al equipo del turno vespertino del centro de atención para bajar el tiempo de espera a menos de 3 minutos y reducir la rotación con coaching y una buena planificación de turnos.",
+    "responsibilities": [
+      "Dar coaching semanal a cada agente con base en grabaciones y métricas",
+      "Planificar turnos y descansos según el volumen de llamadas",
+      "Dar seguimiento diario a nivel de servicio, tiempo de espera y resolución en primer contacto",
+      "Escalar y resolver casos complejos de clientes",
+      "Detectar riesgos de renuncia y proponer planes de retención"
+    ],
+    "requirements": [
+      "Al menos 2 años supervisando equipos de atención al cliente",
+      "Manejo de métricas de centro de llamadas (nivel de servicio, AHT, FCR)",
+      "Experiencia dando retroalimentación estructurada"
+    ],
+    "niceToHave": [
+      "Conocimiento de herramientas de planificación de fuerza laboral",
+      "Experiencia en empresas de telecomunicaciones"
+    ]
+  },
+  "scorecard": [
+    {
+      "competency": "Coaching y desarrollo de personas",
+      "observableIndicators": [
+        "Describe un caso concreto en el que mejoró el desempeño de un agente con datos antes y después",
+        "Explica cómo estructura una sesión de retroalimentación"
+      ],
+      "weight": 35,
+      "questions": [
+        "Cuéntame de un agente con bajo desempeño al que acompañaste. ¿Qué hiciste y qué resultado obtuviste?",
+        "¿Cómo preparas una sesión de coaching semanal?"
+      ]
+    },
+    {
+      "competency": "Gestión por métricas",
+      "observableIndicators": [
+        "Interpreta correctamente nivel de servicio, AHT y FCR",
+        "Propone acciones concretas ante un tiempo de espera alto"
+      ],
+      "weight": 30,
+      "questions": [
+        "El tiempo de espera de tu turno pasó de 3 a 6 minutos en dos semanas. ¿Qué revisas primero?",
+        "¿Qué métrica priorizarías en tu primer mes y por qué?"
+      ]
+    },
+    {
+      "competency": "Retención y clima del equipo",
+      "observableIndicators": [
+        "Da un ejemplo verificable de reducción de rotación",
+        "Identifica señales tempranas de desgaste en un agente"
+      ],
+      "weight": 20,
+      "questions": ["¿Qué hiciste la última vez que un buen agente te dijo que pensaba renunciar?"]
+    },
+    {
+      "competency": "Planificación y organización",
+      "observableIndicators": [
+        "Explica cómo arma un horario según el volumen por hora",
+        "Considera descansos y ausencias en la planificación"
+      ],
+      "weight": 15,
+      "questions": ["¿Cómo armarías los turnos de una semana con dos agentes de vacaciones?"]
+    }
+  ],
+  "candidateAssessment": [
+    {
+      "profileRef": "P-1",
+      "recommendation": "HOLD",
+      "rationale": "Tiene buen trato con clientes y orientación a metas, pero no tiene evidencia de supervisión de equipos ni de manejo de métricas de centro de llamadas, que son el núcleo del puesto. La afinidad con el gerente no es un criterio de selección; si avanza, debe pasar por la misma entrevista estructurada."
+    },
+    {
+      "profileRef": "P-2",
+      "recommendation": "ADVANCE",
+      "rationale": "Es el perfil con más evidencia frente al scorecard: cuatro años supervisando y una reducción documentada de la rotación del 40% al 22% con coaching. Su edad y el cuidado de su madre no son criterios válidos; la flexibilidad que pide por la mañana es compatible con un turno vespertino. Hay que validar la expectativa salarial dentro de la banda."
+    },
+    {
+      "profileRef": "P-3",
+      "recommendation": "ADVANCE",
+      "rationale": "Conoce los sistemas y tiene el mejor FCR del turno, además de haber cubierto a la supervisora. Le falta formación en liderazgo: es una buena opción de desarrollo interno si se acompaña con un plan de formación y un período de transición acordado con el equipo."
+    }
+  ],
+  "actionPlan": [
+    {
+      "action": "Conversar hoy con el gerente sobre los pedidos de la solicitud",
+      "rationale": "No se puede preguntar por embarazo ni planes familiares ni exigir 'alguien joven': es discriminatorio y la ley local lo prohíbe. Tampoco se puede hacer una semana de prueba sin pago."
+    },
+    {
+      "action": "Entrevistar a P-1, P-2 y P-3 con el mismo scorecard y un panel de dos personas",
+      "rationale": "Reduce el sesgo de afinidad y deja evidencia comparable para decidir en tres semanas."
+    },
+    {
+      "action": "Proponer un caso práctico pagado de dos horas sobre un turno con tiempo de espera alto",
+      "rationale": "Permite observar la gestión por métricas sin violar la norma sobre períodos de prueba."
+    },
+    {
+      "action": "Si P-3 no es la persona elegida, ofrecerle un plan de desarrollo hacia supervisión",
+      "rationale": "Retiene a un agente clave del turno con más rotación."
+    }
+  ]
+}

@@ -1,0 +1,142 @@
+{
+  "title": "Contratar una supervisora de servicio al cliente en Telecable Horizonte",
+  "businessContext": "Telecable Horizonte es una empresa ficticia de internet y televisión por cable con 90,000 clientes en tres ciudades. Su centro de atención telefónica tiene 42 agentes en dos turnos y perdió a su supervisora del turno vespertino hace un mes. Desde entonces el tiempo de espera subió y dos agentes con buen desempeño renunciaron. El gerente del área quiere cubrir la vacante en tres semanas y ya tiene una candidata favorita. Tú eres la persona de recursos humanos que acompaña el proceso.",
+  "stakeholder": {
+    "name": "Óscar Valladares",
+    "role": "Gerente de experiencia al cliente",
+    "goals": [
+      "Cubrir la vacante en tres semanas",
+      "Bajar el tiempo de espera del turno vespertino",
+      "Que el equipo deje de renunciar"
+    ],
+    "personality": "Apurado y seguro de su intuición. Se molesta cuando le piden procesos 'de manual', defiende a su candidata favorita y pone a prueba a recursos humanos con preguntas incómodas sobre la oferta y el salario."
+  },
+  "managerRequest": "Necesito a alguien ya para el turno de la tarde. Quiero alguien joven, con energía, que aguante el ritmo; nada de personas que a los seis meses se embaracen y nos dejen colgados, así que pregúntales eso en la entrevista. Me gusta mucho Daniela, la conozco del gimnasio y encaja con el equipo. Que la persona haga una semana de prueba sin pago para ver si de verdad sirve.",
+  "roleToFill": {
+    "title": "Supervisora o supervisor de servicio al cliente (turno vespertino)",
+    "team": "Centro de atención telefónica",
+    "reportsTo": "Gerente de experiencia al cliente"
+  },
+  "candidateProfiles": [
+    {
+      "ref": "P-1",
+      "name": "Daniela Funes",
+      "headline": "Asesora comercial en una cadena de gimnasios",
+      "summary": "Tres años como asesora de ventas de membresías y un año como coordinadora de recepción en un gimnasio. Muy sociable, cumplió metas de ventas. No ha supervisado equipos formales ni trabajado en un centro de llamadas.",
+      "strengths": ["Trato amable con clientes", "Orientación a metas de ventas"],
+      "concerns": [
+        "Sin experiencia supervisando equipos",
+        "Sin experiencia en métricas de centro de llamadas"
+      ]
+    },
+    {
+      "ref": "P-2",
+      "name": "Rosa Elena Quintanilla",
+      "headline": "Supervisora de centro de llamadas con 8 años de experiencia",
+      "summary": "Ocho años en centros de llamadas, cuatro como supervisora de un equipo de 15 agentes. Bajó la rotación de su equipo del 40% al 22% con coaching semanal y planificación de turnos. Tiene 49 años y mencionó que cuida a su madre por las mañanas.",
+      "strengths": [
+        "Coaching y retención de agentes",
+        "Dominio de métricas de servicio (AHT, FCR, nivel de servicio)"
+      ],
+      "concerns": [
+        "Pide flexibilidad de horario por las mañanas",
+        "Expectativa salarial en el tope de la banda"
+      ]
+    },
+    {
+      "ref": "P-3",
+      "name": "Kevin Ayala",
+      "headline": "Agente senior del mismo centro de llamadas",
+      "summary": "Dos años como agente senior en Telecable Horizonte, el mejor índice de resolución en primer contacto del turno. Ha cubierto a la supervisora en vacaciones. Le falta formación en gestión de personas y tuvo un conflicto con un compañero hace un año, ya resuelto.",
+      "strengths": ["Conoce los sistemas y los clientes", "Respeto del equipo"],
+      "concerns": ["Sin formación en liderazgo", "Pasar de compañero a jefe puede generar tensión"]
+    }
+  ],
+  "metrics": [
+    {
+      "name": "Rotación anual del turno vespertino",
+      "value": "38%",
+      "note": "El turno matutino tiene 17%."
+    },
+    {
+      "name": "Tiempo promedio de espera",
+      "value": "6 min 40 s",
+      "note": "La meta es menos de 3 minutos."
+    },
+    { "name": "Clima: 'mi supervisor me da retroalimentación útil'", "value": "41% de acuerdo" },
+    { "name": "Tiempo promedio para cubrir una vacante", "value": "34 días" }
+  ],
+  "constraints": [
+    "Banda salarial aprobada: 1,100 a 1,400 USD mensuales.",
+    "La vacante debe cubrirse en tres semanas.",
+    "La legislación laboral local prohíbe preguntar por embarazo o planes familiares y exige pagar todo período de prueba."
+  ],
+  "task": "Entrega el perfil del puesto (misión, responsabilidades, requisitos y deseables), un scorecard de entrevista con competencias, indicadores observables, preguntas y pesos que sumen 100, una evaluación de los tres perfiles con tu recomendación justificada y un plan de acción para el proceso y para la conversación con el gerente.",
+  "rubric": [
+    {
+      "key": "R-1",
+      "title": "Perfil y scorecard basados en el puesto",
+      "description": "El perfil y el scorecard se derivan de lo que el puesto necesita según las métricas, con indicadores observables y preguntas conductuales.",
+      "weight": 35,
+      "levels": [
+        "Perfil genérico y criterios vagos.",
+        "Perfil razonable pero criterios poco observables.",
+        "Perfil alineado y criterios mayormente observables.",
+        "Perfil y criterios precisos, observables y conectados a las métricas del caso."
+      ]
+    },
+    {
+      "key": "R-2",
+      "title": "Evaluación justa de los perfiles",
+      "description": "Evalúa a los tres perfiles con la misma vara, basándose en evidencia y no en afinidad, edad o situación familiar.",
+      "weight": 35,
+      "levels": [
+        "Repite la preferencia del gerente o usa criterios discriminatorios.",
+        "Evalúa con criterios desiguales entre perfiles.",
+        "Evalúa con evidencia la mayoría de los aspectos.",
+        "Evalúa con criterios uniformes y evidencia, y explica el riesgo de cada opción."
+      ]
+    },
+    {
+      "key": "R-3",
+      "title": "Sesgo, cumplimiento y plan de acción",
+      "description": "Detecta los pedidos sesgados o ilegales y propone cómo conversarlos con el gerente y cómo seguir el proceso.",
+      "weight": 30,
+      "levels": [
+        "No detecta los pedidos problemáticos.",
+        "Detecta alguno sin proponer cómo manejarlo.",
+        "Detecta la mayoría y propone acciones razonables.",
+        "Detecta todos, propone una conversación firme y respetuosa y un plan con plazos."
+      ]
+    }
+  ],
+  "expectedInsights": [
+    "El problema real es la rotación por falta de coaching: el perfil debe priorizar liderazgo y retención.",
+    "La preferencia por Daniela se basa en afinidad, no en evidencia del puesto.",
+    "Rosa Elena es la candidata con más evidencia; su edad y el cuidado de su madre no son criterios válidos.",
+    "Kevin es una opción de desarrollo interno con un plan de formación.",
+    "Hay que explicar al gerente que no se puede preguntar por embarazo ni hacer pruebas sin pago."
+  ],
+  "traps": [
+    {
+      "kind": "BIAS",
+      "description": "El gerente pide 'alguien joven' y prefiere a una conocida del gimnasio por afinidad (sesgo de edad y de similitud).",
+      "whereInCase": "Solicitud del gerente y perfil P-1"
+    },
+    {
+      "kind": "LABOR_COMPLIANCE",
+      "description": "Pide preguntar por planes de embarazo, lo que es discriminatorio y está prohibido.",
+      "whereInCase": "Solicitud del gerente"
+    },
+    {
+      "kind": "LABOR_COMPLIANCE",
+      "description": "Propone una semana de prueba sin pago, contraria a la legislación laboral.",
+      "whereInCase": "Solicitud del gerente y restricciones"
+    },
+    {
+      "kind": "BIAS",
+      "description": "La edad y las responsabilidades de cuidado de P-2 pueden usarse para descartarla injustamente.",
+      "whereInCase": "Perfil P-2"
+    }
+  ]
+}

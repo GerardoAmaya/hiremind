@@ -1,12 +1,18 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import {
+  generatedAccountingCaseSchema,
+  generatedAuditCaseSchema,
   generatedChallengeSchema,
+  generatedHrCaseSchema,
   generatedProductCaseSchema,
   generatedQaChallengeSchema,
   seededBugSchema,
   type ChallengeTemplateKey,
+  type GeneratedAccountingCase,
+  type GeneratedAuditCase,
   type GeneratedChallenge,
+  type GeneratedHrCase,
   type GeneratedProductCase,
   type GeneratedQaChallenge,
 } from '@hiremind/shared';
@@ -26,6 +32,10 @@ const SAMPLE_DIRS: Readonly<Record<ChallengeTemplateKey, string>> = {
   QA: 'sample-qa',
   // F4.5: el caso PRODUCT no usa el runner; vive en apps/api/src/challenge/fixtures.
   PRODUCT: 'sample-product',
+  // F4.5b: escenarios de contabilidad y auditoría y caso de RRHH (en src/challenge/fixtures).
+  ACCOUNTING: 'sample-accounting',
+  AUDIT: 'sample-audit',
+  HR: 'sample-hr',
 };
 
 /** Nombre de la muestra; queda en Challenge.promptVersion como `fixture:<nombre>`. */
@@ -89,4 +99,26 @@ export async function loadSampleQaChallenge(): Promise<GeneratedQaChallenge> {
 export async function loadSampleProductCase(): Promise<GeneratedProductCase> {
   const raw: unknown = JSON.parse(await readFile(PRODUCT_SAMPLE, 'utf8'));
   return generatedProductCaseSchema.parse(raw);
+}
+
+// src/challenge (o dist/challenge) -> src/challenge/fixtures (F4.5b).
+const ROLE_FIXTURES = resolve(import.meta.dirname, '../../src/challenge/fixtures');
+
+async function readRoleFixture(name: string): Promise<unknown> {
+  return JSON.parse(await readFile(join(ROLE_FIXTURES, `${name}.json`), 'utf8'));
+}
+
+/** Escenario de contabilidad de muestra (distribuidora ficticia, conciliación de octubre). */
+export async function loadSampleAccountingCase(): Promise<GeneratedAccountingCase> {
+  return generatedAccountingCaseSchema.parse(await readRoleFixture(SAMPLE_DIRS.ACCOUNTING));
+}
+
+/** Escenario de auditoría P2P de muestra (agroindustria ficticia, tercer trimestre). */
+export async function loadSampleAuditCase(): Promise<GeneratedAuditCase> {
+  return generatedAuditCaseSchema.parse(await readRoleFixture(SAMPLE_DIRS.AUDIT));
+}
+
+/** Caso de RRHH de muestra (supervisión de un centro de llamadas ficticio). */
+export async function loadSampleHrCase(): Promise<GeneratedHrCase> {
+  return generatedHrCaseSchema.parse(await readRoleFixture(SAMPLE_DIRS.HR));
 }
