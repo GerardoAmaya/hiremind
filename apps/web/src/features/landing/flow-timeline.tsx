@@ -11,6 +11,7 @@ import {
   usePrefersReducedMotion,
   type MissionStage,
 } from '@hiremind/ui';
+import { LuciaLoop } from './lucia-loop';
 
 const STAGES = ['behavioral', 'challenge', 'grading', 'defense', 'report'] as const;
 type Stage = (typeof STAGES)[number];
@@ -126,10 +127,7 @@ function StagePanel({ stage }: { stage: Stage }) {
       <>
         {head}
         <div className="grid gap-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
-          <HudFrame className="flex aspect-square flex-col items-center justify-center gap-3 p-4">
-            <AvatarGlyph />
-            <SignalBars tone="amber" bars={10} />
-          </HudFrame>
+          <LuciaLoop bars={10} className="w-36" frameClassName="w-full" />
           <ol className="space-y-3 text-sm">
             <li className="border-l-2 border-amber pl-3">
               <p className="label-mono text-amber-text">{t('behavioral.interviewer')}</p>
@@ -311,29 +309,5 @@ function StagePanel({ stage }: { stage: Stage }) {
         </div>
       </div>
     </>
-  );
-}
-
-/** Avatar estilizado en trazo (sin 3D en la carga inicial; el 3D real vive en la sala). */
-export function AvatarGlyph({ className }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 64 64"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.25"
-      className={`size-16 text-amber ${className ?? ''}`}
-    >
-      <path d="M32 8c-9 0-15 7-15 16 0 6 2 10 5 13l-1 5h22l-1-5c3-3 5-7 5-13 0-9-6-16-15-16Z" />
-      <path d="M24 26h6M34 26h6" strokeLinecap="square" />
-      <path d="M28 34c2 1.5 6 1.5 8 0" />
-      <path d="M14 58c2-8 9-12 18-12s16 4 18 12" />
-      <path
-        d="M8 24h4M52 24h4M10 18l3 2M54 18l-3 2"
-        className="text-text-3"
-        stroke="currentColor"
-      />
-    </svg>
   );
 }
