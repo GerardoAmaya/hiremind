@@ -125,7 +125,8 @@ describe('HR deliverable (e2e)', () => {
     const [state] = await sql<{ status: string }>(`SELECT status FROM "Interview" WHERE id = $1`, [
       interviewId,
     ]);
-    expect(state?.status).toBe('GRADING');
+    // La calificación corre en segundo plano y puede terminar antes de esta lectura.
+    expect(state?.status).toMatch(/^(GRADING|DEFENSE)$/);
   });
 
   it('the scheduled close auto-submits the HR draft', async () => {
