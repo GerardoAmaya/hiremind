@@ -9,9 +9,6 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
-      # Los tipos siguen la versión del runtime (Node 22).
-      - dependency-name: '@types/node'
-        update-types: [version-update:semver-major]
       # typescript-eslint y Nest CLI aún no soportan TypeScript 7.
       - dependency-name: typescript
         update-types: [version-update:semver-major]
@@ -27,7 +24,7 @@ updates:
     schedule:
       interval: monthly
     ignore:
-      # Node se sube a mano, todo junto (voice, runner, plantillas, .nvmrc), y solo a versiones LTS.
+      # Node se sube a mano y solo a versiones LTS, junto con api y .nvmrc.
       - dependency-name: node
         update-types: [version-update:semver-major]
   # Runner: plantillas de reto y toolchains de tests ocultos y de señales de GRADE (repos npm fuera

@@ -15,7 +15,7 @@
     "@hiremind/config": "workspace:*",
     "@hiremind/shared": "workspace:*",
     "@playwright/test": "^1.65.2",
-    "@types/node": "^22.20.7",
+    "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
     "eslint": "^10.16.0",
     "pg": "^8.23.1",

@@ -2,6 +2,9 @@
   "name": "@hiremind/web",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "26.x"
+  },
   "scripts": {
     "predev": "node scripts/copy-vendor.mjs",
     "dev": "next dev --port 3000",
@@ -28,7 +31,7 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.5",
     "@testing-library/react": "^16.3.3",
-    "@types/node": "^22",
+    "@types/node": "^26",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.187.0",
