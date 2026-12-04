@@ -16,7 +16,9 @@ mide.
 | `src/org-lifecycle.ts`   | install -> permisos -> start -> health -> tests, con Docker inyectable (probado con un Docker falso).        |
 | `src/org-steps.ts`       | Argumentos de `docker` (funciones puras) e imagen de cada runtime.                                         |
 | `src/github-app.ts`      | JWT de la App, token de instalación limitado a un repo, descarga del tarball.                              |
-| `src/tarball.ts`         | Lector tar/gzip propio con topes y rutas seguras.                                                          |
+| `src/tarball.ts`         | Lector tar/gzip propio con topes y rutas seguras (filtro `include` para el nivel 2).                       |
+| `src/own-tests.ts`       | Reto propio nivel 2: restaura `hidden_tests`, prepara el montaje, `docker` del comando `test`.             |
+| `src/junit-report.ts`    | Lector JUnit XML defensivo y etiquetado `HU-n AC-m`.                                                       |
 | `docker/app`             | node22 (la misma imagen de la app de las plantillas).                                                      |
 | `docker/python`          | python3.12: `python:3.12-slim` (3.12.16) fijada por digest.                                                |
 | `docker/java`            | java21: `eclipse-temurin:21-jdk` (21.0.13.1+2) fijada por digest + Maven 3.9.16 verificado con SHA-512.    |
@@ -83,6 +85,42 @@ de `config`, `variants`, `referenceAppUrl` y `baseSha` fuera de GRADE.
 Los comandos de `hiremind.yml` nunca pasan por un shell del host: van como un único elemento de
 argv después de `sh -c`, dentro del contenedor (y además el esquema exige una sola línea sin
 caracteres de control).
+
+## Reto propio · nivel 2 (tests de la empresa)
+
+Con `hidden_tests` + `test` en la config (siempre junto a `stories`) cambian dos pasos; el resto
+del flujo es el mismo:
+
+- **Tests ocultos** (paso 3): no se usa el blob cifrado (`hiddenTestsUrl` apunta a una lista
+  vacía y no se descarga). `own-tests.ts` extrae SOLO la carpeta `hidden_tests` del tarball del
+  commit fijado de la empresa (en VALIDATE el mismo tarball del workspace; en GRADE uno nuevo con
+  la instalación `source.installationId`). `extractRepoTarball` valida igual TODAS las entradas
+  (rutas, tipos, topes, commit) y solo escribe las incluidas; symlinks y hardlinks nunca se
+  materializan. Si la carpeta no tiene archivos -> `internal`
+  (`hidden tests: "<dir>" has no files at the pinned commit`).
+- En el workspace, `<hidden_tests>` se borra y queda un directorio vacío y real
+  (`prepareMountPoint`: cualquier ancestro symlink o archivo se reemplaza, sin tocar su destino)
+  ANTES de `install` y otra vez justo antes de los tests. En GRADE eso descarta lo que el
+  candidato haya puesto ahí; `install` nunca ve los tests.
+- **tests** (paso 7): `sh -c "<test>"` en la imagen del runtime, red interna (alcanza la app en
+  `CHALLENGE_BASE_URL`, sin internet), usuario del host, workspace y HOME con escritura (cachés y
+  compilación), la carpeta restaurada en solo lectura en `/app/<hidden_tests>` y un directorio de
+  reporte en `/hiremind-report` (`HIREMIND_REPORT_DIR`). Tope de 240 s
+  (`OWN_TESTS_TIMEOUT_SECONDS`). El código de salida no importa: manda el reporte.
+- **Reporte**: `junit-report.ts` lee los `*.xml` del primer nivel (solo archivos regulares, sin
+  seguir symlinks, hasta 50 archivos y 4 MB). Rechaza `DOCTYPE`/`ENTITY` (sin expansión de
+  entidades), recorre el XML de forma lineal (sin regex con retroceso sobre la entrada) y etiqueta
+  cada `<testcase>` con `ownTestTag` sobre su nombre o su clase (`HU-n AC-m`, `test_hu_1_ac_2`,
+  `HU1_AC2Test`...). Mensajes redactados y recortados; como mucho 200 casos, primero los
+  etiquetados. Sin ningún XML -> `tests_unreadable`.
+
+La API decide: en VALIDATE_TEMPLATE exige que cada criterio tenga al menos un test etiquetado (no
+que pase ni que falle) y guarda esos nombres como los tests esperados de la calificación.
+
+Límite conocido: en este nivel los tests de la empresa corren en el mismo contenedor que el código
+del candidato (no en una imagen de tests aparte), así que un candidato malicioso podría intentar
+manipular el reporte. La defensa por voz y el code review lo mitigan; el aislamiento del host es
+el de siempre.
 
 ## Aislamiento
 

@@ -271,6 +271,7 @@ function Detail({
               name="job-status"
               legend={t('statusLegend')}
               hideLegend
+              orientation="vertical"
               value={status}
               onChange={(value) => {
                 setStatus(value);

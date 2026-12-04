@@ -86,11 +86,17 @@ const CONFIG_KEYS: readonly (keyof HiremindConfig)[] = [
   'port',
   'health',
   'workdir',
+  'stories',
+  'hidden_tests',
+  'test',
 ];
 
-/** Campos que difieren entre dos configs válidas (comparación exacta, campo a campo). */
+/**
+ * Campos que difieren entre dos configs válidas (comparación exacta, campo a campo; `stories` en
+ * línea es una lista y se compara por su JSON).
+ */
 export function diffConfig(a: HiremindConfig, b: HiremindConfig): (keyof HiremindConfig)[] {
-  return CONFIG_KEYS.filter((k) => a[k] !== b[k]);
+  return CONFIG_KEYS.filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
 }
 
 /** Interpreta el texto de hiremind.yml (YAML sin alias ni claves repetidas) con el esquema. */

@@ -36,10 +36,10 @@ export function blockData(value: string, maxLength = 8_000): string {
 }
 
 // Etiquetas que usan los prompts de calificación (F5), del banco de la defensa (F6) y del reto
-// sobre el repo de la empresa (F4.6, <repo> y <file>) para
+// sobre el repo de la empresa (F4.6, <repo>, <file> y las HUs propias <stories>) para
 // delimitar datos.
 const GRADING_TAGS =
-  /<(\/?)(diff|file|commits|tests|signals|challenge|deliverable|case|rubric|insights|traps|bugs|bug_report|job|written|review|submission|section|grade|questions|transcript|repo)\b/gi;
+  /<(\/?)(diff|file|commits|tests|signals|challenge|deliverable|case|rubric|insights|traps|bugs|bug_report|job|written|review|submission|section|grade|questions|transcript|repo|stories|story|criterion)\b/gi;
 // Control salvo salto de línea y tabulador (el código los necesita).
 const CONTROL_EXCEPT_CODE_WHITESPACE = /(?:[\p{Zl}\p{Zp}]|[^\P{Cc}\n\t])+/gu;
 
