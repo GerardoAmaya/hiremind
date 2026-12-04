@@ -7,6 +7,7 @@ import {
   generatedProductCaseSchema,
   SIGNED_URL_TTL_SECONDS,
   isTemplateAllowed,
+  ownChallengeLevel,
   SUPPORTED_JOB_CATEGORIES,
   userStorySchema,
   challengeTemplateSourceSchema,
@@ -36,6 +37,12 @@ import {
   nextAttemptOrFail,
 } from './challenge-gen.processor.js';
 import { evaluateRun, runFeedback, type RunEvaluation } from './challenge-runs.js';
+import { decodeFailureDetail, encodeFailureDetail } from './org-repo/own-stories.js';
+import {
+  evaluateOwnTestsRun,
+  isOwnTestsSource,
+  type OwnTestsEvaluation,
+} from './org-repo/own-tests.js';
 import type { HiddenTestName } from './challenge-validation.js';
 import { evaluateQaRun, qaBugViewsSchema } from './qa-challenge.js';
 import { GradingService } from '../grading/grading.service.js';
@@ -85,6 +92,7 @@ export function sourceView(templateSource: unknown): ChallengeSourceView | undef
     repoFullName: parsed.data.repoFullName,
     commitSha: parsed.data.commitSha,
     runtime: parsed.data.runtime,
+    level: ownChallengeLevel(parsed.data.config),
   };
 }
 
@@ -108,6 +116,8 @@ const challengeSelect = {
   workbookKey: true,
   caseKeyCipher: true,
   failureReason: true,
+  // Reto propio: detalle accionable de algunos fallos (ver decodeFailureDetail).
+  lastFeedback: true,
   promptVersion: true,
   publishedAt: true,
   updatedAt: true,
@@ -191,6 +201,7 @@ async function loadDetail(
   const bugs = qaBugViewsSchema.safeParse(challenge.qaBugs);
   const productCase = generatedProductCaseSchema.safeParse(challenge.productCase);
   const source = sourceView(challenge.templateSource);
+  const failureDetail = decodeFailureDetail(challenge);
   return {
     id: challenge.id,
     jobId: challenge.jobId,
@@ -218,6 +229,7 @@ async function loadDetail(
     publishedAt: challenge.publishedAt?.toISOString() ?? null,
     updatedAt: challenge.updatedAt.toISOString(),
     ...(source === undefined ? {} : { source }),
+    ...(failureDetail === undefined ? {} : { failureDetail }),
     qa: challenge.template === 'QA' ? { bugs: bugs.success ? bugs.data : [] } : null,
     product: challenge.template === 'PRODUCT' && productCase.success ? productCase.data : null,
     ...roleCaseViews(challenge, hiddenKey),
@@ -497,8 +509,13 @@ export class ChallengeService implements OnModuleInit {
           template: true,
           hiddenTestNames: true,
           qaBugs: true,
+          templateSource: true,
+          stories: true,
         },
       });
+      // Reto propio nivel 2: una sola corrida de validación (tests de la empresa, sin IA).
+      const ownTests = isOwnTestsSource(challenge.templateSource);
+      let ownEvaluation: OwnTestsEvaluation | null = null;
       const names = hiddenTestNamesSchema.safeParse(challenge.hiddenTestNames);
       const expected: HiddenTestName[] = names.success ? names.data : [];
       const parsedBugs = qaBugViewsSchema.safeParse(challenge.qaBugs);
@@ -531,6 +548,10 @@ export class ChallengeService implements OnModuleInit {
             },
           });
         }
+      } else if (ownTests && locked.purpose === 'VALIDATE_TEMPLATE') {
+        const stories = storiesSchema.safeParse(challenge.stories);
+        ownEvaluation = evaluateOwnTestsRun(result, stories.success ? stories.data : []);
+        evaluation = ownEvaluation;
       } else if (locked.purpose === 'GRADE') {
         // F5: la calificación necesita los tests, las variantes completas y las señales estáticas.
         evaluation = evaluateRun(locked.purpose, result, expected);
@@ -561,6 +582,12 @@ export class ChallengeService implements OnModuleInit {
       });
       if (locked.purpose === 'GRADE') return 'grade' as const;
       if (locked.generation !== challenge.generation || challenge.status !== 'VALIDATING') {
+        return null;
+      }
+
+      if (ownTests) {
+        if (ownEvaluation === null) return null;
+        await this.finishOwnTestsValidation(tx, organizationId, challenge, ownEvaluation);
         return null;
       }
 
@@ -604,6 +631,60 @@ export class ChallengeService implements OnModuleInit {
     } else if (regenerate !== null) {
       await this.generator.enqueue(organizationId, regenerate.challengeId, regenerate.generation);
     }
+  }
+
+  /**
+   * Reto propio nivel 2: con los tests de la empresa no hay regeneración (no hay IA que corregir).
+   * OK -> READY_FOR_REVIEW con los tests etiquetados como esperados; si no, FAILED
+   * `own_tests_invalid` con qué corregir (failureDetail).
+   */
+  private async finishOwnTestsValidation(
+    tx: Tx,
+    organizationId: string,
+    challenge: { id: string; generation: number; attempt: number },
+    evaluation: OwnTestsEvaluation,
+  ): Promise<void> {
+    if (evaluation.ok === true) {
+      await tx.challenge.update({
+        where: { id: challenge.id },
+        data: {
+          status: 'READY_FOR_REVIEW',
+          hiddenTestNames: evaluation.names.map((n) => ({ ...n })),
+          failureReason: null,
+          lastFeedback: null,
+        },
+      });
+      await audit(tx, {
+        organizationId,
+        actorId: null,
+        action: 'challenge.validated',
+        targetType: 'Challenge',
+        targetId: challenge.id,
+        after: {
+          generation: challenge.generation,
+          attempt: challenge.attempt,
+          level: 'own_tests',
+          tests: evaluation.names.length,
+        },
+      });
+      return;
+    }
+    await tx.challenge.update({
+      where: { id: challenge.id },
+      data: {
+        status: 'FAILED',
+        failureReason: 'own_tests_invalid',
+        lastFeedback: encodeFailureDetail(evaluation.issues),
+      },
+    });
+    await audit(tx, {
+      organizationId,
+      actorId: null,
+      action: 'challenge.failed',
+      targetType: 'Challenge',
+      targetId: challenge.id,
+      after: { reason: 'own_tests_invalid' },
+    });
   }
 }
 

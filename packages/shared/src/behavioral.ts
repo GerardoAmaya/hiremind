@@ -4,6 +4,7 @@ import {
   defenseHighlightInputSchema,
   voiceRedeemDefenseSchema,
 } from './defense-protocol.js';
+import { TECHNICAL_MAX_SECONDS } from './technical-interview-protocol.js';
 import { languageSchema, speakerSchema } from './voice-protocol.js';
 
 /**
@@ -64,7 +65,13 @@ export const BEHAVIORAL_MAX_SECONDS = 20 * 60;
  * Tope máximo que admite VOICE_MAX_SESSION_SECONDS en el gateway. La API lo usa para saber cuándo
  * una sesión ACTIVE ya no puede seguir viva (el barrido la cierra pasado este tope más un margen).
  */
-export const VOICE_MAX_SESSION_SECONDS_CAP = 1500;
+export const VOICE_MAX_SESSION_SECONDS_CAP = 1800;
+/**
+ * Duración máxima que el gateway puede reportar en `complete` (la ronda de voz más larga, la
+ * entrevista técnica, más 60 s de despedida en curso).
+ */
+export const VOICE_MAX_REPORTED_DURATION_MS =
+  Math.max(BEHAVIORAL_MAX_SECONDS, TECHNICAL_MAX_SECONDS) * 1000 + 60_000;
 /** Vida del ticket de voz (un solo uso). */
 export const VOICE_TICKET_TTL_SECONDS = 60;
 /** Reconexiones permitidas por ronda si se cae la conexión (sesiones de voz por ronda - 1). */
@@ -84,7 +91,7 @@ export const INTERNAL_SIGNATURE_MAX_SKEW_SECONDS = 300;
 // Estados
 // ---------------------------------------------------------------------------------------------
 
-export const roundTypeSchema = z.enum(['BEHAVIORAL', 'CHALLENGE', 'DEFENSE']);
+export const roundTypeSchema = z.enum(['BEHAVIORAL', 'CHALLENGE', 'DEFENSE', 'TECHNICAL']);
 export type RoundType = z.infer<typeof roundTypeSchema>;
 
 /**
@@ -184,7 +191,7 @@ export const voiceRedeemResponseSchema = z.object({
    * F6 (aditivo): tipo de ronda de la sesión. Ausente = BEHAVIORAL (gateways y APIs de F3).
    * Las dos rondas de voz comparten las rutas internas de canje y cierre.
    */
-  roundType: z.enum(['BEHAVIORAL', 'DEFENSE']).optional(),
+  roundType: z.enum(['BEHAVIORAL', 'DEFENSE', 'TECHNICAL']).optional(),
   /** F6 (aditivo): solo en la defensa. Lista blanca para validar `show_code` / `show_evidence`. */
   defense: voiceRedeemDefenseSchema.optional(),
   /**
@@ -207,11 +214,7 @@ export type TranscriptSegmentInput = z.infer<typeof transcriptSegmentInputSchema
 export const voiceCompleteRequestSchema = z
   .strictObject({
     endReason: voiceEndReasonSchema,
-    durationMs: z
-      .number()
-      .int()
-      .nonnegative()
-      .max(BEHAVIORAL_MAX_SECONDS * 1000 + 60_000),
+    durationMs: z.number().int().nonnegative().max(VOICE_MAX_REPORTED_DURATION_MS),
     provider: z.enum(['gemini-live', 'cascade']),
     model: z.string().max(100),
     latency: z.strictObject({

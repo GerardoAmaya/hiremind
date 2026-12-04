@@ -11,6 +11,7 @@ const interview: CandidateInterview = {
   jobTitle: 'Backend engineer',
   language: 'es',
   challengeMinutes: 60,
+  evaluationMode: 'CHALLENGE',
   behavioralPersona: { name: 'Lucía', avatarUrl: null },
   consentRequired: true,
   linkExpiresAt: '2026-12-10T10:00:00.000Z',

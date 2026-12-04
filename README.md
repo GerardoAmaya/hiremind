@@ -202,7 +202,7 @@ pnpm --filter @hiremind/api db:setup  # migraciones + roles hiremind_app / hirem
 pnpm dev                              # web :3000 · api :4000 · voice :4001
 ```
 
-- **Sin gastar IA.** Las variables `CHALLENGE_GEN_SOURCE`, `GRADING_AI_SOURCE`, `DEFENSE_AI_SOURCE` y `REPORT_AI_SOURCE` en `fixture` usan retos y calificaciones de ejemplo. `RUNNER_MODE=local` corre el sandbox en Docker en tu máquina.
+- **Sin gastar IA.** Las variables `CHALLENGE_GEN_SOURCE`, `GRADING_AI_SOURCE`, `DEFENSE_AI_SOURCE`, `REPORT_AI_SOURCE` y `TECHNICAL_AI_SOURCE` en `fixture` usan retos y calificaciones de ejemplo. `RUNNER_MODE=local` corre el sandbox en Docker en tu máquina.
 - **Correos.** Todos llegan a Mailpit (<http://localhost:8026>) y nunca salen a internet.
 - **Avatar 3D.** Exporta un modelo de Avaturn (GLB con blendshapes ARKit y visemas) a `apps/web/public/avatars/` y define `NEXT_PUBLIC_AVATAR_URL`. Sin modelo se usa el modo 2D.
 - **Soluciones de ejemplo.** `demo-solutions/` trae entregas listas para probar cada tipo de reto de punta a punta.

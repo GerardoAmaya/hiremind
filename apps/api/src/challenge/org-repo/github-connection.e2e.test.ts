@@ -500,6 +500,7 @@ describe('F4.6 company repo via the GitHub App (e2e)', () => {
         repoFullName: a.repo.fullName,
         commitSha: a.repo.sha,
         runtime: 'node22',
+        level: 'ai',
       });
       expect(published.promptVersion).toBe('fixture:sample-org-repo');
       expect(t.ai.calls.filter((c) => c.task === 'challenge_gen_org_repo')).toHaveLength(0);

@@ -113,6 +113,7 @@ export const API_ENV: Record<string, string> = {
   GRADING_AI_SOURCE: 'fixture',
   DEFENSE_AI_SOURCE: 'fixture',
   REPORT_AI_SOURCE: 'fixture',
+  TECHNICAL_AI_SOURCE: 'fixture',
   DEMO_ENABLED: 'true',
   DEMO_MAX_PER_IP_PER_DAY: '50',
   DEMO_MAX_PER_DAY: '1000',

@@ -25,6 +25,14 @@ export interface ArchiveLimits {
   maxFiles: number;
 }
 
+export interface ExtractOptions {
+  /**
+   * Reto propio nivel 2: solo se escriben las rutas (relativas a la raíz del repo) que cumplan el
+   * filtro. Las demás se VALIDAN igual (tipo, ruta segura, topes) pero no se materializan.
+   */
+  include?: (relativePath: string) => boolean;
+}
+
 export interface ExtractResult {
   files: number;
   bytes: number;
@@ -94,6 +102,7 @@ export async function extractRepoTarball(
   dest: string,
   limits: ArchiveLimits,
   expectedCommit?: string,
+  options: ExtractOptions = {},
 ): Promise<ExtractResult> {
   let tar: Buffer;
   try {
@@ -158,10 +167,12 @@ export async function extractRepoTarball(
       segment: ARCHIVE_SEGMENT,
       maxLength: ARCHIVE_PATH_MAX,
     });
+    const included = options.include?.(rel.replace(/\/+$/, '')) ?? true;
     if (type === '5') {
-      await mkdir(target, { recursive: true, mode: 0o755 });
+      if (included) await mkdir(target, { recursive: true, mode: 0o755 });
       continue;
     }
+    if (!included) continue;
     result.files++;
     if (result.files > limits.maxFiles) throw new ArchiveError('too_many_files');
     result.bytes += size;

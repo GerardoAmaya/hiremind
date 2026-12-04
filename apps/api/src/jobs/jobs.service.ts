@@ -2,9 +2,17 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { AiService } from '@hiremind/ai';
 import { AiError } from '@hiremind/ai';
 import {
+  DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
+  isTechnicalQuestionCountValid,
   isTemplateAllowed,
   jobDraftSchema,
   roundWeightsSchema,
+  technicalInterviewQuestionSchema,
+  technicalInterviewWeightsSchema,
+  TECHNICAL_QUESTIONS_COUNT_ERROR,
+  type EvaluationMode,
+  type InterviewStatus,
+  type TechnicalInterviewQuestion,
   SUPPORTED_JOB_CATEGORIES,
   TEMPLATES_BY_CATEGORY,
   type ChallengeTemplateKey,
@@ -26,6 +34,7 @@ import type { AuthContext } from '../auth/guards.js';
 import { ApiError, badRequest, conflict, notFound } from '../common/api-error.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import type { Job as JobRow, Prisma } from '../generated/prisma/client.js';
+import { z } from 'zod';
 
 const jobNotFound = () => notFound('Job not found');
 
@@ -65,9 +74,57 @@ function definedOnly<T extends object>(value: T): { [K in keyof T]?: Exclude<T[K
   };
 }
 
-export function toJob(row: JobRow): Job {
+/**
+ * Estados en los que el candidato ya empezó su entrevista: desde ahí el modo de evaluación y las
+ * preguntas de la vacante quedan bloqueados (mismas preguntas para todos = comparabilidad).
+ */
+export const EVALUATION_LOCK_STATUSES: readonly InterviewStatus[] = [
+  'BEHAVIORAL',
+  'CHALLENGE',
+  'GRADING',
+  'DEFENSE',
+  'TECHNICAL',
+  'EVALUATING',
+  'COMPLETED',
+];
+
+/** Incluye el conteo de entrevistas que ya empezaron (para `evaluationLocked`). */
+const withLockCount = {
+  _count: {
+    select: { interviews: { where: { status: { in: [...EVALUATION_LOCK_STATUSES] } } } },
+  },
+} satisfies Prisma.JobInclude;
+type JobWithLock = JobRow & { _count: { interviews: number } };
+
+const storedQuestionsSchema = z.array(technicalInterviewQuestionSchema);
+
+/** Preguntas guardadas en la vacante (validadas; vacío si el JSON no cuadra). */
+export function storedTechnicalQuestions(value: unknown): TechnicalInterviewQuestion[] {
+  const parsed = storedQuestionsSchema.safeParse(value);
+  return parsed.success ? parsed.data : [];
+}
+
+/** El modo TECHNICAL_INTERVIEW necesita 5 a 8 preguntas (validación sobre la vacante combinada). */
+function assertTechnicalQuestions(mode: EvaluationMode, questions: readonly unknown[]): void {
+  if (mode === 'TECHNICAL_INTERVIEW' && !isTechnicalQuestionCountValid(questions.length)) {
+    throw new ApiError(422, 'validation_failed', TECHNICAL_QUESTIONS_COUNT_ERROR);
+  }
+}
+
+/** Mismo contenido de preguntas (texto, nota y orden). */
+function sameQuestions(
+  a: readonly TechnicalInterviewQuestion[],
+  b: readonly TechnicalInterviewQuestion[],
+): boolean {
+  const key = (list: readonly TechnicalInterviewQuestion[]) =>
+    JSON.stringify(list.map((q) => [q.text, q.expectedPoints]));
+  return key(a) === key(b);
+}
+
+export function toJob(row: JobWithLock): Job {
   // Los pesos se validan al guardar; si una fila vieja no cumpliera, se usan los por defecto.
   const weights = roundWeightsSchema.safeParse(row.weights);
+  const technicalWeights = technicalInterviewWeightsSchema.safeParse(row.technicalInterviewWeights);
   return {
     id: row.id,
     title: row.title,
@@ -86,6 +143,12 @@ export function toJob(row: JobRow): Job {
     defensePersonaId: row.defensePersonaId,
     status: row.status,
     technicalQuestions: row.technicalQuestions,
+    evaluationMode: row.evaluationMode,
+    technicalInterviewQuestions: storedTechnicalQuestions(row.technicalInterviewQuestions),
+    technicalInterviewWeights: technicalWeights.success
+      ? technicalWeights.data
+      : DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
+    evaluationLocked: row._count.interviews > 0,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -118,13 +181,15 @@ export class JobsService {
 
   async list(): Promise<{ items: Job[] }> {
     const rows = await this.db.tenant((tx) =>
-      tx.job.findMany({ orderBy: { createdAt: 'desc' }, take: 200 }),
+      tx.job.findMany({ orderBy: { createdAt: 'desc' }, take: 200, include: withLockCount }),
     );
     return { items: rows.map(toJob) };
   }
 
   async get(jobId: string): Promise<Job> {
-    const row = await this.db.tenant((tx) => tx.job.findUnique({ where: { id: jobId } }));
+    const row = await this.db.tenant((tx) =>
+      tx.job.findUnique({ where: { id: jobId }, include: withLockCount }),
+    );
     if (row === null) throw jobNotFound();
     return toJob(row);
   }
@@ -132,10 +197,19 @@ export class JobsService {
   async create(auth: AuthContext, input: JobInput): Promise<Job> {
     // El esquema ya lo refina; se repite aquí para que el servicio no dependa del pipe.
     assertCategoryTemplate(input.category, input.template);
+    assertTechnicalQuestions(input.evaluationMode, input.technicalInterviewQuestions);
     return this.db.tenant(async (tx) => {
       await assertPersonas(tx, input.behavioralPersonaId, input.defensePersonaId);
       const row = await tx.job.create({
-        data: { ...input, organizationId: auth.orgId, createdById: auth.userId },
+        data: {
+          ...input,
+          // Con la entrevista técnica, las preguntas cortas de la ronda conductual sobran.
+          technicalQuestions:
+            input.evaluationMode === 'TECHNICAL_INTERVIEW' ? 0 : input.technicalQuestions,
+          organizationId: auth.orgId,
+          createdById: auth.userId,
+        },
+        include: withLockCount,
       });
       await audit(tx, {
         organizationId: auth.orgId,
@@ -148,6 +222,8 @@ export class JobsService {
           category: row.category,
           template: row.template,
           level: row.level,
+          evaluationMode: row.evaluationMode,
+          technicalInterviewQuestions: input.technicalInterviewQuestions.length,
         },
       });
       return toJob(row);
@@ -156,7 +232,7 @@ export class JobsService {
 
   async update(auth: AuthContext, jobId: string, patch: JobPatch): Promise<Job> {
     return this.db.tenant(async (tx) => {
-      const current = await tx.job.findUnique({ where: { id: jobId } });
+      const current = await tx.job.findUnique({ where: { id: jobId }, include: withLockCount });
       if (current === null) throw jobNotFound();
       // Validación sobre la vacante combinada: un PATCH de solo la plantilla no puede romper la
       // combinación con la categoría guardada (ni al revés).
@@ -182,16 +258,33 @@ export class JobsService {
           patch.defensePersonaId ?? current.defensePersonaId,
         );
       }
+      // Modo de evaluación sobre la vacante combinada (igual que categoría/plantilla).
+      const currentQuestions = storedTechnicalQuestions(current.technicalInterviewQuestions);
+      const mode = patch.evaluationMode ?? current.evaluationMode;
+      const questions: TechnicalInterviewQuestion[] =
+        patch.technicalInterviewQuestions ?? currentQuestions;
+      assertTechnicalQuestions(mode, questions);
+      const evaluationChanged =
+        mode !== current.evaluationMode || !sameQuestions(questions, currentQuestions);
+      // Un candidato ya empezó: cambiar el modo o las preguntas rompería la comparabilidad.
+      if (evaluationChanged && current._count.interviews > 0) {
+        throw conflict('A candidate already started; the evaluation mode and questions are locked');
+      }
       const data: Prisma.JobUncheckedUpdateInput = definedOnly(patch);
-      const row = await tx.job.update({ where: { id: jobId }, data });
+      if (mode === 'TECHNICAL_INTERVIEW') data.technicalQuestions = 0;
+      const row = await tx.job.update({ where: { id: jobId }, data, include: withLockCount });
       await audit(tx, {
         organizationId: auth.orgId,
         actorId: auth.userId,
         action: 'job.updated',
         targetType: 'Job',
         targetId: row.id,
-        before: { status: current.status },
-        after: { status: row.status, fields: Object.keys(patch) },
+        before: { status: current.status, evaluationMode: current.evaluationMode },
+        after: {
+          status: row.status,
+          evaluationMode: row.evaluationMode,
+          fields: Object.keys(patch),
+        },
       });
       return toJob(row);
     });

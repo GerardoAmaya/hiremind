@@ -10,12 +10,18 @@ import {
   buildCodeReviewRequest,
   buildDefenseBankRequest,
   buildDefenseEvalRequest,
+  buildTechnicalEvalRequest,
+  buildTechnicalQuestionsRequest,
+  type TechnicalEvalInput,
+  type TechnicalQuestionsInput,
   buildHrGradeRequest,
   buildProductGradeRequest,
   buildCvProfileRequest,
   buildHrCaseGenRequest,
   buildOrgRepoChallengeRequest,
+  buildOrgRepoStoryTestsRequest,
   type OrgRepoChallengeGenInput,
+  type OrgRepoStoryTestsInput,
   buildJobDraftRequest,
   buildProductCaseGenRequest,
   buildQaChallengeGenRequest,
@@ -54,10 +60,13 @@ import type {
   GeneratedChallenge,
   GeneratedHrCase,
   GeneratedOrgRepoChallenge,
+  GeneratedOwnStoryTests,
   GeneratedProductCase,
   GeneratedQaChallenge,
   JobDraft,
   JobDraftRequest,
+  TechnicalInterviewEvaluation,
+  TechnicalQuestionsOutput,
 } from '@hiremind/shared';
 import { API_ENV } from '../config.js';
 import { DbService } from '../db/db.service.js';
@@ -91,6 +100,8 @@ export interface AiRequestBuilders {
   orgRepoChallengeGen(
     input: OrgRepoChallengeGenInput,
   ): StructuredRequest<GeneratedOrgRepoChallenge>;
+  /** F4.6 · Reto propio nivel 1: solo tests (+ referencia) para las HUs de la empresa. */
+  orgRepoStoryTestsGen(input: OrgRepoStoryTestsInput): StructuredRequest<GeneratedOwnStoryTests>;
   /** F5: code review, rúbricas (PRODUCT, HR, redacción de CASE) y BUGS.md de QA. */
   codeReview(input: CodeReviewInput): StructuredRequest<CodeReviewOutput>;
   productGrade(input: ProductGradeInput): StructuredRequest<RubricGradeOutput>;
@@ -100,6 +111,9 @@ export interface AiRequestBuilders {
   /** F6: banco de preguntas de la defensa y su evaluación. */
   defenseBank(input: DefenseBankInput): StructuredRequest<DefenseBankOutput>;
   defenseEval(input: DefenseEvalInput): StructuredRequest<DefenseEvaluation>;
+  /** Modo TECHNICAL_INTERVIEW: preguntas fijas de la vacante y evaluación de la entrevista. */
+  technicalQuestions(input: TechnicalQuestionsInput): StructuredRequest<TechnicalQuestionsOutput>;
+  technicalEval(input: TechnicalEvalInput): StructuredRequest<TechnicalInterviewEvaluation>;
 }
 
 const notConfigured = (): AiError => new AiError('provider_unavailable', 'AI not configured');
@@ -147,6 +161,9 @@ export function createUnconfiguredAiRequests(): AiRequestBuilders {
     orgRepoChallengeGen: () => {
       throw notConfigured();
     },
+    orgRepoStoryTestsGen: () => {
+      throw notConfigured();
+    },
     codeReview: () => {
       throw notConfigured();
     },
@@ -166,6 +183,12 @@ export function createUnconfiguredAiRequests(): AiRequestBuilders {
       throw notConfigured();
     },
     defenseEval: () => {
+      throw notConfigured();
+    },
+    technicalQuestions: () => {
+      throw notConfigured();
+    },
+    technicalEval: () => {
       throw notConfigured();
     },
   };
@@ -275,6 +298,7 @@ export const aiRequestBuilders: AiRequestBuilders = {
   auditCaseGen: (input) => buildAuditCaseGenRequest(input),
   hrCaseGen: (input) => buildHrCaseGenRequest(input),
   orgRepoChallengeGen: (input) => buildOrgRepoChallengeRequest(input),
+  orgRepoStoryTestsGen: (input) => buildOrgRepoStoryTestsRequest(input),
   codeReview: (input) => buildCodeReviewRequest(input),
   productGrade: (input) => buildProductGradeRequest(input),
   hrGrade: (input) => buildHrGradeRequest(input),
@@ -282,6 +306,8 @@ export const aiRequestBuilders: AiRequestBuilders = {
   bugReportMatch: (input) => buildBugReportMatchRequest(input),
   defenseBank: (input) => buildDefenseBankRequest(input),
   defenseEval: (input) => buildDefenseEvalRequest(input),
+  technicalQuestions: (input) => buildTechnicalQuestionsRequest(input),
+  technicalEval: (input) => buildTechnicalEvalRequest(input),
 };
 
 export interface AiProviderOverrides {

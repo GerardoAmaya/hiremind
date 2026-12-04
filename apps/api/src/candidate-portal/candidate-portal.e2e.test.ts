@@ -66,6 +66,8 @@ describe('candidate magic link and session (e2e)', () => {
       jobTitle: 'Fullstack Dev',
       language: 'en',
       challengeMinutes: 75,
+      // Qué sigue a la ronda conductual (CHALLENGE por defecto).
+      evaluationMode: 'CHALLENGE',
       behavioralPersona: { name: 'Lucía', avatarUrl: null },
       consentRequired: true,
       linkExpiresAt: view.linkExpiresAt,

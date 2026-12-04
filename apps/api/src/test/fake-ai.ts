@@ -15,6 +15,7 @@ import {
   generatedChallengeSchema,
   generatedHrCaseSchema,
   generatedOrgRepoChallengeSchema,
+  generatedOwnStoryTestsSchema,
   generatedProductCaseSchema,
   generatedQaChallengeSchema,
   jobDraftSchema,
@@ -25,6 +26,7 @@ import {
   type GeneratedChallenge,
   type GeneratedHrCase,
   type GeneratedOrgRepoChallenge,
+  type GeneratedOwnStoryTests,
   type GeneratedProductCase,
   type GeneratedQaChallenge,
   type JobDraft,
@@ -173,6 +175,13 @@ export const fakeAiRequests: AiRequestBuilders = {
     user: `${input.repo.fullName}\n${input.repo.files.map((f) => f.path).join(',')}\n${input.previousFailure ?? ''}`,
     schema: generatedOrgRepoChallengeSchema,
   }),
+  orgRepoStoryTestsGen: (input): StructuredRequest<GeneratedOwnStoryTests> => ({
+    task: 'challenge_gen_org_repo',
+    promptRef: 'test-org-repo-story-tests@1',
+    system: 'test',
+    user: `${input.repo.fullName}\n${input.stories.map((s) => `${s.key}:${s.title}`).join('|')}\n${input.previousFailure ?? ''}`,
+    schema: generatedOwnStoryTestsSchema,
+  }),
   // F5: los constructores reales son puros (sin red); los tests inspeccionan su `user`.
   codeReview: (input) => aiRequestBuilders.codeReview(input),
   productGrade: (input) => aiRequestBuilders.productGrade(input),
@@ -182,6 +191,9 @@ export const fakeAiRequests: AiRequestBuilders = {
   // F6: constructores reales (puros, sin red).
   defenseBank: (input) => aiRequestBuilders.defenseBank(input),
   defenseEval: (input) => aiRequestBuilders.defenseEval(input),
+  // Modo TECHNICAL_INTERVIEW: constructores reales (puros, sin red).
+  technicalQuestions: (input) => aiRequestBuilders.technicalQuestions(input),
+  technicalEval: (input) => aiRequestBuilders.technicalEval(input),
 };
 
 export const SAMPLE_PROFILE: CandidateProfile = {

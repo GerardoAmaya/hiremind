@@ -28,6 +28,8 @@ export const TENANT_MODELS: ReadonlySet<string> = new Set([
   // F6
   'DefenseBank',
   'DefenseHighlight',
+  // Modo TECHNICAL_INTERVIEW
+  'TechnicalQuestionSet',
   // F7
   'Report',
   'ScoreOverride',
