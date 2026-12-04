@@ -40,7 +40,7 @@ export function TestsResults({ tests }: { tests: TestsPart }) {
       <ol className="space-y-3">
         {tests.stories.map((story) => (
           <li key={story.storyKey} className="border border-border bg-panel">
-            <div className="grid items-center gap-x-4 gap-y-2 border-b border-border px-4 py-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
+            <div className="grid grid-cols-1 items-center gap-x-4 gap-y-2 border-b border-border px-4 py-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
               <p className="min-w-0 font-medium">
                 <span className="mr-2 font-mono text-xs text-amber-text">{story.storyKey}</span>
                 {story.title}
@@ -68,7 +68,7 @@ export function TestsResults({ tests }: { tests: TestsPart }) {
                     tabIndex={-1}
                     className={cn('px-4 py-2.5', evidenceTargetClass)}
                   >
-                    <div className="grid items-center gap-x-4 gap-y-1 sm:grid-cols-[5rem_minmax(0,1fr)_4rem]">
+                    <div className="grid grid-cols-1 items-center gap-x-4 gap-y-1 sm:grid-cols-[5rem_minmax(0,1fr)_4rem]">
                       <span className="font-mono text-xs text-text-2">
                         {criterion.criterionKey}
                       </span>
@@ -156,7 +156,7 @@ export function StaticSignalsPanel({
     return (
       <li
         key={key}
-        className="grid gap-x-5 gap-y-2 px-4 py-3 md:grid-cols-[9rem_minmax(0,1fr)_9rem]"
+        className="grid grid-cols-1 gap-x-5 gap-y-2 px-4 py-3 md:grid-cols-[9rem_minmax(0,1fr)_9rem]"
       >
         <div className="space-y-1">
           <p className="font-medium">{t(`signal.${key}`)}</p>
@@ -437,7 +437,7 @@ export function CommitTimeline({
           return (
             <li
               key={commit.sha}
-              className="grid items-center gap-x-4 gap-y-1 px-4 py-2 sm:grid-cols-[4.5rem_minmax(0,1fr)_7rem_6rem]"
+              className="grid grid-cols-1 items-center gap-x-4 gap-y-1 px-4 py-2 sm:grid-cols-[4.5rem_minmax(0,1fr)_7rem_6rem]"
             >
               <span className="font-mono text-xs text-amber-text">{shortSha(commit.sha)}</span>
               <span className="min-w-0 truncate text-sm" title={commit.subject}>

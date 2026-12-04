@@ -133,7 +133,7 @@ function Detail({
         }
       />
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
         <div aria-live="polite">
           {candidate.profileStatus === 'READY' && candidate.profile ? (
             <Profile profile={candidate.profile} />

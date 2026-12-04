@@ -133,8 +133,15 @@ function statusTone(status: number) {
 
 function ContractTable({ contract }: { contract: readonly ContractEndpoint[] }) {
   const t = useTranslations('challenge.contractCols');
+  const tc = useTranslations('challenge');
   return (
-    <div className="overflow-x-auto border border-border bg-panel">
+    // Con scroll propio: enfocable para recorrerla con el teclado (WCAG 2.1.1).
+    <div
+      role="region"
+      aria-label={tc('contract')}
+      tabIndex={0}
+      className="overflow-x-auto border border-border bg-panel"
+    >
       <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-border">

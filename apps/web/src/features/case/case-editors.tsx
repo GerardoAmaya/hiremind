@@ -383,7 +383,7 @@ export function AuditAnswers({
 
       <section aria-labelledby="case-sample-title" className="space-y-4">
         <SectionTitle id="case-sample-title" n="01" title={t('sample')} />
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">
           <SelectField
             id={caseFieldId('sample.method')}
             label={t('method')}
@@ -534,7 +534,7 @@ export function AuditAnswers({
                     </Button>
                   </div>
                 </div>
-                <div className="grid gap-4 xl:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                   {FINDING_FIELDS.map((field) => (
                     <TextArea
                       key={field}

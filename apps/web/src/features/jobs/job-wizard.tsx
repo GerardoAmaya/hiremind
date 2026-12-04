@@ -209,7 +209,7 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
   switch (STEPS[step]) {
     case 'data':
       body = (
-        <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+        <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
           <div className="space-y-5">
             {rejectedNotice}
             <CategoryPicker
@@ -270,7 +270,7 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
                 ))}
               </ul>
             ) : null}
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <SegmentedControl
                 name="job-level"
                 legend={t('data.level')}
@@ -409,7 +409,7 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
           <p className="text-sm text-text-2">
             {t('personas.filtered', { language: tc(`languages.${form.language}`) })}
           </p>
-          <div className="grid gap-8 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
             <PersonaPicker
               name="behavioralPersonaId"
               legend={t('personas.behavioral')}

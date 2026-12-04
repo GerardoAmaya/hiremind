@@ -72,7 +72,7 @@ export function CandidateUpload() {
         }
       />
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
         <HudFrame className="p-6 sm:p-8">
           <form noValidate onSubmit={onSubmit} className="space-y-6" aria-labelledby="upload-title">
             <h2 id="upload-title" className="sr-only">
@@ -85,7 +85,7 @@ export function CandidateUpload() {
                   : apiErrorText(form.apiError)}
               </Notice>
             ) : null}
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <TextField
                 {...form.field('name')}
                 id="candidate-name"

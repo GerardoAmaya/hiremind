@@ -172,7 +172,7 @@ function Detail({
         }
       />
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <div className="space-y-8">
           <section aria-labelledby="job-spec" className="space-y-4">
             <h2 id="job-spec" className="label-mono text-text-3">
@@ -268,10 +268,10 @@ function Detail({
             >
               {t('interviewers')}
             </h2>
-            <dl className="divide-y divide-border">
+            <ul className="divide-y divide-border">
               <PersonaRow label={t('behavioral')} name={personaName(job.behavioralPersonaId)} />
               <PersonaRow label={t('defense')} name={personaName(job.defensePersonaId)} />
-            </dl>
+            </ul>
           </section>
         </aside>
       </div>
@@ -294,7 +294,7 @@ function Readout({ label, children }: { label: string; children: ReactNode }) {
 
 function PersonaRow({ label, name }: { label: string; name: string }) {
   return (
-    <div className="flex items-center gap-4 px-5 py-3">
+    <li className="flex items-center gap-4 px-5 py-3">
       <span
         aria-hidden
         className="flex size-9 items-center justify-center border border-border font-condensed text-lg text-text-2"
@@ -302,9 +302,9 @@ function PersonaRow({ label, name }: { label: string; name: string }) {
         {name.slice(0, 1).toUpperCase()}
       </span>
       <div className="min-w-0">
-        <dt className="label-mono text-text-3">{label}</dt>
-        <dd className="truncate">{name}</dd>
+        <p className="label-mono text-text-3">{label}</p>
+        <p className="truncate">{name}</p>
       </div>
-    </div>
+    </li>
   );
 }

@@ -157,7 +157,7 @@ function NotConnected({ enabled, canEdit }: { enabled: boolean; canEdit: boolean
   const demo = useDemo();
   const steps = ['install', 'config', 'pick', 'generate'] as const;
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
       <HudFrame className="space-y-6 p-6">
         <div className="space-y-2">
           <p className="flex items-center gap-3 font-condensed text-2xl font-semibold">
@@ -319,7 +319,7 @@ function Connected({
       {/* Cuenta y estado */}
       <section
         aria-labelledby="github-account"
-        className="grid gap-4 border border-border bg-panel p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+        className="grid grid-cols-1 gap-4 border border-border bg-panel p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
       >
         <div className="min-w-0 space-y-2">
           <h2 id="github-account" className="label-mono text-text-3">

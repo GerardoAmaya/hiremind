@@ -119,7 +119,9 @@ export function SheetTable<T>({
   footer?: ReactNode;
 }) {
   return (
-    <div className="overflow-x-auto border border-border bg-panel">
+    // Con scroll propio: enfocable para recorrerla con el teclado (WCAG 2.1.1). Sin rol de región:
+    // la sección que la contiene ya se llama igual; la tabla lleva su propio nombre.
+    <div tabIndex={0} className="overflow-x-auto border border-border bg-panel">
       <table aria-label={label} className="w-full border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-border">

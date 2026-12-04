@@ -529,7 +529,7 @@ function InProgressView({
 
       {challenge.template === 'QA' ? <QaMission /> : null}
 
-      <div className="grid gap-6 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <section
           aria-labelledby="repo-title"
           className="space-y-3 border border-border bg-panel p-5"
@@ -660,7 +660,7 @@ function SubmittedView({ challenge }: { challenge: CandidateChallenge }) {
   return (
     <Header label={`✓ ${t('label')}`} title={t('title')} tone="pass">
       <p className="text-lg text-text-2">{t('body')}</p>
-      <HudFrame className="grid gap-4 p-5 sm:grid-cols-2">
+      <HudFrame className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
         <div className="space-y-1">
           <MonoLabel className="block">{t('sha')}</MonoLabel>
           {challenge.submittedSha ? (

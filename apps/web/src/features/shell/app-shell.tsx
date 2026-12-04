@@ -406,13 +406,9 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
           </div>
           <div className="flex items-center gap-2">
             <ThemePreferenceSwitch className="hidden sm:block" />
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={togglePalette}
-              aria-haspopup="dialog"
-              aria-label={t('paletteButton')}
-            >
+            <Button variant="outline" size="sm" onClick={togglePalette} aria-haspopup="dialog">
+              {/* El nombre accesible incluye el texto visible (WCAG 2.5.3): "Buscar o ejecutar… Ctrl K". */}
+              <span className="sr-only">{t('paletteButton')} </span>
               {hotkey}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => void logout()} loading={loggingOut}>

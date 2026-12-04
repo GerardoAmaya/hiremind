@@ -300,7 +300,7 @@ export function HrEditor({
             onChange({ ...state, mission: event.target.value });
           }}
         />
-        <div className="grid gap-5 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
           {(['responsibilities', 'requirements'] as const).map((field) => (
             <LineList
               key={field}
@@ -453,7 +453,7 @@ export function HrEditor({
                     </Button>
                   </div>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_8rem]">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_8rem]">
                   <TextField
                     id={fieldId(`${base}.competency`)}
                     label={t('fields.competency')}
@@ -478,7 +478,7 @@ export function HrEditor({
                     }}
                   />
                 </div>
-                <div className="grid gap-4 xl:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                   <LineList
                     id={fieldId(`${base}.indicators`)}
                     label={t('fields.indicators')}
@@ -545,7 +545,7 @@ export function HrEditor({
                   </p>
                   <Tag tone="candidate">{row.profileRef}</Tag>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-[12rem_minmax(0,1fr)]">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-[12rem_minmax(0,1fr)]">
                   <SelectField
                     id={fieldId(`${base}.recommendation`)}
                     label={t('fields.recommendation')}

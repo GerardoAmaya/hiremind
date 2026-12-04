@@ -117,7 +117,7 @@ export function RubricInsights({ rubric, idPrefix }: { rubric: RubricPart; idPre
       <h3 id={`${idPrefix}-insights`} className="label-mono text-text-3">
         {t('insights')}
       </h3>
-      <div className="grid gap-6 border border-border bg-panel p-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 border border-border bg-panel p-4 md:grid-cols-2">
         {column(t('covered'), covered, true)}
         {column(t('missed'), missed, false)}
       </div>
@@ -169,7 +169,7 @@ export function HrFlags({ rubric }: { rubric: RubricPart }) {
             {rubric.traps.map((trap, i) => (
               <li
                 key={i}
-                className="grid gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[8rem_minmax(0,1fr)_8rem]"
+                className="grid grid-cols-1 gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[8rem_minmax(0,1fr)_8rem]"
               >
                 <Tag tone="amber">{t(`kind.${trap.kind}`)}</Tag>
                 <div className="min-w-0 space-y-1.5">

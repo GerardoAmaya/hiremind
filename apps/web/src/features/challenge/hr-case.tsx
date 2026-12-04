@@ -82,7 +82,7 @@ export function HrCaseBrief({
         <H id={id('role')} className="label-mono text-text-3">
           {t('role')}
         </H>
-        <dl className="grid gap-px border border-border bg-border sm:grid-cols-3">
+        <dl className="grid grid-cols-1 gap-px border border-border bg-border sm:grid-cols-3">
           {(
             [
               ['title', content.roleToFill.title],
@@ -199,7 +199,7 @@ export function HrCaseReview({ hr }: { hr: GeneratedHrCase }) {
           {hr.traps.map((trap, index) => (
             <li
               key={index}
-              className="grid gap-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[10rem_minmax(0,1fr)]"
+              className="grid grid-cols-1 gap-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[10rem_minmax(0,1fr)]"
             >
               <Tag tone={trap.kind === 'BIAS' ? 'amber' : 'fail'} className="self-start">
                 {t(`trapKinds.${trap.kind}`)}
