@@ -69,7 +69,7 @@ export function RoomPanel({
     <section aria-label={t('label')} className="space-y-4">
       <Captions captions={state.captions} personaName={personaName} connecting={!live} />
 
-      <div className="grid gap-4 border border-border bg-panel p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+      <div className="grid grid-cols-1 gap-4 border border-border bg-panel p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-3">
             <span className="flex items-center gap-2">

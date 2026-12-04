@@ -109,7 +109,7 @@ export function Dashboard() {
                 />
               </dl>
 
-              <div className="grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+              <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
                 <section aria-labelledby="recent-title" data-tour="recent" className="space-y-3">
                   <div className="flex items-baseline justify-between">
                     <h2 id="recent-title" className="label-mono text-text-3">
@@ -159,7 +159,7 @@ export function Dashboard() {
 
       <section data-tour="settings" className="border border-border bg-panel p-6">
         {session.role === 'OWNER' ? (
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <div data-tour="settings-invite">
               {demo ? (
                 // Demo: invitar correos reales está bloqueado por la API (demo_feature_disabled).

@@ -179,7 +179,7 @@ export function Precheck({
         </CheckRow>
       </div>
 
-      <ul className="grid gap-3 text-sm text-text-2 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-3 text-sm text-text-2 sm:grid-cols-2">
         {(['headphones', 'quiet', 'captions', 'finish'] as const).map((tip) => (
           <li key={tip} className="border-l-2 border-border pl-3">
             <span className="block font-medium text-foreground">{t(`tips.${tip}.title`)}</span>

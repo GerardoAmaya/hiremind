@@ -137,7 +137,7 @@ export function AccountingScenario({
       </section>
 
       {!dense ? (
-        <section aria-labelledby={id('parties')} className="grid gap-4 sm:grid-cols-2">
+        <section aria-labelledby={id('parties')} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <h3 id={id('parties')} className="sr-only">
             {t('parties')}
           </h3>

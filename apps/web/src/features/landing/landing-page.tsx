@@ -107,7 +107,7 @@ export async function LandingPage({
         {/* Hero */}
         <section
           aria-labelledby="hero-title"
-          className="grid gap-10 py-14 sm:py-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-center"
+          className="grid grid-cols-1 gap-10 py-14 sm:py-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-center"
         >
           <div className="space-y-7">
             <MonoLabel className="text-amber-text">{t('eyebrow')}</MonoLabel>
@@ -238,7 +238,7 @@ export async function LandingPage({
         <section
           id="security"
           aria-labelledby="security-title"
-          className="grid scroll-mt-20 gap-8 py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start"
+          className="grid grid-cols-1 scroll-mt-20 gap-8 py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start"
         >
           <SectionHead
             index="04"

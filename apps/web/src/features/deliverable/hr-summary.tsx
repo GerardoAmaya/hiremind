@@ -29,7 +29,7 @@ export function HrSummary({
         <p className="whitespace-pre-wrap border-l-2 border-amber pl-4 text-text-2">
           {profile.mission ?? ''}
         </p>
-        <dl className="grid gap-4 sm:grid-cols-3">
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {lists.map(([key, items]) => (
             <div key={key} className="space-y-1">
               <dt>
@@ -77,7 +77,7 @@ export function HrSummary({
         <h2 id="hr-sum-assessment" className="label-mono text-text-3">
           {t('assessment')}
         </h2>
-        <ul className="grid gap-3 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 lg:grid-cols-3">
           {(draft.candidateAssessment ?? []).map((row, index) => (
             <li key={index} className="space-y-2 border border-border bg-panel p-4">
               <p className="flex items-center justify-between gap-2">

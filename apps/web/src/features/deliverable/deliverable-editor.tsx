@@ -417,7 +417,7 @@ function StoryCard({
           {story.criteria.map((criterion, ci) => (
             <li
               key={criterion.id}
-              className="grid gap-2 border-l border-border pl-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+              className="grid grid-cols-1 gap-2 border-l border-border pl-3 sm:grid-cols-[minmax(0,1fr)_auto]"
             >
               <div className="grid gap-2">
                 {(['given', 'when', 'then'] as const).map((step) => (

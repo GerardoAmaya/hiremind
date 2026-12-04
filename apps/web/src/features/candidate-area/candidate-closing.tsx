@@ -58,7 +58,7 @@ export function CandidateFeedbackPanel() {
           {t('title')}
         </h2>
       </div>
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <FeedbackColumn title={t('strengths')} items={feedback.strengths} mark="+" />
         <FeedbackColumn title={t('growth')} items={feedback.growthAreas} mark="→" />
       </div>
@@ -201,7 +201,7 @@ export function DataDeletionPanel() {
         </div>
       ) : (
         <form className="space-y-4" onSubmit={(e) => void submit(e)} noValidate>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <p className="label-mono text-fail">{t('removedTitle')}</p>
               <ul className="space-y-1 text-sm text-text-2">

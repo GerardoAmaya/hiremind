@@ -658,7 +658,7 @@ function ReviewView({
   const published = detail.status === 'PUBLISHED';
   return (
     <div className="space-y-8">
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
         <div className="space-y-2">
           <p className="font-condensed text-3xl font-semibold leading-tight">
             {detail.title ?? tb('untitled')}
@@ -773,7 +773,7 @@ function QaValidationSummary({ detail }: { detail: ChallengeDetail }) {
         {bugs.length > 0 ? (
           <ul
             aria-label={t('perBug')}
-            className="grid gap-px border-t border-border bg-border sm:grid-cols-2 lg:grid-cols-4"
+            className="grid grid-cols-1 gap-px border-t border-border bg-border sm:grid-cols-2 lg:grid-cols-4"
           >
             {bugs.map((bug) => (
               <li
@@ -822,7 +822,7 @@ function ValidationSummary({ detail }: { detail: ChallengeDetail }) {
       <h3 id="challenge-validation" className="label-mono text-text-3">
         {t('validation')}
       </h3>
-      <div className="grid gap-px border border-border bg-border sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-px border border-border bg-border sm:grid-cols-2">
         {rows.map(({ key, run, ok }) => {
           const status = runCheck(run);
           const statusLabel = status === 'ok' ? ok : status === 'fail' ? t('notOk') : t('pending');

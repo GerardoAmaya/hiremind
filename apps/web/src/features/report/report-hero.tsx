@@ -59,7 +59,7 @@ export function ScoreHero({ view, onAdjust }: { view: ReportView; onAdjust: OnAd
   const verdictTone = view.verdict ? VERDICT_TONE[view.verdict] : 'amber';
 
   return (
-    <HudFrame className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+    <HudFrame className="grid grid-cols-1 gap-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
       {/* Puntaje */}
       <div className="space-y-5 border-b border-border p-6 lg:border-b-0 lg:border-r">
         <div className="flex items-baseline justify-between gap-3">

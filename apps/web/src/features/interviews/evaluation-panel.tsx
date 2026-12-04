@@ -84,7 +84,7 @@ export function EvaluationSummary({
       </section>
 
       {result.strengths.length > 0 || result.concerns.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Bullets title={t('strengths')} items={result.strengths} tone="pass" empty={t('none')} />
           <Bullets title={t('concerns')} items={result.concerns} tone="fail" empty={t('none')} />
         </div>
@@ -152,7 +152,7 @@ export function StarStories({
                   />
                 </div>
               </div>
-              <dl className="grid gap-px bg-border sm:grid-cols-4">
+              <dl className="grid grid-cols-1 gap-px bg-border sm:grid-cols-4">
                 {starParts(story).map((part) => (
                   <div key={part.key} className="space-y-1 bg-panel px-4 py-3">
                     <dt className="flex items-center gap-2">

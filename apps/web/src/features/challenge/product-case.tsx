@@ -194,7 +194,7 @@ export function ProductRubric({
         <ol className="space-y-6">
           {rubric.map((criterion) => (
             <li key={criterion.key} className="space-y-3">
-              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-end">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-end">
                 <div className="min-w-0 space-y-1">
                   <p className="flex flex-wrap items-baseline gap-2">
                     <span className="font-mono text-xs text-amber-text">{criterion.key}</span>
@@ -213,7 +213,7 @@ export function ProductRubric({
                   />
                 </div>
               </div>
-              <dl className="grid gap-px border border-border bg-border sm:grid-cols-4">
+              <dl className="grid grid-cols-1 gap-px border border-border bg-border sm:grid-cols-4">
                 {criterion.levels.map((level, index) => (
                   <div key={index} className="space-y-1 bg-panel px-3 py-2.5">
                     <dt className="label-mono flex items-center gap-1.5 text-text-3">
@@ -309,7 +309,13 @@ export function MetricsTable({
 }) {
   const t = useTranslations('productCase');
   return (
-    <div className="overflow-x-auto border border-border bg-panel">
+    // Con scroll propio: enfocable para recorrerla con el teclado (WCAG 2.1.1).
+    <div
+      role="region"
+      aria-label={t('metrics')}
+      tabIndex={0}
+      className="overflow-x-auto border border-border bg-panel"
+    >
       <table className="w-full border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-border">
