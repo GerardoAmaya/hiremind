@@ -171,15 +171,18 @@ enum JobLevel {
 }
 
 // Tipo de reto de la vacante (la tabla ChallengeTemplate llega en F4).
-// Plantilla de reto (Job.template). QA y PRODUCT: F4.5.
+// Plantilla de reto (Job.template). QA y PRODUCT: F4.5. ACCOUNTING, AUDIT y HR: F4.5b.
 enum ChallengeKind {
   API
   FULLSTACK
   QA
   PRODUCT
+  ACCOUNTING
+  AUDIT
+  HR
 }
 
-// Categoría del puesto (F4.5). AUDIT, ACCOUNTING y HR aún no se pueden publicar (la API responde 422).
+// Categoría del puesto (F4.5). AUDIT, ACCOUNTING y HR se publican desde F4.5b.
 enum JobCategory {
   ENGINEERING
   QA
@@ -569,6 +572,12 @@ model Challenge {
   qaBugs          Json            @default("[]")
   // PRODUCT (F4.5): caso completo (generatedProductCaseSchema), con rúbrica y puntos clave ocultos al candidato.
   productCase     Json?
+  // F4.5b: caso de ACCOUNTING, AUDIT (escenario de la IA) o HR, completo (con lo oculto al candidato).
+  roleCase        Json?
+  // CASE: semilla del dataset determinista, Excel en R2 y clave de respuestas cifrada (AES-GCM, AAD = id).
+  caseSeed        Int?
+  workbookKey     String?
+  caseKeyCipher   String?
   promptVersion   String?
   model           String?
   failureReason   String?
@@ -652,21 +661,26 @@ model CandidateRepo {
 // servidor desde startedAt y después de deadlineAt la API rechaza guardar; el cierre programado
 // entrega el último borrador guardado (autoSubmitted).
 model Deliverable {
-  id             String    @id @default(uuid(7)) @db.Uuid
-  organizationId String    @db.Uuid
-  interviewId    String    @unique @db.Uuid
-  roundId        String    @unique @db.Uuid
-  challengeId    String    @db.Uuid
-  // Borrador (productDeliverableDraftSchema) o entrega final (productDeliverableSchema).
-  content        Json?
-  savedAt        DateTime? @db.Timestamptz(3)
-  startedAt      DateTime  @db.Timestamptz(3)
-  deadlineAt     DateTime  @db.Timestamptz(3)
-  submittedAt    DateTime? @db.Timestamptz(3)
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  organizationId     String    @db.Uuid
+  interviewId        String    @unique @db.Uuid
+  roundId            String    @unique @db.Uuid
+  challengeId        String    @db.Uuid
+  // Borrador o entrega final según la plantilla: PRODUCT, HR (entregable) o ACCOUNTING/AUDIT (respuestas CASE).
+  content            Json?
+  savedAt            DateTime? @db.Timestamptz(3)
+  startedAt          DateTime  @db.Timestamptz(3)
+  deadlineAt         DateTime  @db.Timestamptz(3)
+  submittedAt        DateTime? @db.Timestamptz(3)
   // true si la entregó el cierre al vencer el plazo (borrador tal cual, sin validación estricta).
-  autoSubmitted  Boolean   @default(false)
-  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+  autoSubmitted      Boolean   @default(false)
+  // CASE (F4.5b): Excel de trabajo del candidato en R2 y señales de método (nunca el contenido).
+  evidenceKey        String?
+  evidenceSignals    Json?
+  evidenceSizeBytes  Int?
+  evidenceUploadedAt DateTime? @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   interview    Interview    @relation(fields: [organizationId, interviewId], references: [organizationId, id], onDelete: Cascade)
