@@ -119,8 +119,8 @@ export function TokenInput({
       <div
         data-invalid={error ? '' : undefined}
         className={cn(
-          'flex min-h-11 flex-wrap items-center gap-1.5 border border-border bg-code p-1.5',
-          'focus-within:border-amber focus-within:shadow-[inset_2px_0_0_var(--hm-amber)]',
+          'flex min-h-11 flex-wrap items-center gap-1.5 border border-control bg-inset p-1.5',
+          'focus-within:border-ring focus-within:shadow-[inset_2px_0_0_var(--ring)]',
           'data-[invalid]:border-fail/70',
           disabled && 'opacity-60',
         )}
@@ -140,7 +140,7 @@ export function TokenInput({
                   className="inline-flex h-7 items-center gap-1.5 border border-candidate/60 bg-candidate/10 px-2 font-mono text-xs tabular-nums text-candidate transition-colors duration-150 ease-hm-out hover:border-fail hover:text-fail"
                 >
                   {token}
-                  <span aria-hidden className="text-code-foreground/50">
+                  <span aria-hidden className="text-text-3">
                     ✕
                   </span>
                 </button>
@@ -169,7 +169,7 @@ export function TokenInput({
           onBlur={() => {
             if (draft.trim() !== '') commit(draft);
           }}
-          className="h-7 min-w-32 flex-1 bg-transparent px-1.5 font-mono text-sm text-code-foreground placeholder:text-code-foreground/40 focus:outline-none"
+          className="h-7 min-w-32 flex-1 bg-transparent px-1.5 font-mono text-sm text-inset-foreground placeholder:text-text-3 focus:outline-none"
         />
         {values.length > 1 && !disabled ? (
           <button

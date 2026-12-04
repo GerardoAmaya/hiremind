@@ -67,7 +67,7 @@ export function VerdictScale({ bands, score, active, label, className }: Verdict
             </span>
             <span
               aria-hidden
-              className="grid h-2.5 grid-cols-[repeat(50,minmax(0,1fr))] gap-px bg-code"
+              className="grid h-2.5 grid-cols-[repeat(50,minmax(0,1fr))] gap-px bg-inset"
             >
               {Array.from({ length: CELLS }, (_, i) => {
                 const at = (i / CELLS) * 100;

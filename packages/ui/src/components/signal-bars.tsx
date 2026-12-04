@@ -26,7 +26,7 @@ export function SignalBars({
       className={cn(
         'hm-bars inline-flex h-6 items-end gap-[3px]',
         active && 'hm-bars-live',
-        tone === 'amber' ? 'text-amber' : 'text-candidate',
+        tone === 'amber' ? 'text-amber-text' : 'text-candidate',
         className,
       )}
     >

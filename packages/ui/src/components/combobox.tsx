@@ -163,13 +163,13 @@ export function Combobox<V extends string>({
       <div className="relative">
         <div
           className={cn(
-            'flex items-center border border-border bg-code text-code-foreground',
+            'flex items-center border border-control bg-inset text-inset-foreground',
             'transition-[border-color,box-shadow] duration-150 ease-hm-out',
-            'focus-within:border-amber focus-within:shadow-[inset_2px_0_0_var(--hm-amber)]',
+            'focus-within:border-ring focus-within:shadow-[inset_2px_0_0_var(--ring)]',
             inactive && 'opacity-60',
           )}
         >
-          <span aria-hidden className="select-none pl-3 font-mono text-sm text-amber">
+          <span aria-hidden className="select-none pl-3 font-mono text-sm text-amber-text">
             /
           </span>
           <input
@@ -203,12 +203,12 @@ export function Combobox<V extends string>({
               setOpen(false);
             }}
             onKeyDown={onKeyDown}
-            className="h-10 w-full min-w-0 bg-transparent px-3 font-mono text-sm text-code-foreground placeholder:text-code-foreground/45 focus:outline-none"
+            className="h-10 w-full min-w-0 bg-transparent px-3 font-mono text-sm text-inset-foreground placeholder:text-text-3 focus:outline-none"
           />
           <span
             aria-hidden
             className={cn(
-              'pr-3 font-mono text-xs text-code-foreground/60 transition-transform duration-150',
+              'pr-3 font-mono text-xs text-text-3 transition-transform duration-150',
               open && 'rotate-180',
             )}
           >

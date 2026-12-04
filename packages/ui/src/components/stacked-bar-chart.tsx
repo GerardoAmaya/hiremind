@@ -208,23 +208,20 @@ export function StackedBarChart({
         <table className="w-full border-collapse text-left text-sm">
           <caption className="sr-only">{tableCaption}</caption>
           <thead>
-            <tr className="border-b border-border bg-code">
-              <th scope="col" className="label-mono px-3 py-2 font-normal text-code-foreground/60">
+            <tr className="border-b border-border bg-inset">
+              <th scope="col" className="label-mono px-3 py-2 font-normal text-text-3">
                 {categoryHeader}
               </th>
               {series.map((s) => (
                 <th
                   key={s.id}
                   scope="col"
-                  className="label-mono px-3 py-2 text-right font-normal text-code-foreground/60"
+                  className="label-mono px-3 py-2 text-right font-normal text-text-3"
                 >
                   {s.label}
                 </th>
               ))}
-              <th
-                scope="col"
-                className="label-mono px-3 py-2 text-right font-normal text-code-foreground/60"
-              >
+              <th scope="col" className="label-mono px-3 py-2 text-right font-normal text-text-3">
                 {totalHeader}
               </th>
             </tr>

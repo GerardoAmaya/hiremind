@@ -92,7 +92,7 @@ export function ConversationStrip({
       onClick={onClick}
       onKeyDown={onKeyDown}
       className={cn(
-        'block h-11 w-full touch-manipulation bg-code',
+        'block h-11 w-full touch-manipulation bg-inset',
         disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
         className,
       )}

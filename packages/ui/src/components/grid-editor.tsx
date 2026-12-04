@@ -207,7 +207,7 @@ export function applyPaste<R extends GridRow>(
 // ---------------------------------------------------------------------------------------------
 
 const cellInput =
-  'h-10 w-full min-w-0 bg-transparent px-2.5 font-mono text-sm text-code-foreground placeholder:text-code-foreground/35 focus:outline-none disabled:cursor-not-allowed';
+  'h-10 w-full min-w-0 bg-transparent px-2.5 font-mono text-sm text-inset-foreground placeholder:text-text-3 focus:outline-none disabled:cursor-not-allowed';
 
 /**
  * Tabla editable tipo hoja de cálculo, operable por completo con teclado: Tab recorre las celdas,
@@ -325,7 +325,7 @@ export function GridEditor<R extends GridRow>({
       <p aria-live="polite" className="sr-only">
         {announcement}
       </p>
-      <div className="overflow-x-auto border border-border bg-code">
+      <div className="overflow-x-auto border border-border bg-inset">
         <table aria-label={label} className="w-full min-w-[36rem] border-collapse">
           <thead>
             <tr className="border-b border-border bg-panel">
@@ -356,7 +356,7 @@ export function GridEditor<R extends GridRow>({
               <tr>
                 <td
                   colSpan={columns.length + 2 + (rowAside ? 1 : 0)}
-                  className="px-4 py-6 text-center text-sm text-code-foreground/60"
+                  className="px-4 py-6 text-center text-sm text-text-3"
                 >
                   {labels.empty}
                 </td>
@@ -370,7 +370,7 @@ export function GridEditor<R extends GridRow>({
                   data-invalid={rowError ? '' : undefined}
                   className="group border-b border-border/70 last:border-b-0 data-[invalid]:shadow-[inset_2px_0_0_var(--hm-fail)]"
                 >
-                  <td className="px-2 align-middle font-mono text-[0.6875rem] tabular-nums text-code-foreground/50">
+                  <td className="px-2 align-middle font-mono text-[0.6875rem] tabular-nums text-text-3">
                     {rowLabel ? rowLabel(row, index) : String(index + 1).padStart(2, '0')}
                   </td>
                   {columns.map((column, colIndex) => {
@@ -408,7 +408,7 @@ export function GridEditor<R extends GridRow>({
                             onChange={(event) => {
                               update(index, key, event.target.value);
                             }}
-                            className={cn(cellInput, 'appearance-none pr-6 [&>option]:bg-code')}
+                            className={cn(cellInput, 'appearance-none pr-6 [&>option]:bg-inset')}
                           >
                             <option value="">—</option>
                             {column.options?.map((option) => (
@@ -459,7 +459,7 @@ export function GridEditor<R extends GridRow>({
                       onClick={() => {
                         remove(index, columns[0]?.key ?? '');
                       }}
-                      className="inline-flex size-10 items-center justify-center font-mono text-xs text-code-foreground/50 transition-colors duration-150 ease-hm-out hover:text-fail focus-visible:text-fail disabled:opacity-40"
+                      className="inline-flex size-10 items-center justify-center font-mono text-xs text-text-3 transition-colors duration-150 ease-hm-out hover:text-fail focus-visible:text-fail disabled:opacity-40"
                     >
                       ✕
                     </button>

@@ -172,3 +172,13 @@ export {
   type MissionTimelineProps,
 } from './components/mission-timeline';
 export { SignalBars, type SignalBarsProps } from './components/signal-bars';
+export { ThemeSwitch, type ThemeSwitchProps } from './components/theme-switch';
+export {
+  DEFAULT_THEME,
+  THEME_BACKGROUND,
+  THEME_PREFERENCES,
+  isThemePreference,
+  resolveThemePreference,
+  type ResolvedTheme,
+  type ThemePreference,
+} from './theme';

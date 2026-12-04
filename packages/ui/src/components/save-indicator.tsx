@@ -12,7 +12,7 @@ export interface SaveIndicatorProps {
 const glyph: Record<SaveState, { char: string; tone: string }> = {
   idle: { char: '○', tone: 'text-text-3' },
   dirty: { char: '●', tone: 'text-amber-text' },
-  saving: { char: '■', tone: 'text-amber animate-hm-blink' },
+  saving: { char: '■', tone: 'text-amber-text animate-hm-blink' },
   saved: { char: '✓', tone: 'text-pass' },
   error: { char: '!', tone: 'text-fail' },
   locked: { char: '■', tone: 'text-text-3' },

@@ -32,6 +32,12 @@
   --color-fail: var(--hm-fail);
   --color-code: var(--hm-code-bg);
   --color-code-foreground: var(--hm-code-text);
+  /* Pozo (campos, cabeceras de tabla): sigue al tema, a diferencia de bg-code */
+  --color-inset: var(--hm-inset);
+  --color-inset-foreground: var(--hm-inset-text);
+  /* Borde de controles de formulario (3:1 o más) */
+  --color-control: var(--hm-control-border);
+  --color-scrim: var(--hm-scrim);
   --color-google-blue: var(--hm-google-blue);
   --color-google-green: var(--hm-google-green);
   --color-google-yellow: var(--hm-google-yellow);

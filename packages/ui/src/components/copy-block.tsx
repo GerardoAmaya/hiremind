@@ -52,10 +52,13 @@ export function CopyBlock({
   };
 
   return (
-    <div className={cn('border border-border bg-code text-code-foreground', className)}>
+    <div
+      data-theme="dark"
+      className={cn('border border-border bg-code text-code-foreground', className)}
+    >
       <div className="flex items-center justify-between gap-3 border-b border-code-foreground/15 py-1.5 pl-4 pr-1.5">
         <span className="flex min-w-0 items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-code-foreground/70">
-          <span aria-hidden className="text-amber">
+          <span aria-hidden className="text-amber-text">
             ▍
           </span>
           <span className="truncate normal-case tracking-normal">{title}</span>
@@ -63,9 +66,9 @@ export function CopyBlock({
         <button
           type="button"
           onClick={() => void copy()}
-          className="inline-flex h-7 items-center gap-1.5 border border-code-foreground/20 px-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-code-foreground/80 transition-colors hover:border-amber hover:text-amber"
+          className="inline-flex h-7 items-center gap-1.5 border border-code-foreground/20 px-2 font-mono text-[0.6875rem] uppercase tracking-[0.12em] text-code-foreground/80 transition-colors hover:border-amber hover:text-amber-text"
         >
-          <span aria-hidden className={state === 'copied' ? 'text-pass' : 'text-amber'}>
+          <span aria-hidden className={state === 'copied' ? 'text-pass' : 'text-amber-text'}>
             {state === 'copied' ? '✓' : state === 'failed' ? '!' : '⧉'}
           </span>
           {copyLabel}
