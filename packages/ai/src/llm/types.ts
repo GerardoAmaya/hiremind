@@ -17,7 +17,13 @@ export type AiTask =
   // F4.5b: escenarios de contabilidad y auditoría (CASE) y caso de RRHH (DELIVERABLE).
   | 'challenge_gen_accounting'
   | 'challenge_gen_audit'
-  | 'challenge_gen_hr';
+  | 'challenge_gen_hr'
+  // F5: calificación (code review, rúbricas de entregables y casos, BUGS.md de QA).
+  | 'code_review'
+  | 'grade_product'
+  | 'grade_hr'
+  | 'grade_case_writing'
+  | 'match_bug_report';
 
 export type LlmProviderId = 'gemini' | 'anthropic' | 'fake';
 
@@ -89,6 +95,17 @@ export interface AiCallRecord {
   readonly success: boolean;
   /** Código de error controlado (nunca el mensaje crudo: puede traer PII). */
   readonly errorCode: AiErrorCode | null;
+  /**
+   * F5: id opaco que agrupa las llamadas de un mismo proceso (p. ej. `grade:<id>`), para que lo
+   * evaluado guarde los ids de sus AiCall. Sin PII.
+   */
+  readonly correlationId?: string | null | undefined;
+}
+
+/** Contexto de una llamada: empresa (cuota, RLS) y correlación opcional (F5). */
+export interface AiRunContext {
+  readonly organizationId: string | null;
+  readonly correlationId?: string | undefined;
 }
 
 export interface AiCallRecorder {
@@ -113,15 +130,12 @@ export class AiError extends Error {
 
 /** Fachada que usa la API: elige proveedor por tarea, aplica tope, cortacircuitos y registra. */
 export interface AiService {
-  run<T>(request: StructuredRequest<T>, context: { organizationId: string | null }): Promise<T>;
+  run<T>(request: StructuredRequest<T>, context: AiRunContext): Promise<T>;
   /**
    * Igual que `run`, pero dice qué proveedor y modelo respondieron (las evaluaciones lo guardan
    * junto con la versión del prompt).
    */
-  runDetailed<T>(
-    request: StructuredRequest<T>,
-    context: { organizationId: string | null },
-  ): Promise<AiRunResult<T>>;
+  runDetailed<T>(request: StructuredRequest<T>, context: AiRunContext): Promise<AiRunResult<T>>;
 }
 
 export interface AiRunResult<T> {

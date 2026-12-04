@@ -34,3 +34,24 @@ export function blockData(value: string, maxLength = 8_000): string {
     .trim()
     .slice(0, maxLength);
 }
+
+// Etiquetas que usan los prompts de calificación (F5) para delimitar datos.
+const GRADING_TAGS =
+  /<(\/?)(diff|file|commits|tests|signals|challenge|deliverable|case|rubric|insights|traps|bugs|bug_report|job|written)\b/gi;
+// Control salvo salto de línea y tabulador (el código los necesita).
+const CONTROL_EXCEPT_CODE_WHITESPACE = /(?:[\p{Zl}\p{Zp}]|[^\P{Cc}\n\t])+/gu;
+
+/**
+ * Código o texto del candidato dentro de un prompt de calificación. A diferencia de `blockData`
+ * conserva `<` y `>` (genéricos de TypeScript, JSX, HTML), porque las citas del modelo se
+ * verifican contra este mismo texto; solo neutraliza las etiquetas con las que el prompt delimita
+ * los datos (el `<` pasa a `‹`), así el código no puede cerrar su bloque ni abrir otro.
+ * Idempotente: la API verifica las citas contra `codeData(texto)`.
+ */
+export function codeData(value: string, maxLength = 200_000): string {
+  return value
+    .replace(/\r\n?/g, '\n')
+    .replace(CONTROL_EXCEPT_CODE_WHITESPACE, ' ')
+    .replace(GRADING_TAGS, '‹$1$2')
+    .slice(0, maxLength);
+}

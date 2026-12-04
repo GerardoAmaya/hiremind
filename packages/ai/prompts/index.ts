@@ -10,3 +10,6 @@ export * from './challenge-gen-product.js';
 export * from './challenge-gen-accounting.js';
 export * from './challenge-gen-audit.js';
 export * from './challenge-gen-hr.js';
+export * from './code-review.js';
+export * from './grade-rubric.js';
+export * from './match-bug-report.js';

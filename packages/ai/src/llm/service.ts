@@ -4,6 +4,7 @@ import {
   AiError,
   type AiCallRecorder,
   type AiErrorCode,
+  type AiRunContext,
   type AiRunResult,
   type AiService,
   type AiTask,
@@ -53,6 +54,11 @@ export const DEFAULT_AI_ROUTES: Readonly<Record<AiTask, AiRoute>> = {
   challenge_gen_accounting: { provider: 'gemini' },
   challenge_gen_audit: { provider: 'gemini' },
   challenge_gen_hr: { provider: 'gemini' },
+  code_review: { provider: 'gemini' },
+  grade_product: { provider: 'gemini' },
+  grade_hr: { provider: 'gemini' },
+  grade_case_writing: { provider: 'gemini' },
+  match_bug_report: { provider: 'gemini' },
 };
 
 export const DEFAULT_AI_TIMEOUT_MS = 30_000;
@@ -112,16 +118,13 @@ class DefaultAiService implements AiService {
     this.now = options.now ?? Date.now;
   }
 
-  async run<T>(
-    request: StructuredRequest<T>,
-    context: { organizationId: string | null },
-  ): Promise<T> {
+  async run<T>(request: StructuredRequest<T>, context: AiRunContext): Promise<T> {
     return (await this.runDetailed(request, context)).data;
   }
 
   async runDetailed<T>(
     request: StructuredRequest<T>,
-    context: { organizationId: string | null },
+    context: AiRunContext,
   ): Promise<AiRunResult<T>> {
     const route = this.routes[request.task];
     const candidates = [route.provider];
@@ -161,7 +164,7 @@ class DefaultAiService implements AiService {
   private async runWithRetries<T>(
     provider: LlmProvider,
     request: StructuredRequest<T>,
-    context: { organizationId: string | null },
+    context: AiRunContext,
   ): Promise<AiRunResult<T>> {
     const maxRetries = request.maxInvalidOutputRetries ?? this.maxRetries;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -203,7 +206,7 @@ class DefaultAiService implements AiService {
   private async callOnce<T>(
     provider: LlmProvider,
     request: StructuredRequest<T>,
-    context: { organizationId: string | null },
+    context: AiRunContext,
   ): Promise<Attempt<T>> {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -251,7 +254,7 @@ class DefaultAiService implements AiService {
     provider: LlmProviderId,
     model: string,
     request: StructuredRequest<unknown>,
-    context: { organizationId: string | null },
+    context: AiRunContext,
     outcome: { usage: LlmUsage; latencyMs: number; errorCode: AiErrorCode | null },
   ): Promise<void> {
     try {
@@ -267,6 +270,7 @@ class DefaultAiService implements AiService {
         latencyMs: outcome.latencyMs,
         success: outcome.errorCode === null,
         errorCode: outcome.errorCode,
+        correlationId: context.correlationId ?? null,
       });
     } catch {
       // Registrar no debe tumbar la petición; el aviso no lleva datos de la llamada.
