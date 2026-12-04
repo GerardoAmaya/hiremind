@@ -30,6 +30,7 @@ import { HrFlags, RubricCriteria, RubricInsights } from './rubric-results';
 import { revealElement, useEvidenceRequest } from '@/features/report/evidence-nav';
 import { gradeNavFor } from '@/lib/report/report';
 import { useGrade } from './use-grade';
+import { TourButton } from '@/features/tour/tour-button';
 
 /** Ancla de la sección (la cabecera del detalle enlaza aquí). */
 export const GRADE_ANCHOR = 'challenge-grade';
@@ -103,6 +104,7 @@ export function GradeSection({ orgId, interviewId }: { orgId: string; interviewI
         <h2 id="grade-title" className="font-condensed text-2xl font-semibold">
           {t('title')}
         </h2>
+        <TourButton tourId="challenge" className="order-last ml-auto" />
         {grade ? (
           <StatusChip
             tone={statusTone({ ...grade, status: liveStatus ?? grade.status })}
@@ -205,12 +207,14 @@ function GradeBody({
       {live ? (
         <div className="space-y-3">
           <p className="text-sm text-text-2">{t('liveBody')}</p>
-          <GradeTerminal
-            family={family}
-            status={liveStatus}
-            attempt={grade.attempt}
-            progress={progress}
-          />
+          <div data-tour="grade-terminal">
+            <GradeTerminal
+              family={family}
+              status={liveStatus}
+              attempt={grade.attempt}
+              progress={progress}
+            />
+          </div>
         </div>
       ) : grade.status === 'FAILED' ? (
         <div className="space-y-4">

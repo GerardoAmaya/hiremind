@@ -28,11 +28,14 @@ type FlowState =
   | { status: 'ready'; interview: CandidateHomeData; view: CandidateView };
 
 // Errores que significan "este link ya no sirve" (no tiene sentido reintentar con el mismo token).
+// Una empresa suspendida responde 404 a sus candidatos (estado neutro); org_suspended se trata
+// igual por si llegara, sin decirle al candidato por qué.
 const DEAD_LINK: readonly ApiErrorCode[] = [
   'unauthorized',
   'not_found',
   'bad_request',
   'forbidden',
+  'org_suspended',
 ];
 
 function stripUrl() {

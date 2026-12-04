@@ -27,7 +27,11 @@ export function PageHeader({ eyebrow, title, lede, actions, className }: PageHea
         </h1>
         {lede ? <p className="max-w-2xl text-text-2">{lede}</p> : null}
       </div>
-      {actions ? <div className="flex shrink-0 flex-wrap gap-3">{actions}</div> : null}
+      {actions ? (
+        <div data-tour="page-actions" className="flex shrink-0 flex-wrap gap-3">
+          {actions}
+        </div>
+      ) : null}
     </header>
   );
 }
