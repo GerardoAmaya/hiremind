@@ -164,6 +164,14 @@
       "sent": "Invitación creada para {email} como {role}. Vence el {expiresAt}.",
       "ownerOnly": "Solo el OWNER puede invitar.",
       "devLink": "Enlace de prueba (solo local):"
+    },
+    "gradingSettings": {
+      "title": "Ajustes de calificación",
+      "postReviewToPr": "Publicar el code review con IA en GitHub",
+      "postReviewToPrDetail": "Abre un PR en el repo del candidato con el review de la IA como comentarios en línea.",
+      "saving": "Guardando…",
+      "saved": "Guardado",
+      "retry": "Reintentar"
     }
   },
   "nav": {

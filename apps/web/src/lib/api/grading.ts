@@ -1,8 +1,10 @@
 import {
   gradeProgressSchema,
   gradeViewSchema,
+  gradingSettingsSchema,
   type GradeProgress,
   type GradeView,
+  type GradingSettings,
 } from '@hiremind/shared';
 import { apiClient, type ApiClient } from './client';
 
@@ -38,6 +40,21 @@ export function createGradingApi(client: ApiClient = apiClient) {
       return client.json(`${base(orgId, interviewId)}/events?after=${cursor}`, {
         schema: gradeProgressSchema,
         signal,
+      });
+    },
+    /** Ajustes de calificación de la empresa (OWNER o RECRUITER). */
+    settings(orgId: string, signal?: AbortSignal): Promise<GradingSettings> {
+      return client.json(`/orgs/${seg(orgId)}/settings/grading`, {
+        schema: gradingSettingsSchema,
+        signal,
+      });
+    },
+    /** Solo OWNER: guarda los ajustes (body estricto, solo `postReviewToPr`). */
+    saveSettings(orgId: string, settings: GradingSettings): Promise<GradingSettings> {
+      return client.json(`/orgs/${seg(orgId)}/settings/grading`, {
+        method: 'PUT',
+        body: { postReviewToPr: settings.postReviewToPr },
+        schema: gradingSettingsSchema,
       });
     },
   };

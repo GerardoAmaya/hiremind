@@ -164,6 +164,14 @@
       "sent": "Invitation created for {email} as {role}. Expires {expiresAt}.",
       "ownerOnly": "Only the OWNER can invite.",
       "devLink": "Test link (local only):"
+    },
+    "gradingSettings": {
+      "title": "Grading settings",
+      "postReviewToPr": "Post the AI code review to GitHub",
+      "postReviewToPrDetail": "Opens a PR in the candidate’s repo with the AI review as inline comments.",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "retry": "Retry"
     }
   },
   "nav": {
