@@ -244,7 +244,7 @@ describe('defense (e2e, FakeAi)', () => {
 
     const redeemed = voiceRedeemResponseSchema.parse(await redeemTicket(t.baseUrl, ticket.ticket));
     expect(redeemed.roundType).toBe('DEFENSE');
-    expect(redeemed.promptRef).toBe('defense-interviewer@1');
+    expect(redeemed.promptRef).toBe('defense-interviewer@2');
     expect(redeemed.defense?.mode).toBe('evidence');
     expect(redeemed.defense?.questions.map((q) => q.id)).toEqual(['q1', 'q3', 'q5']);
     expect(redeemed.defense?.refs).toContain('story-1');
