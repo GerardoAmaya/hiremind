@@ -4110,7 +4110,7 @@
         "q": "What did you do when the scope changed two days before delivery?",
         "candidate": "Candidate",
         "a": "I negotiated what shipped in this version, put it in writing and we delivered the critical part on time.",
-        "star": "situation · task · action · result",
+        "followUp": "follows up when something is missing",
         "latency": "≤ 1 s latency",
         "captions": "captions"
       },

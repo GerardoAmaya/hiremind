@@ -7,6 +7,8 @@ export interface MissionStage<V extends string> {
   readonly time: string;
   readonly label: string;
   readonly detail: string;
+  /** Etapa larga (11 s en vez de 6): su barra de avance dura lo mismo que su autoplay. */
+  readonly long?: boolean;
 }
 
 export interface MissionTimelineProps<V extends string> {
@@ -168,7 +170,14 @@ export function MissionTimeline<V extends string>({
                   aria-hidden
                   className="absolute inset-x-0 bottom-0 h-0.5 bg-amber/25 lg:inset-y-0 lg:left-0 lg:right-auto lg:h-auto lg:w-0.5"
                 >
-                  {playing ? <span className="hm-stage-progress block bg-amber" /> : null}
+                  {playing ? (
+                    <span
+                      className={cn(
+                        'hm-stage-progress block bg-amber',
+                        stage.long && 'hm-stage-progress-long',
+                      )}
+                    />
+                  ) : null}
                 </span>
               ) : null}
             </button>

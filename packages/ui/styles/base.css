@@ -146,7 +146,8 @@
  * Momentos de la landing (todo CSS, sin estilos inline; se apagan con prefers-reduced-motion).
  * - .hm-bars: barras de voz con alturas escalonadas que respiran (SignalBars).
  * - .hm-stage-progress: avance de la etapa activa de MissionTimeline (horizontal en móvil,
- *   vertical en escritorio). Dura lo mismo que la reproducción automática (6 s).
+ *   vertical en escritorio). Dura lo mismo que la reproducción automática (6 s;
+ *   11 s con .hm-stage-progress-long, para la etapa del video de Lucía).
  * - .hm-follow: la banda del editor que "sigue al avatar" saltando entre líneas resaltadas.
  */
 @layer components {
@@ -178,6 +179,9 @@
     animation-duration: 1100ms;
   }
 
+  .hm-stage-progress.hm-stage-progress-long {
+    animation-duration: 11s;
+  }
   .hm-stage-progress {
     height: 100%;
     width: 0;

@@ -4110,7 +4110,7 @@
         "q": "¿Qué hiciste cuando el alcance cambió a dos días de la entrega?",
         "candidate": "Candidata",
         "a": "Negocié qué salía en esta versión, lo puse por escrito y entregamos lo crítico a tiempo.",
-        "star": "situación · tarea · acción · resultado",
+        "followUp": "repregunta si falta algo",
         "latency": "≤ 1 s de latencia",
         "captions": "subtítulos"
       },
