@@ -4031,7 +4031,10 @@
         "password": "Contraseña",
         "GOOGLE": "Google",
         "none": "Solo invitación"
-      }
+      },
+      "invite": "Invitar persona",
+      "sent": "Invitación enviada a {email} para {org}. Aparecerá aquí cuando la acepte.",
+      "sentLink": "Ver la empresa"
     },
     "userDetail": {
       "metaTitle": "Detalle de persona",
@@ -4115,7 +4118,14 @@
         "body": "Le llega la invitación de siempre por correo (vence en 7 días). Si ya tiene cuenta, entra con la suya; si no, la crea al aceptar.",
         "role": "Rol",
         "submit": "Enviar invitación",
-        "conflict": "No se pudo invitar: ya es miembro o la empresa está suspendida."
+        "conflict": "No se pudo invitar: ya es miembro o la empresa está suspendida.",
+        "titleAny": "Invitar a una persona",
+        "org": "Empresa",
+        "orgPlaceholder": "Elige una empresa",
+        "orgLoading": "Cargando empresas…",
+        "orgRequired": "Elige la empresa a la que entra.",
+        "orgFailed": "No se pudieron cargar las empresas. Cierra y vuelve a intentarlo.",
+        "orgMore": "Solo se muestran las primeras 50 por nombre. Si no está, invítala desde su ficha en Empresas."
       },
       "pending": {
         "title": "Invitaciones pendientes",

@@ -17,6 +17,8 @@ export interface SegmentedControlProps<V extends string> {
   readonly onChange: (value: V) => void;
   readonly disabled?: boolean;
   readonly size?: 'sm' | 'md';
+  /** `vertical` apila las opciones: para columnas angostas donde las etiquetas no caben en fila. */
+  readonly orientation?: 'horizontal' | 'vertical';
   readonly className?: string;
 }
 
@@ -33,14 +35,16 @@ export function SegmentedControl<V extends string>({
   onChange,
   disabled,
   size = 'md',
+  orientation = 'horizontal',
   className,
 }: SegmentedControlProps<V>) {
+  const vertical = orientation === 'vertical';
   return (
     <fieldset className={cn('min-w-0 space-y-1.5', className)} disabled={disabled}>
       <legend className={cn('label-mono mb-1.5 text-text-2', hideLegend && 'sr-only')}>
         {legend}
       </legend>
-      <div className="flex border border-control bg-inset">
+      <div className={cn('flex border border-control bg-inset', vertical && 'flex-col')}>
         {options.map((option) => {
           const id = `${name}-${option.value}`;
           const checked = option.value === value;
@@ -49,7 +53,8 @@ export function SegmentedControl<V extends string>({
               key={option.value}
               htmlFor={id}
               className={cn(
-                'relative flex flex-1 cursor-pointer flex-col justify-center border-r border-border last:border-r-0',
+                'relative flex min-w-0 flex-1 cursor-pointer flex-col justify-center border-border',
+                vertical ? 'border-b last:border-b-0' : 'border-r last:border-r-0',
                 'transition-colors duration-150 ease-hm-out',
                 size === 'sm' ? 'min-h-8 px-2.5' : 'min-h-11 px-3',
                 checked
