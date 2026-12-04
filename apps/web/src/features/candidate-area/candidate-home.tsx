@@ -3,9 +3,14 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
-import type { BehavioralRoundSummary, ChallengeTemplateKey } from '@hiremind/shared';
+import type {
+  BehavioralRoundSummary,
+  ChallengeTemplateKey,
+  DefenseCandidateStatus,
+} from '@hiremind/shared';
 import { buttonVariants, cn, MonoLabel, Skeleton, StatusChip, Tag } from '@hiremind/ui';
 import { candidateApi, type CandidateHome as CandidateHomeData } from '@/lib/api/candidate';
+import { defenseApi } from '@/lib/api/defense';
 import {
   CASE_PATH,
   challengePathFor,
@@ -19,11 +24,18 @@ import {
   behavioralSummaryOf,
   type BehavioralAction,
 } from '@/lib/candidate/rounds';
+import {
+  DEFENSE_PATH,
+  defenseAction,
+  defenseActionFromInterview,
+  type DefenseAction,
+} from '@/lib/defense/status';
 
-const LATER_ROUNDS = [
-  { id: 'review', computer: false },
-  { id: 'defense', computer: true },
-] as const;
+/** Estado de la defensa en el inicio: acción + persona (solo si se pidió GET /candidate/defense). */
+interface DefenseStep {
+  readonly action: DefenseAction;
+  readonly persona: string | null;
+}
 
 /**
  * Inicio del candidato tras el consentimiento: las cuatro rondas en orden, con la conductual
@@ -60,7 +72,29 @@ export function CandidateHome({
     };
   }, [summary]);
 
-  if (!summary) {
+  // En DEFENSE se pide el estado de la defensa (banco en preparación, listo, no disponible...).
+  const fromInterview = defenseActionFromInterview(interview.status);
+  const [defense, setDefense] = useState<DefenseStep | null>(() =>
+    fromInterview ? { action: fromInterview, persona: null } : null,
+  );
+  useEffect(() => {
+    if (defense) return;
+    const controller = new AbortController();
+    defenseApi
+      .status(controller.signal)
+      .then((status: DefenseCandidateStatus) => {
+        setDefense({ action: defenseAction(status), persona: status.persona.name });
+      })
+      .catch(() => {
+        // Sin estado: se ofrece entrar; la sala dice si está lista o en preparación.
+        if (!controller.signal.aborted) setDefense({ action: 'start', persona: null });
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [defense]);
+
+  if (!summary || !defense) {
     return (
       <div className="space-y-6" aria-busy="true">
         <p role="status" className="label-mono text-text-3">
@@ -75,16 +109,24 @@ export function CandidateHome({
   const action = behavioralAction(summary);
   const persona = interview.behavioralPersona.name;
   const challenge = challengeStepOf(interview.status);
-  // Con la conductual lista y el reto abierto, el titular apunta al reto.
-  const headline = action === 'done' && challenge === 'open' ? 'challenge' : action;
+  // Con la conductual lista y el reto abierto, el titular apunta al reto; en DEFENSE, a la defensa.
+  const headline =
+    interview.status === 'DEFENSE'
+      ? 'defense'
+      : action === 'done' && challenge === 'open'
+        ? 'challenge'
+        : action;
   // F4.5: el reto puede ser de código (/i/challenge), un entregable (/i/deliverable) o, desde
   // F4.5b, un caso en Excel (/i/case).
   const challengeHref = challengePathFor(interview.challenge);
   const variant = challengeVariant(challengeHref, interview.challenge?.template);
   const ledeKey =
-    headline === 'challenge' && variant !== 'code'
-      ? (`lede.challenge_${variant}` as const)
-      : (`lede.${headline}` as const);
+    headline === 'defense'
+      ? (`lede.defense_${defense.action}` as const)
+      : headline === 'challenge' && variant !== 'code'
+        ? (`lede.challenge_${variant}` as const)
+        : (`lede.${headline}` as const);
+  const reviewDone = challenge === 'done' && interview.status !== 'GRADING';
 
   return (
     <div className="space-y-8">
@@ -95,7 +137,12 @@ export function CandidateHome({
           {interview.jobTitle}
         </MonoLabel>
         {titleSlot(t(`title.${headline}`))}
-        <p className="text-lg text-text-2">{t(ledeKey, { persona, n: summary.reconnectsLeft })}</p>
+        <p className="text-lg text-text-2">
+          {t(ledeKey, {
+            persona: headline === 'defense' ? (defense.persona ?? persona) : persona,
+            n: summary.reconnectsLeft,
+          })}
+        </p>
       </div>
 
       <section aria-labelledby="rounds-title" className="space-y-3">
@@ -103,28 +150,42 @@ export function CandidateHome({
           {t('roundsTitle')}
         </h2>
         <ol className="divide-y divide-border border border-border bg-panel">
-          <BehavioralRow action={action} persona={persona} active={headline !== 'challenge'} />
+          <BehavioralRow
+            action={action}
+            persona={persona}
+            active={headline !== 'challenge' && headline !== 'defense'}
+          />
           <ChallengeRow
             step={challenge}
             active={headline === 'challenge'}
             href={challengeHref}
             variant={variant}
           />
-          {LATER_ROUNDS.map((round, index) => (
-            <li key={round.id} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 px-4 py-4">
-              <span className="font-mono text-xs text-text-3">
-                {String(index + 3).padStart(2, '0')}
-              </span>
-              <div className="min-w-0 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-medium text-text-2">{t(`rounds.${round.id}.title`)}</p>
-                  <StatusChip tone="neutral" label={t('upcoming')} />
-                </div>
-                <p className="text-sm text-text-3">{t(`rounds.${round.id}.body`)}</p>
-                {round.computer ? <Tag>{t('needsComputer')}</Tag> : null}
+          <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 px-4 py-4">
+            <span
+              className={cn('font-mono text-xs', reviewDone ? 'text-amber-text' : 'text-text-3')}
+            >
+              03
+            </span>
+            <div className="min-w-0 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-medium text-text-2">{t('rounds.review.title')}</p>
+                <StatusChip
+                  tone={reviewDone ? 'pass' : interview.status === 'GRADING' ? 'amber' : 'neutral'}
+                  live={interview.status === 'GRADING'}
+                  label={
+                    reviewDone
+                      ? t('chip.done')
+                      : interview.status === 'GRADING'
+                        ? t('chip.reviewRunning')
+                        : t('upcoming')
+                  }
+                />
               </div>
-            </li>
-          ))}
+              <p className="text-sm text-text-3">{t('rounds.review.body')}</p>
+            </div>
+          </li>
+          <DefenseRow action={defense.action} active={headline === 'defense'} />
         </ol>
         <p className="text-sm text-text-3">{t('devices')}</p>
       </section>
@@ -254,6 +315,72 @@ function ChallengeRow({
             {step === 'open' ? t('challengeCta') : t('challengeView')}
           </Link>
         )}
+      </div>
+    </li>
+  );
+}
+
+/** Fila de la defensa: próxima, en preparación, accionable (empezar o reconectar), no disponible o lista. */
+function DefenseRow({ action, active }: { action: DefenseAction; active: boolean }) {
+  const t = useTranslations('candidate.home');
+  const chip = {
+    locked: { tone: 'neutral' as const, label: t('upcoming') },
+    preparing: { tone: 'amber' as const, label: t('chip.defensePreparing') },
+    start: { tone: 'amber' as const, label: t('chip.start') },
+    reconnect: { tone: 'candidate' as const, label: t('chip.reconnect') },
+    contact: { tone: 'fail' as const, label: t('chip.contact') },
+    unavailable: { tone: 'fail' as const, label: t('chip.defenseUnavailable') },
+    done: { tone: 'pass' as const, label: t('chip.done') },
+  }[action];
+  const open = action === 'start' || action === 'reconnect';
+  return (
+    <li
+      className={cn(
+        'relative grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 px-4',
+        active ? 'bg-panel-raised py-5' : 'py-4',
+      )}
+    >
+      {active ? <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-amber" /> : null}
+      <span
+        className={cn('font-mono text-xs', action === 'locked' ? 'text-text-3' : 'text-amber-text')}
+      >
+        04
+      </span>
+      <div className="min-w-0 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p
+            className={cn(
+              active ? 'font-condensed text-xl font-medium' : 'font-medium',
+              action === 'locked' && 'text-text-2',
+            )}
+          >
+            {t('rounds.defense.title')}
+          </p>
+          <StatusChip
+            tone={chip.tone}
+            label={chip.label}
+            live={action === 'preparing' || action === 'reconnect'}
+          />
+        </div>
+        <p className={cn('text-sm', action === 'locked' ? 'text-text-3' : 'text-text-2')}>
+          {action === 'preparing'
+            ? t('rounds.defense.preparing')
+            : action === 'unavailable'
+              ? t('rounds.defense.unavailable')
+              : action === 'contact'
+                ? t('contactBody')
+                : t('rounds.defense.body')}
+        </p>
+        {open ? (
+          <Link
+            href={DEFENSE_PATH}
+            className={cn(buttonVariants({ size: 'lg' }), 'w-full sm:w-auto')}
+          >
+            {action === 'start' ? t('defenseCta') : t('reconnectCta')}
+          </Link>
+        ) : action === 'locked' ? (
+          <Tag>{t('needsComputer')}</Tag>
+        ) : null}
       </div>
     </li>
   );
