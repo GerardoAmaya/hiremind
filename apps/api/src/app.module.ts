@@ -103,6 +103,10 @@ import { DemoController } from './demo/demo.controller.js';
 import { DemoSweepService } from './demo/demo-sweep.service.js';
 import { DemoService } from './demo/demo.service.js';
 import { TurnstileVerifier } from './demo/turnstile.js';
+import { PlatformAdminController } from './platform/platform-admin.controller.js';
+import { PlatformAdminGuard } from './platform/platform-admin.guard.js';
+import { PlatformAdminService } from './platform/platform-admin.service.js';
+import { PlatformDbService } from './platform/platform-db.service.js';
 import { OrgRoutedDefenseAi, OrgRoutedGradingAi, OrgRoutedReportAi } from './demo/demo-routing.js';
 import { OrgPolicyService } from './platform/org-policy.service.js';
 
@@ -173,6 +177,7 @@ export class AppModule {
         PrivacySettingsController,
         CandidateReportController,
         DemoController,
+        PlatformAdminController,
       ],
       providers: [
         { provide: API_ENV, useValue: env },
@@ -284,6 +289,10 @@ export class AppModule {
         { provide: TurnstileVerifier, useValue: overrides.turnstile ?? new TurnstileVerifier() },
         DemoService,
         DemoSweepService,
+        // F8 · Panel de la plataforma (rol de base propio; apagado sin PLATFORM_DATABASE_URL).
+        PlatformDbService,
+        PlatformAdminGuard,
+        PlatformAdminService,
       ],
     };
   }

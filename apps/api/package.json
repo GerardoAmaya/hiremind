@@ -13,7 +13,9 @@
     "test": "vitest run",
     "db:migrate": "prisma migrate deploy",
     "db:setup": "node src/db/setup.cli.ts",
-    "seed:demo": "node scripts/seed-demo.mjs"
+    "seed:demo": "node scripts/seed-demo.mjs",
+    "admin:grant": "node src/platform/admin-grant.cli.ts grant",
+    "admin:revoke": "node src/platform/admin-grant.cli.ts revoke"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1184.0",
