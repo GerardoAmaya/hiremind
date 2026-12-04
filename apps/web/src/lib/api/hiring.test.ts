@@ -26,6 +26,7 @@ const job: Job = {
   behavioralPersonaId: PERSONA,
   defensePersonaId: PERSONA,
   status: 'DRAFT',
+  published: false,
   technicalQuestions: 2,
   evaluationMode: 'CHALLENGE',
   technicalInterviewQuestions: [],

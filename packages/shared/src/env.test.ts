@@ -118,6 +118,21 @@ describe('F4 challenge engine env', () => {
       }),
     ).toThrow(/TECHNICAL_AI_SOURCE/);
   });
+
+  it('allows the careers Turnstile bypass only outside production', () => {
+    expect(parseEnv(apiEnvSchema, validApi).CAREERS_TURNSTILE_BYPASS).toBe(false);
+    expect(
+      parseEnv(apiEnvSchema, { ...validApi, CAREERS_TURNSTILE_BYPASS: 'true' })
+        .CAREERS_TURNSTILE_BYPASS,
+    ).toBe(true);
+    expect(() =>
+      parseEnv(apiEnvSchema, {
+        ...validApi,
+        NODE_ENV: 'production',
+        CAREERS_TURNSTILE_BYPASS: 'true',
+      }),
+    ).toThrow(/CAREERS_TURNSTILE_BYPASS/);
+  });
 });
 
 describe('parseEnv', () => {

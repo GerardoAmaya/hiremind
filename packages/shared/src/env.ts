@@ -253,6 +253,10 @@ const apiEnvObject = z.object({
   DEMO_MAX_PER_DAY: z.coerce.number().int().min(1).max(10_000).default(200),
   // Cloudflare Turnstile (gratis). Opcional: sin él solo aplican los límites por IP.
   TURNSTILE_SECRET_KEY: optionalString(10),
+  // Página de empleos: el formulario de aplicación SIEMPRE exige Turnstile en producción (sin
+  // secreto responde captcha_failed). Fuera de producción, sin secreto, este atajo lo salta para
+  // desarrollo y tests; en producción la API no arranca con él encendido.
+  CAREERS_TURNSTILE_BYPASS: booleanFlag.default(false),
   // F8 · Sentry (capa gratuita). Sin DSN queda apagado.
   SENTRY_DSN: z.preprocess(blankAsUndefined, z.url({ protocol: /^https$/ }).optional()),
   SENTRY_ENVIRONMENT: optionalString(1),
@@ -267,6 +271,13 @@ export const apiEnvSchema = apiEnvObject.superRefine((env, ctx) => {
       code: 'custom',
       path: ['EDGE_PROXY_SECRET'],
       message: 'is required in production',
+    });
+  }
+  if (env.NODE_ENV === 'production' && env.CAREERS_TURNSTILE_BYPASS) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['CAREERS_TURNSTILE_BYPASS'],
+      message: 'is not allowed in production',
     });
   }
   if (env.NODE_ENV === 'production' && env.CHALLENGE_GEN_SOURCE === 'fixture') {

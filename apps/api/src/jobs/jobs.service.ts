@@ -89,12 +89,12 @@ export const EVALUATION_LOCK_STATUSES: readonly InterviewStatus[] = [
 ];
 
 /** Incluye el conteo de entrevistas que ya empezaron (para `evaluationLocked`). */
-const withLockCount = {
+export const withLockCount = {
   _count: {
     select: { interviews: { where: { status: { in: [...EVALUATION_LOCK_STATUSES] } } } },
   },
 } satisfies Prisma.JobInclude;
-type JobWithLock = JobRow & { _count: { interviews: number } };
+export type JobWithLock = JobRow & { _count: { interviews: number } };
 
 const storedQuestionsSchema = z.array(technicalInterviewQuestionSchema);
 
@@ -149,6 +149,7 @@ export function toJob(row: JobWithLock): Job {
       ? technicalWeights.data
       : DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
     evaluationLocked: row._count.interviews > 0,
+    published: row.published,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

@@ -232,7 +232,8 @@
       "candidates": "Candidates",
       "interviews": "Interviews",
       "integrations": "Integrations",
-      "admin": "Platform panel"
+      "admin": "Platform panel",
+      "applications": "Applications"
     },
     "keywords": {
       "dashboard": "home panel inicio",
@@ -247,7 +248,9 @@
       "admin": "admin platform plataforma super companies orgs",
       "compareCandidates": "compare candidates matrix ranking job side by side",
       "archivedCandidates": "archived hidden restore candidates archivados",
-      "discardedInterviews": "discarded rejected decision interviews descartados"
+      "discardedInterviews": "discarded rejected decision interviews descartados",
+      "applications": "applications aplicaciones candidates careers jobs",
+      "viewApplications": "view new applications inbox applicants"
     },
     "actions": {
       "newJob": "New job",
@@ -256,10 +259,12 @@
       "logout": "Sign out",
       "compareCandidates": "Compare candidates",
       "archivedCandidates": "View archived candidates",
-      "discardedInterviews": "View discarded interviews"
+      "discardedInterviews": "View discarded interviews",
+      "viewApplications": "View applications"
     },
     "interviewCommand": "{name}'s interview",
-    "groupInterviews": "Interviews"
+    "groupInterviews": "Interviews",
+    "newApplicationsBadge": "{count, plural, one {# new application} other {# new applications}}"
   },
   "dashboard": {
     "eyebrow": "01 // Dashboard",
@@ -724,6 +729,16 @@
       "lockedLabel": "Locked",
       "locked": "A candidate already started the technical interview: questions are locked so everyone gets the same ones.",
       "lockedNow": "A candidate just started the technical interview: the questions can no longer change."
+    },
+    "publish": {
+      "title": "Jobs page",
+      "toggle": "Publish",
+      "needsOpen": "Only an open role can be published.",
+      "live": "Visible on your jobs page. Anyone with the link can apply.",
+      "hidden": "Not shown on your jobs page.",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "copyFailed": "Couldn't copy the link"
     }
   },
   "candidates": {
@@ -3875,7 +3890,7 @@
         },
         "nav": {
           "title": "Sections",
-          "body": "Keyboard shortcuts: G then D, J, C, I or S to jump between sections."
+          "body": "Keyboard shortcuts: G then D, J, C, A, I or S to jump between sections."
         },
         "palette": {
           "title": "Command palette",
@@ -5703,5 +5718,249 @@
     "undone": "Discarding {name} was undone.",
     "decidedAt": "Decided on {at}",
     "reasonInline": "Reason: {reason}"
+  },
+  "careers": {
+    "chrome": {
+      "skip": "Skip to content",
+      "poweredBy": "Hiring process by",
+      "footer": "Your data is used only for this process, and you can delete it at any time.",
+      "privacy": "Data policy"
+    },
+    "page": {
+      "metaTitle": "Jobs at {org}",
+      "metaDescription": "{count, plural, =0 {{org} has no open roles right now.} one {{org} has # open role. Apply in minutes.} other {{org} has # open roles. Apply in minutes.}}",
+      "kicker": "Jobs",
+      "lede": "Apply with your CV in a couple of minutes. If you move forward, the interview is a voice conversation and a hands-on exercise you do at your own pace.",
+      "openRoles": "{count, plural, =0 {open roles} one {open role} other {open roles}}",
+      "rolesTitle": "Open roles"
+    },
+    "manifest": {
+      "emptyTitle": "No open roles right now",
+      "emptyBody": "Check back soon: new roles show up here as soon as the company publishes them.",
+      "categoryFilter": "Filter by area",
+      "allCategories": "All",
+      "levelFilter": "Filter by level",
+      "allLevels": "All",
+      "showing": "{count, plural, =0 {No roles match} one {# role of {total}} other {# roles of {total}}}",
+      "noMatchTitle": "No roles match those filters",
+      "clearFilters": "Clear filters",
+      "groupCount": "{count, plural, one {# role} other {# roles}}",
+      "posted": "Posted on"
+    },
+    "categories": {
+      "ENGINEERING": "Engineering",
+      "QA": "QA",
+      "PRODUCT": "Product",
+      "AUDIT": "Audit",
+      "ACCOUNTING": "Accounting",
+      "HR": "Human resources"
+    },
+    "levels": {
+      "JUNIOR": "Junior",
+      "MID": "Mid",
+      "SENIOR": "Senior"
+    },
+    "languages": {
+      "es": "Interview in Spanish",
+      "en": "Interview in English"
+    },
+    "job": {
+      "metaTitle": "{title} · {org}",
+      "back": "All roles at {org}",
+      "level": "Level",
+      "language": "Language",
+      "posted": "Posted",
+      "jumpToApply": "Apply",
+      "about": "About the role",
+      "stack": "Technologies",
+      "applyRegion": "Apply for this role"
+    },
+    "process": {
+      "title": "What the process looks like",
+      "lede": "No surprises: these are the steps, in order. You do each one from your browser, whenever it suits you within the deadline.",
+      "privacy": "We ask for your permission before recording anything. You can ask for your data to be deleted from the link in any email.",
+      "steps": {
+        "apply": {
+          "title": "Apply and confirm your email",
+          "detail": "We send you a link to confirm the email is yours. Until then, {org} can't see your application.",
+          "meta": "2 min"
+        },
+        "behavioral": {
+          "title": "Voice conversation",
+          "detail": "A chat with an AI interviewer about your experience and how you work. You talk, you don't type.",
+          "meta": "20 min · voice"
+        },
+        "challenge": {
+          "title": "Hands-on exercise",
+          "detail": "You solve three user stories in your own repository, with the tools you use every day.",
+          "meta": "1 h · code"
+        },
+        "defense": {
+          "title": "Walk through your solution",
+          "detail": "You talk through the decisions in your code and answer questions about what you built.",
+          "meta": "15 min · voice"
+        },
+        "technical": {
+          "title": "Technical voice interview",
+          "detail": "Technical questions about the role, as a conversation. You can think out loud and ask for clarification.",
+          "meta": "30 min · voice"
+        },
+        "decision": {
+          "title": "{org} reviews and decides",
+          "detail": "The {org} team reviews a report with the evidence from each step and gets back to you with their decision.",
+          "meta": "A person decides"
+        }
+      }
+    },
+    "apply": {
+      "title": "Apply for this role",
+      "subtitle": "{title}",
+      "sectionYou": "About you",
+      "sectionCv": "Your CV",
+      "sectionMore": "If you want to tell us more",
+      "name": "Full name",
+      "email": "Email",
+      "emailHint": "We'll send you a link to confirm your application.",
+      "cv": "CV as PDF",
+      "cvPrompt": "Drag your PDF here or click to choose it",
+      "cvHint": "PDF only, up to {max} MB.",
+      "cvErrors": {
+        "empty": "The file is empty.",
+        "type": "Your CV must be a PDF.",
+        "size": "The PDF is over {max} MB. Try a lighter version.",
+        "signature": "The file isn't a valid PDF.",
+        "missing": "Attach your CV as a PDF."
+      },
+      "errors": {
+        "name": "Enter your name (at least 2 characters).",
+        "email": "Enter a valid email.",
+        "links": "Up to {max} links starting with https://, one per line.",
+        "motivation": "The text is too long.",
+        "consent": "We need your permission to process your data."
+      },
+      "uploading": "Uploading your CV",
+      "uploadingPercent": "{percent} %",
+      "links": "Links (optional)",
+      "linksHint": "GitHub, portfolio or LinkedIn. Up to {max}, one per line.",
+      "motivation": "Why you? (optional)",
+      "consent": "I agree that {org} and HireMind may process my data for this process",
+      "consentDetail": "Your CV is analyzed with AI to summarize your profile. You can delete your data at any time.",
+      "consentLink": "Read the data policy",
+      "failures": {
+        "captcha": "We couldn't verify you're a person. Try again.",
+        "invalid": "Check the highlighted fields and try again.",
+        "file": "The file isn't a valid PDF.",
+        "too_large": "The PDF is too large.",
+        "gone": "This role is no longer accepting applications.",
+        "rate": "Too many attempts in a row. Wait a few minutes.",
+        "network": "We couldn't send your application. Check your connection and try again."
+      },
+      "sending": "Sending",
+      "submit": "Send application",
+      "footnote": "Protected against bots. Used only for this process.",
+      "sentTitle": "Check your email",
+      "sentBody": "We sent a link to <strong>{email}</strong>. Open it to confirm your application.",
+      "sentStep1": "The link expires in 48 hours and works only once.",
+      "sentStep2": "Until you confirm, the company can't see your application.",
+      "sentSpam": "Not there after a few minutes? Check your spam folder.",
+      "sentRetry": "Back to the form"
+    },
+    "confirm": {
+      "metaTitle": "Confirm application",
+      "title": "Confirm your application",
+      "body": "One click and your application reaches the company, and we start reviewing your CV.",
+      "cta": "Confirm application",
+      "working": "Confirming",
+      "doneTitle": "Application confirmed",
+      "doneBody": "Your application for <strong>{job}</strong> is now with <strong>{org}</strong>.",
+      "next1": "If you move forward, you'll get an email with the link to your interview.",
+      "next2": "You can delete your data at any time from the link in the email."
+    },
+    "delete": {
+      "metaTitle": "Delete my data",
+      "title": "Delete my data",
+      "body": "We'll delete your application, your CV and the profile generated for this company. This can't be undone.",
+      "cta": "Delete my data",
+      "working": "Deleting",
+      "doneTitle": "Request received",
+      "doneBody": "Your data is being deleted. If you already had an interview in progress, its deletion has been scheduled too.",
+      "privacyLink": "Read the data policy"
+    },
+    "link": {
+      "invalidTitle": "This link no longer works",
+      "invalidBody": "It may have expired or already been used. If you need a new one, apply again with the same email.",
+      "failed": "We couldn't complete the action. Wait a moment and try again."
+    }
+  },
+  "applications": {
+    "metaTitle": "Applications",
+    "eyebrow": "03 // Candidates · Applications",
+    "title": "Applications",
+    "lede": "People who applied from your jobs page and confirmed their email.",
+    "loading": "Loading applications",
+    "filterJob": "Role",
+    "allJobs": "All roles",
+    "filterStatus": "Filter by status",
+    "status": {
+      "ALL": "All",
+      "NEW": "New",
+      "REVIEWED": "Reviewed",
+      "INVITED": "Invited",
+      "REJECTED": "Rejected"
+    },
+    "emptyTitle": "No applications yet",
+    "emptyFilteredTitle": "No applications match those filters",
+    "emptyBody": "Publish an open role and share your jobs page link.",
+    "listLabel": "Applications",
+    "fitPending": "Profile in progress",
+    "appliedTo": "Applied to {job} · {date}",
+    "invitedNotice": "Interview created. We emailed them the link.",
+    "openInterview": "View interview",
+    "decideOnInterview": "This person already has an interview: advance or reject them from the interview, with the report in view.",
+    "profileTitle": "Profile",
+    "years": "{count, plural, one {# year of experience} other {# years of experience}}",
+    "skills": "Skills",
+    "inStack": "(in the role's stack)",
+    "profileQueued": "The profile is queued: it will be generated when the company's AI quota allows it.",
+    "profileFailed": "We couldn't extract a profile from the CV. You can open the CV from the candidate page.",
+    "profilePending": "Generating the profile from the CV.",
+    "motivation": "Why they applied",
+    "links": "Links",
+    "linksNote": "Written by the applicant. They open in a new tab; HireMind never visits them.",
+    "invite": "Invite to interview",
+    "markReviewed": "Mark as reviewed",
+    "reject": "Reject",
+    "openCandidateCv": "View profile and CV",
+    "openCandidate": "View candidate",
+    "rejectTitle": "Reject {name}'s application?",
+    "rejectBody": "It leaves the new list and is marked as rejected. No email is sent.",
+    "cancel": "Cancel",
+    "fit": {
+      "meter": "{matched} of {total} stack technologies in the profile",
+      "short": "{matched}/{total} stack",
+      "seniority": {
+        "match": "Level matches",
+        "below": "Lower level",
+        "above": "Higher level"
+      }
+    },
+    "careers": {
+      "title": "Jobs page",
+      "published": "{count, plural, =0 {No published roles} one {# published role} other {# published roles}}",
+      "copy": "Copy jobs link",
+      "copied": "Link copied",
+      "copyFailed": "Couldn't copy the link",
+      "open": "Open",
+      "newTab": "(opens in a new tab)",
+      "editSlug": "Change address",
+      "slugLabel": "Address",
+      "slugHint": "Lowercase letters, numbers and hyphens. 3 to 48 characters.",
+      "slugInvalid": "Use 3 to 48 lowercase letters, numbers or hyphens (no hyphen at the start or end).",
+      "slugTaken": "Another company already uses that address.",
+      "saveSlug": "Save",
+      "cancel": "Cancel",
+      "noneHint": "Publish an open role from its page so it shows up here.",
+      "unavailable": "Demo accounts don't have a public jobs page."
+    }
   }
 }

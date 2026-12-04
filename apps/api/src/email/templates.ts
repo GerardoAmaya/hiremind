@@ -295,3 +295,76 @@ export function aiBudgetAlertEmail(input: AiBudgetAlertInput): EmailMessage {
   );
   return { to: input.to, subject, text, html };
 }
+
+export interface ApplicationConfirmationInput {
+  to: string;
+  language: Locale;
+  applicantName: string;
+  organizationName: string;
+  jobTitle: string;
+  confirmLink: string;
+  deletionLink: string;
+  expiresAt: Date;
+}
+
+/**
+ * Careers: confirmar la aplicación (link de un solo uso que vence) y, en el mismo correo, el link
+ * para borrar los datos en cualquier momento. Sin confirmar, la aplicación no existe para la empresa.
+ */
+export function applicationConfirmationEmail(input: ApplicationConfirmationInput): EmailMessage {
+  const expires = formatDate(input.expiresAt, input.language);
+  const name = oneLine(input.applicantName);
+  const org = oneLine(input.organizationName);
+  const job = oneLine(input.jobTitle);
+  const deletion = `<a href="${escapeHtml(input.deletionLink)}" style="color:#FFB224">`;
+
+  if (input.language === 'es') {
+    const subject = oneLine(`Confirma tu aplicación a ${job} en ${org}`);
+    const text = [
+      `Hola ${name}:`,
+      '',
+      `Recibimos tu aplicación al puesto ${job} en ${org}.`,
+      `Confírmala con este link (vence el ${expires} UTC). Si no la confirmas, se borra junto con tu CV:`,
+      input.confirmLink,
+      '',
+      'Puedes pedir que borremos tus datos (CV, perfil y aplicación) cuando quieras con este link:',
+      input.deletionLink,
+      '',
+      'Si no aplicaste tú, ignora este correo: sin confirmar, todo se borra solo.',
+    ].join('\n');
+    const html = layout(
+      [
+        `Hola ${escapeHtml(name)}:`,
+        `Recibimos tu aplicación al puesto <strong>${escapeHtml(job)}</strong> en <strong>${escapeHtml(org)}</strong>.`,
+        `Confírmala antes del ${escapeHtml(expires)} UTC. Si no la confirmas, se borra junto con tu CV.`,
+      ],
+      { label: 'Confirmar mi aplicación', url: input.confirmLink },
+      `Puedes ${deletion}borrar tus datos</a> (CV, perfil y aplicación) cuando quieras. Si no aplicaste tú, ignora este correo: sin confirmar, todo se borra solo.`,
+    );
+    return { to: input.to, subject, text, html };
+  }
+
+  const subject = oneLine(`Confirm your application to ${job} at ${org}`);
+  const text = [
+    `Hi ${name},`,
+    '',
+    `We received your application for the ${job} role at ${org}.`,
+    `Confirm it with this link (expires ${expires} UTC). If you do not confirm it, it is deleted along with your CV:`,
+    input.confirmLink,
+    '',
+    'You can ask us to delete your data (CV, profile and application) at any time with this link:',
+    input.deletionLink,
+    '',
+    'If you did not apply, ignore this email: unconfirmed applications are deleted automatically.',
+  ].join('\n');
+  const html = layout(
+    [
+      `Hi ${escapeHtml(name)},`,
+      `We received your application for the <strong>${escapeHtml(job)}</strong> role at <strong>${escapeHtml(org)}</strong>.`,
+      `Confirm it before ${escapeHtml(expires)} UTC. If you do not confirm it, it is deleted along with your CV.`,
+    ],
+    { label: 'Confirm my application', url: input.confirmLink },
+    `You can ${deletion}delete your data</a> (CV, profile and application) at any time. If you did not apply, ignore this email: unconfirmed applications are deleted automatically.`,
+  );
+  return { to: input.to, subject, text, html };
+}

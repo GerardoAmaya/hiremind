@@ -26,6 +26,7 @@ import { ThemePreferenceSwitch, useThemeCommands } from '@/features/theme/theme-
 import { TourButton } from '@/features/tour/tour-button';
 import { TourProvider, useTours } from '@/features/tour/tour-provider';
 import { tourCommands } from '@/features/tour/tour-commands';
+import { useNewApplications } from '@/features/careers/use-new-applications';
 import { authApi } from '@/lib/api/auth';
 import { hiringApi } from '@/lib/api/hiring';
 import { isApiError, ORG_SUSPENDED_EVENT, type ApiErrorCode } from '@/lib/api/errors';
@@ -45,6 +46,7 @@ const NAV = [
   { id: 'dashboard', href: '/app', key: 'D' },
   { id: 'jobs', href: '/app/jobs', key: 'J' },
   { id: 'candidates', href: '/app/candidates', key: 'C' },
+  { id: 'applications', href: '/app/applications', key: 'A' },
   { id: 'interviews', href: '/app/interviews', key: 'I' },
   { id: 'integrations', href: '/app/settings/github', key: 'S' },
 ] as const;
@@ -212,6 +214,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
   useCommandPaletteHotkey(togglePalette);
   useGoShortcuts(router.push, !paletteOpen);
   const interviews = usePaletteInterviews(session.organization.id, paletteOpen);
+  const newApplications = useNewApplications(session.organization.id, pathname);
   const themeCommands = useThemeCommands();
 
   const currentJobId = jobIdFromPath(pathname);
@@ -249,6 +252,16 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
         keywords: [t('keywords.uploadCandidate')],
         onSelect: () => {
           router.push('/app/candidates/new');
+        },
+      },
+      {
+        id: 'view-applications',
+        label: t('actions.viewApplications'),
+        group: act,
+        hint: '/app/applications',
+        keywords: [t('keywords.viewApplications')],
+        onSelect: () => {
+          router.push('/app/applications?status=NEW');
         },
       },
       {
@@ -372,6 +385,15 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
               {String(index + 1).padStart(2, '0')}
             </span>
             <span className="flex-1">{t(`items.${item.id}`)}</span>
+            {item.id === 'applications' && newApplications > 0 ? (
+              <span className="min-w-5 border border-candidate/60 bg-candidate/10 px-1 text-center font-mono text-[0.6875rem] tabular-nums text-candidate">
+                {newApplications > 99 ? '99+' : newApplications}
+                <span className="sr-only">
+                  {' '}
+                  {t('newApplicationsBadge', { count: newApplications })}
+                </span>
+              </span>
+            ) : null}
             {variant === 'rail' ? (
               <span aria-hidden className="hidden gap-1 group-hover:flex">
                 <Kbd>G</Kbd>

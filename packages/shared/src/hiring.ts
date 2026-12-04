@@ -91,6 +91,7 @@ const title = z.string().trim().min(2).max(120);
 // ---------- Vacantes ----------
 
 export const jobLevelSchema = z.enum(['JUNIOR', 'MID', 'SENIOR']);
+export type JobLevel = z.infer<typeof jobLevelSchema>;
 // QA y PRODUCT: F4.5; ACCOUNTING, AUDIT y HR: F4.5b. La combinación válida está en roles.ts.
 export const challengeTemplateSchema = challengeTemplateKeySchema;
 export const jobStatusSchema = z.enum(['DRAFT', 'OPEN', 'CLOSED']);
@@ -227,6 +228,8 @@ export const jobSchema = z.object({
    * entrevista para todos = comparabilidad).
    */
   evaluationLocked: z.boolean().default(false),
+  /** Publicada en la página de empleos (solo se ve si además está OPEN). Ver careers.ts. */
+  published: z.boolean().default(false),
   createdAt: isoDate,
   updatedAt: isoDate,
 });

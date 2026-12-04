@@ -36,6 +36,8 @@ export const TENANT_MODELS: ReadonlySet<string> = new Set([
   'ReportShare',
   // F4.6
   'GithubConnection',
+  // Careers
+  'Application',
 ]);
 
 /**

@@ -40,6 +40,12 @@ export function candidateCvKey(orgId: string): string {
   return `${orgId}/candidates/${randomUUID()}.pdf`;
 }
 
+/** Careers: CV de una aplicación sin confirmar `<orgId>/applications/<uuid>.pdf` (llave aleatoria). */
+export function applicationCvKey(orgId: string): string {
+  if (!UUID.test(orgId)) throw new Error('Invalid org id for storage key');
+  return `${orgId}/applications/${randomUUID()}.pdf`;
+}
+
 @Injectable()
 export class S3StorageService extends StorageService implements OnModuleInit {
   private readonly logger = new Logger('Storage');

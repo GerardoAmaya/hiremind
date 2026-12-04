@@ -18,6 +18,7 @@ import { MemoryStorageService, type StorageService } from '../storage/storage.se
 import { FakeGitHubGateway } from '../challenge/github/fake-github.gateway.js';
 import { FakeGitHubUserAuth } from '../challenge/org-repo/github-user-auth.js';
 import { FakeRunner } from '../challenge/runner/test-runner.js';
+import type { TurnstileVerifier } from '../demo/turnstile.js';
 import { FakeAiService, fakeAiRequests } from './fake-ai.js';
 import { TEST_DB } from './test-db.js';
 
@@ -68,6 +69,7 @@ export function testEnv(overrides: Partial<ApiEnv> = {}): ApiEnv {
     DEMO_ENABLED: true,
     DEMO_MAX_PER_IP_PER_DAY: 1000,
     DEMO_MAX_PER_DAY: 10_000,
+    CAREERS_TURNSTILE_BYPASS: false,
     ...overrides,
   };
 }
@@ -99,6 +101,8 @@ export interface TestAppOptions {
   googleOidc?: GoogleOidcClient;
   jobQueue?: JobQueue;
   cloudTasksVerifier?: CloudTasksTokenVerifier;
+  /** Turnstile sin red (careers y demo). */
+  turnstile?: TurnstileVerifier;
 }
 
 /** Levanta la API real (mismo pipeline que main.ts) sobre la base de tests. */
@@ -127,6 +131,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
         ...(options.cloudTasksVerifier === undefined
           ? {}
           : { cloudTasksVerifier: options.cloudTasksVerifier }),
+        ...(options.turnstile === undefined ? {} : { turnstile: options.turnstile }),
       }),
     ],
   }).compile();

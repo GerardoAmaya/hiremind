@@ -131,6 +131,14 @@ import { PlatformInvitationsService } from './platform/platform-invitations.serv
 import { PlatformUsersService } from './platform/platform-users.service.js';
 import { OrgRoutedDefenseAi, OrgRoutedGradingAi, OrgRoutedReportAi } from './demo/demo-routing.js';
 import { OrgPolicyService } from './platform/org-policy.service.js';
+import { ApplicationsService } from './careers/applications.service.js';
+import { CareersPublicService } from './careers/careers-public.service.js';
+import { CareersSweepService } from './careers/careers-sweep.service.js';
+import {
+  ApplicationsController,
+  CareersPublicController,
+  CareersSettingsController,
+} from './careers/careers.controller.js';
 
 export interface AppModuleOverrides extends AiProviderOverrides {
   /** Permite inyectar otro limitador (Redis en F8, o uno sin límites en tests). */
@@ -206,6 +214,9 @@ export class AppModule {
         PublicReportShareController,
         DemoController,
         PlatformAdminController,
+        CareersPublicController,
+        ApplicationsController,
+        CareersSettingsController,
       ],
       providers: [
         { provide: API_ENV, useValue: env },
@@ -339,6 +350,10 @@ export class AppModule {
         PlatformAdminService,
         PlatformUsersService,
         PlatformInvitationsService,
+        // Careers · página pública de empleos y aplicaciones.
+        CareersPublicService,
+        ApplicationsService,
+        CareersSweepService,
       ],
     };
   }
