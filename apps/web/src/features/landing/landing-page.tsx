@@ -5,14 +5,14 @@ import {
   buttonVariants,
   HudFrame,
   MonoLabel,
-  SignalBars,
   StatusChip,
   TerminalLog,
   type TerminalLine,
 } from '@hiremind/ui';
 import { LocaleSwitch } from '@/features/auth/locale-switch';
 import { DemoLauncher } from './demo-launcher';
-import { AvatarGlyph, FlowTimeline } from './flow-timeline';
+import { FlowTimeline } from './flow-timeline';
+import { LuciaLoop } from './lucia-loop';
 import { SampleReplay } from './sample-replay';
 
 export const REPO_URL = 'https://github.com/GerardoAmaya/hiremind';
@@ -47,7 +47,7 @@ const STACK = [
 /**
  * Landing pública: la puerta del portafolio. Servidor salvo tres islas de cliente (botón del demo,
  * línea de tiempo y entrevista de ejemplo), que reciben solo los textos que usan. Sin 3D en la
- * carga inicial: el avatar es un trazo SVG y el movimiento es CSS.
+ * carga inicial: el avatar es un video pregrabado que solo corre a la vista; el resto es CSS.
  */
 export async function LandingPage({
   signedIn,
@@ -336,7 +336,7 @@ function SectionHead({
   );
 }
 
-/** Consola del hero: sala en vivo + calificación, todo CSS (sin JS ni 3D). */
+/** Consola del hero: sala en vivo + calificación. Lucía es un video corto (sin WebGL ni 3D). */
 function HeroConsole({
   labels,
 }: {
@@ -362,10 +362,7 @@ function HeroConsole({
           <StatusChip tone="fail" label={labels.live} live />
         </div>
         <div className="mt-5 grid grid-cols-[5rem_minmax(0,1fr)] gap-4">
-          <div className="flex flex-col items-center gap-3">
-            <AvatarGlyph />
-            <SignalBars tone="amber" bars={9} />
-          </div>
+          <LuciaLoop bars={9} frameClassName="w-20" />
           <div className="hm-type-in space-y-3 text-sm">
             <p className="border-l-2 border-amber pl-3">
               <span className="label-mono block text-amber-text">{labels.interviewer}</span>
