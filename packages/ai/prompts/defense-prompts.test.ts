@@ -67,7 +67,7 @@ const instructions = (prompt: string) => prompt.slice(0, prompt.indexOf('\n<defe
 describe('defense-interviewer prompt', () => {
   it('is versioned and carries the questions, anchors, tools and the end function', () => {
     const { systemPrompt, promptRef } = buildDefenseInterviewerPrompt(interviewer());
-    expect(promptRef).toBe('defense-interviewer@1');
+    expect(promptRef).toBe('defense-interviewer@2');
     expect(systemPrompt).toContain('questionId=q2');
     expect(systemPrompt).toContain('path="src/routes/tasks.ts" lines 10-18');
     expect(systemPrompt).toContain('`show_code`');

@@ -133,7 +133,8 @@ function profileBlock(profile: CandidateProfile | null): string {
  */
 export const behavioralInterviewerPrompt: VersionedPrompt<BehavioralInterviewerInput> = {
   id: 'behavioral-interviewer',
-  version: 2,
+  // v3: ritmo pausado (en v2 Gemini Live hablaba demasiado rápido).
+  version: 3,
   render(input) {
     const technical = technicalCount(input.job.technicalQuestions);
     const language = LANGUAGE_NAME[input.language];
@@ -168,6 +169,8 @@ export const behavioralInterviewerPrompt: VersionedPrompt<BehavioralInterviewerI
       '   handling mistakes or change.',
       '3. Ask ONE question at a time and wait for the answer. Use short spoken sentences; no lists,',
       '   no markdown, no emojis.',
+      '   Speak at a calm, unhurried pace, like a thoughtful human interviewer: leave a short',
+      '   natural pause between sentences and never rush, even when time is short.',
       '4. For each question, ask at most 2 follow-ups to get the Situation, Task, Action and Result',
       '   when the answer is vague or missing a part. Then move on.',
       '5. Never evaluate, score or give feedback on the answers (no "great answer", no hints about',
