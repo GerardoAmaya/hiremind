@@ -36,7 +36,9 @@ const put = (client: HttpClient, body: unknown) =>
 
 function upload(client: HttpClient, bytes: Buffer, name = 'trabajo.xlsx'): Promise<Response> {
   const form = new FormData();
-  form.append('workbook', new Blob([bytes]), name);
+  // Copia a un Uint8Array respaldado por ArrayBuffer: los tipos de Node 26 no aceptan
+  // Buffer<ArrayBufferLike> como BlobPart.
+  form.append('workbook', new Blob([new Uint8Array(bytes)]), name);
   return client.upload('/v1/candidate/case/evidence', form);
 }
 

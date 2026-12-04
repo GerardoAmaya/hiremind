@@ -5,10 +5,9 @@ import { candidateRepoName, GitHubError, resolveTemplateRepo } from './github.ga
 
 // Llave RSA generada en el test (nunca una llave real).
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-const PEM_B64 = Buffer.from(
-  privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
-  'utf8',
-).toString('base64');
+const PEM_B64 = Buffer.from(privateKey.export({ type: 'pkcs8', format: 'pem' }), 'utf8').toString(
+  'base64',
+);
 
 function decode(part: string): Record<string, unknown> {
   return JSON.parse(Buffer.from(part, 'base64url').toString('utf8')) as Record<string, unknown>;
