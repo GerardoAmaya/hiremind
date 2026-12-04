@@ -2,8 +2,10 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlatformInvitation, PlatformOrgDetail } from '@hiremind/shared';
-import { AID, orgDetail } from '@/test/admin-fixtures';
+import { AID, orgDetail, orgList } from '@/test/admin-fixtures';
+import { orgListQuery } from '@/lib/api/admin';
 import { callsTo, mockFetch, renderWithIntl } from '@/test/render';
+import { PLATFORM_PAGE_SIZE_MAX } from '@hiremind/shared';
 import { CreateOrgDialog, InvitePersonDialog } from './invite-dialogs';
 import { PendingInvitations } from './pending-invitations';
 
@@ -96,6 +98,32 @@ describe('CreateOrgDialog', () => {
 });
 
 describe('InvitePersonDialog', () => {
+  it('lets the platform admin pick the company when none is fixed', async () => {
+    const listPath = `/admin/orgs${orgListQuery({
+      status: 'ACTIVE',
+      sort: 'name',
+      order: 'asc',
+      pageSize: PLATFORM_PAGE_SIZE_MAX,
+    })}`;
+    const detail = withInvites([invitation({ role: 'RECRUITER', email: 'leo@acme.test' })]);
+    const fetch = mockFetch([
+      { method: 'GET', path: listPath, status: 200, body: orgList(1, 1, [ORG]) },
+      { method: 'POST', path: INVITE_PATH, status: 201, body: detail },
+    ]);
+    const onDone = vi.fn();
+    renderWithIntl(<InvitePersonDialog open org={null} onClose={vi.fn()} onDone={onDone} />);
+    fill('Name', 'Leo');
+    fill('Email', 'leo@acme.test');
+    fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
+    expect(callsTo(fetch, 'POST', INVITE_PATH)).toBe(0);
+    await screen.findByRole('option', { name: ORG.name });
+    fireEvent.change(screen.getByLabelText('Company'), { target: { value: ORG.id } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
+    await waitFor(() => {
+      expect(onDone).toHaveBeenCalledWith(detail, 'leo@acme.test');
+    });
+  });
+
   it('sends the invitation with the chosen role', async () => {
     const detail = withInvites([invitation({ role: 'RECRUITER', email: 'leo@acme.test' })]);
     const fetch = mockFetch([{ method: 'POST', path: INVITE_PATH, status: 201, body: detail }]);
@@ -109,7 +137,7 @@ describe('InvitePersonDialog', () => {
     fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'OWNER' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
     await waitFor(() => {
-      expect(onDone).toHaveBeenCalledWith(detail);
+      expect(onDone).toHaveBeenCalledWith(detail, 'leo@acme.test');
     });
     expect(bodyOf(fetch, INVITE_PATH)).toEqual({
       name: 'Leo',
