@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReportAdjustmentTarget, ReportView } from '@hiremind/shared';
 import {
   Button,
@@ -18,9 +18,11 @@ import { useDateFormat } from '@/features/shell/format';
 import { usePolledResource } from '@/features/shell/use-polled-resource';
 import { isApiError, type ApiErrorCode } from '@/lib/api/errors';
 import { reportApi } from '@/lib/api/report';
-import { isReportLive, REPORT_ANCHOR } from '@/lib/report/report';
+import { EVIDENCE_PARAM, parseEvidenceParam, resolveEvidencePointer } from '@/lib/report/compare';
+import { evidenceTarget, isReportLive, REPORT_ANCHOR } from '@/lib/report/report';
 import { AdjustDialog } from './adjust-dialog';
 import { AdjustmentHistory, type HistoryState } from './adjustment-history';
+import { useEvidenceGo } from './evidence-nav';
 import { PdfButton } from './pdf-button';
 import { FindingList, Justification } from './report-findings';
 import { PartsLedger, ScoreHero } from './report-hero';
@@ -122,6 +124,21 @@ export function ReportSection({
         : regen === 'conflict'
           ? t('regenerate.conflict')
           : apiErrorText(regen);
+
+  // Enlace desde "Comparar candidatos" (?ev=s.0.1): con el informe cargado, salta a esa evidencia
+  // una sola vez (el valor se valida en lista blanca; si ya no existe, no hace nada).
+  const go = useEvidenceGo();
+  const deepLinked = useRef(false);
+  const narrative = view?.narrative ?? null;
+  useEffect(() => {
+    if (deepLinked.current || go === null || narrative === null) return;
+    deepLinked.current = true;
+    const pointer = parseEvidenceParam(
+      new URLSearchParams(window.location.search).get(EVIDENCE_PARAM),
+    );
+    const evidence = resolveEvidencePointer(narrative, pointer);
+    if (evidence !== null) go(evidenceTarget(evidence));
+  }, [go, narrative]);
 
   const live = view ? isReportLive(view.status) : false;
   const ready = view?.status === 'READY';

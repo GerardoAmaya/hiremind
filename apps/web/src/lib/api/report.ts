@@ -2,12 +2,14 @@ import {
   candidateFeedbackViewSchema,
   DATA_DELETION_CONFIRMATION,
   dataDeletionStatusSchema,
+  jobCandidateComparisonSchema,
   jobComparisonSchema,
   privacySettingsSchema,
   reportAdjustmentListSchema,
   reportViewSchema,
   type CandidateFeedbackView,
   type DataDeletionStatus,
+  type JobCandidateComparison,
   type JobComparison,
   type PrivacySettings,
   type ReportAdjustmentList,
@@ -64,6 +66,13 @@ export function createReportApi(client: ApiClient = apiClient) {
     comparison(orgId: string, jobId: string, signal?: AbortSignal): Promise<JobComparison> {
       return client.json(`/orgs/${seg(orgId)}/jobs/${seg(jobId)}/comparison`, {
         schema: jobComparisonSchema,
+        signal,
+      });
+    },
+    /** Comparar lado a lado: entrevistas con informe READY y lo ya calculado (sin IA). */
+    compare(orgId: string, jobId: string, signal?: AbortSignal): Promise<JobCandidateComparison> {
+      return client.json(`/orgs/${seg(orgId)}/jobs/${seg(jobId)}/compare`, {
+        schema: jobCandidateComparisonSchema,
         signal,
       });
     },

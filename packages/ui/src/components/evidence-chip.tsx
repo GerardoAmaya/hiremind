@@ -14,6 +14,8 @@ export interface EvidenceChipProps {
   readonly tone?: EvidenceChipTone;
   readonly quoted?: boolean;
   readonly onSelect?: (() => void) | undefined;
+  /** Con `href` es un enlace (otra página, p. ej. el informe completo desde la comparación). */
+  readonly href?: string | undefined;
   /** Texto para lectores de pantalla ("Ir a la evidencia en la conductual"). */
   readonly actionLabel?: string | undefined;
   readonly className?: string | undefined;
@@ -40,6 +42,7 @@ export function EvidenceChip({
   tone = 'amber',
   quoted = false,
   onSelect,
+  href,
   actionLabel,
   className,
 }: EvidenceChipProps) {
@@ -55,13 +58,32 @@ export function EvidenceChip({
       {source !== undefined ? (
         <span className="ml-auto shrink-0 font-mono tabular-nums text-text-3">{source}</span>
       ) : null}
-      {onSelect && actionLabel ? <span className="sr-only">{actionLabel}</span> : null}
+      {(onSelect || href) && actionLabel ? <span className="sr-only">{actionLabel}</span> : null}
     </>
   );
   const base = cn(
     'flex w-full max-w-full items-baseline gap-2 border bg-inset px-2 py-1.5 text-left text-xs',
     style.box,
   );
+  const arrow = (
+    <span
+      aria-hidden
+      className="shrink-0 font-mono text-text-3 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
+    >
+      →
+    </span>
+  );
+  if (href !== undefined) {
+    return (
+      <a
+        href={href}
+        className={cn(base, 'group transition-colors duration-150 ease-hm-out', className)}
+      >
+        {body}
+        {arrow}
+      </a>
+    );
+  }
   if (onSelect) {
     return (
       <button
@@ -70,12 +92,7 @@ export function EvidenceChip({
         className={cn(base, 'group transition-colors duration-150 ease-hm-out', className)}
       >
         {body}
-        <span
-          aria-hidden
-          className="shrink-0 font-mono text-text-3 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
-        >
-          →
-        </span>
+        {arrow}
       </button>
     );
   }
