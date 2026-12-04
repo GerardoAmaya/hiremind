@@ -1,15 +1,22 @@
+import { randomInt } from 'node:crypto';
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { AiError, type AiService } from '@hiremind/ai';
 import {
   CHALLENGE_MAX_GENERATION_ATTEMPTS,
   challengeTemplateSourceSchema,
   generateChallengeJobSchema,
+  generatedAccountingCaseSchema,
+  generatedAuditCaseSchema,
   generatedChallengeSchema,
+  generatedHrCaseSchema,
   generatedProductCaseSchema,
   generatedQaChallengeSchema,
   type ApiEnv,
+  type CaseAnswerKey,
   type ChallengeTemplateKey,
   type GenerateChallengeJob,
+  type GeneratedAccountingCase,
+  type GeneratedAuditCase,
   type GeneratedChallenge,
   type GeneratedFile,
   type GeneratedProductCase,
@@ -19,7 +26,7 @@ import {
   type RunnerVariant,
   type SeededBug,
 } from '@hiremind/shared';
-import type { StructuredRequest } from '@hiremind/ai';
+import type { RoleCaseGenInput, StructuredRequest } from '@hiremind/ai';
 import type { z } from 'zod';
 import { encodeBundle, encryptHiddenTests } from '@hiremind/shared/node';
 import {
@@ -32,10 +39,31 @@ import { audit } from '../audit/audit.js';
 import { isRetryableAiFailure } from '../candidates/cv-profile.processor.js';
 import { API_ENV } from '../config.js';
 import { DbService, type Tx } from '../db/db.service.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { JobQueue } from '../queue/job-queue.js';
 import { StorageService } from '../storage/storage.service.js';
 import {
+  checkAccountingDataset,
+  generateAccountingDataset,
+  validateAccountingScenario,
+} from './case/accounting-dataset.js';
+import {
+  checkAuditDataset,
+  generateAuditDataset,
+  validateAuditScenario,
+} from './case/audit-dataset.js';
+import { encryptCaseKey, FIXTURE_CASE_SEED } from './case/case-key.js';
+import {
+  buildAccountingWorkbook,
+  buildAuditWorkbook,
+  XLSX_CONTENT_TYPE,
+} from './case/case-workbook.js';
+import { validateGeneratedHrCase } from './case/role-cases.js';
+import {
+  loadSampleAccountingCase,
+  loadSampleAuditCase,
   loadSampleChallenge,
+  loadSampleHrCase,
   loadSampleProductCase,
   loadSampleQaChallenge,
   sampleName,
@@ -71,6 +99,8 @@ export function challengeArtifactKeys(orgId: string, challengeId: string, genera
     template: `${base}/template.bundle`,
     // QA (F4.5): fallas sembradas cifradas (son la respuesta, como los tests).
     bugs: `${base}/bugs.enc`,
+    // CASE (F4.5b): Excel del caso (lo descarga el candidato con URL firmada).
+    workbook: `${base}/workbook.xlsx`,
   };
 }
 
@@ -146,6 +176,15 @@ interface Produced<T = GeneratedChallenge> {
   promptRef: string;
   provider: string;
   model: string;
+}
+
+/** CASE listo para guardar: escenario, clave derivada y Excel. */
+interface BuiltCase {
+  produced: Produced<GeneratedAccountingCase> | Produced<GeneratedAuditCase>;
+  roleCase: GeneratedAccountingCase | GeneratedAuditCase;
+  key: CaseAnswerKey;
+  workbook: Buffer;
+  stats: Record<string, number>;
 }
 
 interface DispatchPlan {
@@ -255,6 +294,10 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
     const { template } = input;
     if (template === 'QA') return this.processQa(job, { ...input, template });
     if (template === 'PRODUCT') return this.processProduct(job, { ...input, template });
+    if (template === 'HR') return this.processHr(job, { ...input, template });
+    if (template === 'ACCOUNTING' || template === 'AUDIT') {
+      return this.processCase(job, { ...input, template });
+    }
     if (!isCodeTemplate(template)) throw new Error('Unsupported challenge template');
     await this.processCode(job, { ...input, template });
   }
@@ -552,6 +595,205 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
         attempt: input.attempt,
         promptRef: usedPromptRef,
         model,
+      };
+      for (const action of ['challenge.generated', 'challenge.validated']) {
+        await audit(tx, {
+          organizationId: job.organizationId,
+          actorId: null,
+          action,
+          targetType: 'Challenge',
+          targetId: job.challengeId,
+          after,
+        });
+      }
+    });
+  }
+
+  /** Entrada común de los generadores de F4.5b (la descripción es dato no confiable). */
+  private roleCaseInput(input: GenerationInput): RoleCaseGenInput {
+    return {
+      language: input.job.language,
+      durationMinutes: input.job.challengeMinutes,
+      job: this.jobBrief(input),
+      previousFailure: input.lastFeedback,
+    };
+  }
+
+  /** Muestra fija de F4.5b con su origen (`fixture:<nombre>`), sin cuota ni tokens. */
+  private async fixture<T>(
+    template: ChallengeTemplateKey,
+    load: () => Promise<T>,
+  ): Promise<Produced<T>> {
+    return {
+      generated: await load(),
+      promptRef: `fixture:${sampleName(template)}`,
+      provider: 'fixture',
+      model: sampleName(template),
+    };
+  }
+
+  /**
+   * HR (F4.5b): como PRODUCT. Caso validado solo con reglas semánticas (sin runner); se guarda en
+   * la base (roleCase) y el reto pasa directo a READY_FOR_REVIEW.
+   */
+  private async processHr(job: GenerateChallengeJob, input: GenerationInput<'HR'>): Promise<void> {
+    const produced = this.useSamples
+      ? await this.fixture('HR', loadSampleHrCase)
+      : await this.runAi(
+          job,
+          this.requests.hrCaseGen(this.roleCaseInput(input)),
+          generatedHrCaseSchema,
+        );
+    if (produced === null) return;
+    const errors = validateGeneratedHrCase(
+      produced.generated,
+      this.useSamples ? null : input.job.language,
+    );
+    if (errors.length > 0) {
+      await this.retryOrFail(job, 'semantic_validation_failed', semanticFeedback(errors));
+      return;
+    }
+    await this.markReady(job, input, produced, {
+      title: produced.generated.title,
+      businessContext: produced.generated.businessContext,
+      roleCase: produced.generated,
+    });
+  }
+
+  /**
+   * ACCOUNTING y AUDIT (F4.5b, tipo CASE): la IA da solo el escenario; el dataset, la clave y el
+   * Excel salen de código (deterministas por semilla). Validación en código, sin runner: escenario
+   * coherente, cada error sembrado detectable una sola vez, totales que cuadran y clave igual a los
+   * datos. El Excel va a R2 y la clave se guarda cifrada (AAD = id del reto).
+   */
+  private async processCase(
+    job: GenerateChallengeJob,
+    input: GenerationInput<'ACCOUNTING' | 'AUDIT'>,
+  ): Promise<void> {
+    const language = input.job.language;
+    // La muestra es fija (en español): su idioma no se compara con el de la vacante.
+    const checkLanguage = this.useSamples ? null : language;
+    const seed = this.useSamples ? FIXTURE_CASE_SEED : randomInt(0, 2 ** 31 - 1);
+    let built: BuiltCase;
+    if (input.template === 'ACCOUNTING') {
+      const produced = this.useSamples
+        ? await this.fixture('ACCOUNTING', loadSampleAccountingCase)
+        : await this.runAi(
+            job,
+            this.requests.accountingCaseGen(this.roleCaseInput(input)),
+            generatedAccountingCaseSchema,
+          );
+      if (produced === null) return;
+      const scenario = produced.generated;
+      const errors = validateAccountingScenario(scenario, checkLanguage);
+      if (errors.length > 0) {
+        await this.retryOrFail(job, 'semantic_validation_failed', semanticFeedback(errors));
+        return;
+      }
+      const dataset = generateAccountingDataset(scenario, seed, language);
+      const problems = checkAccountingDataset(scenario, dataset);
+      if (problems.length > 0) {
+        await this.retryOrFail(job, 'case_validation_failed', semanticFeedback(problems));
+        return;
+      }
+      built = {
+        produced,
+        roleCase: scenario,
+        key: dataset.key,
+        workbook: await buildAccountingWorkbook(scenario, dataset, language),
+        stats: {
+          lines: dataset.bank.length + dataset.book.length,
+          seeded: scenario.seededErrors.length,
+        },
+      };
+    } else {
+      const produced = this.useSamples
+        ? await this.fixture('AUDIT', loadSampleAuditCase)
+        : await this.runAi(
+            job,
+            this.requests.auditCaseGen(this.roleCaseInput(input)),
+            generatedAuditCaseSchema,
+          );
+      if (produced === null) return;
+      const scenario = produced.generated;
+      const errors = validateAuditScenario(scenario, checkLanguage);
+      if (errors.length > 0) {
+        await this.retryOrFail(job, 'semantic_validation_failed', semanticFeedback(errors));
+        return;
+      }
+      const dataset = generateAuditDataset(scenario, seed);
+      const problems = checkAuditDataset(scenario, dataset);
+      if (problems.length > 0) {
+        await this.retryOrFail(job, 'case_validation_failed', semanticFeedback(problems));
+        return;
+      }
+      built = {
+        produced,
+        roleCase: scenario,
+        key: dataset.key,
+        workbook: await buildAuditWorkbook(scenario, dataset, language),
+        stats: { lines: dataset.transactions.length, seeded: scenario.seededDeviations.length },
+      };
+    }
+
+    const hiddenKey = this.env.HIDDEN_TESTS_KEY;
+    if (hiddenKey === undefined) throw new Error('HIDDEN_TESTS_KEY is not configured');
+    const keys = challengeArtifactKeys(job.organizationId, job.challengeId, job.generation);
+    // Primero R2 (llave nueva por generación, nada se pisa) y luego la base.
+    await this.storage.put({
+      key: keys.workbook,
+      body: built.workbook,
+      contentType: XLSX_CONTENT_TYPE,
+      contentDisposition: 'attachment; filename="case.xlsx"',
+    });
+    await this.markReady(
+      job,
+      input,
+      built.produced,
+      {
+        title: built.produced.generated.title,
+        businessContext: built.produced.generated.businessContext,
+        roleCase: built.roleCase,
+        caseSeed: seed,
+        workbookKey: keys.workbook,
+        caseKeyCipher: encryptCaseKey(built.key, hiddenKey, job.challengeId),
+      },
+      built.stats,
+    );
+  }
+
+  /** Guarda el contenido validado y pasa a READY_FOR_REVIEW (solo si sigue siendo esta generación). */
+  private async markReady(
+    job: GenerateChallengeJob,
+    input: GenerationInput,
+    produced: Produced<unknown>,
+    data: Prisma.ChallengeUpdateInput,
+    stats: Record<string, number> = {},
+  ): Promise<void> {
+    await this.db.asOrg(job.organizationId, async (tx) => {
+      await lockChallenge(tx, job.challengeId);
+      const current = await tx.challenge.findUnique({
+        where: { id: job.challengeId },
+        select: { status: true, generation: true },
+      });
+      if (current?.generation !== job.generation || current.status !== 'GENERATING') return;
+      await tx.challenge.update({
+        where: { id: job.challengeId },
+        data: {
+          ...data,
+          status: 'READY_FOR_REVIEW',
+          promptVersion: produced.promptRef,
+          model: `${produced.provider}:${produced.model}`,
+          failureReason: null,
+          lastFeedback: null,
+        },
+      });
+      const after = {
+        generation: job.generation,
+        attempt: input.attempt,
+        promptRef: produced.promptRef,
+        model: produced.model,
+        ...stats,
       };
       for (const action of ['challenge.generated', 'challenge.validated']) {
         await audit(tx, {

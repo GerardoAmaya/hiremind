@@ -1,9 +1,12 @@
 import { Inject, Injectable, Logger, type Provider } from '@nestjs/common';
 import {
   AiError,
+  buildAccountingCaseGenRequest,
+  buildAuditCaseGenRequest,
   buildBehavioralEvalRequest,
   buildChallengeGenRequest,
   buildCvProfileRequest,
+  buildHrCaseGenRequest,
   buildJobDraftRequest,
   buildProductCaseGenRequest,
   buildQaChallengeGenRequest,
@@ -17,13 +20,17 @@ import {
   type ChallengeGenInput,
   type ProductCaseGenInput,
   type QaChallengeGenInput,
+  type RoleCaseGenInput,
   type StructuredRequest,
 } from '@hiremind/ai';
 import type {
   ApiEnv,
   BehavioralEvaluation,
   CandidateProfile,
+  GeneratedAccountingCase,
+  GeneratedAuditCase,
   GeneratedChallenge,
+  GeneratedHrCase,
   GeneratedProductCase,
   GeneratedQaChallenge,
   JobDraft,
@@ -51,6 +58,10 @@ export interface AiRequestBuilders {
   /** F4.5: reto QA (app con fallas sembradas) y caso de Product Owner. */
   qaChallengeGen(input: QaChallengeGenInput): StructuredRequest<GeneratedQaChallenge>;
   productCaseGen(input: ProductCaseGenInput): StructuredRequest<GeneratedProductCase>;
+  /** F4.5b: escenarios CASE (contabilidad, auditoría) y caso de RRHH. */
+  accountingCaseGen(input: RoleCaseGenInput): StructuredRequest<GeneratedAccountingCase>;
+  auditCaseGen(input: RoleCaseGenInput): StructuredRequest<GeneratedAuditCase>;
+  hrCaseGen(input: RoleCaseGenInput): StructuredRequest<GeneratedHrCase>;
 }
 
 const notConfigured = (): AiError => new AiError('provider_unavailable', 'AI not configured');
@@ -84,6 +95,15 @@ export function createUnconfiguredAiRequests(): AiRequestBuilders {
       throw notConfigured();
     },
     productCaseGen: () => {
+      throw notConfigured();
+    },
+    accountingCaseGen: () => {
+      throw notConfigured();
+    },
+    auditCaseGen: () => {
+      throw notConfigured();
+    },
+    hrCaseGen: () => {
       throw notConfigured();
     },
   };
@@ -181,6 +201,9 @@ export const aiRequestBuilders: AiRequestBuilders = {
   challengeGen: (input) => buildChallengeGenRequest(input),
   qaChallengeGen: (input) => buildQaChallengeGenRequest(input),
   productCaseGen: (input) => buildProductCaseGenRequest(input),
+  accountingCaseGen: (input) => buildAccountingCaseGenRequest(input),
+  auditCaseGen: (input) => buildAuditCaseGenRequest(input),
+  hrCaseGen: (input) => buildHrCaseGenRequest(input),
 };
 
 export interface AiProviderOverrides {

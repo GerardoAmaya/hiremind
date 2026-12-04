@@ -66,7 +66,7 @@ export async function challengeSummary(
   });
   const challenge = interview.job.challenge;
   if (challenge === null) return null;
-  // CODE: el estado sale del repo; DELIVERABLE (F4.5): del entregable en la plataforma.
+  // CODE: el estado sale del repo; DELIVERABLE (F4.5) y CASE (F4.5b): de la fila Deliverable.
   const [behavioral, repo, deliverable] = await Promise.all([
     tx.round.findUnique({
       where: { interviewId_type: { interviewId, type: 'BEHAVIORAL' } },
@@ -78,7 +78,7 @@ export async function challengeSummary(
           select: { startedAt: true, deadlineAt: true, submittedAt: true, writeRevokedAt: true },
         })
       : null,
-    challenge.type === 'DELIVERABLE'
+    challenge.type !== 'CODE'
       ? tx.deliverable.findUnique({
           where: { interviewId },
           select: { startedAt: true, deadlineAt: true, submittedAt: true },

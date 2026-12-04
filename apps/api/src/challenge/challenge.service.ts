@@ -1,7 +1,11 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import {
   contractEndpointSchema,
+  generatedAccountingCaseSchema,
+  generatedAuditCaseSchema,
+  generatedHrCaseSchema,
   generatedProductCaseSchema,
+  SIGNED_URL_TTL_SECONDS,
   isTemplateAllowed,
   SUPPORTED_JOB_CATEGORIES,
   userStorySchema,
@@ -11,6 +15,7 @@ import {
   type ChallengeTemplateSource,
   type ChallengeType,
   type RunnerResult,
+  type SignedUrl,
 } from '@hiremind/shared';
 import { z } from 'zod';
 import { AiQuotaService } from '../ai/ai.providers.js';
@@ -30,6 +35,8 @@ import { evaluateRun, runFeedback, type RunEvaluation } from './challenge-runs.j
 import type { HiddenTestName } from './challenge-validation.js';
 import { evaluateQaRun, qaBugViewsSchema } from './qa-challenge.js';
 import { TestRunner } from './runner/test-runner.js';
+import { StorageService } from '../storage/storage.service.js';
+import { decryptCaseKey } from './case/case-key.js';
 
 const hiddenTestNamesSchema = z.array(
   z.object({ storyKey: z.string(), criterionKey: z.string(), name: z.string() }),
@@ -42,9 +49,14 @@ export const challengeGenerationQuotaExceeded = () =>
 export const challengeEngineUnavailable = () =>
   new ApiError(503, 'internal', 'The challenge engine is not available, try again later');
 
-/** Tipo de reto según la plantilla: PRODUCT es un entregable en la plataforma; el resto, código. */
+/**
+ * Tipo de reto según la plantilla: PRODUCT y HR son entregables, ACCOUNTING y AUDIT son CASE (ambos
+ * en la plataforma); el resto, código.
+ */
 export function challengeTypeFor(template: ChallengeTemplateKey): ChallengeType {
-  return template === 'PRODUCT' ? 'DELIVERABLE' : 'CODE';
+  if (template === 'PRODUCT' || template === 'HR') return 'DELIVERABLE';
+  if (template === 'ACCOUNTING' || template === 'AUDIT') return 'CASE';
+  return 'CODE';
 }
 
 /** Corridas de validación que decide cada plantilla (QA: una sola con variantes). */
@@ -72,17 +84,68 @@ const challengeSelect = {
   hiddenTestNames: true,
   qaBugs: true,
   productCase: true,
+  roleCase: true,
+  workbookKey: true,
+  caseKeyCipher: true,
   failureReason: true,
   promptVersion: true,
   publishedAt: true,
   updatedAt: true,
 } as const;
 
+/** Vistas F4.5b del detalle: solo la de la plantilla del reto; las otras, null. */
+function roleCaseViews(
+  challenge: {
+    id: string;
+    template: ChallengeTemplateKey;
+    roleCase: unknown;
+    workbookKey: string | null;
+    caseKeyCipher: string | null;
+  },
+  hiddenKey: string | undefined,
+): Pick<ChallengeDetailWithRoles, 'accounting' | 'audit' | 'hr'> {
+  const views: Pick<ChallengeDetailWithRoles, 'accounting' | 'audit' | 'hr'> = {
+    accounting: null,
+    audit: null,
+    hr: null,
+  };
+  if (challenge.template === 'HR') {
+    const hr = generatedHrCaseSchema.safeParse(challenge.roleCase);
+    views.hr = hr.success ? hr.data : null;
+    return views;
+  }
+  const key = decryptCaseKey(challenge.caseKeyCipher, hiddenKey, challenge.id);
+  const workbookAvailable = challenge.workbookKey !== null;
+  if (challenge.template === 'ACCOUNTING') {
+    const c = generatedAccountingCaseSchema.safeParse(challenge.roleCase);
+    if (c.success) {
+      views.accounting = {
+        case: c.data,
+        key: key?.kind === 'ACCOUNTING' ? key : null,
+        workbookAvailable,
+      };
+    }
+  }
+  if (challenge.template === 'AUDIT') {
+    const c = generatedAuditCaseSchema.safeParse(challenge.roleCase);
+    if (c.success) {
+      views.audit = { case: c.data, key: key?.kind === 'AUDIT' ? key : null, workbookAvailable };
+    }
+  }
+  return views;
+}
+
 /**
  * Vista del reclutador. Las llaves de R2, el código de los tests, la solución y los reemplazos de
- * las fallas QA nunca salen. El caso PRODUCT sale completo (rúbrica y puntos clave incluidos).
+ * las fallas QA nunca salen. Los casos PRODUCT, HR, ACCOUNTING y AUDIT salen completos (rúbrica,
+ * puntos clave, trampas, errores sembrados y la clave descifrada).
  */
-async function loadDetail(tx: Tx, jobId: string): Promise<ChallengeDetailWithRoles | null> {
+async function loadDetail(
+  tx: Tx,
+  jobId: string,
+  /** HIDDEN_TESTS_KEY: descifra la clave de los CASE para el reclutador (null si no hay llave). */
+  hiddenKey: string | undefined,
+): Promise<ChallengeDetailWithRoles | null> {
   const challenge = await tx.challenge.findUnique({ where: { jobId }, select: challengeSelect });
   if (challenge === null) return null;
   const runs = await tx.challengeRun.findMany({
@@ -135,6 +198,7 @@ async function loadDetail(tx: Tx, jobId: string): Promise<ChallengeDetailWithRol
     updatedAt: challenge.updatedAt.toISOString(),
     qa: challenge.template === 'QA' ? { bugs: bugs.success ? bugs.data : [] } : null,
     product: challenge.template === 'PRODUCT' && productCase.success ? productCase.data : null,
+    ...roleCaseViews(challenge, hiddenKey),
   };
 }
 
@@ -149,6 +213,7 @@ export class ChallengeService implements OnModuleInit {
     private readonly generator: ChallengeGenerationProcessor,
     private readonly quota: AiQuotaService,
     private readonly runner: TestRunner,
+    private readonly storage: StorageService,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
@@ -171,8 +236,23 @@ export class ChallengeService implements OnModuleInit {
     });
   }
 
+  /** URL firmada corta del Excel de un CASE de la empresa (404 si no hay reto o Excel). */
+  async workbookUrl(jobId: string): Promise<SignedUrl> {
+    const key = await this.db.tenant(async (tx) => {
+      const challenge = await tx.challenge.findUnique({
+        where: { jobId },
+        select: { workbookKey: true },
+      });
+      return challenge?.workbookKey ?? null;
+    });
+    if (key === null) throw notFound('Case workbook not found');
+    const expiresAt = new Date(Date.now() + SIGNED_URL_TTL_SECONDS * 1000);
+    const url = await this.storage.signedGetUrl(key, SIGNED_URL_TTL_SECONDS);
+    return { url, expiresAt: expiresAt.toISOString() };
+  }
+
   async detail(jobId: string): Promise<ChallengeDetailWithRoles> {
-    const detail = await this.db.tenant((tx) => loadDetail(tx, jobId));
+    const detail = await this.db.tenant((tx) => loadDetail(tx, jobId, this.env.HIDDEN_TESTS_KEY));
     if (detail === null) throw notFound('Challenge not found');
     return detail;
   }
@@ -202,7 +282,13 @@ export class ChallengeService implements OnModuleInit {
         );
       }
       // PRODUCT no usa el runner ni los tests cifrados: solo IA y validación semántica.
-      if (job.template !== 'PRODUCT' && !this.generator.ready) throw challengeEngineUnavailable();
+      // CODE usa el runner y los tests cifrados; CASE solo la llave de cifrado (clave de respuestas);
+      // los entregables (PRODUCT, HR) solo IA y validación semántica.
+      const type = challengeTypeFor(job.template);
+      if (type === 'CODE' && !this.generator.ready) throw challengeEngineUnavailable();
+      if (type === 'CASE' && this.env.HIDDEN_TESTS_KEY === undefined) {
+        throw challengeEngineUnavailable();
+      }
       const used = await tx.auditLog.count({
         where: { action: GENERATION_REQUESTED, createdAt: { gte: startOfUtcDay(now) } },
       });
@@ -243,6 +329,10 @@ export class ChallengeService implements OnModuleInit {
         bugsKey: null,
         qaBugs: [],
         productCase: Prisma.DbNull,
+        roleCase: Prisma.DbNull,
+        caseSeed: null,
+        workbookKey: null,
+        caseKeyCipher: null,
         failureReason: null,
         lastFeedback: null,
       };
@@ -265,7 +355,7 @@ export class ChallengeService implements OnModuleInit {
         targetId: challenge.id,
         after: { jobId, generation: challenge.generation },
       });
-      const detail = await loadDetail(tx, jobId);
+      const detail = await loadDetail(tx, jobId, this.env.HIDDEN_TESTS_KEY);
       if (detail === null) throw notFound('Challenge not found');
       return { detail, challenge };
     });
@@ -305,7 +395,7 @@ export class ChallengeService implements OnModuleInit {
         before: { status: 'READY_FOR_REVIEW' },
         after: { status: 'PUBLISHED' },
       });
-      const detail = await loadDetail(tx, jobId);
+      const detail = await loadDetail(tx, jobId, this.env.HIDDEN_TESTS_KEY);
       if (detail === null) throw notFound('Challenge not found');
       return detail;
     });

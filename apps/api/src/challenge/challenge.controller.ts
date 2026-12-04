@@ -11,21 +11,24 @@ import {
   Post,
   Put,
   Req,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
+  CASE_EVIDENCE_MAX_BYTES,
   githubUsernameRequestSchema,
   INTERNAL_SIGNATURE_HEADER,
-  productDeliverableDraftSchema,
-  productDeliverableSchema,
   runnerResultSchema,
   type ApiEnv,
+  type CandidateCase,
   type CandidateChallenge,
   type CandidateDeliverable,
+  type CaseEvidenceView,
   type ChallengeDetailWithRoles,
-  type ProductDeliverable,
-  type ProductDeliverableDraft,
   type RunnerResult,
+  type SignedUrl,
 } from '@hiremind/shared';
 import { verifyBodySignature } from '@hiremind/shared/node';
 import type { z } from 'zod';
@@ -50,6 +53,7 @@ import { API_ENV } from '../config.js';
 import type { RawBodyRequest } from '../internal/internal-signature.js';
 import { CandidateChallengeService } from './candidate-challenge.service.js';
 import { CandidateDeliverableService } from './candidate-deliverable.service.js';
+import { CandidateCaseService } from './case/candidate-case.service.js';
 import { ChallengeService } from './challenge.service.js';
 import {
   GitHubWebhookService,
@@ -89,6 +93,12 @@ export class ChallengeController {
   ): Promise<ChallengeDetailWithRoles> {
     return this.challenges.publish(auth, jobId);
   }
+
+  /** F4.5b: URL firmada corta del Excel del caso (ACCOUNTING o AUDIT). */
+  @Get('workbook')
+  workbook(@Param('jobId', UuidParamPipe) jobId: string): Promise<SignedUrl> {
+    return this.challenges.workbookUrl(jobId);
+  }
 }
 
 /**
@@ -119,7 +129,8 @@ export class CandidateDeliverableController {
   @RateLimit('candidateDeliverableDraft')
   draft(
     @CurrentCandidate() claims: CandidateClaims,
-    @Body(new ZodValidationPipe(productDeliverableDraftSchema)) body: ProductDeliverableDraft,
+    // El esquema depende de la plantilla del reto (PRODUCT o HR): lo aplica el servicio.
+    @Body() body: unknown,
   ): Promise<{ savedAt: string }> {
     return this.deliverables.saveDraft(claims, body);
   }
@@ -130,9 +141,99 @@ export class CandidateDeliverableController {
   @RateLimit('candidateChallengeStart')
   submit(
     @CurrentCandidate() claims: CandidateClaims,
-    @Body(new ZodValidationPipe(productDeliverableSchema)) body: ProductDeliverable,
+    @Body() body: unknown,
   ): Promise<CandidateDeliverable> {
     return this.deliverables.submit(claims, body);
+  }
+}
+
+/** Lo único que se usa del archivo que entrega multer (en memoria, con límite de tamaño). */
+interface UploadedWorkbook {
+  fieldname: string;
+  originalname: string;
+  size: number;
+  buffer: Buffer;
+}
+
+/**
+ * Multipart con límites duros: multer corta el stream al pasar CASE_EVIDENCE_MAX_BYTES (413). El
+ * tipo real se verifica después (extensión, magic bytes, estructura del zip y macros).
+ */
+const workbookUpload = FileInterceptor('workbook', {
+  limits: {
+    fileSize: CASE_EVIDENCE_MAX_BYTES,
+    files: 1,
+    fields: 2,
+    fieldSize: 1024,
+    parts: 3,
+    headerPairs: 20,
+  },
+});
+
+/**
+ * Candidato (cookie hm_cs), retos CASE (F4.5b, ACCOUNTING y AUDIT): solo el caso de su propia
+ * entrevista. Las respuestas llegan con su propio parser JSON (DELIVERABLE_MAX_BYTES).
+ */
+@Controller('v1/candidate/case')
+@UseGuards(CandidateSessionGuard)
+export class CandidateCaseController {
+  constructor(private readonly cases: CandidateCaseService) {}
+
+  @Get()
+  view(@CurrentCandidate() claims: CandidateClaims): Promise<CandidateCase> {
+    return this.cases.view(claims);
+  }
+
+  @Post('start')
+  @HttpCode(200)
+  @UseGuards(RateLimitGuard)
+  @RateLimit('candidateChallengeStart')
+  start(@CurrentCandidate() claims: CandidateClaims): Promise<CandidateCase> {
+    return this.cases.start(claims);
+  }
+
+  @Get('workbook')
+  @UseGuards(RateLimitGuard)
+  @RateLimit('caseWorkbookUrl')
+  workbook(@CurrentCandidate() claims: CandidateClaims): Promise<SignedUrl> {
+    return this.cases.workbookUrl(claims);
+  }
+
+  @Put('draft')
+  @HttpCode(200)
+  @UseGuards(RateLimitGuard)
+  @RateLimit('candidateDeliverableDraft')
+  draft(
+    @CurrentCandidate() claims: CandidateClaims,
+    // El esquema depende de la plantilla (ACCOUNTING o AUDIT): lo aplica el servicio.
+    @Body() body: unknown,
+  ): Promise<{ savedAt: string }> {
+    return this.cases.saveDraft(claims, body);
+  }
+
+  // Los guards (sesión, límite) corren antes del interceptor: nadie sin sesión sube bytes.
+  @Post('evidence')
+  @HttpCode(200)
+  @UseGuards(RateLimitGuard)
+  @RateLimit('candidateCaseEvidence')
+  @UseInterceptors(workbookUpload)
+  evidence(
+    @CurrentCandidate() claims: CandidateClaims,
+    @UploadedFile() file: UploadedWorkbook | undefined,
+  ): Promise<CaseEvidenceView> {
+    if (file === undefined) throw badRequest('A workbook file is required');
+    return this.cases.uploadEvidence(claims, file);
+  }
+
+  @Post('submit')
+  @HttpCode(200)
+  @UseGuards(RateLimitGuard)
+  @RateLimit('candidateChallengeStart')
+  submit(
+    @CurrentCandidate() claims: CandidateClaims,
+    @Body() body: unknown,
+  ): Promise<CandidateCase> {
+    return this.cases.submit(claims, body);
   }
 }
 

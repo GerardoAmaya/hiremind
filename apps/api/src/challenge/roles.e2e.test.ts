@@ -66,6 +66,9 @@ describe('F4.5 job categories, QA and PRODUCT challenges (e2e)', () => {
         ['ENGINEERING', 'FULLSTACK'],
         ['QA', 'QA'],
         ['PRODUCT', 'PRODUCT'],
+        ['ACCOUNTING', 'ACCOUNTING'],
+        ['AUDIT', 'AUDIT'],
+        ['HR', 'HR'],
       ] as const) {
         const job = await createJob(owner, orgId, { category, template });
         expect(job).toMatchObject({ category, template });
@@ -79,6 +82,8 @@ describe('F4.5 job categories, QA and PRODUCT challenges (e2e)', () => {
         ['PRODUCT', 'QA'],
         ['AUDIT', 'API'],
         ['HR', 'PRODUCT'],
+        ['ACCOUNTING', 'AUDIT'],
+        ['PRODUCT', 'HR'],
       ] as const) {
         const res = await owner.post(`/v1/orgs/${orgId}/jobs`, jobInput({ category, template }));
         expect({ category, template, status: res.status }).toEqual({
@@ -141,9 +146,11 @@ describe('F4.5 job categories, QA and PRODUCT challenges (e2e)', () => {
         category: 'QA',
         template: 'QA',
       });
-      const audit = (await (await draft({ category: 'AUDIT', template: 'API' })).json()) as object;
-      expect(audit).not.toHaveProperty('category');
-      expect(audit).toMatchObject({ template: 'API' });
+      // F4.5b: AUDIT ya se publica; la plantilla incoherente se corrige a la de la categoría.
+      expect(await (await draft({ category: 'AUDIT', template: 'API' })).json()).toMatchObject({
+        category: 'AUDIT',
+        template: 'AUDIT',
+      });
     });
   });
 
