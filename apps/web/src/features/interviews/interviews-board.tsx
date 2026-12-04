@@ -12,6 +12,7 @@ import {
   Notice,
   PageHeader,
   PipelineStrip,
+  SegmentedControl,
   StatusChip,
 } from '@hiremind/ui';
 import { useApiErrorText } from '@/features/auth/use-form';
@@ -24,20 +25,24 @@ import { isApiError, type ApiErrorCode } from '@/lib/api/errors';
 import {
   canCancel,
   canResend,
+  DECISION_FILTERS,
+  type DecisionFilter,
   INTERVIEW_LANES,
   interviewTone,
   isLiveStatus,
   laneOf,
   type LaneId,
 } from '@/lib/hiring/status';
+import { DecisionActions, DecisionChip } from './decision-controls';
 import { DevLink } from './dev-link-notice';
 
 type Pending = { kind: 'cancel' | 'resend'; interview: Interview };
 type Outcome =
-  | { kind: 'ok'; action: 'cancel' | 'resend'; interview: Interview }
+  | { kind: 'ok'; action: 'cancel' | 'resend' | 'discarded' | 'undone'; interview: Interview }
   | { kind: 'error'; code: ApiErrorCode };
 
-export function InterviewsBoard() {
+/** `initialDecision` sale de `?decision=` (ya validado en lista blanca por la página). */
+export function InterviewsBoard({ initialDecision = 'all' }: { initialDecision?: DecisionFilter }) {
   const t = useTranslations('interviews');
   const { organization } = useSession();
   const { state, reload, replace } = useResource(`interviews:${organization.id}`, (signal) =>
@@ -60,6 +65,7 @@ export function InterviewsBoard() {
         {(items) => (
           <Board
             items={items}
+            initialDecision={initialDecision}
             onChange={(updated) => {
               replace(items.map((i) => (i.id === updated.id ? updated : i)));
             }}
@@ -72,13 +78,16 @@ export function InterviewsBoard() {
 
 function Board({
   items,
+  initialDecision,
   onChange,
 }: {
   items: Interview[];
+  initialDecision: DecisionFilter;
   onChange: (interview: Interview) => void;
 }) {
   const t = useTranslations('interviews');
   const ts = useTranslations('interviews.statuses');
+  const td = useTranslations('decisions');
   const apiErrorText = useApiErrorText();
   const dates = useDateFormat();
   const { organization } = useSession();
@@ -86,8 +95,19 @@ function Board({
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [decision, setDecision] = useState<DecisionFilter>(initialDecision);
 
-  const rows = lane ? items.filter((i) => laneOf(i.status) === lane) : items;
+  const byDecision = decision === 'all' ? items : items.filter((i) => i.decision === decision);
+  const rows = lane ? byDecision.filter((i) => laneOf(i.status) === lane) : byDecision;
+
+  const changeDecision = (next: DecisionFilter) => {
+    setDecision(next);
+    // La URL refleja el filtro (compartible y usado por la paleta) sin recargar la página.
+    const url = new URL(window.location.href);
+    if (next === 'all') url.searchParams.delete('decision');
+    else url.searchParams.set('decision', next);
+    window.history.replaceState(window.history.state, '', url);
+  };
 
   const confirm = async () => {
     if (!pending) return;
@@ -132,12 +152,34 @@ function Board({
           <Notice tone="pass">
             {outcome.action === 'cancel'
               ? t('cancelled', { name: outcome.interview.candidateName })
-              : t('resent', { name: outcome.interview.candidateName })}
+              : outcome.action === 'resend'
+                ? t('resent', { name: outcome.interview.candidateName })
+                : outcome.action === 'discarded'
+                  ? td('discarded', { name: outcome.interview.candidateName })
+                  : td('undone', { name: outcome.interview.candidateName })}
             <DevLink raw={outcome.interview.devOnlyMagicLink} />
           </Notice>
         ) : outcome?.kind === 'error' ? (
           <Notice tone="fail">{apiErrorText(outcome.code)}</Notice>
         ) : null}
+      </div>
+
+      <div className="overflow-x-auto">
+        <SegmentedControl<DecisionFilter>
+          name="decision-filter"
+          legend={td('filterLegend')}
+          size="sm"
+          className="min-w-max max-w-3xl"
+          value={decision}
+          onChange={changeDecision}
+          options={DECISION_FILTERS.map((value) => ({
+            value,
+            label: value === 'all' ? td('filterAll') : td(`labels.${value}`),
+            detail: td('count', {
+              n: value === 'all' ? items.length : items.filter((i) => i.decision === value).length,
+            }),
+          }))}
+        />
       </div>
 
       <div className="flex items-center justify-between gap-3">
@@ -175,8 +217,10 @@ function Board({
                   {t('emptyCta')}
                 </Link>
               </span>
-            ) : (
+            ) : lane ? (
               t('emptyLane')
+            ) : (
+              td('emptyFilter')
             )
           }
           columns={[
@@ -212,6 +256,12 @@ function Board({
                   live={isLiveStatus(i.status)}
                 />
               ),
+            },
+            {
+              id: 'decision',
+              header: td('column'),
+              className: 'hidden sm:table-cell',
+              cell: (i) => <DecisionChip decision={i.decision} />,
             },
             {
               id: 'expires',
@@ -251,6 +301,16 @@ function Board({
                       {t('resend')}
                     </Button>
                   ) : null}
+                  <DecisionActions
+                    interview={i}
+                    onChange={(updated, action) => {
+                      onChange(updated);
+                      setOutcome({ kind: 'ok', action, interview: updated });
+                    }}
+                    onError={(code) => {
+                      setOutcome({ kind: 'error', code });
+                    }}
+                  />
                   {canCancel(i.status) ? (
                     <Button
                       variant="danger"

@@ -276,6 +276,26 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
               },
             },
           ]),
+      {
+        id: 'archived-candidates',
+        label: t('actions.archivedCandidates'),
+        group: act,
+        hint: '/app/candidates?archived=1',
+        keywords: [t('keywords.archivedCandidates')],
+        onSelect: () => {
+          router.push('/app/candidates?archived=1');
+        },
+      },
+      {
+        id: 'discarded-interviews',
+        label: t('actions.discardedInterviews'),
+        group: act,
+        hint: '/app/interviews?decision=REJECTED',
+        keywords: [t('keywords.discardedInterviews')],
+        onSelect: () => {
+          router.push('/app/interviews?decision=REJECTED');
+        },
+      },
       ...interviews.map((interview) => ({
         id: `interview-${interview.id}`,
         label: t('interviewCommand', { name: interview.candidateName }),

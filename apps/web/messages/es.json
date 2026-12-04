@@ -52,7 +52,8 @@
     "demo_feature_disabled": "Esta acción está desactivada en el demo.",
     "demo_live_round_used": "Ya usaste tu ronda en vivo. Puedes ver la grabación de ejemplo.",
     "captcha_failed": "No pudimos verificar que eres una persona. Vuelve a intentarlo.",
-    "account_suspended": "Tu cuenta está suspendida. Contacta al soporte de HireMind."
+    "account_suspended": "Tu cuenta está suspendida. Contacta al soporte de HireMind.",
+    "candidate_archived": "Este candidato está archivado. Restáuralo para invitarlo a una entrevista."
   },
   "shell": {
     "panelLabel": "Estado del sistema de identidad",
@@ -244,14 +245,18 @@
       "interviewDetail": "entrevista detalle conductual grabación",
       "integrations": "github integraciones integrations repo settings ajustes",
       "admin": "admin plataforma platform super empresas orgs",
-      "compareCandidates": "comparar candidatos matriz ranking vacante lado a lado"
+      "compareCandidates": "comparar candidatos matriz ranking vacante lado a lado",
+      "archivedCandidates": "archivados archived ocultos restaurar candidatos",
+      "discardedInterviews": "descartados rechazados rejected discarded decisión entrevistas"
     },
     "actions": {
       "newJob": "Nueva vacante",
       "uploadCandidate": "Subir candidato",
       "inviteInterview": "Invitar a entrevista",
       "logout": "Cerrar sesión",
-      "compareCandidates": "Comparar candidatos"
+      "compareCandidates": "Comparar candidatos",
+      "archivedCandidates": "Ver candidatos archivados",
+      "discardedInterviews": "Ver entrevistas descartadas"
     },
     "interviewCommand": "Entrevista de {name}",
     "groupInterviews": "Entrevistas"
@@ -736,13 +741,17 @@
       "headline": "Perfil",
       "seniority": "Seniority",
       "profile": "Extracción",
-      "created": "Alta"
+      "created": "Alta",
+      "decision": "Última decisión"
     },
     "profileStatus": {
       "PENDING": "Procesando",
       "READY": "Listo",
       "FAILED": "Falló"
-    }
+    },
+    "showArchived": "Mostrar archivados",
+    "showArchivedDetail": "Los candidatos archivados no aparecen en la lista ni se pueden invitar hasta restaurarlos.",
+    "archived": "Archivado"
   },
   "candidateUpload": {
     "metaTitle": "Subir candidato",
@@ -805,7 +814,21 @@
     "renewCv": "Generar enlace nuevo",
     "openCv": "Abrir CV",
     "expires": "Enlace firmado, caduca el {at}",
-    "failedTag": "FALLA"
+    "failedTag": "FALLA",
+    "archive": "Archivar",
+    "restore": "Restaurar",
+    "archiveTitle": "¿Archivar a {name}?",
+    "archiveBody": "Deja de aparecer en la lista de candidatos y no se le podrán enviar entrevistas nuevas. No se borra ningún dato y puedes restaurarlo cuando quieras.",
+    "archiveConfirm": "Sí, archivar",
+    "restoreTitle": "¿Restaurar a {name}?",
+    "restoreBody": "Vuelve a la lista de candidatos y se le pueden enviar entrevistas nuevas.",
+    "restoreConfirm": "Restaurar",
+    "confirmBack": "Volver",
+    "archivedNotice": "Candidato archivado el {at}. Restáuralo para invitarlo a una entrevista nueva.",
+    "restored": "{name} vuelve a estar activo.",
+    "interviewsTitle": "Entrevistas",
+    "interviewsError": "No pudimos cargar sus entrevistas.",
+    "noInterviews": "Todavía no tiene entrevistas."
   },
   "interviews": {
     "metaTitle": "Entrevistas",
@@ -5645,5 +5668,40 @@
       "body": "Gracias por tu tiempo con {persona}. La empresa recibirá el informe completo.",
       "closeHint": "Puedes cerrar esta página. No tienes nada más que hacer."
     }
+  },
+  "decisions": {
+    "column": "Decisión",
+    "labels": {
+      "PENDING": "Sin decisión",
+      "ADVANCED": "Avanza",
+      "REJECTED": "Descartado",
+      "HIRED": "Contratado"
+    },
+    "filterLegend": "Filtrar por decisión",
+    "filterAll": "Todas",
+    "count": "{n, plural, one {# entrevista} other {# entrevistas}}",
+    "emptyFilter": "No hay entrevistas con esta decisión.",
+    "discard": "Descartar",
+    "discardFor": "Descartar a {name}",
+    "undo": "Deshacer",
+    "undoFor": "Deshacer el descarte de {name}",
+    "discardTitle": "¿Descartar a {name} para esta vacante?",
+    "discardBody": "La decisión queda registrada en la entrevista. Puedes deshacerla después.",
+    "discardBodyCancels": "La entrevista sigue en curso: al descartarla se cancela y su enlace deja de funcionar. Puedes deshacer la decisión, pero la entrevista no se reabre.",
+    "discardConfirm": "Sí, descartar",
+    "reasonLabel": "Motivo (opcional)",
+    "reasonHint": "Nota interna para tu equipo. Nunca se envía al candidato.",
+    "reasonTooLong": "Máximo {max} caracteres.",
+    "notifyLabel": "Notificar al candidato",
+    "notifyDetail": "Le enviamos un correo breve y respetuoso, sin el motivo.",
+    "undoTitle": "¿Deshacer el descarte de {name}?",
+    "undoBody": "La entrevista vuelve a quedar sin decisión.",
+    "undoBodyCancelled": "La entrevista vuelve a quedar sin decisión, pero sigue cancelada: para continuar, envía una invitación nueva.",
+    "undoConfirm": "Deshacer",
+    "back": "Volver",
+    "discarded": "{name} quedó descartado para esta vacante.",
+    "undone": "Se deshizo el descarte de {name}.",
+    "decidedAt": "Decisión del {at}",
+    "reasonInline": "Motivo: {reason}"
   }
 }

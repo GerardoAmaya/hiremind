@@ -2,12 +2,15 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 import { Notice, PageHeader, Skeleton, StatusChip } from '@hiremind/ui';
+import { useApiErrorText } from '@/features/auth/use-form';
 import { useDateFormat } from '@/features/shell/format';
 import { LoadState } from '@/features/shell/load-state';
 import { useSession } from '@/features/shell/session-context';
 import { useResource } from '@/features/shell/use-resource';
 import { hiringApi } from '@/lib/api/hiring';
+import type { ApiErrorCode } from '@/lib/api/errors';
 import { interviewTone, isLiveStatus } from '@/lib/hiring/status';
 import { DEFENSE_ANCHOR, DefenseSection } from '@/features/defense/defense-section';
 import { GRADE_ANCHOR, GradeSection } from '@/features/grading/grade-section';
@@ -16,6 +19,7 @@ import { ReportSection } from '@/features/report/report-section';
 import { TECHNICAL_ANCHOR, TechnicalSection } from '@/features/technical/technical-section';
 import { REPORT_ANCHOR } from '@/lib/report/report';
 import { BEHAVIORAL_ANCHOR, BehavioralSection } from './behavioral-section';
+import { DecisionActions, DecisionChip } from './decision-controls';
 
 /**
  * Detalle de una entrevista para la empresa: la cabecera sale de GET /interviews/:id (mismo
@@ -25,10 +29,16 @@ import { BEHAVIORAL_ANCHOR, BehavioralSection } from './behavioral-section';
 export function InterviewDetail({ interviewId }: { interviewId: string }) {
   const t = useTranslations('interviewDetail');
   const ts = useTranslations('interviews.statuses');
+  const td = useTranslations('decisions');
+  const apiErrorText = useApiErrorText();
   const dates = useDateFormat();
   const { organization } = useSession();
-  const { state, reload } = useResource(`interview:${organization.id}:${interviewId}`, (signal) =>
-    hiringApi.getInterview(organization.id, interviewId, signal),
+  const [outcome, setOutcome] = useState<
+    { kind: 'ok'; action: 'discarded' | 'undone' } | { kind: 'error'; code: ApiErrorCode } | null
+  >(null);
+  const { state, reload, replace } = useResource(
+    `interview:${organization.id}:${interviewId}`,
+    (signal) => hiringApi.getInterview(organization.id, interviewId, signal),
   );
 
   if (state.status === 'error' && state.code === 'not_found') {
@@ -91,6 +101,18 @@ export function InterviewDetail({ interviewId }: { interviewId: string }) {
                     label={ts(interview.status)}
                     live={isLiveStatus(interview.status)}
                   />
+                  <DecisionChip decision={interview.decision} />
+                  <DecisionActions
+                    interview={interview}
+                    onChange={(updated, action) => {
+                      // La respuesta trae la cabecera; candidato, vacante y rondas no cambian.
+                      replace({ ...interview, ...updated });
+                      setOutcome({ kind: 'ok', action });
+                    }}
+                    onError={(code) => {
+                      setOutcome({ kind: 'error', code });
+                    }}
+                  />
                   <Link
                     href={`/app/candidates/${interview.candidateId}`}
                     className="font-mono text-xs uppercase tracking-[0.12em] text-text-2 hover:text-amber-text"
@@ -100,6 +122,30 @@ export function InterviewDetail({ interviewId }: { interviewId: string }) {
                 </>
               }
             />
+            <div aria-live="polite" className="-mt-4 space-y-3 empty:hidden">
+              {outcome?.kind === 'ok' ? (
+                <Notice tone="pass">
+                  {outcome.action === 'discarded'
+                    ? td('discarded', { name: interview.candidateName })
+                    : td('undone', { name: interview.candidateName })}
+                </Notice>
+              ) : outcome?.kind === 'error' ? (
+                <Notice tone="fail">{apiErrorText(outcome.code)}</Notice>
+              ) : null}
+              {interview.decision !== 'PENDING' && interview.decidedAt ? (
+                <p className="font-mono text-xs text-text-3">
+                  {td('decidedAt', { at: dates.dateTime(interview.decidedAt) })}
+                  {interview.decisionReason ? (
+                    <>
+                      {' · '}
+                      <span className="text-text-2">
+                        {td('reasonInline', { reason: interview.decisionReason })}
+                      </span>
+                    </>
+                  ) : null}
+                </p>
+              ) : null}
+            </div>
             <nav
               aria-label={t('sections')}
               data-tour="interview-sections"

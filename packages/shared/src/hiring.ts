@@ -38,6 +38,12 @@ import {
  * - POST  /v1/orgs/:orgId/interviews     body interviewInput    -> 201 interview (envía el magic link por correo)
  * - POST  /v1/orgs/:orgId/interviews/:interviewId/cancel    -> 200 interview
  * - POST  /v1/orgs/:orgId/interviews/:interviewId/resend    -> 200 interview (nuevo link, invalida el anterior)
+ * - POST  /v1/orgs/:orgId/interviews/:interviewId/decision  body interviewDecisionInput -> 200 interview
+ *                                          (REJECTED cancela la entrevista si sigue en curso; PENDING deshace)
+ * - GET   /v1/orgs/:orgId/candidates?includeArchived=true   -> 200 candidateList (por defecto sin archivados)
+ * - POST  /v1/orgs/:orgId/candidates/:candidateId/archive   -> 200 candidate (409 si ya está archivado)
+ * - POST  /v1/orgs/:orgId/candidates/:candidateId/restore   -> 200 candidate (409 si no está archivado)
+ *   Invitar a un candidato archivado: 409 `candidate_archived`.
  *
  * Candidato (sin cuenta; entra por magic link):
  * - POST  /v1/candidate/sessions         body candidateSessionRequest -> 200 candidateInterview
@@ -56,11 +62,15 @@ import {
  * mensajes y pasar a usar `hiringErrorResponseSchema`.
  */
 export const aiErrorCodeSchema = z.enum(['quota_exceeded', 'ai_unavailable']);
+/** 409 `candidate_archived`: el candidato está archivado y no admite entrevistas nuevas. */
+export const candidateErrorCodeSchema = z.enum(['candidate_archived']);
+export type CandidateErrorCode = z.infer<typeof candidateErrorCodeSchema>;
 export const hiringErrorCodeSchema = z.enum([
   ...errorCodeSchema.options,
   ...aiErrorCodeSchema.options,
   // F4: dato bien formado pero rechazado por una verificación externa (usuario de GitHub inexistente).
   'validation_failed',
+  ...candidateErrorCodeSchema.options,
 ]);
 export type HiringErrorCode = z.infer<typeof hiringErrorCodeSchema>;
 export const hiringErrorResponseSchema = z.object({
@@ -297,10 +307,21 @@ export const candidateSchema = z.object({
   hasCv: z.boolean(),
   profileStatus: profileStatusSchema,
   profile: candidateProfileSchema.nullable(),
+  /** Archivado a nivel empresa: oculto por defecto y sin entrevistas nuevas (no borra datos). */
+  archivedAt: isoDate.nullable(),
   createdAt: isoDate,
 });
 export type Candidate = z.infer<typeof candidateSchema>;
 export const candidateListSchema = z.object({ items: z.array(candidateSchema) });
+
+/** Query de la lista de candidatos (lista blanca: solo `includeArchived=true|false`). */
+export const candidateListQuerySchema = z.strictObject({
+  includeArchived: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+});
+export type CandidateListQuery = z.infer<typeof candidateListQuerySchema>;
 
 export const signedUrlSchema = z.object({ url: z.url(), expiresAt: isoDate });
 export type SignedUrl = z.infer<typeof signedUrlSchema>;
@@ -326,6 +347,45 @@ export type InterviewStatus = z.infer<typeof interviewStatusSchema>;
 export const interviewInputSchema = z.strictObject({ jobId: id, candidateId: id });
 export type InterviewInput = z.infer<typeof interviewInputSchema>;
 
+/**
+ * Decisión de contratación por entrevista (candidato + vacante). Independiente del estado de la
+ * entrevista: PENDING por defecto; REJECTED es "descartar" y, si la entrevista sigue en curso, la
+ * cancela (el magic link deja de funcionar). PENDING deshace la decisión (no reabre la entrevista).
+ */
+export const hiringDecisionSchema = z.enum(['PENDING', 'ADVANCED', 'REJECTED', 'HIRED']);
+export type HiringDecision = z.infer<typeof hiringDecisionSchema>;
+
+/** Largo máximo del motivo interno (la base tiene el mismo CHECK). */
+export const DECISION_REASON_MAX = 500;
+
+// Sin caracteres de control salvo salto de línea y tabulador (lista blanca del motivo).
+// eslint-disable-next-line no-control-regex -- se buscan justo los caracteres de control.
+const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+
+export const interviewDecisionInputSchema = z
+  .strictObject({
+    decision: hiringDecisionSchema,
+    /** Nota interna del reclutador. Nunca se envía al candidato. */
+    reason: z
+      .string()
+      .trim()
+      .max(DECISION_REASON_MAX)
+      .refine((value) => !CONTROL_CHARS.test(value), { error: 'invalid characters' })
+      .optional(),
+    /** Solo con REJECTED: correo breve y respetuoso al candidato (sin el motivo). */
+    notifyCandidate: z.boolean().default(false),
+  })
+  .refine((input) => input.decision !== 'PENDING' || !input.reason, {
+    path: ['reason'],
+    error: 'reason is not allowed when undoing a decision',
+  })
+  .refine((input) => input.decision === 'REJECTED' || !input.notifyCandidate, {
+    path: ['notifyCandidate'],
+    error: 'only a rejection can notify the candidate',
+  });
+export type InterviewDecisionInput = z.input<typeof interviewDecisionInputSchema>;
+export type InterviewDecision = z.output<typeof interviewDecisionInputSchema>;
+
 export const interviewSchema = z.object({
   id,
   jobId: id,
@@ -335,6 +395,9 @@ export const interviewSchema = z.object({
   status: interviewStatusSchema,
   linkExpiresAt: isoDate,
   consentedAt: isoDate.nullable(),
+  decision: hiringDecisionSchema,
+  decisionReason: z.string().nullable(),
+  decidedAt: isoDate.nullable(),
   createdAt: isoDate,
   devOnlyMagicLink: z.string().optional(),
 });

@@ -1,4 +1,10 @@
-import { isTerminalStatus, type InterviewStatus, type Job, type Candidate } from '@hiremind/shared';
+import {
+  isTerminalStatus,
+  type Candidate,
+  type HiringDecision,
+  type InterviewStatus,
+  type Job,
+} from '@hiremind/shared';
 
 export type Tone = 'neutral' | 'amber' | 'candidate' | 'pass' | 'fail';
 
@@ -51,6 +57,23 @@ export function canCancel(status: InterviewStatus): boolean {
 /** Reenviar el link solo tiene sentido antes de empezar la ronda conductual. */
 export function canResend(status: InterviewStatus): boolean {
   return status === 'INVITED' || status === 'CONSENTED';
+}
+
+/** Filtros de decisión del tablero de entrevistas, en orden de lectura. */
+export const DECISION_FILTERS = ['all', 'PENDING', 'ADVANCED', 'REJECTED', 'HIRED'] as const;
+export type DecisionFilter = (typeof DECISION_FILTERS)[number];
+
+/** Valor de `?decision=` en lista blanca; cualquier otro cae en "todas". */
+export function parseDecisionFilter(raw: string | string[] | undefined): DecisionFilter {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return DECISION_FILTERS.find((f) => f !== 'all' && f === value) ?? 'all';
+}
+
+export function decisionTone(decision: HiringDecision): Tone {
+  if (decision === 'REJECTED') return 'fail';
+  if (decision === 'HIRED') return 'pass';
+  if (decision === 'ADVANCED') return 'candidate';
+  return 'neutral';
 }
 
 export function jobTone(status: Job['status']): Tone {

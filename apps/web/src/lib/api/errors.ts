@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import {
   aiErrorCodeSchema,
+  candidateErrorCodeSchema,
   errorCodeSchema,
   platformErrorCodeSchema,
+  type CandidateErrorCode,
   type ErrorCode,
   type PlatformErrorCode,
 } from '@hiremind/shared';
@@ -10,11 +12,13 @@ import {
 /**
  * Códigos que ve la UI: los del contrato de auth, los de IA de F2 (`quota_exceeded` 429 y
  * `ai_unavailable` 503, ver aiErrorCodeSchema), los de la plataforma de F8 (empresa suspendida,
- * cuotas, demo; ver platformErrorCodeSchema) y dos fallos del lado del cliente.
+ * cuotas, demo; ver platformErrorCodeSchema), `candidate_archived` (409 al invitar a un candidato
+ * archivado) y dos fallos del lado del cliente.
  */
 export type ApiErrorCode =
   | ErrorCode
   | PlatformErrorCode
+  | CandidateErrorCode
   | 'quota_exceeded'
   | 'ai_unavailable'
   | 'network'
@@ -22,7 +26,12 @@ export type ApiErrorCode =
 
 // Lista blanca: solo estos códigos llegan a la UI; cualquier otro se deduce del estado HTTP.
 const errorBodySchema = z.object({
-  error: z.union([errorCodeSchema, aiErrorCodeSchema, platformErrorCodeSchema]),
+  error: z.union([
+    errorCodeSchema,
+    aiErrorCodeSchema,
+    platformErrorCodeSchema,
+    candidateErrorCodeSchema,
+  ]),
   message: z.string(),
 });
 

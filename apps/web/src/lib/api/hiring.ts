@@ -14,6 +14,7 @@ import {
   type Candidate,
   type CandidateInput,
   type Interview,
+  type InterviewDecisionInput,
   type InterviewDetail,
   type InterviewInput,
   type Job,
@@ -89,12 +90,30 @@ export function createHiringApi(client: ApiClient = apiClient) {
       });
     },
 
-    async listCandidates(orgId: string, signal?: AbortSignal): Promise<Candidate[]> {
-      const list = await client.json(`${org(orgId)}/candidates`, {
+    /** Por defecto sin archivados; `includeArchived` los suma. */
+    async listCandidates(
+      orgId: string,
+      signal?: AbortSignal,
+      options: { includeArchived?: boolean } = {},
+    ): Promise<Candidate[]> {
+      const query = options.includeArchived ? '?includeArchived=true' : '';
+      const list = await client.json(`${org(orgId)}/candidates${query}`, {
         schema: candidateListSchema,
         signal,
       });
       return list.items;
+    },
+    archiveCandidate(orgId: string, candidateId: string): Promise<Candidate> {
+      return client.json(`${org(orgId)}/candidates/${seg(candidateId)}/archive`, {
+        method: 'POST',
+        schema: candidateSchema,
+      });
+    },
+    restoreCandidate(orgId: string, candidateId: string): Promise<Candidate> {
+      return client.json(`${org(orgId)}/candidates/${seg(candidateId)}/restore`, {
+        method: 'POST',
+        schema: candidateSchema,
+      });
     },
     /** multipart: name, email y el archivo `cv` (PDF). */
     createCandidate(orgId: string, input: CandidateInput, cv: Blob, fileName: string) {
@@ -139,6 +158,17 @@ export function createHiringApi(client: ApiClient = apiClient) {
     cancelInterview(orgId: string, interviewId: string): Promise<Interview> {
       return client.json(`${org(orgId)}/interviews/${seg(interviewId)}/cancel`, {
         method: 'POST',
+        schema: interviewSchema,
+      });
+    },
+    /** Descartar (REJECTED), deshacer (PENDING) u otra decisión de contratación. */
+    decideInterview(
+      orgId: string,
+      interviewId: string,
+      body: InterviewDecisionInput,
+    ): Promise<Interview> {
+      return client.json(`${org(orgId)}/interviews/${seg(interviewId)}/decision`, {
+        body,
         schema: interviewSchema,
       });
     },

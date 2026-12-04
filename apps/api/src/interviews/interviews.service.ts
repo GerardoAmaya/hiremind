@@ -5,18 +5,21 @@ import {
   MAGIC_LINK_TTL_SECONDS,
   type ApiEnv,
   type Interview,
+  type InterviewDecision,
   type InterviewDetail,
   type InterviewInput,
+  type InterviewStatus,
   type Locale,
 } from '@hiremind/shared';
 import { audit } from '../audit/audit.js';
 import type { AuthContext } from '../auth/guards.js';
 import { generateOpaqueToken, hashToken } from '../auth/token.service.js';
-import { ApiError, conflict, notFound } from '../common/api-error.js';
+import { ApiError, candidateArchived, conflict, notFound } from '../common/api-error.js';
 import { API_ENV } from '../config.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { EmailService } from '../email/email.service.js';
-import { candidateInvitationEmail } from '../email/templates.js';
+import type { EmailMessage } from '../email/email.service.js';
+import { candidateInvitationEmail, candidateRejectionEmail } from '../email/templates.js';
 import { OrgPolicyService } from '../platform/org-policy.service.js';
 
 const interviewNotFound = () => notFound('Interview not found');
@@ -33,6 +36,9 @@ interface InterviewRow {
   status: Interview['status'];
   linkExpiresAt: Date;
   consentedAt: Date | null;
+  decision: Interview['decision'];
+  decisionReason: string | null;
+  decidedAt: Date | null;
   createdAt: Date;
   job: { title: string };
   candidate: { name: string };
@@ -48,6 +54,9 @@ function toInterview(row: InterviewRow): Interview {
     status: row.status,
     linkExpiresAt: row.linkExpiresAt.toISOString(),
     consentedAt: row.consentedAt?.toISOString() ?? null,
+    decision: row.decision,
+    decisionReason: row.decisionReason,
+    decidedAt: row.decidedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -138,6 +147,9 @@ export class InterviewsService {
           status: true,
           linkExpiresAt: true,
           consentedAt: true,
+          decision: true,
+          decisionReason: true,
+          decidedAt: true,
           createdAt: true,
           updatedAt: true,
           job: {
@@ -231,9 +243,11 @@ export class InterviewsService {
     if (job.status !== 'OPEN') throw conflict('The job is not open');
     const candidate = await tx.candidate.findUnique({
       where: { id: input.candidateId },
-      select: { id: true },
+      select: { id: true, archivedAt: true },
     });
     if (candidate === null) throw notFound('Candidate not found');
+    // Archivado: no admite entrevistas nuevas hasta restaurarlo (409 con código propio).
+    if (candidate.archivedAt !== null) throw candidateArchived();
 
     const active = await tx.interview.findFirst({
       where: {
@@ -278,28 +292,111 @@ export class InterviewsService {
         select: { status: true },
       });
       if (current === null) throw interviewNotFound();
-      assertTransition(current.status, 'CANCELLED');
-      // Condicionado al estado leído: una transición concurrente no se pisa.
-      const updated = await tx.interview.updateMany({
-        where: { id: interviewId, status: current.status },
-        data: { status: 'CANCELLED' },
-      });
-      if (updated.count !== 1) throw conflict('The interview changed, try again');
-      await audit(tx, {
-        organizationId: auth.orgId,
-        actorId: auth.userId,
-        action: 'interview.cancelled',
-        targetType: 'Interview',
-        targetId: interviewId,
-        before: { status: current.status },
-        after: { status: 'CANCELLED' },
-      });
+      await this.cancelInTx(tx, auth, interviewId, current.status);
       const row = await tx.interview.findUniqueOrThrow({
         where: { id: interviewId },
         include: interviewInclude,
       });
       return toInterview(row);
     });
+  }
+
+  /**
+   * Paso a CANCELLED (lo comparten "cancelar" y "descartar"). Al salir de un estado no terminal el
+   * portal del candidato rechaza el magic link.
+   */
+  private async cancelInTx(
+    tx: Tx,
+    auth: AuthContext,
+    interviewId: string,
+    from: InterviewStatus,
+  ): Promise<void> {
+    assertTransition(from, 'CANCELLED');
+    // Condicionado al estado leído: una transición concurrente no se pisa.
+    const updated = await tx.interview.updateMany({
+      where: { id: interviewId, status: from },
+      data: { status: 'CANCELLED' },
+    });
+    if (updated.count !== 1) throw conflict('The interview changed, try again');
+    await audit(tx, {
+      organizationId: auth.orgId,
+      actorId: auth.userId,
+      action: 'interview.cancelled',
+      targetType: 'Interview',
+      targetId: interviewId,
+      before: { status: from },
+      after: { status: 'CANCELLED' },
+    });
+  }
+
+  /**
+   * Decisión de contratación. REJECTED ("descartar") cancela la entrevista si sigue en curso;
+   * PENDING ("deshacer") limpia la decisión pero no reabre una entrevista ya cerrada. El motivo es
+   * una nota interna: no va a la auditoría (solo si existe) ni al correo del candidato.
+   */
+  async decide(
+    auth: AuthContext,
+    interviewId: string,
+    input: InterviewDecision,
+  ): Promise<Interview> {
+    const { interview, mail } = await this.db.tenant(async (tx) => {
+      const current = await tx.interview.findUnique({
+        where: { id: interviewId },
+        select: { status: true, decision: true },
+      });
+      if (current === null) throw interviewNotFound();
+      if (current.decision === input.decision) {
+        throw conflict('The interview already has this decision');
+      }
+      const cancels = input.decision === 'REJECTED' && !isTerminalStatus(current.status);
+      if (cancels) await this.cancelInTx(tx, auth, interviewId, current.status);
+
+      const pending = input.decision === 'PENDING';
+      const reason = input.reason === undefined || input.reason === '' ? null : input.reason;
+      // Condicionado a la decisión leída: dos reclutadores a la vez no se pisan.
+      const updated = await tx.interview.updateMany({
+        where: { id: interviewId, decision: current.decision },
+        data: {
+          decision: input.decision,
+          decisionReason: pending ? null : reason,
+          decidedAt: pending ? null : new Date(),
+          decidedById: pending ? null : auth.userId,
+        },
+      });
+      if (updated.count !== 1) throw conflict('The interview changed, try again');
+      const notify = input.decision === 'REJECTED' && input.notifyCandidate;
+      await audit(tx, {
+        organizationId: auth.orgId,
+        actorId: auth.userId,
+        action: pending ? 'interview.decision_undone' : 'interview.decision_set',
+        targetType: 'Interview',
+        targetId: interviewId,
+        before: { decision: current.decision, status: current.status },
+        after: {
+          decision: input.decision,
+          status: cancels ? 'CANCELLED' : current.status,
+          hasReason: !pending && reason !== null,
+          candidateNotified: notify,
+        },
+      });
+      const row = await tx.interview.findUniqueOrThrow({
+        where: { id: interviewId },
+        include: interviewInclude,
+      });
+      return {
+        interview: toInterview(row),
+        mail: notify ? await loadInvitationMail(tx, interviewId) : null,
+      };
+    });
+
+    if (mail !== null) {
+      const { to, language, candidateName, organizationName, jobTitle } = mail;
+      await this.sendCandidateEmail(
+        candidateRejectionEmail({ to, language, candidateName, organizationName, jobTitle }),
+        await this.policy.isDemo(auth.orgId),
+      );
+    }
+    return interview;
   }
 
   /** Nuevo magic link (el anterior deja de funcionar al cambiar el hash) y nuevo correo. */
@@ -349,15 +446,20 @@ export class InterviewsService {
     demo: boolean,
   ): Promise<void> {
     // F8: en una demo nunca sale correo (solo queda una línea fija en el log, sin datos).
+    await this.sendCandidateEmail(candidateInvitationEmail({ ...mail, link, expiresAt }), demo);
+  }
+
+  /** Envío tolerante a fallos: en una demo no sale nada; en el log no va ni el email ni el link. */
+  private async sendCandidateEmail(message: EmailMessage, demo: boolean): Promise<void> {
     if (demo) {
-      this.logger.log('Demo organization: invitation email not sent');
+      this.logger.log('Demo organization: candidate email not sent');
       return;
     }
     try {
-      await this.email.send(candidateInvitationEmail({ ...mail, link, expiresAt }));
+      await this.email.send(message);
     } catch (error) {
       this.logger.error(
-        `Invitation email failed (${error instanceof Error ? error.name : 'UnknownError'})`,
+        `Candidate email failed (${error instanceof Error ? error.name : 'UnknownError'})`,
       );
     }
   }

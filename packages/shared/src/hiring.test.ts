@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   assertTransition,
   canTransition,
+  candidateListQuerySchema,
+  DECISION_REASON_MAX,
+  interviewDecisionInputSchema,
   InvalidTransitionError,
   jobInputSchema,
   hiringErrorResponseSchema,
@@ -110,5 +113,51 @@ describe('hiringErrorResponseSchema', () => {
     expect(ok('quota_exceeded').success).toBe(true);
     expect(ok('ai_unavailable').success).toBe(true);
     expect(ok('nope').success).toBe(false);
+  });
+});
+
+describe('interviewDecisionInputSchema', () => {
+  const parse = (value: unknown) => interviewDecisionInputSchema.safeParse(value);
+
+  it('acepta descartar con motivo recortado y sin aviso por defecto', () => {
+    const result = parse({ decision: 'REJECTED', reason: '  falta experiencia \n en APIs ' });
+    expect(result.success && result.data).toEqual({
+      decision: 'REJECTED',
+      reason: 'falta experiencia \n en APIs',
+      notifyCandidate: false,
+    });
+  });
+
+  it('rechaza motivo largo, caracteres de control y campos de más', () => {
+    expect(
+      parse({ decision: 'REJECTED', reason: 'x'.repeat(DECISION_REASON_MAX + 1) }).success,
+    ).toBe(false);
+    expect(parse({ decision: 'REJECTED', reason: 'a\u0007b' }).success).toBe(false);
+    expect(parse({ decision: 'REJECTED', extra: 1 }).success).toBe(false);
+    expect(parse({ decision: 'MAYBE' }).success).toBe(false);
+  });
+
+  it('deshacer no lleva motivo y solo descartar puede avisar al candidato', () => {
+    expect(parse({ decision: 'PENDING' }).success).toBe(true);
+    expect(parse({ decision: 'PENDING', reason: 'x' }).success).toBe(false);
+    expect(parse({ decision: 'HIRED', notifyCandidate: true }).success).toBe(false);
+    expect(parse({ decision: 'REJECTED', notifyCandidate: true }).success).toBe(true);
+  });
+
+  it('el código candidate_archived es parte del contrato de errores', () => {
+    expect(
+      hiringErrorResponseSchema.safeParse({ error: 'candidate_archived', message: 'x' }).success,
+    ).toBe(true);
+  });
+});
+
+describe('candidateListQuerySchema', () => {
+  it('por defecto oculta archivados y solo acepta true/false', () => {
+    expect(candidateListQuerySchema.parse({})).toEqual({ includeArchived: false });
+    expect(candidateListQuerySchema.parse({ includeArchived: 'true' })).toEqual({
+      includeArchived: true,
+    });
+    expect(candidateListQuerySchema.safeParse({ includeArchived: '1' }).success).toBe(false);
+    expect(candidateListQuerySchema.safeParse({ other: 'x' }).success).toBe(false);
   });
 });

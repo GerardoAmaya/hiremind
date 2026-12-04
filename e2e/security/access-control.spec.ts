@@ -80,10 +80,21 @@ test.describe('access control', () => {
         data: { jobId: jobA, candidateId: candidateA },
       });
       expect([400, 404]).toContain(invite.status());
+      // Decidir (descartar) la entrevista de A o archivar/restaurar a su candidato.
+      const decide = await b.client.post(`/v1/orgs/${b.orgId}/interviews/${interviewA}/decision`, {
+        data: { decision: 'REJECTED' },
+      });
+      expect(decide.status()).toBe(404);
+      for (const action of ['archive', 'restore']) {
+        const res = await b.client.post(`/v1/orgs/${b.orgId}/candidates/${candidateA}/${action}`);
+        expect(res.status(), action).toBe(404);
+      }
       const stillMine = await a.client.get(`/v1/orgs/${a.orgId}/jobs/${jobA}`);
       expect(((await stillMine.json()) as { title: string }).title).toBe('Vacante privada de A');
+      const stillPending = await a.client.get(`/v1/orgs/${a.orgId}/interviews/${interviewA}`);
+      expect(((await stillPending.json()) as { decision: string }).decision).toBe('PENDING');
       evidence(
-        `cross-org writes: PATCH ${String(patch.status())}, cancel ${String(cancel.status())}, invite ${String(invite.status())}`,
+        `cross-org writes: PATCH ${String(patch.status())}, cancel ${String(cancel.status())}, invite ${String(invite.status())}, decision ${String(decide.status())}`,
       );
     },
   );

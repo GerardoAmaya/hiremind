@@ -47,6 +47,7 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   quota_exceeded: 'Quota exceeded',
   ai_unavailable: 'AI is temporarily unavailable',
   validation_failed: 'Validation failed',
+  candidate_archived: 'The candidate is archived',
   internal: 'Internal server error',
 };
 

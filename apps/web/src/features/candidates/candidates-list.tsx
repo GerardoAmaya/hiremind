@@ -2,8 +2,10 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import type { Candidate } from '@hiremind/shared';
-import { buttonVariants, DataTable, PageHeader, StatusChip, Tag } from '@hiremind/ui';
+import { useState } from 'react';
+import type { Candidate, HiringDecision } from '@hiremind/shared';
+import { buttonVariants, Checkbox, DataTable, PageHeader, StatusChip, Tag } from '@hiremind/ui';
+import { DecisionChip } from '@/features/interviews/decision-controls';
 import { useDateFormat } from '@/features/shell/format';
 import { LoadState } from '@/features/shell/load-state';
 import { useSession } from '@/features/shell/session-context';
@@ -11,14 +13,45 @@ import { useResource } from '@/features/shell/use-resource';
 import { hiringApi } from '@/lib/api/hiring';
 import { profileTone } from '@/lib/hiring/status';
 
-export function CandidatesList() {
+type Row = Candidate & { latestDecision: HiringDecision | null };
+
+/** Decisión de la entrevista más reciente de cada candidato (la lista llega de la más nueva). */
+function withLatestDecision(
+  candidates: Candidate[],
+  interviews: { candidateId: string; decision: HiringDecision }[],
+): Row[] {
+  const latest = new Map<string, HiringDecision>();
+  for (const interview of interviews) {
+    if (!latest.has(interview.candidateId)) latest.set(interview.candidateId, interview.decision);
+  }
+  return candidates.map((c) => ({ ...c, latestDecision: latest.get(c.id) ?? null }));
+}
+
+/** `initialShowArchived` sale de `?archived=1` (la paleta de comandos lo usa). */
+export function CandidatesList({ initialShowArchived = false }: { initialShowArchived?: boolean }) {
   const t = useTranslations('candidates');
   const tl = useTranslations('jobs.levels');
   const { organization } = useSession();
   const dates = useDateFormat();
-  const { state, reload } = useResource(`candidates:${organization.id}`, (signal) =>
-    hiringApi.listCandidates(organization.id, signal),
+  const [showArchived, setShowArchived] = useState(initialShowArchived);
+  const { state, reload } = useResource(
+    `candidates:${organization.id}:${showArchived ? 'all' : 'active'}`,
+    async (signal) => {
+      const [candidates, interviews] = await Promise.all([
+        hiringApi.listCandidates(organization.id, signal, { includeArchived: showArchived }),
+        hiringApi.listInterviews(organization.id, signal),
+      ]);
+      return withLatestDecision(candidates, interviews);
+    },
   );
+
+  const toggleArchived = (next: boolean) => {
+    setShowArchived(next);
+    const url = new URL(window.location.href);
+    if (next) url.searchParams.set('archived', '1');
+    else url.searchParams.delete('archived');
+    window.history.replaceState(window.history.state, '', url);
+  };
 
   return (
     <div className="space-y-8">
@@ -32,10 +65,19 @@ export function CandidatesList() {
           </Link>
         }
       />
+      <Checkbox
+        id="candidates-show-archived"
+        label={t('showArchived')}
+        detail={t('showArchivedDetail')}
+        checked={showArchived}
+        onChange={(event) => {
+          toggleArchived(event.target.checked);
+        }}
+      />
       <LoadState resource={state} onRetry={reload} loadingLabel={t('loading')}>
         {(candidates) => (
           <div data-tour="candidates-table">
-            <DataTable<Candidate>
+            <DataTable<Row>
               caption={t('tableCaption')}
               rows={candidates}
               rowKey={(c) => c.id}
@@ -66,6 +108,9 @@ export function CandidatesList() {
                       <span className="block truncate font-mono text-xs text-text-3">
                         {c.email}
                       </span>
+                      {c.archivedAt ? (
+                        <StatusChip tone="neutral" label={t('archived')} className="mt-1" />
+                      ) : null}
                     </span>
                   ),
                 },
@@ -101,6 +146,17 @@ export function CandidatesList() {
                       live={c.profileStatus === 'PENDING'}
                     />
                   ),
+                },
+                {
+                  id: 'decision',
+                  header: t('columns.decision'),
+                  className: 'hidden md:table-cell',
+                  cell: (c) =>
+                    c.latestDecision ? (
+                      <DecisionChip decision={c.latestDecision} />
+                    ) : (
+                      <span className="font-mono text-xs text-text-3">—</span>
+                    ),
                 },
                 {
                   id: 'created',

@@ -52,7 +52,8 @@
     "demo_feature_disabled": "This action is disabled in the demo.",
     "demo_live_round_used": "You already used your live round. You can watch the sample recording.",
     "captcha_failed": "We couldn't verify you're a person. Please try again.",
-    "account_suspended": "Your account is suspended. Contact HireMind support."
+    "account_suspended": "Your account is suspended. Contact HireMind support.",
+    "candidate_archived": "This candidate is archived. Restore them to invite them to an interview."
   },
   "shell": {
     "panelLabel": "Identity system status",
@@ -244,14 +245,18 @@
       "interviewDetail": "interview detail behavioral recording",
       "integrations": "github integraciones integrations repo settings ajustes",
       "admin": "admin platform plataforma super companies orgs",
-      "compareCandidates": "compare candidates matrix ranking job side by side"
+      "compareCandidates": "compare candidates matrix ranking job side by side",
+      "archivedCandidates": "archived hidden restore candidates archivados",
+      "discardedInterviews": "discarded rejected decision interviews descartados"
     },
     "actions": {
       "newJob": "New job",
       "uploadCandidate": "Upload candidate",
       "inviteInterview": "Invite to interview",
       "logout": "Sign out",
-      "compareCandidates": "Compare candidates"
+      "compareCandidates": "Compare candidates",
+      "archivedCandidates": "View archived candidates",
+      "discardedInterviews": "View discarded interviews"
     },
     "interviewCommand": "{name}'s interview",
     "groupInterviews": "Interviews"
@@ -736,13 +741,17 @@
       "headline": "Profile",
       "seniority": "Seniority",
       "profile": "Extraction",
-      "created": "Added"
+      "created": "Added",
+      "decision": "Latest decision"
     },
     "profileStatus": {
       "PENDING": "Processing",
       "READY": "Ready",
       "FAILED": "Failed"
-    }
+    },
+    "showArchived": "Show archived",
+    "showArchivedDetail": "Archived candidates are hidden from the list and cannot be invited until restored.",
+    "archived": "Archived"
   },
   "candidateUpload": {
     "metaTitle": "Upload candidate",
@@ -805,7 +814,21 @@
     "renewCv": "Get a new link",
     "openCv": "Open CV",
     "expires": "Signed link, expires {at}",
-    "failedTag": "FAIL"
+    "failedTag": "FAIL",
+    "archive": "Archive",
+    "restore": "Restore",
+    "archiveTitle": "Archive {name}?",
+    "archiveBody": "They will no longer appear in the candidate list and cannot receive new interviews. No data is deleted and you can restore them at any time.",
+    "archiveConfirm": "Yes, archive",
+    "restoreTitle": "Restore {name}?",
+    "restoreBody": "They return to the candidate list and can receive new interviews.",
+    "restoreConfirm": "Restore",
+    "confirmBack": "Back",
+    "archivedNotice": "Candidate archived on {at}. Restore them to send a new interview.",
+    "restored": "{name} is active again.",
+    "interviewsTitle": "Interviews",
+    "interviewsError": "We could not load their interviews.",
+    "noInterviews": "No interviews yet."
   },
   "interviews": {
     "metaTitle": "Interviews",
@@ -5645,5 +5668,40 @@
       "body": "Thanks for your time with {persona}. The company will receive the full report.",
       "closeHint": "You can close this page. There’s nothing else to do."
     }
+  },
+  "decisions": {
+    "column": "Decision",
+    "labels": {
+      "PENDING": "No decision",
+      "ADVANCED": "Advancing",
+      "REJECTED": "Discarded",
+      "HIRED": "Hired"
+    },
+    "filterLegend": "Filter by decision",
+    "filterAll": "All",
+    "count": "{n, plural, one {# interview} other {# interviews}}",
+    "emptyFilter": "No interviews with this decision.",
+    "discard": "Discard",
+    "discardFor": "Discard {name}",
+    "undo": "Undo",
+    "undoFor": "Undo discarding {name}",
+    "discardTitle": "Discard {name} for this job?",
+    "discardBody": "The decision is recorded on the interview. You can undo it later.",
+    "discardBodyCancels": "The interview is still in progress: discarding cancels it and its link stops working. You can undo the decision, but the interview will not reopen.",
+    "discardConfirm": "Yes, discard",
+    "reasonLabel": "Reason (optional)",
+    "reasonHint": "Internal note for your team. Never sent to the candidate.",
+    "reasonTooLong": "At most {max} characters.",
+    "notifyLabel": "Notify the candidate",
+    "notifyDetail": "We send a short, respectful email, without the reason.",
+    "undoTitle": "Undo discarding {name}?",
+    "undoBody": "The interview goes back to no decision.",
+    "undoBodyCancelled": "The interview goes back to no decision but stays cancelled: to continue, send a new invitation.",
+    "undoConfirm": "Undo",
+    "back": "Back",
+    "discarded": "{name} was discarded for this job.",
+    "undone": "Discarding {name} was undone.",
+    "decidedAt": "Decided on {at}",
+    "reasonInline": "Reason: {reason}"
   }
 }
