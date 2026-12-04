@@ -44,6 +44,7 @@ import { isLocale } from '@/i18n/locale';
 import { CategoryPicker } from './category-picker';
 import { JobAssistant } from './job-assistant';
 import { PersonaPicker } from './persona-picker';
+import { TechnicalQuestionsPicker } from './technical-questions-picker';
 import { WeightsEditor } from './weights-editor';
 
 const STEPS = ['data', 'rounds', 'challenge', 'interviewers'] as const;
@@ -309,14 +310,22 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
       break;
     case 'rounds':
       body = (
-        <WeightsEditor
-          weights={form.weights}
-          onChange={(weights) => {
-            patch({ weights });
-          }}
-          lastEdited={lastEdited}
-          onEdit={setLastEdited}
-        />
+        <div className="space-y-8">
+          <WeightsEditor
+            weights={form.weights}
+            onChange={(weights) => {
+              patch({ weights });
+            }}
+            lastEdited={lastEdited}
+            onEdit={setLastEdited}
+          />
+          <TechnicalQuestionsPicker
+            value={form.technicalQuestions}
+            onChange={(technicalQuestions) => {
+              patch({ technicalQuestions });
+            }}
+          />
+        </div>
       );
       break;
     case 'challenge':
