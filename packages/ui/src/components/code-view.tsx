@@ -277,6 +277,7 @@ export function CodeView({
     <div
       ref={hostRef}
       data-path={path}
+      data-theme="dark"
       className={cn('hm-code h-full min-h-0 overflow-hidden bg-code', className)}
     />
   );

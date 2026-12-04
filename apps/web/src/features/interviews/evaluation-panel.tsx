@@ -230,7 +230,7 @@ export function TechnicalSignalBlock({ evaluation }: { evaluation: Evaluation })
                   </span>
                   {item.question}
                 </p>
-                <blockquote className="border-l-2 border-candidate bg-code px-3 py-2 text-xs text-code-foreground/90">
+                <blockquote className="border-l-2 border-candidate bg-inset px-3 py-2 text-xs text-text-2">
                   <span className="sr-only">{t('quote')}: </span>“{item.evidenceQuote}”
                 </blockquote>
                 <p className="text-sm text-text-2">{item.assessment}</p>
@@ -266,12 +266,12 @@ function EvidenceChips({
               onClick={() => {
                 if (seconds !== null) onSeek(seconds);
               }}
-              className="group flex max-w-full items-baseline gap-2 border border-candidate/40 bg-code px-2 py-1 text-left text-xs transition-colors hover:border-candidate disabled:cursor-default disabled:opacity-70"
+              className="group flex max-w-full items-baseline gap-2 border border-candidate/40 bg-inset px-2 py-1 text-left text-xs transition-colors hover:border-candidate disabled:cursor-default disabled:opacity-70"
             >
               <span className="shrink-0 font-mono text-candidate">
                 {seconds === null ? '--:--' : formatClock(seconds)}
               </span>
-              <span className="line-clamp-2 text-code-foreground/90">“{e.quote}”</span>
+              <span className="line-clamp-2 text-text-2">“{e.quote}”</span>
               <span className="sr-only">{t('evidenceSeek')}</span>
             </button>
           </li>

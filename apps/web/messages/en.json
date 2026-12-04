@@ -8,7 +8,21 @@
     },
     "showPassword": "Show password",
     "skipToForm": "Skip to form",
-    "retry": "Retry"
+    "retry": "Retry",
+    "theme": {
+      "legend": "Theme",
+      "system": "System theme",
+      "dark": "Dark theme",
+      "light": "Light theme",
+      "group": "Preferences",
+      "current": "current",
+      "keywords": "theme mode appearance tema apariencia light dark system claro oscuro sistema",
+      "command": {
+        "light": "Theme: light",
+        "dark": "Theme: dark",
+        "system": "Theme: system"
+      }
+    }
   },
   "field": {
     "required": "This field is required.",

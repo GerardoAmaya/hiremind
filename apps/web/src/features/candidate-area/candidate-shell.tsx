@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { MonoLabel } from '@hiremind/ui';
 import { LocaleSwitch } from '@/features/auth/locale-switch';
+import { ThemePreferenceSwitch } from '@/features/theme/theme-preference';
 
 /**
  * Marco del área del candidato (sin cuenta): una columna legible en móvil, cabecera mínima con
@@ -21,7 +22,10 @@ export async function CandidateShell({ children }: { children: ReactNode }) {
       <header className="border-b border-border bg-background">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-4 px-4 sm:px-6">
           <MonoLabel className="text-amber-text">HireMind // {t('area')}</MonoLabel>
-          <LocaleSwitch />
+          <div className="flex items-center gap-3">
+            <ThemePreferenceSwitch />
+            <LocaleSwitch />
+          </div>
         </div>
       </header>
       <main id="candidate-main" tabIndex={-1} className="flex-1 focus:outline-none">

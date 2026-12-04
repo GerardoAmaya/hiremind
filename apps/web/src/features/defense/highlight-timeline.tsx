@@ -120,7 +120,7 @@ function HighlightPreview({
   }
   if (view?.kind === 'evidence') {
     return (
-      <div className="border border-border bg-code">
+      <div data-theme="dark" className="border border-border bg-code">
         <p className="border-b border-code-foreground/10 px-3 py-1.5 font-mono text-[0.6875rem] text-code-foreground/70">
           {view.label}
         </p>

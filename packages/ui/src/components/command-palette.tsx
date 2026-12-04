@@ -172,8 +172,8 @@ function PaletteBody({
 
   return (
     <div>
-      <div className="flex items-center gap-3 border-b border-border bg-code px-4">
-        <span aria-hidden className="font-mono text-sm text-amber">
+      <div className="flex items-center gap-3 border-b border-border bg-inset px-4">
+        <span aria-hidden className="font-mono text-sm text-amber-text">
           &gt;
         </span>
         <input
@@ -192,7 +192,7 @@ function PaletteBody({
             setActive(0);
           }}
           onKeyDown={onKeyDown}
-          className="h-14 w-full bg-transparent font-mono text-sm text-code-foreground placeholder:text-code-foreground/45 focus:outline-none"
+          className="h-14 w-full bg-transparent font-mono text-sm text-inset-foreground placeholder:text-text-3 focus:outline-none"
         />
         <Kbd aria-hidden>Esc</Kbd>
       </div>

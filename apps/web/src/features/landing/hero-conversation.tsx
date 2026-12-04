@@ -108,7 +108,6 @@ export function HeroConversation({ labels }: { labels: HeroLabels }) {
     [questionWords, answerWords],
   );
 
-  const animating = shown !== null;
   const q = shown ? shown.q : questionWords.length;
   const a = shown ? shown.a : answerWords.length;
   const answered = a / answerWords.length;
@@ -129,12 +128,8 @@ export function HeroConversation({ labels }: { labels: HeroLabels }) {
               <span className="label-mono block text-amber-text">{labels.interviewer}</span>
               <SpokenText words={questionWords} shown={q} />
             </p>
-            <p
-              className={cn(
-                'border-l-2 border-candidate pl-3 text-text-2 transition-opacity duration-300',
-                animating && a === 0 ? 'opacity-40' : 'opacity-100',
-              )}
-            >
+            {/* Sin atenuar la etiqueta: las palabras ya esperan ocultas y el contraste se mantiene AA. */}
+            <p className="border-l-2 border-candidate pl-3 text-text-2">
               <span className="label-mono block text-candidate">{labels.candidate}</span>
               <SpokenText words={answerWords} shown={a} />
             </p>

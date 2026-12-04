@@ -470,9 +470,7 @@ export function HrEditor({
                     inputMode="numeric"
                     maxLength={3}
                     className="[&_input]:text-right [&_input]:tabular-nums"
-                    trailing={
-                      <span className="pr-3 font-mono text-xs text-code-foreground/60">%</span>
-                    }
+                    trailing={<span className="pr-3 font-mono text-xs text-text-3">%</span>}
                     value={row.weight}
                     error={err(`${base}.weight`)}
                     onChange={(event) => {

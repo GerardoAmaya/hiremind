@@ -173,7 +173,7 @@ function KeyEntries({
   const { money } = useMoney(currency);
   const names = new Map(accounts.map((a) => [a.code, a.name]));
   return (
-    <div className="overflow-x-auto border border-border bg-code text-code-foreground">
+    <div className="overflow-x-auto border border-border bg-inset text-inset-foreground">
       <table aria-label={t('key.entries')} className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-border">
@@ -196,7 +196,7 @@ function KeyEntries({
                   <span className="mr-3 font-mono text-xs text-amber-text">
                     {t('key.entryN', { n: n + 1 })} · {entry.errorKey}
                   </span>
-                  <span className="text-xs italic text-code-foreground/70">{entry.memo}</span>
+                  <span className="text-xs italic text-text-3">{entry.memo}</span>
                 </th>
               </tr>
               {entry.lines.map((line, i) => (

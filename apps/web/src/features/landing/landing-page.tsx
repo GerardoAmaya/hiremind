@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
 import { buttonVariants, MonoLabel, TerminalLog, type TerminalLine } from '@hiremind/ui';
 import { LocaleSwitch } from '@/features/auth/locale-switch';
+import { ThemePreferenceSwitch } from '@/features/theme/theme-preference';
 import { DemoLauncher } from './demo-launcher';
 import { FlowTimeline } from './flow-timeline';
 import { HeroConversation, type HeroLabels } from './hero-conversation';
@@ -88,7 +89,8 @@ export async function LandingPage({
             ))}
           </nav>
           <div className="flex items-center gap-3">
-            <div className="hidden sm:block">
+            <div className="hidden items-center gap-3 sm:flex">
+              <ThemePreferenceSwitch />
               <LocaleSwitch />
             </div>
             <Link
@@ -197,12 +199,12 @@ export async function LandingPage({
             <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
               <caption className="sr-only">{t('roles.caption')}</caption>
               <thead>
-                <tr className="border-b border-border bg-code">
+                <tr className="border-b border-border bg-inset">
                   {(['role', 'voice', 'challenge', 'signal'] as const).map((col) => (
                     <th
                       key={col}
                       scope="col"
-                      className="label-mono px-4 py-2.5 font-normal text-code-foreground/70"
+                      className="label-mono px-4 py-2.5 font-normal text-text-3"
                     >
                       {t(`roles.columns.${col}`)}
                     </th>

@@ -82,7 +82,10 @@ export function AvatarStage({
   const getLevel = useCallback(() => outputRef.current?.level() ?? 0, [outputRef]);
 
   return (
-    <HudFrame className="relative aspect-[4/3] w-full overflow-hidden bg-code sm:aspect-[16/10]">
+    <HudFrame
+      data-theme="dark"
+      className="relative aspect-[4/3] w-full overflow-hidden bg-code sm:aspect-[16/10]"
+    >
       <div ref={containerRef} className={cn('absolute inset-0', load !== 'avatar' && 'hidden')} />
       {load !== 'avatar' ? (
         <div className="absolute inset-0">

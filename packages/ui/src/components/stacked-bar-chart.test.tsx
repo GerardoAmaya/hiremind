@@ -34,7 +34,7 @@ describe('StackedBarChart', () => {
     // 3 segmentos con valor (el que falta no se dibuja), con relleno por token.
     const rects = container.querySelectorAll('rect');
     expect(rects).toHaveLength(3);
-    expect(rects[0]?.getAttribute('class')).toBe('fill-amber');
+    expect(rects[0]?.getAttribute('class')).toBe('fill-amber-mark');
     expect(rects[0]?.getAttribute('style')).toBeNull();
 
     const table = screen.getByRole('table', { name: 'Cost per day' });

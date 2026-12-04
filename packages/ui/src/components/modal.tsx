@@ -62,7 +62,7 @@ export function Modal({
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh]">
       {/* Fondo: clic fuera cierra. No es enfocable: el teclado usa Esc. */}
-      <div aria-hidden className="absolute inset-0 bg-background/85" onClick={onClose} />
+      <div aria-hidden className="absolute inset-0 bg-scrim" onClick={onClose} />
       <div
         ref={panelRef}
         role="dialog"
