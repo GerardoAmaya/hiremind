@@ -8,6 +8,7 @@ import { useState, type ReactNode } from 'react';
 import {
   STACK_ITEM_MAX_LENGTH,
   STACK_MAX_ITEMS,
+  type EvaluationMode,
   type JobCategory,
   type Locale,
   type Persona,
@@ -15,6 +16,7 @@ import {
 import {
   Button,
   Checkbox,
+  ChoiceTiles,
   MonoLabel,
   Notice,
   PageHeader,
@@ -35,6 +37,8 @@ import {
   applyDraft,
   buildJobInput,
   emptyJobForm,
+  isTechnicalInterview,
+  JOB_STEPS,
   jobRejection,
   keepMatchingPersonas,
   parseStack,
@@ -46,18 +50,26 @@ import {
   type JobField,
   type JobForm,
 } from '@/lib/hiring/job-form';
+import { technicalContextOf } from '@/lib/hiring/technical-questions';
 import { checkWeights, type RoundKey } from '@/lib/hiring/weights';
 import { isLocale } from '@/i18n/locale';
 import { CategoryPicker } from './category-picker';
 import { JobAssistant } from './job-assistant';
 import { PersonaPicker } from './persona-picker';
+import { TechnicalQuestionEditor } from './technical-question-editor';
 import { TechnicalQuestionsPicker } from './technical-questions-picker';
+import { TechnicalWeightsEditor } from './technical-weights-editor';
 import { WeightsEditor } from './weights-editor';
 
-const STEPS = ['data', 'rounds', 'challenge', 'interviewers'] as const;
+const STEPS = JOB_STEPS;
 const MINUTES = ['45', '60', '90', '120'] as const;
+const MODES = ['CHALLENGE', 'TECHNICAL_INTERVIEW'] as const satisfies readonly EvaluationMode[];
+const EVALUATION_STEP = STEPS.indexOf('evaluation');
 
-/** Asistente de vacante en 4 pasos (plan: datos, rondas y pesos, reto, entrevistadores). */
+/**
+ * Asistente de vacante en 4 pasos: datos, evaluación técnica (reto o entrevista técnica con sus
+ * preguntas), rondas y pesos (según el modo) y entrevistadores.
+ */
 export function JobWizard() {
   const t = useTranslations('jobWizard');
   const { organization } = useSession();
@@ -133,7 +145,10 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
 
   /** Valida el paso con el esquema del contrato; devuelve true si se puede avanzar. */
   const validateStep = (index: number): boolean => {
-    if (index === 1) return checkWeights(form.weights).ok;
+    // Pesos del reto: el editor muestra la suma y el bloqueo en vivo (sin errores por campo).
+    if (STEPS[index] === 'rounds' && !isTechnicalInterview(form)) {
+      return checkWeights(form.weights).ok;
+    }
     const result = validateJobStep(form, index);
     if (result.ok) {
       setErrors({});
@@ -176,7 +191,7 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
       if (rejected) {
         setSaveError('rejected');
         setErrors({ [rejected]: { kind: 'invalid' } });
-        goTo(rejected === 'category' ? 0 : 2);
+        goTo(rejected === 'category' ? 0 : EVALUATION_STEP);
         return;
       }
       setSaveError(isApiError(error) ? error.code : 'internal');
@@ -215,6 +230,15 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
   const weightsOk = checkWeights(form.weights).ok;
   const err = (field: JobField) => fieldText(errors[field]);
   const templates = templatesFor(form.category);
+  const technical = isTechnicalInterview(form);
+  const technicalContext = technicalContextOf({
+    title: form.title,
+    description: form.description,
+    level: form.level,
+    stack,
+    category: form.category,
+    language: form.language,
+  });
   const rejectedNotice =
     saveError === 'rejected' ? (
       <Notice id="wizard-save-error" tone="fail">
@@ -326,7 +350,19 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
       );
       break;
     case 'rounds':
-      body = (
+      body = technical ? (
+        <div className="space-y-8">
+          <TechnicalWeightsEditor
+            weights={form.technicalInterviewWeights}
+            onChange={(technicalInterviewWeights) => {
+              patch({ technicalInterviewWeights });
+            }}
+          />
+          <p className="border-l-2 border-border pl-3 text-sm text-text-2">
+            {t('technicalWeights.noShortQuestions')}
+          </p>
+        </div>
+      ) : (
         <div className="space-y-8">
           <WeightsEditor
             weights={form.weights}
@@ -346,77 +382,111 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
         </div>
       );
       break;
-    case 'challenge':
+    case 'evaluation':
       body = (
-        <div className="space-y-6">
+        <div className="space-y-8">
           {rejectedNotice}
-          {templates.length > 1 ? (
-            <SegmentedControl
-              name="job-template"
-              legend={t('challenge.template')}
-              value={form.template}
-              onChange={(template) => {
-                patch({ template });
-              }}
-              options={templates.map((value) => ({
-                value,
-                label: tj(`templates.${value}`),
-                detail: t(`challenge.templates.${value}`),
-              }))}
-            />
-          ) : (
-            // Una sola plantilla para la categoría: queda elegida sola y se muestra como lectura.
-            <div className="space-y-1.5">
-              <p className="label-mono text-text-2">{t('challenge.template')}</p>
-              <div className="flex flex-wrap items-center gap-3 border border-border bg-inset px-3 py-2.5">
-                <span className="font-mono text-xs uppercase tracking-[0.12em] text-amber-text">
-                  ■ {tj(`templates.${form.template}`)}
-                </span>
-                <span className="text-xs text-text-3">
-                  {t(`challenge.templates.${form.template}`)}
-                </span>
-                <span className="label-mono ml-auto text-text-3">
-                  {t('challenge.autoSelected')}
-                </span>
-              </div>
-            </div>
-          )}
-          {errors.template ? (
-            <p className="font-mono text-xs text-fail">
-              <span className="mr-2 font-medium">ERR</span>
-              {t('challenge.templateNotAllowed')}
-            </p>
-          ) : null}
-          <SegmentedControl
-            name="job-minutes"
-            legend={t('challenge.minutes')}
-            value={String(form.challengeMinutes) as (typeof MINUTES)[number]}
-            onChange={(value) => {
-              patch({ challengeMinutes: Number(value) });
+          <ChoiceTiles
+            name="job-evaluation-mode"
+            legend={t('mode.legend')}
+            hint={t('mode.hint')}
+            columns={2}
+            value={form.evaluationMode}
+            onChange={(evaluationMode) => {
+              patch({ evaluationMode });
             }}
-            options={MINUTES.map((value) => ({
+            options={MODES.map((value) => ({
               value,
-              label: t('challenge.minutesValue', { n: Number(value) }),
+              label: t(`mode.options.${value}.label`),
+              description: t(`mode.options.${value}.description`),
+              icon: <ModeGlyph mode={value} />,
             }))}
           />
-          <Checkbox
-            id="job-ai-allowed"
-            checked={form.aiAllowed}
-            onChange={(event) => {
-              patch({ aiAllowed: event.target.checked });
-            }}
-            label={t('challenge.aiAllowed')}
-            detail={t('challenge.aiAllowedDetail')}
-          />
-          <div className="space-y-1 border border-dashed border-border p-5">
-            <MonoLabel className="block">{t('challenge.testsLabel')}</MonoLabel>
-            <p className="font-condensed text-xl font-medium">
-              {t(`challenge.validation.${form.template}.title`)}
-            </p>
-            <p className="max-w-xl text-sm text-text-2">
-              {t(`challenge.validation.${form.template}.body`)}
-            </p>
-          </div>
+          {technical ? (
+            <div data-field="technicalInterviewQuestions" tabIndex={-1} className="space-y-3">
+              <h3 className="font-condensed text-xl font-medium">{t('technical.title')}</h3>
+              <p className="max-w-2xl text-sm text-text-2">{t('technical.lede')}</p>
+              <TechnicalQuestionEditor
+                orgId={orgId}
+                context={technicalContext}
+                rows={form.technicalInterviewQuestions}
+                onChange={(technicalInterviewQuestions) => {
+                  patch({ technicalInterviewQuestions });
+                }}
+                error={errors.technicalInterviewQuestions !== undefined}
+              />
+            </div>
+          ) : (
+            <ChallengeSettings>
+              {templates.length > 1 ? (
+                <SegmentedControl
+                  name="job-template"
+                  legend={t('challenge.template')}
+                  value={form.template}
+                  onChange={(template) => {
+                    patch({ template });
+                  }}
+                  options={templates.map((value) => ({
+                    value,
+                    label: tj(`templates.${value}`),
+                    detail: t(`challenge.templates.${value}`),
+                  }))}
+                />
+              ) : (
+                // Una sola plantilla para la categoría: queda elegida sola y se muestra como lectura.
+                <div className="space-y-1.5">
+                  <p className="label-mono text-text-2">{t('challenge.template')}</p>
+                  <div className="flex flex-wrap items-center gap-3 border border-border bg-inset px-3 py-2.5">
+                    <span className="font-mono text-xs uppercase tracking-[0.12em] text-amber-text">
+                      ■ {tj(`templates.${form.template}`)}
+                    </span>
+                    <span className="text-xs text-text-3">
+                      {t(`challenge.templates.${form.template}`)}
+                    </span>
+                    <span className="label-mono ml-auto text-text-3">
+                      {t('challenge.autoSelected')}
+                    </span>
+                  </div>
+                </div>
+              )}
+              {errors.template ? (
+                <p className="font-mono text-xs text-fail">
+                  <span className="mr-2 font-medium">ERR</span>
+                  {t('challenge.templateNotAllowed')}
+                </p>
+              ) : null}
+              <SegmentedControl
+                name="job-minutes"
+                legend={t('challenge.minutes')}
+                value={String(form.challengeMinutes) as (typeof MINUTES)[number]}
+                onChange={(value) => {
+                  patch({ challengeMinutes: Number(value) });
+                }}
+                options={MINUTES.map((value) => ({
+                  value,
+                  label: t('challenge.minutesValue', { n: Number(value) }),
+                }))}
+              />
+              <Checkbox
+                id="job-ai-allowed"
+                checked={form.aiAllowed}
+                onChange={(event) => {
+                  patch({ aiAllowed: event.target.checked });
+                }}
+                label={t('challenge.aiAllowed')}
+                detail={t('challenge.aiAllowedDetail')}
+              />
+              <div className="space-y-1 border border-dashed border-border p-5">
+                <MonoLabel className="block">{t('challenge.testsLabel')}</MonoLabel>
+                <p className="font-condensed text-xl font-medium">
+                  {t(`challenge.validation.${form.template}.title`)}
+                </p>
+                <p className="max-w-xl text-sm text-text-2">
+                  {t(`challenge.validation.${form.template}.body`)}
+                </p>
+              </div>
+            </ChallengeSettings>
+          )}
         </div>
       );
       break;
@@ -439,7 +509,7 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
             />
             <PersonaPicker
               name="defensePersonaId"
-              legend={t('personas.defense')}
+              legend={technical ? t('personas.technical') : t('personas.defense')}
               personas={defense}
               value={form.defensePersonaId}
               error={err('defensePersonaId') ? t('personas.required') : undefined}
@@ -461,6 +531,9 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
   }
 
   const last = step === STEPS.length - 1;
+  // En TECHNICAL_INTERVIEW el paso de rondas pondera solo dos partes.
+  const stepCopy =
+    STEPS[step] === 'rounds' && technical ? 'roundsTechnical' : (STEPS[step] ?? 'data');
 
   return (
     <div className="space-y-8">
@@ -483,9 +556,9 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
             tabIndex={-1}
             className="font-condensed text-3xl font-semibold focus:outline-none"
           >
-            {t(`titles.${STEPS[step] ?? 'data'}`)}
+            {t(`titles.${stepCopy}`)}
           </h2>
-          <p className="max-w-2xl text-text-2">{t(`ledes.${STEPS[step] ?? 'data'}`)}</p>
+          <p className="max-w-2xl text-text-2">{t(`ledes.${stepCopy}`)}</p>
         </div>
 
         <AnimatePresence mode="wait" initial={false} custom={direction}>
@@ -513,7 +586,7 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
           ← {t('prev')}
         </Button>
         <div className="flex flex-wrap items-center gap-3">
-          {step === 1 && !weightsOk ? (
+          {STEPS[step] === 'rounds' && !technical && !weightsOk ? (
             <span className="font-mono text-xs text-fail">{t('weights.blocker')}</span>
           ) : null}
           {last ? (
@@ -535,12 +608,40 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
               </Button>
             </>
           ) : (
-            <Button onClick={next} disabled={step === 1 && !weightsOk}>
+            <Button onClick={next} disabled={STEPS[step] === 'rounds' && !technical && !weightsOk}>
               {t('next')} →
             </Button>
           )}
         </div>
       </footer>
     </div>
+  );
+}
+
+/** Ajustes del reto (plantilla, duración, IA permitida) dentro del paso de evaluación técnica. */
+function ChallengeSettings({ children }: { children: ReactNode }) {
+  const t = useTranslations('jobWizard');
+  return (
+    <div className="space-y-6">
+      <h3 className="font-condensed text-xl font-medium">{t('challenge.title')}</h3>
+      {children}
+    </div>
+  );
+}
+
+/** Ícono de cada modo (SVG en línea, decorativo). */
+function ModeGlyph({ mode }: { mode: EvaluationMode }) {
+  return mode === 'CHALLENGE' ? (
+    <svg viewBox="0 0 24 24" aria-hidden className="size-5" fill="none" stroke="currentColor">
+      <path d="M8 6 3 12l5 6M16 6l5 6-5 6M14 4l-4 16" strokeWidth="1.5" strokeLinecap="square" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 24 24" aria-hidden className="size-5" fill="none" stroke="currentColor">
+      <path
+        d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3"
+        strokeWidth="1.5"
+        strokeLinecap="square"
+      />
+    </svg>
   );
 }

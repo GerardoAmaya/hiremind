@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
@@ -249,4 +250,81 @@ export async function completeBehavioralRound(page: Page): Promise<void> {
     },
   );
   expect(complete.status(), await complete.text()).toBe(202);
+}
+
+/**
+ * Completa la entrevista técnica (modo TECHNICAL_INTERVIEW) como lo haría el gateway: ticket con la
+ * cookie del candidato, canje firmado y cierre con una transcripción corta. La evaluación corre en
+ * modo fixture (TECHNICAL_AI_SOURCE=fixture): nunca llama a una IA real.
+ */
+export async function completeTechnicalRound(page: Page): Promise<void> {
+  const ticketRes = await apiCall(page.request, 'post', '/v1/candidate/rounds/technical/ticket');
+  expect(ticketRes.status(), await ticketRes.text()).toBe(200);
+  const { ticket } = (await ticketRes.json()) as { ticket: string };
+
+  const redeem = await signedInternal(page.request, '/internal/v1/voice/redeem', { ticket });
+  expect(redeem.status(), await redeem.text()).toBe(200);
+  const { voiceSessionId } = (await redeem.json()) as { voiceSessionId: string };
+
+  const complete = await signedInternal(
+    page.request,
+    `/internal/v1/voice/sessions/${voiceSessionId}/complete`,
+    {
+      endReason: 'completed',
+      durationMs: 300_000,
+      provider: 'gemini-live',
+      model: 'e2e-fake-gateway',
+      latency: { p50Ms: 620, p95Ms: 950, samples: 6 },
+      segments: [
+        {
+          speaker: 'interviewer',
+          text: '¿Cómo garantizarías que un pago no se cobre dos veces?',
+          startMs: 0,
+          endMs: 5000,
+        },
+        {
+          speaker: 'candidate',
+          text: 'Usaría una clave de idempotencia por solicitud y una restricción única en la base.',
+          startMs: 6000,
+          endMs: 30_000,
+        },
+      ],
+      recording: null,
+    },
+  );
+  expect(complete.status(), await complete.text()).toBe(202);
+}
+
+/** Captura opcional para revisión visual: solo con E2E_SCREENSHOT_DIR definido (nunca en el CI). */
+export async function snapshot(page: Page, name: string): Promise<void> {
+  const dir = process.env.E2E_SCREENSHOT_DIR;
+  if (!dir) return;
+  await page.screenshot({ path: resolve(dir, `${name}.png`), fullPage: true });
+}
+
+/** Violaciones WCAG 2.1 A/AA serias o críticas de la página (axe-core). */
+export async function seriousViolations(page: Page): Promise<string[]> {
+  await page.waitForLoadState('networkidle');
+  // Las entradas animadas (terminal que se "imprime") se miden en su estado final: se esperan las
+  // animaciones finitas; las infinitas (cursor que parpadea) no cambian el contraste.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  return results.violations
+    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    .map(
+      (v) =>
+        `${v.id} (${v.impact ?? ''}): ${v.help} → ${v.nodes
+          .slice(0, 3)
+          .map((n) => `${n.target.join(' ')} ${n.html.slice(0, 160)}`)
+          .join(' | ')}`,
+    );
 }
