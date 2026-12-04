@@ -3,10 +3,11 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
-import type { BehavioralRoundSummary } from '@hiremind/shared';
+import type { BehavioralRoundSummary, ChallengeTemplateKey } from '@hiremind/shared';
 import { buttonVariants, cn, MonoLabel, Skeleton, StatusChip, Tag } from '@hiremind/ui';
 import { candidateApi, type CandidateHome as CandidateHomeData } from '@/lib/api/candidate';
 import {
+  CASE_PATH,
   challengePathFor,
   challengeStepOf,
   DELIVERABLE_PATH,
@@ -76,14 +77,10 @@ export function CandidateHome({
   const challenge = challengeStepOf(interview.status);
   // Con la conductual lista y el reto abierto, el titular apunta al reto.
   const headline = action === 'done' && challenge === 'open' ? 'challenge' : action;
-  // F4.5: el reto puede ser de código (/i/challenge) o un entregable (/i/deliverable).
+  // F4.5: el reto puede ser de código (/i/challenge), un entregable (/i/deliverable) o, desde
+  // F4.5b, un caso en Excel (/i/case).
   const challengeHref = challengePathFor(interview.challenge);
-  const variant: ChallengeVariant =
-    challengeHref === DELIVERABLE_PATH
-      ? 'product'
-      : interview.challenge?.template === 'QA'
-        ? 'qa'
-        : 'code';
+  const variant = challengeVariant(challengeHref, interview.challenge?.template);
   const ledeKey =
     headline === 'challenge' && variant !== 'code'
       ? (`lede.challenge_${variant}` as const)
@@ -183,7 +180,16 @@ function BehavioralRow({
   );
 }
 
-type ChallengeVariant = 'code' | 'qa' | 'product';
+type ChallengeVariant = 'code' | 'qa' | 'product' | 'hr' | 'accounting' | 'audit';
+
+function challengeVariant(
+  href: string,
+  template: ChallengeTemplateKey | undefined,
+): ChallengeVariant {
+  if (href === CASE_PATH) return template === 'AUDIT' ? 'audit' : 'accounting';
+  if (href === DELIVERABLE_PATH) return template === 'HR' ? 'hr' : 'product';
+  return template === 'QA' ? 'qa' : 'code';
+}
 
 /** Fila del reto: próxima mientras no termine la conductual, accionable en CHALLENGE, luego entregada. */
 function ChallengeRow({

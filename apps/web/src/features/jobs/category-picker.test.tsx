@@ -26,15 +26,15 @@ function Harness() {
 afterEach(cleanup);
 
 describe('CategoryPicker', () => {
-  it('groups categories in families and keeps the second wave disabled as coming soon', () => {
+  it('groups categories in families and enables every category (F4.5b)', () => {
     renderWithIntl(<Harness />);
     for (const family of ['Technology', 'Product', 'Finance & control', 'People']) {
       expect(screen.getByRole('group', { name: family })).toBeTruthy();
     }
-    for (const name of [/Accounting/, /Audit/, /HR/]) {
-      expect(screen.getByRole<HTMLInputElement>('radio', { name }).disabled).toBe(true);
+    for (const name of [/Engineering/, /QA/, /Product owner/, /Accounting/, /Audit/, /HR/]) {
+      expect(screen.getByRole<HTMLInputElement>('radio', { name }).disabled).toBe(false);
     }
-    expect(screen.getAllByText('Coming soon')).toHaveLength(3);
+    expect(screen.queryByText('Coming soon')).toBeNull();
     expect(screen.getByText(/written people case plus a voice role-play/)).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>('radio', { name: /Engineering/ }).checked).toBe(true);
   });
@@ -50,8 +50,15 @@ describe('CategoryPicker', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Product owner/ }));
     expect(screen.getByTestId('template').textContent).toBe('PRODUCT');
 
-    // Una categoría deshabilitada no cambia nada aunque se intente elegir.
-    fireEvent.click(screen.getByRole('radio', { name: /Audit/ }));
-    expect(screen.getByTestId('template').textContent).toBe('PRODUCT');
+    // F4.5b: finanzas y RR. HH. con su única plantilla elegida sola.
+    for (const [name, template] of [
+      [/Accounting/, 'ACCOUNTING'],
+      [/Audit/, 'AUDIT'],
+      [/HR/, 'HR'],
+    ] as const) {
+      fireEvent.click(screen.getByRole('radio', { name }));
+      expect(screen.getByTestId('templates').textContent).toBe(template);
+      expect(screen.getByTestId('template').textContent).toBe(template);
+    }
   });
 });

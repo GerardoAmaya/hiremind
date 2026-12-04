@@ -86,6 +86,9 @@ export function challengeDetail(overrides: Partial<ChallengeDetail> = {}): Chall
     updatedAt: '2026-12-03T10:06:00.000Z',
     qa: null,
     product: null,
+    accounting: null,
+    audit: null,
+    hr: null,
     ...overrides,
   };
 }

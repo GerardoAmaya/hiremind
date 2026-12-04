@@ -273,7 +273,10 @@
       "API": "API",
       "FULLSTACK": "Fullstack",
       "QA": "QA",
-      "PRODUCT": "Product case"
+      "PRODUCT": "Product case",
+      "ACCOUNTING": "Accounting case",
+      "AUDIT": "Audit case",
+      "HR": "People case"
     }
   },
   "jobWizard": {
@@ -384,7 +387,10 @@
         "API": "Backend: endpoints, data and tests",
         "FULLSTACK": "API plus web interface",
         "QA": "App with seeded bugs and an empty test harness",
-        "PRODUCT": "Business case edited on the platform, no GitHub"
+        "PRODUCT": "Business case edited on the platform, no GitHub",
+        "ACCOUNTING": "Bank reconciliation in Excel with seeded errors",
+        "AUDIT": "P2P controls test in Excel with seeded deviations",
+        "HR": "Written people case edited on the platform"
       },
       "autoSelected": "Only option for this category",
       "templateNotAllowed": "This template doesn't belong to the chosen category.",
@@ -405,6 +411,18 @@
         "PRODUCT": {
           "title": "Case, stakeholder and rubric checked for coherence",
           "body": "No runner: the AI checks the case is consistent and the rubric adds up to 100. You review it before publishing."
+        },
+        "ACCOUNTING": {
+          "title": "Answer key coherent by construction",
+          "body": "The AI writes only the scenario. The data, the seeded errors and the answer key are generated in code and checked: every error appears once and the totals reconcile."
+        },
+        "AUDIT": {
+          "title": "Every deviation is detectable",
+          "body": "The AI writes only the scenario. The transactions and the deviations are generated in code and checked against the RCM and the approval policy before publishing."
+        },
+        "HR": {
+          "title": "Case, traps and rubric checked for coherence",
+          "body": "No runner: the AI checks the case is consistent, the hidden traps are detectable and the rubric adds up to 100. You review it before publishing."
         }
       }
     },
@@ -777,7 +795,10 @@
         "done": "Your conversation with {persona} was recorded. What comes next will open at this same link.",
         "challenge": "Your conversation with {persona} was recorded. Now you solve 3 user stories in a private repository.",
         "challenge_qa": "Your conversation with {persona} was recorded. Now you hunt for bugs in an app, with automated tests.",
-        "challenge_product": "Your conversation with {persona} was recorded. Now you work on a product case, right here on the platform."
+        "challenge_product": "Your conversation with {persona} was recorded. Now you work on a product case, right here on the platform.",
+        "challenge_hr": "Your conversation with {persona} was recorded. Now you work on a people case, right here on the platform.",
+        "challenge_accounting": "Your conversation with {persona} was recorded. Now you work on an accounting case in Excel.",
+        "challenge_audit": "Your conversation with {persona} was recorded. Now you work on an audit case in Excel."
       },
       "roundsTitle": "Your rounds",
       "upcoming": "Coming soon",
@@ -792,7 +813,10 @@
           "title": "Technical challenge",
           "body_code": "Three user stories in a private repository, with tests you can't see.",
           "body_qa": "An app with hidden bugs in a private repository: find them with automated tests.",
-          "body_product": "A business case: prioritize the backlog and write user stories, in the platform editor."
+          "body_product": "A business case: prioritize the backlog and write user stories, in the platform editor.",
+          "body_hr": "A people case: job profile, scorecard and a hiring recommendation, in the platform editor.",
+          "body_accounting": "An accounting case in Excel: reconcile the bank, propose the adjusting entries and write the note.",
+          "body_audit": "An audit case in Excel: pick a sample, test the controls and write your findings."
         },
         "review": {
           "title": "Code review",
@@ -1249,11 +1273,23 @@
         "qaBugs": "4 to 8 seeded bugs, each tied to a story and a criterion. Only you see them.",
         "productCase": "A business case: customer notes, metrics, a messy backlog and constraints.",
         "productStakeholder": "A stakeholder with goals and personality, who plays the voice defense.",
-        "productRubric": "A weighted rubric and the expected insights, hidden from the candidate."
+        "productRubric": "A weighted rubric and the expected insights, hidden from the candidate.",
+        "accountingCase": "A scenario: company, month, chart of accounts, opening balances and the task.",
+        "accountingErrors": "5 to 8 seeded errors (outstanding checks, fees, duplicates, transpositions…). Only you see them.",
+        "auditCase": "A P2P process: narrative, risk and control matrix, approval policy, users and vendors.",
+        "auditDeviations": "5 to 8 seeded control deviations, each tied to a control of the RCM. Only you see them.",
+        "workbook": "An Excel workbook built in code (data sheets plus instructions) that the candidate downloads.",
+        "caseKey": "The answer key, derived and verified in code, encrypted and never sent to the candidate.",
+        "hrCase": "A people case: the manager's request, three candidate profiles, metrics and constraints.",
+        "hrTraps": "Hidden bias and labor-compliance traps that a strong answer catches.",
+        "hrRubric": "A weighted rubric and the expected insights, hidden from the candidate."
       },
       "note": "You review the result before publishing it. Each generation uses one of your organization’s {n} daily generations.",
       "bodyQa": "From the job spec and the QA template, the AI generates:",
-      "bodyProduct": "From the job spec and the product template, the AI generates:"
+      "bodyProduct": "From the job spec and the product template, the AI generates:",
+      "bodyAccounting": "From the job spec and the accounting template, the platform generates:",
+      "bodyAudit": "From the job spec and the audit template, the platform generates:",
+      "bodyHr": "From the job spec and the HR template, the AI generates:"
     },
     "generate": "Generate challenge",
     "generating": "Queuing",
@@ -1272,7 +1308,12 @@
         "generateQa": "Generate stories, reference app, seeded bugs and reference tests",
         "qa": "Run the reference tests on the correct app and on each bug",
         "generateProduct": "Generate the case, stakeholder and rubric",
-        "semantic": "Check coherence (no runner)"
+        "semantic": "Check coherence (no runner)",
+        "generateHr": "Generate the case, profiles, traps and rubric",
+        "generateAccounting": "Generate the scenario and the seeded errors",
+        "buildAccounting": "Build the dataset, the workbook and the key; verify in code (no runner)",
+        "generateAudit": "Generate the process, the RCM and the seeded deviations",
+        "buildAudit": "Build the transactions, the workbook and the key; verify in code (no runner)"
       },
       "stepStatus": {
         "pending": "queued",
@@ -1589,7 +1630,16 @@
       "tooLong": "At most {max} characters.",
       "tooFewStories": "Write at least {min} stories.",
       "tooMany": "At most {max} items.",
-      "invalid": "Check this value."
+      "invalid": "Check this value.",
+      "tooFew": "Add at least {min}.",
+      "minValue": "Minimum {min}.",
+      "maxValue": "Maximum {max}.",
+      "format": "Doesn't match the expected format.",
+      "number": "Write a number (e.g. 1250.50).",
+      "oneSide": "Fill either debit or credit, not both.",
+      "unbalanced": "Total debits must equal total credits.",
+      "weightsSum": "Weights must add up to 100 (now {total}).",
+      "duplicate": "Remove the repeated items."
     },
     "editor": {
       "legend": "Your deliverable",
@@ -1638,6 +1688,449 @@
       "rate_limited": "Too many attempts in a row. Wait a moment.",
       "network": "Can't reach the server. Check your connection.",
       "generic": "Something failed on our side. Please try again."
+    },
+    "hr": {
+      "ready": {
+        "label": "People case",
+        "lede": "You'll have {minutes} minutes to turn a manager's request into a job profile, a scorecard and a hiring recommendation.",
+        "rules": {
+          "case": "You'll see the manager's request, three candidate profiles, team metrics and the constraints.",
+          "defense": "Afterwards you hold a voice conversation with the hiring manager about your recommendation."
+        }
+      },
+      "submittedBody": "What's next: the AI evaluates your deliverable and then you discuss it by voice with the hiring manager. We'll let you know on this same link.",
+      "confirmBody": "You'll submit the job profile, the scorecard, your assessment of the three profiles and the action plan. You can't edit afterwards.",
+      "editor": {
+        "legend": "Your deliverable",
+        "jobProfile": "Job profile",
+        "missionHint": "Why the role exists, in two or three sentences.",
+        "scorecard": "Scorecard",
+        "scorecardHint": "Between {min} and 8 competencies. Weights must add up to 100.",
+        "weightsLabel": "Weights",
+        "weightsOk": "Adds up to 100",
+        "weightsMissing": "{n} left",
+        "weightsOver": "{n} over",
+        "splitEvenly": "Split evenly",
+        "splitDone": "Weights split evenly.",
+        "weightsBar": "Scorecard weights: {summary}. Total {total}.",
+        "competencyN": "Competency {n}",
+        "moved": "{name} moved to position {n} of {total}.",
+        "moveUp": "Move up: {name}",
+        "moveDown": "Move down: {name}",
+        "handle": "Reorder {name} (or Alt + arrows)",
+        "remove": "Remove {name}",
+        "removed": "{name} removed.",
+        "addCompetency": "Add competency",
+        "indicatorsHint": "Observable behaviors, one per line.",
+        "questionsHint": "Interview questions, one per line.",
+        "assessment": "Candidate assessment",
+        "choose": "Choose…",
+        "recommendations": {
+          "ADVANCE": "Advance",
+          "HOLD": "Hold",
+          "REJECT": "Reject"
+        },
+        "rationaleHint": "Evidence from the profile, tied to your scorecard. At least 30 characters.",
+        "actionPlan": "Action plan",
+        "actionN": "Action {n}",
+        "addAction": "Add action",
+        "fields": {
+          "mission": "Mission",
+          "responsibilities": "Responsibilities",
+          "requirements": "Requirements",
+          "niceToHave": "Nice to have",
+          "competency": "Competency",
+          "weight": "Weight",
+          "indicators": "Observable indicators",
+          "questions": "Questions",
+          "recommendation": "Recommendation",
+          "rationale": "Rationale",
+          "action": "Action",
+          "actionRationale": "Why"
+        }
+      }
+    }
+  },
+  "hrCase": {
+    "manager": "Hiring manager",
+    "managerRequest": "The manager's request",
+    "from": "From",
+    "re": "Re",
+    "requestNote": "Exactly as the manager wrote it. Read it critically.",
+    "role": "Role to fill",
+    "roleFields": {
+      "title": "Role",
+      "team": "Team",
+      "reportsTo": "Reports to"
+    },
+    "profiles": "Candidate profiles",
+    "strengths": "Strengths",
+    "concerns": "Concerns",
+    "traps": "Hidden traps",
+    "trapsNote": "Bias and labor-compliance issues planted in the case. The evaluator checks whether the candidate catches them; the candidate never sees this list.",
+    "trapKinds": {
+      "BIAS": "Bias",
+      "LABOR_COMPLIANCE": "Labor compliance"
+    },
+    "where": "Where: {where}"
+  },
+  "financeCase": {
+    "company": "Company",
+    "industry": "Industry",
+    "period": "Period",
+    "bank": "Bank",
+    "currency": "Currency",
+    "chart": "Chart of accounts",
+    "opening": "Opening balances",
+    "parties": "Customers and suppliers",
+    "customers": "Customers",
+    "suppliers": "Suppliers",
+    "process": "Process",
+    "processes": {
+      "P2P": "Procure to pay"
+    },
+    "narrative": "Process narrative",
+    "rcm": "Risk and control matrix",
+    "policy": "Approval policy",
+    "poRequiredAbove": "Purchase order required above",
+    "tiers": "Approval tiers",
+    "users": "Users",
+    "vendors": "Vendors",
+    "days": "{n} days",
+    "cols": {
+      "code": "Code",
+      "account": "Account",
+      "type": "Type",
+      "debit": "Debit",
+      "credit": "Credit",
+      "key": "Key",
+      "date": "Date",
+      "description": "Description",
+      "amount": "Amount",
+      "side": "Side",
+      "ref": "Reference",
+      "controlId": "Control",
+      "risk": "Risk",
+      "control": "Control",
+      "owner": "Owner",
+      "frequency": "Frequency",
+      "approver": "Approver",
+      "upTo": "Up to",
+      "userId": "User",
+      "name": "Name",
+      "role": "Role",
+      "limit": "Approval limit",
+      "vendorId": "Vendor",
+      "category": "Category",
+      "terms": "Terms"
+    },
+    "accountTypes": {
+      "ASSET": "Asset",
+      "LIABILITY": "Liability",
+      "EQUITY": "Equity",
+      "INCOME": "Income",
+      "EXPENSE": "Expense"
+    },
+    "errorTypes": {
+      "OUTSTANDING_CHECK": "Outstanding check",
+      "DEPOSIT_IN_TRANSIT": "Deposit in transit",
+      "BANK_FEE": "Bank fee",
+      "INTEREST_INCOME": "Interest income",
+      "DUPLICATE_ENTRY": "Duplicate entry",
+      "TRANSPOSITION": "Transposition"
+    },
+    "deviationTypes": {
+      "INVOICE_WITHOUT_PO": "Invoice without PO",
+      "DUPLICATE_PAYMENT": "Duplicate payment",
+      "APPROVAL_ABOVE_LIMIT": "Approval above limit",
+      "SOD_VENDOR_APPROVAL": "SoD: vendor creator approved",
+      "PAYMENT_BEFORE_RECEIPT": "Payment before receipt",
+      "SPLIT_INVOICE": "Split invoice"
+    },
+    "sides": {
+      "BANK": "Bank",
+      "BOOK": "Books"
+    },
+    "frequencies": {
+      "PER_TRANSACTION": "Per transaction",
+      "DAILY": "Daily",
+      "WEEKLY": "Weekly",
+      "MONTHLY": "Monthly",
+      "QUARTERLY": "Quarterly"
+    },
+    "controlTypes": {
+      "PREVENTIVE": "Preventive",
+      "DETECTIVE": "Detective"
+    },
+    "natures": {
+      "MANUAL": "Manual",
+      "AUTOMATED": "Automated",
+      "IT_DEPENDENT": "IT-dependent"
+    },
+    "userRoles": {
+      "AP_CLERK": "AP clerk",
+      "PURCHASING": "Purchasing",
+      "APPROVER": "Approver",
+      "TREASURY": "Treasury",
+      "MASTER_DATA": "Master data",
+      "CONTROLLER": "Controller"
+    },
+    "recruiterOnly": "Recruiter only",
+    "seededErrors": "Seeded errors · {n}",
+    "seededErrorsNote": "Planted in the workbook by code. The candidate has to find them; never shown to them.",
+    "seededDeviations": "Seeded deviations · {n}",
+    "seededDeviationsNote": "Planted in the transactions by code, each breaking one control. Never shown to the candidate.",
+    "key": {
+      "title": "Answer key",
+      "note": "Derived in code from the data, encrypted at rest. Used for deterministic grading with a small tolerance on amounts.",
+      "auditNote": "Derived in code from the data, encrypted at rest. Any accepted reference counts as a detection.",
+      "bankClosing": "Bank closing",
+      "bookClosing": "Book closing",
+      "adjusted": "Reconciled balance",
+      "lines": "Lines",
+      "linesValue": "{bank} bank · {book} book",
+      "reconciliation": "Reconciliation items",
+      "entries": "Adjusting entries",
+      "entryN": "AJ-{n}",
+      "alsoAccepted": "Also accepted: {refs}",
+      "unavailable": "The key couldn't be decrypted on this server. The scenario is still reviewable.",
+      "transactions": "{n} transactions in the workbook",
+      "deviations": "Deviations"
+    },
+    "noteRubricLede": "The written note (IFRS disclosure) is scored with this rubric.",
+    "findingsRubricLede": "The written findings are scored with this rubric.",
+    "download": "Download workbook",
+    "downloading": "Preparing download",
+    "downloadFailed": "We couldn't get the download link. Try again.",
+    "downloadFailedLabel": "ERR",
+    "downloadHintRecruiter": "The same file the candidate gets. The link expires in a few minutes.",
+    "workbookPending": "The workbook isn't available yet. Refresh in a moment."
+  },
+  "caseRound": {
+    "metaTitle": "Excel case",
+    "loading": "Loading your case",
+    "locked": {
+      "label": "Locked",
+      "title": "The case opens after the voice round.",
+      "body": "When you finish the behavioral round, come back to this link: you'll see the rules here and can start."
+    },
+    "errors": {
+      "conflict": "The case changed state (time ran out or it was already submitted). We refreshed the view.",
+      "not_found": "We couldn't find your case.",
+      "session": "Your session expired. Open the link from your email again.",
+      "invalid": "The server rejected your answers. Check the fields and try again.",
+      "too_large": "The file is too large.",
+      "unsupported": "That file isn't a valid .xlsx workbook (or it has macros).",
+      "rate_limited": "Too many attempts in a row. Wait a moment.",
+      "network": "Can't reach the server. Check your connection.",
+      "generic": "Something failed on our side. Please try again."
+    },
+    "ready": {
+      "label_accounting": "Accounting case",
+      "label_audit": "Audit case",
+      "title": "Before you start.",
+      "lede_accounting": "You'll have {minutes} minutes to reconcile a bank account in Excel and report what you found.",
+      "lede_audit": "You'll have {minutes} minutes to test the controls of a purchasing process in Excel and write your findings.",
+      "rulesTitle": "Rules",
+      "rules": {
+        "timer": "The {minutes}-minute timer starts when you press “Start”, not before, and it can't be paused.",
+        "workbook": "You download an Excel workbook with the data and work on it in your own Excel or Sheets.",
+        "answers_accounting": "You enter your answers here: reconciliation items, adjusting entries and a short note.",
+        "answers_audit": "You enter your answers here: your sample, the exceptions you found and your findings.",
+        "evidence": "Upload your working .xlsx (up to {max}). It shows how you got there; macros are rejected.",
+        "autosave": "Your answers save automatically every few seconds and a copy stays on this device.",
+        "deadline": "When time runs out, editing locks and your last saved answers are submitted.",
+        "defense": "Afterwards you explain your work by voice in front of the stakeholder."
+      },
+      "start": "Start the case",
+      "starting": "Starting",
+      "confirm": {
+        "title": "Start now?",
+        "body": "The {minutes}-minute timer starts as soon as you confirm and can't be paused.",
+        "confirm": "Start now",
+        "cancel": "Not yet"
+      }
+    },
+    "workbook": {
+      "title": "Case workbook",
+      "body": "The data lives in Excel. Download it, work in your own spreadsheet and bring your answers back here.",
+      "download": "Download workbook",
+      "downloading": "Preparing download",
+      "failed": "We couldn't get the download link. Try again.",
+      "pending": "The workbook is being prepared. Refresh in a moment.",
+      "steps": {
+        "one": "Download the workbook and read the Instructions sheet.",
+        "two": "Work it in Excel: formulas, filters, pivot tables, whatever you use day to day.",
+        "three": "Type or paste your answers on the right and upload your working file."
+      }
+    },
+    "confirmBody": "You'll submit your answers and the workbook you uploaded. You can't edit afterwards.",
+    "confirmBodyNoEvidence": "You haven't uploaded your working workbook. You can submit without it, but it helps the evaluation. You can't edit afterwards.",
+    "submitted": {
+      "label": "Submitted",
+      "title": "Case submitted.",
+      "body": "What's next: your answers are graded against the key, the written part is evaluated and then you explain your work by voice. We'll let you know on this same link.",
+      "at": "Submitted {date}",
+      "evidence": "Workbook received {time} · {size}",
+      "noEvidence": "No working workbook was uploaded."
+    },
+    "pasteTip": "Tip: copy rows from Excel (Ctrl+C) and paste them into any cell (Ctrl+V). The table fills from that cell and adds rows as needed.",
+    "grid": {
+      "addRow": "Add row",
+      "actions": "Actions",
+      "deleteRow": "Delete row {n}",
+      "cell": "{column}, row {n}",
+      "empty": "No rows yet. Add one or paste from Excel.",
+      "pasted": "{n, plural, one {# row pasted} other {# rows pasted}}",
+      "truncated": "Stopped at the {max}-row limit.",
+      "rowAdded": "Row {n} added.",
+      "rowDeleted": "Row {n} deleted.",
+      "next": "next row",
+      "insert": "insert row",
+      "delete": "delete row"
+    },
+    "balance": {
+      "debit": "Debit",
+      "credit": "Credit",
+      "totalDebit": "Total debit",
+      "totalCredit": "Total credit",
+      "balanced": "Balanced",
+      "unbalanced": "Off by {difference}"
+    },
+    "accounting": {
+      "legend": "Your answers",
+      "reconciliation": "Reconciliation items",
+      "reconciliationHint": "One row per difference, with the line reference from the workbook (BK-0001 or LB-0001).",
+      "entries": "Adjusting entries",
+      "entriesHint": "Write each entry line by line. An entry closes when its debits equal its credits.",
+      "entryN": "AJ-{n}",
+      "total": "Total",
+      "note": "Note to the financial statements",
+      "noteLabel": "Note (IFRS)",
+      "noteHint": "Explain the reconciling items and the adjustments as you would in the notes. At least 50 characters.",
+      "cols": {
+        "ref": "Reference",
+        "kind": "Type",
+        "amount": "Amount",
+        "account": "Account",
+        "debit": "Debit",
+        "credit": "Credit",
+        "memo": "Memo"
+      }
+    },
+    "audit": {
+      "legend": "Your answers",
+      "sample": "Sample",
+      "method": "Sampling method",
+      "choose": "Choose…",
+      "methods": {
+        "RANDOM": "Random",
+        "SYSTEMATIC": "Systematic",
+        "MONETARY_UNIT": "Monetary unit (MUS)",
+        "JUDGMENTAL": "Judgmental",
+        "HAPHAZARD": "Haphazard"
+      },
+      "size": "Sample size",
+      "refs": "Transactions in your sample",
+      "refsHint": "Type FAC-0001 and press Enter, or paste a whole column from Excel.",
+      "refsMismatch": "You listed {n} transactions but declared a sample of {size}.",
+      "removeRef": "Remove {ref}",
+      "rejectedRefs": "Not recognized: {refs}",
+      "addedRefs": "{n, plural, one {# transaction added} other {# transactions added}}",
+      "clearRefs": "Clear",
+      "justification": "Why this sample",
+      "justificationHint": "Method, size and how you selected the items. At least 20 characters.",
+      "exceptions": "Exceptions found",
+      "exceptionsHint": "One row per transaction that breaks a control.",
+      "cols": {
+        "ref": "Transaction",
+        "deviation": "Deviation"
+      },
+      "findings": "Findings",
+      "findingN": "Finding {n}",
+      "moved": "{name} moved to position {n}.",
+      "moveUp": "Move up: {name}",
+      "moveDown": "Move down: {name}",
+      "handle": "Reorder {name} (or Alt + arrows)",
+      "removeFinding": "Remove {name}",
+      "removed": "{name} removed.",
+      "fields": {
+        "condition": "Condition",
+        "criteria": "Criteria",
+        "cause": "Cause",
+        "effect": "Effect",
+        "recommendation": "Recommendation",
+        "risk": "Risk"
+      },
+      "hints": {
+        "condition": "What you found, with numbers and references.",
+        "criteria": "The policy or control it breaks.",
+        "cause": "Why it happened.",
+        "effect": "The impact or exposure.",
+        "recommendation": "What management should do about it."
+      },
+      "risks": {
+        "HIGH": "High",
+        "MEDIUM": "Medium",
+        "LOW": "Low"
+      },
+      "addFinding": "Add finding"
+    },
+    "evidence": {
+      "title": "Your working workbook",
+      "lede": "Upload the Excel file you worked on. We read it without running anything and keep only signals of your method.",
+      "label": "Working file (.xlsx)",
+      "replace": "Replace working file (.xlsx)",
+      "prompt": "Drag your .xlsx here or choose a file",
+      "hint": ".xlsx only, up to {max}. No macros.",
+      "rejected": {
+        "type": "Only .xlsx files are accepted.",
+        "size": "The file is larger than {max}.",
+        "empty": "The file is empty."
+      },
+      "failed": {
+        "conflict": "The case changed state (time ran out or it was already submitted). We refreshed the view.",
+        "not_found": "We couldn't find your case.",
+        "session": "Your session expired. Open the link from your email again.",
+        "invalid": "The server rejected your answers. Check the fields and try again.",
+        "too_large": "The file is too large.",
+        "unsupported": "That file isn't a valid .xlsx workbook (or it has macros).",
+        "rate_limited": "Too many attempts in a row. Wait a moment.",
+        "network": "Can't reach the server. Check your connection.",
+        "generic": "Something failed on our side. Please try again."
+      },
+      "uploading": "Uploading",
+      "progress": "Upload {n}% complete",
+      "okLabel": "OK",
+      "uploaded": "Workbook received {time} · {size}"
+    },
+    "fields": {
+      "sample": "Sample",
+      "method": "Method",
+      "size": "Size",
+      "justification": "Justification",
+      "transactionRefs": "Transactions",
+      "reconciliationItems": "Reconciliation items",
+      "adjustingEntries": "Adjusting entries",
+      "exceptions": "Exceptions",
+      "findings": "Findings",
+      "note": "Note",
+      "row": "{table} · row {n}",
+      "transactionRef": "Reference",
+      "kind": "Type",
+      "amount": "Amount",
+      "account": "Account",
+      "debit": "Debit",
+      "credit": "Credit",
+      "memo": "Memo",
+      "deviationType": "Deviation",
+      "condition": "Condition",
+      "criteria": "Criteria",
+      "cause": "Cause",
+      "effect": "Effect",
+      "recommendation": "Recommendation",
+      "risk": "Risk",
+      "other": "Field"
     }
   }
 }

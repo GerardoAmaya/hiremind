@@ -75,8 +75,8 @@ const ICONS: Record<JobCategory, ReactNode> = {
 
 /**
  * Categoría del puesto (F4.5), lo primero del asistente: decide el tipo de reto y las plantillas.
- * Agrupado por familias (Tecnología, Producto, Finanzas y control, Personas). Contaduría,
- * auditoría y RR. HH. se ven con su reto futuro pero todavía no se pueden elegir.
+ * Agrupado por familias (Tecnología, Producto, Finanzas y control, Personas). Desde F4.5b todas se
+ * pueden elegir; si el contrato vuelve a marcar alguna como no publicable, se ve como "próximamente".
  */
 export function CategoryPicker({
   value,

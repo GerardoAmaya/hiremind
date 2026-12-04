@@ -2,6 +2,8 @@ import {
   candidateDeliverableSchema,
   draftSavedResponseSchema,
   type CandidateDeliverable,
+  type HrDeliverable,
+  type HrDeliverableDraft,
   type ProductDeliverable,
   type ProductDeliverableDraft,
 } from '@hiremind/shared';
@@ -9,7 +11,7 @@ import { apiClient, type ApiClient } from './client';
 import { isApiError } from './errors';
 
 /**
- * F4.5 · entregable del candidato (retos DELIVERABLE, plantilla PRODUCT). Cookie hm_cs sin refresh,
+ * F4.5 · entregable del candidato (retos DELIVERABLE, plantillas PRODUCT y, desde F4.5b, HR). Cookie hm_cs sin refresh,
  * como el resto del área del candidato (ver packages/shared/src/roles.ts).
  */
 export function createDeliverableApi(client: ApiClient = apiClient) {
@@ -32,7 +34,8 @@ export function createDeliverableApi(client: ApiClient = apiClient) {
       });
     },
     /** 409 si no inició, ya venció o ya se entregó. */
-    saveDraft(draft: ProductDeliverableDraft): Promise<{ savedAt: string }> {
+    /** F4.5b: el cuerpo se valida según la plantilla del reto (PRODUCT o HR). */
+    saveDraft(draft: ProductDeliverableDraft | HrDeliverableDraft): Promise<{ savedAt: string }> {
       return client.json('/candidate/deliverable/draft', {
         ...opts,
         method: 'PUT',
@@ -40,7 +43,7 @@ export function createDeliverableApi(client: ApiClient = apiClient) {
         schema: draftSavedResponseSchema,
       });
     },
-    submit(deliverable: ProductDeliverable): Promise<CandidateDeliverable> {
+    submit(deliverable: ProductDeliverable | HrDeliverable): Promise<CandidateDeliverable> {
       return client.json('/candidate/deliverable/submit', {
         ...opts,
         method: 'POST',
