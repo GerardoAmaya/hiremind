@@ -12,12 +12,9 @@
  * para que la página lo cargue de forma diferida y no engorde el JS inicial.
  */
 
-import { css } from '@codemirror/lang-css';
-import { html } from '@codemirror/lang-html';
-import { javascript } from '@codemirror/lang-javascript';
-import { json } from '@codemirror/lang-json';
 import { syntaxHighlighting } from '@codemirror/language';
 import {
+  Compartment,
   EditorState,
   RangeSetBuilder,
   StateEffect,
@@ -58,29 +55,41 @@ export interface CodeViewProps {
   readonly className?: string | undefined;
 }
 
-/** Lenguaje por extensión: JS/TS (con JSX), JSON, CSS y HTML; lo demás, texto plano. */
-export function languageFor(path: string): Extension {
+/**
+ * Lenguaje por extensión: JS/TS (con JSX), JSON, CSS y HTML; lo demás, texto plano. Cada paquete
+ * de lenguaje se descarga solo cuando se abre un archivo de ese tipo (import dinámico), para que
+ * el editor base pese poco. Mientras llega, el archivo se ve sin colores.
+ */
+export async function loadLanguage(path: string): Promise<Extension> {
   const ext = /\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase() ?? '';
   switch (ext) {
     case 'ts':
     case 'mts':
     case 'cts':
-      return javascript({ typescript: true });
     case 'tsx':
-      return javascript({ typescript: true, jsx: true });
     case 'js':
     case 'mjs':
     case 'cjs':
-      return javascript();
-    case 'jsx':
-      return javascript({ jsx: true });
-    case 'json':
+    case 'jsx': {
+      const { javascript } = await import('@codemirror/lang-javascript');
+      return javascript({
+        typescript: ['ts', 'mts', 'cts', 'tsx'].includes(ext),
+        jsx: ext === 'tsx' || ext === 'jsx',
+      });
+    }
+    case 'json': {
+      const { json } = await import('@codemirror/lang-json');
       return json();
-    case 'css':
+    }
+    case 'css': {
+      const { css } = await import('@codemirror/lang-css');
       return css();
+    }
     case 'html':
-    case 'htm':
+    case 'htm': {
+      const { html } = await import('@codemirror/lang-html');
       return html();
+    }
     default:
       return [];
   }
@@ -159,7 +168,7 @@ const missionTheme = EditorView.theme(
   { dark: true },
 );
 
-function extensionsFor(path: string, nonce: string, label: string): Extension[] {
+function extensionsFor(language: Compartment, nonce: string, label: string): Extension[] {
   return [
     EditorView.cspNonce.of(nonce),
     // Solo lectura pero navegable con teclado (cursor y selección para copiar).
@@ -168,7 +177,7 @@ function extensionsFor(path: string, nonce: string, label: string): Extension[] 
     lineNumbers(),
     highlightSpecialChars(),
     syntaxHighlighting(classHighlighter),
-    languageFor(path),
+    language.of([]),
     bandField,
     missionTheme,
   ];
@@ -202,6 +211,7 @@ export function CodeView({
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const loadedRef = useRef<{ path: string; content: string; label: string } | null>(null);
+  const languageRef = useRef(new Compartment());
 
   // Una vista por nonce (en la práctica, por montaje); el archivo se cambia con setState, que
   // conserva el nodo y el foco.
@@ -220,12 +230,21 @@ export function CodeView({
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
-    const loaded = loadedRef.current;
-    if (loaded?.path === path && loaded.content === content && loaded.label === label) return;
+    const previous = loadedRef.current;
+    if (previous?.path === path && previous.content === content && previous.label === label) {
+      return;
+    }
+    const language = languageRef.current;
     view.setState(
-      EditorState.create({ doc: content, extensions: extensionsFor(path, nonce, label) }),
+      EditorState.create({ doc: content, extensions: extensionsFor(language, nonce, label) }),
     );
-    loadedRef.current = { path, content, label };
+    const loaded = { path, content, label };
+    loadedRef.current = loaded;
+    // El lenguaje llega después; si entretanto se abrió otro archivo, se descarta.
+    void loadLanguage(path).then((extension) => {
+      if (viewRef.current !== view || loadedRef.current !== loaded) return;
+      view.dispatch({ effects: language.reconfigure(extension) });
+    });
   }, [path, content, nonce, label]);
 
   const startLine = highlight?.startLine;

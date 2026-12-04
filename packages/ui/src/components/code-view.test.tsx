@@ -1,6 +1,6 @@
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { bandClass, clampRange, CodeView } from './code-view';
+import { bandClass, clampRange, CodeView, loadLanguage } from './code-view';
 
 afterEach(cleanup);
 
@@ -84,6 +84,24 @@ describe('CodeView', () => {
       />,
     );
     expect(pointedLines(container)).toEqual([]);
+  });
+
+  it('loads the language on demand and highlights syntax once it arrives', async () => {
+    const { container } = render(
+      <CodeView
+        path="src/app.ts"
+        content={source}
+        highlight={null}
+        nonce="n"
+        reducedMotion
+        label="Code"
+      />,
+    );
+    await waitFor(() => {
+      expect(container.querySelector('.tok-keyword')?.textContent).toBe('const');
+    });
+    expect(await loadLanguage('README.md')).toEqual([]);
+    expect(await loadLanguage('data.json')).not.toEqual([]);
   });
 
   it('clamps ranges and builds band classes', () => {
