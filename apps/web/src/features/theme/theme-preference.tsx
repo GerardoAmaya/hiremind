@@ -98,7 +98,10 @@ export function applyThemePreference(next: ThemePreference, origin?: HTMLElement
   const rect = origin?.getBoundingClientRect();
   const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
   const y = rect ? rect.top + rect.height / 2 : 0;
-  const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+  const radius = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y),
+  );
   root.classList.add('hm-theme-vt');
   const transition = document.startViewTransition(swap);
   transition.ready
