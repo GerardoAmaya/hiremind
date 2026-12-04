@@ -165,6 +165,26 @@ const apiEnvObject = z.object({
   ),
   // Secreto del webhook (X-Hub-Signature-256). Sin él, el webhook rechaza todo.
   GITHUB_WEBHOOK_SECRET: optionalString(20),
+  // F4.6 · Repo base propio: la empresa instala la App en su organización. Las tres son opcionales;
+  // sin ellas la conexión de repos de empresa queda desactivada (la API arranca igual).
+  // Slug público de la App (github.com/apps/<slug>).
+  GITHUB_APP_SLUG: z.preprocess(
+    blankAsUndefined,
+    z
+      .string()
+      .regex(/^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){0,33}$/, 'must be a GitHub App slug')
+      .optional(),
+  ),
+  // Client id y secreto OAuth de la App: canjean el `code` del callback por un token de usuario
+  // que prueba que la instalación es suya (nunca se guarda ni se registra).
+  GITHUB_APP_CLIENT_ID: z.preprocess(
+    blankAsUndefined,
+    z
+      .string()
+      .regex(/^[A-Za-z0-9.]{8,64}$/, 'must be a GitHub App client id')
+      .optional(),
+  ),
+  GITHUB_APP_CLIENT_SECRET: optionalString(20),
   // Repo (owner/name) con el workflow run.yml del runner de tests ocultos.
   GITHUB_RUNNER_REPO: z.preprocess(
     blankAsUndefined,
@@ -255,6 +275,17 @@ export const apiEnvSchema = apiEnvObject.superRefine((env, ctx) => {
   }
 });
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
+
+/** F4.6: ¿está configurada la conexión de repos de empresa (slug + OAuth de la App)? */
+export function isOrgRepoConnectEnabled(
+  env: Pick<ApiEnv, 'GITHUB_APP_SLUG' | 'GITHUB_APP_CLIENT_ID' | 'GITHUB_APP_CLIENT_SECRET'>,
+): boolean {
+  return (
+    env.GITHUB_APP_SLUG !== undefined &&
+    env.GITHUB_APP_CLIENT_ID !== undefined &&
+    env.GITHUB_APP_CLIENT_SECRET !== undefined
+  );
+}
 
 export type RunnerMode = 'local' | 'github' | 'fake';
 

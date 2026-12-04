@@ -5,6 +5,8 @@ export * from './auth.js';
 export * from './hiring.js';
 export * from './behavioral.js';
 export * from './challenge.js';
+export * from './hiremind-config.js';
+export * from './org-repo.js';
 export * from './roles.js';
 export * from './cases.js';
 export * from './grading-signals.js';
