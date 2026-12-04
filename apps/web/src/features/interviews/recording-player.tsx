@@ -20,7 +20,6 @@ import {
   SpeakerLine,
   type StripMarker,
 } from '@hiremind/ui';
-import { behavioralApi } from '@/lib/api/behavioral';
 import { isSignedUrlFresh } from '@/lib/behavioral/detail';
 import { activeSegmentIndex } from '@/lib/behavioral/transcript-sync';
 
@@ -32,13 +31,12 @@ export interface PlayerHandle {
 const RATES = [1, 1.25, 1.5] as const;
 
 /**
- * Grabación + transcripción sincronizada. La URL firmada (5 min) se pide al dar play o al saltar,
+ * Grabación + transcripción sincronizada (la usan la ronda conductual y la defensa). La URL firmada (5 min) se pide al dar play o al saltar,
  * y se renueva si está por vencer o si el audio falla por URL vencida. Sin grabación, la línea de
  * tiempo y la transcripción siguen funcionando como navegación.
  */
 export function RecordingPlayer({
-  orgId,
-  interviewId,
+  loadRecording,
   hasRecording,
   durationMs,
   segments,
@@ -47,8 +45,8 @@ export function RecordingPlayer({
   markers,
   ref,
 }: {
-  orgId: string;
-  interviewId: string;
+  /** Pide la URL firmada de la grabación de ESTA ronda (conductual o defensa). */
+  loadRecording: () => Promise<SignedUrl>;
   hasRecording: boolean;
   durationMs: number;
   segments: readonly TranscriptSegment[];
@@ -78,7 +76,7 @@ export function RecordingPlayer({
     if (isSignedUrlFresh(signedRef.current) && audio.src) return audio;
     setLoadingUrl(true);
     try {
-      const signed = await behavioralApi.recording(orgId, interviewId);
+      const signed = await loadRecording();
       const at = audio.currentTime;
       signedRef.current = signed;
       audio.src = signed.url;
@@ -92,7 +90,7 @@ export function RecordingPlayer({
     } finally {
       setLoadingUrl(false);
     }
-  }, [hasRecording, orgId, interviewId, rate]);
+  }, [hasRecording, loadRecording, rate]);
 
   const play = useCallback(async () => {
     const audio = await ensureSource();

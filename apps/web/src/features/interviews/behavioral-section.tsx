@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { BehavioralRoundDetail } from '@hiremind/shared';
 import { Button, MonoLabel, Notice, Skeleton, StatusChip, TerminalLog } from '@hiremind/ui';
 import { useApiErrorText } from '@/features/auth/use-form';
@@ -107,6 +107,12 @@ function RoundView({
     );
   }, [evaluation, segments, te]);
 
+  const orgId = session.organization.id;
+  const loadRecording = useCallback(
+    () => behavioralApi.recording(orgId, interviewId),
+    [orgId, interviewId],
+  );
+
   const seek = (seconds: number) => {
     playerRef.current?.seek(seconds);
   };
@@ -165,8 +171,7 @@ function RoundView({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <RecordingPlayer
           ref={playerRef}
-          orgId={session.organization.id}
-          interviewId={interviewId}
+          loadRecording={loadRecording}
           hasRecording={detail.hasRecording}
           durationMs={detail.durationMs}
           segments={segments}

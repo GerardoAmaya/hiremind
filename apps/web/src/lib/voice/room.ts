@@ -148,6 +148,10 @@ function onServer(state: RoomState, message: ServerMessage): RoomState {
       return { ...state, interviewer: 'listening' };
     case 'turn_complete':
       return state;
+    // F6: los resaltados de la defensa no cambian la sala; los consume quien escucha (useVoiceRoom).
+    case 'show_code':
+    case 'show_evidence':
+      return state;
     case 'closed':
       return settle(state, outcomeFromClose(message.reason));
     case 'error':

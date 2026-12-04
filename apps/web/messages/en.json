@@ -794,7 +794,8 @@
         "reconnect": "Your round was cut short.",
         "contact": "No reconnections left.",
         "done": "Behavioral round done.",
-        "challenge": "Next: technical challenge."
+        "challenge": "Next: technical challenge.",
+        "defense": "Next: voice defense."
       },
       "lede": {
         "start": "{persona} will ask you about your experience by voice, for about 15 minutes. First we'll test your microphone.",
@@ -806,7 +807,14 @@
         "challenge_product": "Your conversation with {persona} was recorded. Now you work on a product case, right here on the platform.",
         "challenge_hr": "Your conversation with {persona} was recorded. Now you work on a people case, right here on the platform.",
         "challenge_accounting": "Your conversation with {persona} was recorded. Now you work on an accounting case in Excel.",
-        "challenge_audit": "Your conversation with {persona} was recorded. Now you work on an audit case in Excel."
+        "challenge_audit": "Your conversation with {persona} was recorded. Now you work on an audit case in Excel.",
+        "defense_start": "{persona} read your submission and wants to hear the reasoning behind it: about 12 minutes, by voice, with your work on screen.",
+        "defense_reconnect": "Your defense was cut short. You can pick up where you left off: {n, plural, one {# reconnection left} other {# reconnections left}}.",
+        "defense_preparing": "Your challenge was reviewed. We're preparing the questions for your defense; this page updates in a moment.",
+        "defense_unavailable": "We couldn't prepare your defense. The company has been notified and will get back to you.",
+        "defense_contact": "The connection dropped several times and the defense can't be resumed from here.",
+        "defense_done": "Your defense was recorded. The company will receive the report.",
+        "defense_locked": "Your defense opens at this same link."
       },
       "roundsTitle": "Your rounds",
       "upcoming": "Coming soon",
@@ -832,7 +840,9 @@
         },
         "defense": {
           "title": "Voice defense",
-          "body": "You explain the decisions behind your own code."
+          "body": "You explain the decisions behind your own work.",
+          "preparing": "We're preparing your questions from your submission.",
+          "unavailable": "Not available right now. The company will get back to you."
         }
       },
       "chip": {
@@ -841,13 +851,17 @@
         "contact": "No reconnections",
         "done": "Done",
         "challengeOpen": "Available",
-        "challengeDone": "Submitted"
+        "challengeDone": "Submitted",
+        "reviewRunning": "In progress",
+        "defensePreparing": "Being prepared",
+        "defenseUnavailable": "Unavailable"
       },
       "startCta": "Start",
       "reconnectCta": "Reconnect",
       "contactBody": "Write to the company that invited you so they can look into it.",
       "challengeCta": "Go to the challenge",
-      "challengeView": "View submission"
+      "challengeView": "View submission",
+      "defenseCta": "Go to the defense"
     }
   },
   "privacy": {
@@ -1234,7 +1248,130 @@
     },
     "sections": "Interview sections",
     "sectionBehavioral": "Behavioral round",
-    "sectionGrade": "Challenge grade"
+    "sectionGrade": "Challenge grade",
+    "defense": {
+      "title": "Voice defense",
+      "loading": "Loading the defense",
+      "retry": "Retry",
+      "emptyTitle": "The defense hasn't been prepared yet.",
+      "emptyBody": "Once the challenge is graded, the question bank for {name} will show up here.",
+      "notStarted": "{name} hasn't started the defense yet. The recording, the evaluation and the highlights will show up here.",
+      "interviewer": "Interviewer",
+      "markerQuote": "Cited evidence",
+      "persona": {
+        "tech_lead": "Tech lead",
+        "cfo": "CFO",
+        "control_owner": "Control owner",
+        "stakeholder": "Case stakeholder",
+        "hr_counterpart": "Role-play counterpart"
+      },
+      "bank": {
+        "title": "Question bank",
+        "status": {
+          "PENDING": "Queued",
+          "GENERATING": "Generating",
+          "READY": "Ready",
+          "UNAVAILABLE": "Unavailable"
+        },
+        "attempt": "Attempt",
+        "mode": "Mode",
+        "modes": {
+          "code": "Code",
+          "evidence": "Submission"
+        },
+        "discarded": "Discarded",
+        "sha": "Commit",
+        "regenerate": "Regenerate bank",
+        "generating": "Reading the grade and the submission to propose questions. This view updates itself.",
+        "unavailable": "The bank couldn't be generated: {reason}. The candidate sees the defense as unavailable.",
+        "failure": {
+          "budget_exceeded": "the monthly AI budget is used up",
+          "quota_exceeded": "today's AI quota is used up",
+          "provider_unavailable": "the AI provider is unavailable",
+          "invalid_output": "the AI returned an invalid answer after several attempts",
+          "not_enough_questions": "fewer than 3 questions had a verifiable anchor",
+          "other": "an unexpected error"
+        },
+        "regenConflict": "The bank can't be regenerated anymore: the defense session already started.",
+        "selected": "Questions for the call",
+        "alternates": "Alternates ({n})",
+        "discardedList": "Discarded ({n})",
+        "questionLabel": "Question {id}",
+        "kinds": {
+          "decision": "Decision",
+          "scenario": "Scenario",
+          "missing": "What's missing"
+        },
+        "discardReason": {
+          "file_not_found": "File not found",
+          "range_not_found": "Lines not found",
+          "quote_not_found": "Quote not found",
+          "section_not_found": "Section not found",
+          "duplicate": "Duplicate"
+        },
+        "anchor": "Anchor",
+        "quote": "quote",
+        "keyPoints": "Expected key points",
+        "followUps": "Follow-ups",
+        "rationale": "Why ask it",
+        "meta": "Model {model} · prompt {prompt} · {at}",
+        "confirmTitle": "Regenerate the question bank?",
+        "confirmBody": "The current questions are discarded and new ones are generated with AI. It's only possible before the candidate starts the defense.",
+        "confirmRegenerate": "Yes, regenerate",
+        "confirmBack": "Keep this bank"
+      },
+      "evaluation": {
+        "score": "Defense score",
+        "questions": "Evaluation by question",
+        "notAsked": "Not asked",
+        "honestUnknown": "Honest \"I don't know\"",
+        "dimension": {
+          "understanding": "Understanding",
+          "communication": "Communication",
+          "coherence": "Coherence",
+          "coverage": "Coverage"
+        },
+        "dimensionMeter": "{name} score",
+        "noEvidence": "No evidence",
+        "keyPoints": "Key points",
+        "covered": "Covered",
+        "missed": "Missed",
+        "keyPointN": "Key point {n}",
+        "aiUsage": "How they used AI",
+        "meta": "Model {model} · prompt {prompt} · bank {bankPrompt} · {discarded, plural, =0 {no evidence discarded} one {# quote discarded for not appearing in the transcript} other {# quotes discarded for not appearing in the transcript}} · {at}"
+      },
+      "timeline": {
+        "title": "What the interviewer pointed at ({n})",
+        "empty": "The interviewer didn't highlight anything in this round.",
+        "question": "Question {n}",
+        "listen": "Listen from {at}",
+        "pointed": "pointed",
+        "pointedLines": "lines {lines} pointed",
+        "outsideAnchor": "This range is outside the verified anchors, so there's no excerpt to show. Open the repository at the submitted commit to see it."
+      },
+      "pending": {
+        "title": "Evaluation",
+        "terminal": "Evaluation status",
+        "tag": {
+          "recorded": "voice",
+          "queued": "queue",
+          "evaluating": "eval"
+        },
+        "recorded": "Defense recorded",
+        "queued": "Evaluation queued",
+        "evaluating": "Checking answers against the key points",
+        "failedBody": "The evaluation failed after several attempts.",
+        "body": {
+          "PENDING": "The defense hasn't started.",
+          "IN_PROGRESS": "The candidate is in the defense. This view updates itself.",
+          "COMPLETED": "The defense ended; the evaluation starts shortly.",
+          "EVALUATING": "Scoring each answer against its key points. It usually takes under a minute.",
+          "EVALUATED": "The evaluation isn't available.",
+          "FAILED": "The evaluation failed after several attempts."
+        }
+      }
+    },
+    "sectionDefense": "Defense"
   },
   "challenge": {
     "untitled": "Untitled challenge",
@@ -2504,6 +2641,115 @@
       "values": "{n} typed values",
       "formulaMeter": "Formulas: {pct}% of filled cells",
       "externalWarning": "The workbook links to external files; values may not be reproducible."
+    }
+  },
+  "defense": {
+    "metaTitle": "Voice defense",
+    "loading": "Getting the defense ready",
+    "retry": "Retry",
+    "backHome": "Back to start",
+    "eyebrow": "Voice defense",
+    "stepReady": "Step 1 of 2 · Briefing and equipment",
+    "stepRoom": "Step 2 of 2 · Defense",
+    "titleReady": "Get ready for your defense",
+    "titleRoom": "Defense with {persona}",
+    "timeLeft": "Time left",
+    "lastMinute": "Last minute",
+    "connected": "Connected",
+    "connecting": "Connecting",
+    "disconnected": "Disconnected",
+    "invalid": {
+      "label": "Invalid session",
+      "title": "Open the link from your email.",
+      "body": "For security, the defense only opens from the personal link we sent you. If it expired, ask the company for a new one."
+    },
+    "blocked": {
+      "preparing": {
+        "title": "Your defense is being prepared.",
+        "body": "We're reading your submission to prepare the questions. This page updates by itself; it usually takes a couple of minutes."
+      },
+      "locked": {
+        "title": "The defense isn't open yet.",
+        "body": "It opens once your challenge has been reviewed. You'll find it at this same link."
+      },
+      "unavailable": {
+        "title": "The defense isn't available right now.",
+        "body": "We couldn't prepare your questions. {organization} has been notified and will get back to you; nothing you did caused this."
+      },
+      "done": {
+        "title": "Your defense is over.",
+        "body": "The conversation was recorded. {organization} will receive the report."
+      },
+      "contact": {
+        "title": "No reconnections left.",
+        "body": "The connection dropped several times. Write to {organization} so they can look into it."
+      }
+    },
+    "persona": {
+      "tech_lead": "Tech lead",
+      "cfo": "CFO",
+      "control_owner": "Control owner",
+      "stakeholder": "Case stakeholder",
+      "hr_counterpart": "Role-play counterpart"
+    },
+    "briefing": {
+      "title": "A {minutes}-minute conversation about your own work.",
+      "titleReconnect": "Let's pick up your defense.",
+      "lede": "You'll talk by voice with {persona} ({role}). They read your submission and will ask you three questions about it, one at a time.",
+      "ledeReconnect": "{persona} will continue where you left off. {n, plural, one {# reconnection left} other {# reconnections left}}.",
+      "kinds": {
+        "decision": {
+          "title": "A decision",
+          "body": "Why you built something the way you did."
+        },
+        "scenario": {
+          "title": "A scenario",
+          "body": "What would happen if conditions changed."
+        },
+        "missing": {
+          "title": "What's missing",
+          "body": "What you'd add or do next with more time."
+        }
+      },
+      "screen": {
+        "code": "Your code will be on screen, read-only. When the interviewer talks about specific lines, they'll highlight them for you.",
+        "evidence": "Your submission will be on screen, read-only. When the interviewer refers to a section, they'll highlight it for you."
+      },
+      "honest": "An honest \"I don't know\" is fine. Explaining your reasoning matters more than having every answer."
+    },
+    "thanks": {
+      "label": {
+        "completed": "Defense complete",
+        "candidate_finished": "You finished the defense",
+        "time_limit": "Time's up"
+      },
+      "title": "Thank you! Your defense was recorded.",
+      "body": "Thanks for walking {persona} through your work. The company will receive the full report.",
+      "closeHint": "You can close this page. There's nothing else for you to do."
+    },
+    "workspace": {
+      "label": "Your submission",
+      "loading": "Loading your code…",
+      "waiting": "Your submission will appear here as soon as the call connects.",
+      "loadError": "We couldn't load your submission. The interviewer can still talk to you; try again.",
+      "retry": "Try again",
+      "announceCode": "The interviewer is pointing at {file}, lines {lines}.",
+      "announceEvidence": "The interviewer is pointing at the section {section}.",
+      "browseHint": "Read-only · browse freely",
+      "pointingHere": "The interviewer is pointing here",
+      "pointingElsewhere": "The interviewer is pointing at",
+      "backToPointed": "Back to highlighted",
+      "noFiles": "There are no files to show.",
+      "noItems": "There are no sections to show.",
+      "codeTitle": "Your code",
+      "sha": "commit {sha}",
+      "files": "Files",
+      "truncated": "file cut at 64 KB",
+      "loadingEditor": "Loading the editor",
+      "editorLabel": "Code of {file}, read-only",
+      "evidenceTitle": "Your submission",
+      "sections": "{n, plural, one {# section} other {# sections}}",
+      "sectionsLabel": "Sections"
     }
   }
 }
