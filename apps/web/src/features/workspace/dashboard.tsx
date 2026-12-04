@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { isTerminalStatus } from '@hiremind/shared';
 import {
   cn,
+  CountUp,
   HudFrame,
   Kbd,
   MonoLabel,
@@ -75,7 +76,7 @@ export function Dashboard() {
             <div className="space-y-10">
               <dl
                 data-tour="stats"
-                className="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4"
+                className="hm-stagger grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4"
               >
                 <Stat
                   href="/app/jobs"
@@ -109,7 +110,7 @@ export function Dashboard() {
                 />
               </dl>
 
-              <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+              <div className="hm-stagger grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
                 <section aria-labelledby="recent-title" data-tour="recent" className="space-y-3">
                   <div className="flex items-baseline justify-between">
                     <h2 id="recent-title" className="label-mono text-text-3">
@@ -127,7 +128,7 @@ export function Dashboard() {
                       {t('noInterviews')}
                     </div>
                   ) : (
-                    <ol className="divide-y divide-border border border-border bg-panel">
+                    <ol className="hm-stagger divide-y divide-border border border-border bg-panel">
                       {interviews.slice(0, 6).map((i) => (
                         <li
                           key={i.id}
@@ -217,12 +218,28 @@ function Stat({
         </Link>
       </dt>
       <dd className="mt-3 space-y-3">
-        <span className="block font-condensed text-5xl font-semibold leading-none tabular-nums">
-          {value}
-        </span>
-        <SegmentedMeter value={meter} segments={16} tone={tone} label={`${label}: ${detail}`} />
+        <CountUp
+          value={value}
+          className="block font-condensed text-5xl font-semibold leading-none"
+        />
+        <SegmentedMeter
+          value={meter}
+          segments={16}
+          tone={tone}
+          label={`${label}: ${detail}`}
+          animate
+        />
         <span className="block font-mono text-xs text-text-3">{detail}</span>
       </dd>
+      {/* Línea de acento que se dibuja al pasar el mouse o enfocar: marca a dónde lleva el clic. */}
+      <span
+        aria-hidden
+        className={cn(
+          'absolute inset-x-0 top-0 h-0.5 origin-left scale-x-0 transition-transform duration-300 ease-out',
+          'group-focus-within:scale-x-100 group-hover:scale-x-100 motion-reduce:transition-none',
+          tone === 'candidate' ? 'bg-candidate' : 'bg-amber-mark',
+        )}
+      />
       <span
         aria-hidden
         className={cn(
@@ -273,7 +290,10 @@ function QuickActions() {
                 <span className="block font-medium group-hover:text-amber-text">{a.label}</span>
                 <span className="block text-sm text-text-3">{a.detail}</span>
               </span>
-              <span aria-hidden className="text-text-3 group-hover:text-amber-text">
+              <span
+                aria-hidden
+                className="text-text-3 transition-transform duration-150 group-hover:translate-x-1 group-hover:text-amber-text motion-reduce:transition-none"
+              >
                 →
               </span>
             </Link>

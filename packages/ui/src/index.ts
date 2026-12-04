@@ -6,7 +6,7 @@ export {
   GoogleSignInLink,
   type GoogleSignInLinkProps,
 } from './components/google-sign-in';
-export { HudFrame } from './components/hud-frame';
+export { HudFrame, type HudFrameProps } from './components/hud-frame';
 export { MonoLabel } from './components/mono-label';
 export { Notice, type NoticeProps } from './components/notice';
 export {
@@ -15,6 +15,7 @@ export {
   type SegmentedOption,
 } from './components/segmented-control';
 export { SegmentedMeter, type SegmentedMeterProps } from './components/segmented-meter';
+export { CountUp, type CountUpProps } from './components/count-up';
 export { Skeleton } from './components/skeleton';
 export { StatusIndicator, type StatusIndicatorProps } from './components/status-indicator';
 export { Tag, type TagProps } from './components/tag';
