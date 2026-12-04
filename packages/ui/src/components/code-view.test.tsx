@@ -23,17 +23,37 @@ function pointedLines(container: HTMLElement): string[] {
 }
 
 describe('CodeView', () => {
+  // Debe ser el primer test del archivo: style-mod crea su <style> una sola vez por documento.
   it('renders the file as text, read-only, with the CSP nonce on its styles', () => {
-    const { container } = render(
-      <CodeView
-        path="src/app.ts"
-        content={'<img src=x onerror="alert(1)">\n' + source}
-        highlight={null}
-        nonce="n0nce"
-        reducedMotion={false}
-        label="Code"
-      />,
-    );
+    // El nonce tiene que estar en el <style> al insertarlo: si llega después, la CSP ya lo bloqueó.
+    const insertedNonces: (string | null)[] = [];
+    const insertBefore = Node.prototype.insertBefore;
+    Node.prototype.insertBefore = function <T extends Node>(
+      this: Node,
+      node: T,
+      child: Node | null,
+    ) {
+      if (node instanceof HTMLStyleElement) insertedNonces.push(node.getAttribute('nonce'));
+      return insertBefore.call(this, node, child) as T;
+    };
+    let rendered: ReturnType<typeof render>;
+    try {
+      rendered = render(
+        <CodeView
+          path="src/app.ts"
+          content={'<img src=x onerror="alert(1)">\n' + source}
+          highlight={null}
+          nonce="n0nce"
+          reducedMotion={false}
+          label="Code"
+        />,
+      );
+    } finally {
+      Node.prototype.insertBefore = insertBefore;
+    }
+    const { container } = rendered;
+    expect(insertedNonces.length).toBeGreaterThan(0);
+    expect(insertedNonces.every((n) => n === 'n0nce')).toBe(true);
     const content = container.querySelector('.cm-content');
     expect(content?.getAttribute('aria-readonly')).toBe('true');
     expect(content?.getAttribute('aria-label')).toBe('Code');

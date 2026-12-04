@@ -218,7 +218,12 @@ export function CodeView({
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const view = new EditorView({ parent: host });
+    // La vista nace con el nonce: su primer <style> se inserta en ese momento y, sin él, la CSP
+    // lo bloquea (style-src-elem) aunque luego se le ponga.
+    const view = new EditorView({
+      parent: host,
+      state: EditorState.create({ extensions: EditorView.cspNonce.of(nonce) }),
+    });
     viewRef.current = view;
     loadedRef.current = null;
     return () => {
