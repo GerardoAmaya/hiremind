@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { ACCESS_TOKEN_TTL_SECONDS, REFRESH_TOKEN_TTL_SECONDS } from '@hiremind/shared';
 import {
+  CountUp,
   HudFrame,
   MonoLabel,
   SegmentedMeter,
@@ -12,7 +13,7 @@ import {
 } from '@hiremind/ui';
 import { ThemePreferenceSwitch } from '@/features/theme/theme-preference';
 import { LocaleSwitch } from './locale-switch';
-import { UtcClock } from './utc-clock';
+import { LocalClock } from './local-clock';
 
 interface AuthShellProps {
   /** Etiqueta del paso, p. ej. "01 // Acceso". */
@@ -56,7 +57,7 @@ export async function AuthShell({ step, headline, lede, children }: AuthShellPro
           <Link href="/" className="label-mono text-amber-text hover:text-foreground">
             {tc('brand')}
           </Link>
-          <UtcClock label={t('clock')} />
+          <LocalClock label={t('clock')} />
         </header>
 
         <div className="hm-stagger max-w-xl space-y-6">
@@ -74,7 +75,9 @@ export async function AuthShell({ step, headline, lede, children }: AuthShellPro
             prompt={t('prompt')}
             className="border border-border p-4"
           />
-          <dl className="grid grid-cols-3 border border-border bg-panel">
+          {/* La telemetría entra cuando el registro termina de imprimirse (~1.3 s): primero el
+              arranque, luego las lecturas. Todo se apaga con prefers-reduced-motion. */}
+          <dl className="hm-stagger grid grid-cols-3 border border-border bg-panel [--hm-stagger-base:1300ms]">
             <Readout
               label={t('telemetry.access')}
               value={t('telemetry.minutes', { value: ACCESS_TOKEN_TTL_SECONDS / 60 })}
@@ -86,12 +89,20 @@ export async function AuthShell({ step, headline, lede, children }: AuthShellPro
             <div className="space-y-2 p-4">
               <dt className="label-mono text-text-3">{t('telemetry.isolation')}</dt>
               <dd className="space-y-2">
-                <span className="font-condensed text-2xl font-medium tabular-nums">100%</span>
+                <CountUp
+                  value={100}
+                  suffix="%"
+                  delayMs={1500}
+                  durationMs={520}
+                  className="block font-condensed text-2xl font-medium"
+                />
                 <SegmentedMeter
                   value={1}
                   segments={12}
                   tone="pass"
                   label={t('telemetry.isolation')}
+                  animate
+                  className="[--hm-meter-delay:1500ms]"
                 />
               </dd>
             </div>
@@ -111,7 +122,7 @@ export async function AuthShell({ step, headline, lede, children }: AuthShellPro
           <LocaleSwitch />
         </div>
         <div className="flex flex-1 items-center justify-center py-10">
-          <HudFrame id="auth-form" className="w-full max-w-md animate-hm-rise p-6 sm:p-8">
+          <HudFrame id="auth-form" lockOn className="w-full max-w-md animate-hm-rise p-6 sm:p-8">
             {children}
           </HudFrame>
         </div>

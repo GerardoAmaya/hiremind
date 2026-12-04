@@ -56,7 +56,7 @@
   "shell": {
     "panelLabel": "Identity system status",
     "logLabel": "Identity service boot log",
-    "clock": "UTC time",
+    "clock": "Local time",
     "nominal": "All systems nominal",
     "build": "Build F1 · Identity",
     "prompt": "awaiting operator credentials",
