@@ -161,6 +161,16 @@ function AdminFrame({ session, children }: { session: SessionResponse; children:
       },
     }));
     list.push({
+      id: 'admin-create-org',
+      label: t('nav.createOrg'),
+      group: t('nav.groupActions'),
+      hint: '/admin/orgs',
+      keywords: [t('nav.keywords.createOrg')],
+      onSelect: () => {
+        router.push('/admin/orgs?new=1');
+      },
+    });
+    list.push({
       id: 'admin-go-console',
       label: t('nav.console'),
       group: go,

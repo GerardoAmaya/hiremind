@@ -70,6 +70,7 @@ export function orgDetail(patch: Partial<PlatformOrgListItem> = {}): PlatformOrg
     interviewsByStatus: { INVITED: 2 },
     platformAudit: [],
     recentActivity: [],
+    pendingInvitations: [],
   };
 }
 

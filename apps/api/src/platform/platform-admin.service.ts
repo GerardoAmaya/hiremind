@@ -5,7 +5,9 @@ import {
   interviewStatusSchema,
   platformAuditActionSchema,
   PLATFORM_COST_DAYS,
+  PLATFORM_PENDING_INVITATIONS_MAX,
   PLATFORM_RECENT_ACTIVITY_MAX,
+  roleSchema,
   type AiUsage,
   type ApiEnv,
   type PlatformAuditEntry,
@@ -262,6 +264,14 @@ export class PlatformAdminService {
       FROM "AuditLog" l WHERE l."organizationId" = ${orgId}::uuid
       ORDER BY l."createdAt" DESC LIMIT ${PLATFORM_RECENT_ACTIVITY_MAX}::int`;
 
+    const invitations = await db.$queryRaw<
+      { id: string; email: string; role: string; createdAt: Date; expiresAt: Date }[]
+    >`
+      SELECT i."id"::text AS id, i."email", i."role"::text AS role, i."createdAt", i."expiresAt"
+      FROM "Invitation" i
+      WHERE i."organizationId" = ${orgId}::uuid AND i."acceptedAt" IS NULL
+      ORDER BY i."createdAt" DESC LIMIT ${PLATFORM_PENDING_INVITATIONS_MAX}::int`;
+
     const interviewsByStatus: PlatformOrgDetail['interviewsByStatus'] = {};
     for (const s of byStatus) {
       const parsed = interviewStatusSchema.safeParse(s.status);
@@ -298,6 +308,20 @@ export class PlatformAdminService {
         await this.auditEntries(db, { orgId, page: 1, pageSize: PLATFORM_RECENT_ACTIVITY_MAX })
       ).items,
       recentActivity,
+      pendingInvitations: invitations.flatMap((i) => {
+        const role = roleSchema.safeParse(i.role);
+        if (!role.success) return [];
+        return [
+          {
+            id: i.id,
+            email: i.email,
+            role: role.data,
+            createdAt: i.createdAt.toISOString(),
+            expiresAt: i.expiresAt.toISOString(),
+            status: i.expiresAt <= now ? ('EXPIRED' as const) : ('PENDING' as const),
+          },
+        ];
+      }),
     };
   }
 

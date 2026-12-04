@@ -40,10 +40,12 @@ export const localeSchema = z.enum(['es', 'en']);
 export type Locale = z.infer<typeof localeSchema>;
 
 // Normaliza antes de validar: " A@B.com " se acepta como "a@b.com".
-const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
+export const emailSchema = z.string().trim().toLowerCase().max(254).pipe(z.email());
+const email = emailSchema;
 // 12+ caracteres; el tope evita DoS con Argon2 sobre entradas enormes.
 export const passwordSchema = z.string().min(12).max(128);
-const name = z.string().trim().min(1).max(100);
+export const personNameSchema = z.string().trim().min(1).max(100);
+const name = personNameSchema;
 
 export const registerRequestSchema = z.strictObject({
   email,

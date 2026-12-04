@@ -14,6 +14,8 @@ const ACTION_TONE: Record<PlatformAuditEntry['action'], NonNullable<TagProps['to
   'platform.org.quotas_updated': 'candidate',
   'platform.user.suspended': 'fail',
   'platform.user.reactivated': 'pass',
+  'platform.org.created': 'pass',
+  'platform.invitation.created': 'candidate',
   'org.ai_budget.warning': 'amber',
   'org.ai_budget.exceeded': 'fail',
   'org.interview_quota.exceeded': 'amber',

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { roleSchema } from './auth.js';
+import { emailSchema, localeSchema, personNameSchema, roleSchema } from './auth.js';
 import { interviewStatusSchema } from './hiring.js';
 
 /**
@@ -31,6 +31,11 @@ import { interviewStatusSchema } from './hiring.js';
  *        409 conflict si ya está suspendida o si el admin es miembro de esa empresa (anti autobloqueo).
  * - POST  /v1/admin/orgs/:orgId/unsuspend body platformSuspendRequest    -> 200 platformOrgDetail
  *        409 conflict si no está suspendida.
+ * - POST  /v1/admin/orgs                body platformCreateOrgRequest     -> 201 platformOrgDetail
+ *        Crea la empresa (sin miembros) e invita a su OWNER con el flujo de invitaciones de
+ *        siempre (token de un solo uso, vence en 7 días, correo). Nunca crea contraseña ni sesión.
+ * - POST  /v1/admin/orgs/:orgId/invitations body platformInviteRequest   -> 201 platformOrgDetail
+ *        403 demo_feature_disabled en una empresa demo; 409 si ya es miembro o está suspendida.
  * - GET   /v1/admin/audit?orgId&userId&action&page&pageSize   -> 200 platformAuditList
  * - GET   /v1/admin/users?q&status&platformAdmin&includeDemo&sort&order&page&pageSize
  *                                                             -> 200 platformUserList
@@ -207,6 +212,8 @@ export const platformAuditActionSchema = z.enum([
   'platform.org.quotas_updated',
   'platform.user.suspended',
   'platform.user.reactivated',
+  'platform.org.created',
+  'platform.invitation.created',
   'org.ai_budget.warning',
   'org.ai_budget.exceeded',
   'org.interview_quota.exceeded',
@@ -274,6 +281,18 @@ export const aiUsageByTaskSchema = z.object({
 export type AiUsageByTask = z.infer<typeof aiUsageByTaskSchema>;
 
 export const PLATFORM_RECENT_ACTIVITY_MAX = 20;
+export const PLATFORM_PENDING_INVITATIONS_MAX = 50;
+
+export const platformInvitationSchema = z.object({
+  id: z.uuid(),
+  email: z.string(),
+  role: roleSchema,
+  createdAt: isoDate,
+  expiresAt: isoDate,
+  /** EXPIRED = venció sin aceptarse (se puede reenviar). */
+  status: z.enum(['PENDING', 'EXPIRED']),
+});
+export type PlatformInvitation = z.infer<typeof platformInvitationSchema>;
 
 export const platformOrgDetailSchema = z.object({
   organization: platformOrgListItemSchema,
@@ -286,6 +305,8 @@ export const platformOrgDetailSchema = z.object({
   platformAudit: z.array(platformAuditEntrySchema).max(PLATFORM_RECENT_ACTIVITY_MAX),
   /** Actividad reciente de la empresa, sin detalles ni identidades. */
   recentActivity: z.array(platformOrgActivitySchema).max(PLATFORM_RECENT_ACTIVITY_MAX),
+  /** Invitaciones sin aceptar (vigentes o vencidas), las más nuevas primero. Nunca el token. */
+  pendingInvitations: z.array(platformInvitationSchema).max(PLATFORM_PENDING_INVITATIONS_MAX),
 });
 export type PlatformOrgDetail = z.infer<typeof platformOrgDetailSchema>;
 
@@ -461,3 +482,34 @@ export const platformUserSuspendRequestSchema = z.strictObject({
     ),
 });
 export type PlatformUserSuspendRequest = z.infer<typeof platformUserSuspendRequestSchema>;
+
+// ---------- Alta de empresas e invitaciones desde el panel ----------
+
+/** Nombre de empresa (mismo rango que el registro). */
+export const platformOrgNameSchema = z.string().trim().min(2).max(100);
+
+/**
+ * Persona a invitar: nombre (solo para el saludo del correo y la bitácora), correo y el idioma del
+ * correo. La cuenta la crea la persona al aceptar (con contraseña o con Google).
+ */
+const invitee = {
+  name: personNameSchema,
+  email: emailSchema,
+  locale: localeSchema.default('es'),
+};
+
+export const platformCreateOrgRequestSchema = z.strictObject({
+  organizationName: platformOrgNameSchema,
+  owner: z.strictObject(invitee),
+});
+export type PlatformCreateOrgRequest = z.input<typeof platformCreateOrgRequestSchema>;
+export type PlatformCreateOrg = z.output<typeof platformCreateOrgRequestSchema>;
+
+/** `name` es opcional para reenviar una invitación pendiente (el panel no guarda el nombre). */
+export const platformInviteRequestSchema = z.strictObject({
+  ...invitee,
+  name: personNameSchema.optional(),
+  role: roleSchema,
+});
+export type PlatformInviteRequest = z.input<typeof platformInviteRequestSchema>;
+export type PlatformInvite = z.output<typeof platformInviteRequestSchema>;
