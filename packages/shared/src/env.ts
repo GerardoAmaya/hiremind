@@ -205,6 +205,10 @@ const apiEnvObject = z.object({
   // (por defecto) o `fixture` = salidas deterministas construidas desde el propio texto del
   // candidato (citas reales), sin gastar IA, para demos locales. Prohibido en producción.
   GRADING_AI_SOURCE: z.preprocess(blankAsUndefined, z.enum(['ai', 'fixture']).optional()),
+  // F6 · Origen del banco de preguntas y de la evaluación de la defensa: `ai` (por defecto) o
+  // `fixture` = bancos y evaluaciones deterministas desde la calificación y la transcripción,
+  // sin gastar IA, para demos locales y E2E. Prohibido en producción.
+  DEFENSE_AI_SOURCE: z.preprocess(blankAsUndefined, z.enum(['ai', 'fixture']).optional()),
 });
 
 export const apiEnvSchema = apiEnvObject.superRefine((env, ctx) => {
@@ -228,6 +232,13 @@ export const apiEnvSchema = apiEnvObject.superRefine((env, ctx) => {
     ctx.addIssue({
       code: 'custom',
       path: ['GRADING_AI_SOURCE'],
+      message: 'fixture is not allowed in production',
+    });
+  }
+  if (env.NODE_ENV === 'production' && env.DEFENSE_AI_SOURCE === 'fixture') {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['DEFENSE_AI_SOURCE'],
       message: 'fixture is not allowed in production',
     });
   }
