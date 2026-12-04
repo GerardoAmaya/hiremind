@@ -50,7 +50,21 @@ export function configureApp(app: NestExpressApplication, env: ApiEnv): void {
   // donde se calcula la IP del cliente (req.ip no se usa para limitar).
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
   app.disable('x-powered-by');
-  app.use(helmet());
+  // F8: la API solo responde JSON (y PDFs como descarga): CSP que no permite cargar nada, ni
+  // embeberla en un frame. Helmet agrega HSTS, nosniff, Referrer-Policy y el resto.
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: {
+          defaultSrc: ["'none'"],
+          baseUri: ["'none'"],
+          formAction: ["'none'"],
+          frameAncestors: ["'none'"],
+        },
+      },
+    }),
+  );
   // CORS solo para orígenes propios, nunca '*'. Las rutas internas (servidor a servidor) no
   // exponen CORS a ningún origen.
   app.enableCors((req: Request, callback) => {

@@ -14,11 +14,19 @@ async function bootstrap(): Promise<void> {
     release: env.SENTRY_RELEASE,
     service: 'voice',
   });
-  const app = await NestFactory.create(
-    AppModule.register(env),
-    env.NODE_ENV === 'production' ? { logger: ['log', 'warn', 'error'] } : {},
+  const app = await NestFactory.create(AppModule.register(env), {
+    // F8: el gateway no recibe cuerpos HTTP (solo /health y el upgrade a WebSocket).
+    bodyParser: false,
+    ...(env.NODE_ENV === 'production' ? { logger: ['log', 'warn', 'error'] as const } : {}),
+  });
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: { defaultSrc: ["'none'"], baseUri: ["'none'"], frameAncestors: ["'none'"] },
+      },
+    }),
   );
-  app.use(helmet());
   app.enableCors({ origin: env.CORS_ORIGINS, credentials: true });
   app.enableShutdownHooks();
   await app.listen(env.VOICE_PORT);
