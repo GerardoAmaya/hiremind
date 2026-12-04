@@ -135,3 +135,17 @@ export {
 } from './components/diff-view';
 export { usePrefersReducedMotion } from './components/use-reduced-motion';
 export { CodeExcerpt, type CodeExcerptProps } from './components/code-excerpt';
+export {
+  VerdictScale,
+  scoreCell,
+  type VerdictBand,
+  type VerdictBandTone,
+  type VerdictScaleProps,
+} from './components/verdict-scale';
+export { SortHeader, type SortDirection, type SortHeaderProps } from './components/sort-header';
+export {
+  EvidenceChip,
+  evidenceTargetClass,
+  type EvidenceChipProps,
+  type EvidenceChipTone,
+} from './components/evidence-chip';
