@@ -6,6 +6,7 @@ export default async function globalSetup(): Promise<void> {
   await setupDatabase({
     migrationUrl: TEST_DB.migrationUrl,
     appUrl: TEST_DB.appUrl,
+    platformUrl: TEST_DB.platformUrl,
     recreate: true,
   });
 }

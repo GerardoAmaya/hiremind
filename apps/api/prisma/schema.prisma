@@ -5,6 +5,8 @@
 // F6: banco de preguntas de la defensa (DefenseBank) y resaltados en vivo (DefenseHighlight).
 // F7: informe (Report), ajustes manuales (ScoreOverride, solo de agregar) y retención por empresa.
 // F4.6: conexión de la GitHub App de la empresa (GithubConnection) para usar su propio repo base.
+// F8: suspensión y cuotas por empresa (panel de la plataforma), empresas demo efímeras, bitácora de
+// la plataforma (PlatformAuditLog) y contador de demos por IP (DemoStart, IP en HMAC).
 // Toda tabla de una empresa lleva organizationId: filtro en la extensión de Prisma + RLS en PostgreSQL.
 
 generator client {
@@ -34,16 +36,30 @@ enum OAuthProvider {
 }
 
 model Organization {
-  id                String   @id @default(uuid(7)) @db.Uuid
-  name              String
-  slug              String   @unique
+  id                    String    @id @default(uuid(7)) @db.Uuid
+  name                  String
+  slug                  String    @unique
   // F5: publicar el code review como PR en el repo del candidato (por defecto no).
-  postReviewToPr    Boolean  @default(false)
+  postReviewToPr        Boolean   @default(false)
   // F7: días de retención de grabaciones, transcripciones y CV (CHECK 7..730) y resumen al candidato.
-  retentionDays     Int      @default(90)
-  candidateFeedback Boolean  @default(false)
-  createdAt         DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+  retentionDays         Int       @default(90)
+  candidateFeedback     Boolean   @default(false)
+  // F8: suspendida por un admin de la plataforma (NULL = activa). El motivo vive en PlatformAuditLog.
+  suspendedAt           DateTime? @db.Timestamptz(3)
+  // F8: cuotas propias (NULL = valor por defecto de la plataforma; CHECK en la migración).
+  interviewsPerDayLimit Int?
+  aiMonthlyBudgetUsd    Decimal?  @db.Decimal(10, 2)
+  // F8: mes (YYYY-MM) en que ya se avisó del 80 % y del 100 % del tope (un aviso por mes).
+  aiBudgetWarnedMonth   String?
+  aiBudgetExceededMonth String?
+  // F8: empresa demo efímera (POST /v1/demo/start). La borra el barrido al vencer.
+  isDemo                Boolean   @default(false)
+  demoExpiresAt         DateTime? @db.Timestamptz(3)
+  demoLiveRoundsUsed    Int       @default(0)
+  // Ids del blueprint (demoMetaSchema de la API): entrevista de ejemplo, vacante y ronda en vivo.
+  demoMeta              Json?
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
 
   memberships       Membership[]
   invitations       Invitation[]
@@ -71,6 +87,7 @@ model Organization {
   reports           Report[]
   scoreOverrides    ScoreOverride[]
   githubConnection  GithubConnection?
+  platformAuditLogs PlatformAuditLog[]
 }
 
 // Usuario global: puede pertenecer a varias empresas a través de Membership.
@@ -91,6 +108,7 @@ model User {
   auditLogs       AuditLog[]
   oauthIdentities OAuthIdentity[]
   scoreOverrides  ScoreOverride[]
+  platformAudits  PlatformAuditLog[]
 }
 
 // Cuenta externa vinculada (OpenID Connect). `subject` es el `sub` del proveedor: estable, a
@@ -1036,4 +1054,37 @@ model GithubConnection {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([organizationId, id])
+}
+
+// ---------- F8: plataforma y demo ----------
+
+// Bitácora de la plataforma: acciones de un admin sobre una empresa (suspender, cuotas) con su
+// motivo, y alertas automáticas de gasto (actorId NULL). La lee y escribe el rol hiremind_platform;
+// la app solo puede INSERTAR alertas del sistema de la empresa del contexto. Solo de agregar.
+model PlatformAuditLog {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @db.Uuid
+  actorId        String?  @db.Uuid
+  action         String
+  reason         String?
+  before         Json?
+  after          Json?
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor        User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([organizationId, createdAt])
+}
+
+// Demos iniciadas (límite por IP y día y tope global). Sin datos personales: la IP va en HMAC
+// con una llave del servidor, nunca en claro. Global (sin empresa); el barrido borra las viejas.
+model DemoStart {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  ipHash    String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([ipHash, createdAt])
+  @@index([createdAt])
 }

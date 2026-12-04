@@ -8,6 +8,10 @@ export const TEST_DB = {
   appUrl:
     process.env.TEST_DATABASE_URL ??
     'postgresql://hiremind_app:hiremind_app@localhost:5434/hiremind_test',
+  // F8: rol del panel de la plataforma (políticas explícitas, sin BYPASSRLS).
+  platformUrl:
+    process.env.TEST_PLATFORM_DATABASE_URL ??
+    'postgresql://hiremind_platform:hiremind_platform@localhost:5434/hiremind_test',
 };
 
 /** Ejecuta fn con un cliente pg directo (sin Prisma) y lo cierra al terminar. */

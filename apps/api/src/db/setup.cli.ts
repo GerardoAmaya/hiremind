@@ -13,6 +13,8 @@ import { pathToFileURL } from 'node:url';
 import pg from 'pg';
 
 export const APP_ROLE = 'hiremind_app';
+/** F8: rol del panel de la plataforma (políticas explícitas, sin BYPASSRLS). */
+export const PLATFORM_ROLE = 'hiremind_platform';
 const API_ROOT = resolve(import.meta.dirname, '../..');
 const SAFE_IDENTIFIER = /^[a-z0-9_]+$/;
 
@@ -21,6 +23,8 @@ export interface DatabaseSetupOptions {
   migrationUrl: string;
   /** URL con la que se conecta la app (rol hiremind_app). */
   appUrl: string;
+  /** F8 (opcional): URL del panel de la plataforma (rol hiremind_platform). */
+  platformUrl?: string | undefined;
   /** Borra y recrea la base. Solo se permite si su nombre termina en `_test`. */
   recreate?: boolean;
 }
@@ -58,6 +62,10 @@ export async function setupDatabase(options: DatabaseSetupOptions): Promise<void
   if (decodeURIComponent(app.username) !== APP_ROLE) {
     throw new Error(`DATABASE_URL must connect as ${APP_ROLE}`);
   }
+  const platform = options.platformUrl === undefined ? undefined : new URL(options.platformUrl);
+  if (platform !== undefined && decodeURIComponent(platform.username) !== PLATFORM_ROLE) {
+    throw new Error(`PLATFORM_DATABASE_URL must connect as ${PLATFORM_ROLE}`);
+  }
 
   if (options.recreate === true) {
     if (!dbName.endsWith('_test')) throw new Error('Refusing to recreate a non-test database');
@@ -81,6 +89,12 @@ export async function setupDatabase(options: DatabaseSetupOptions): Promise<void
       APP_ROLE,
       decodeURIComponent(app.password),
     ]);
+    if (platform !== undefined) {
+      await runFormatted(client, 'ALTER ROLE %I WITH LOGIN PASSWORD %L', [
+        PLATFORM_ROLE,
+        decodeURIComponent(platform.password),
+      ]);
+    }
   });
 }
 
@@ -95,8 +109,13 @@ async function main(): Promise<void> {
   if (migrationUrl === undefined || appUrl === undefined) {
     throw new Error('MIGRATION_DATABASE_URL and DATABASE_URL are required');
   }
-  await setupDatabase({ migrationUrl, appUrl });
-  console.warn('database ready: migrations applied and app role enabled');
+  const platformUrl = process.env.PLATFORM_DATABASE_URL || undefined;
+  await setupDatabase({ migrationUrl, appUrl, platformUrl });
+  console.warn(
+    platformUrl === undefined
+      ? 'database ready: migrations applied and app role enabled'
+      : 'database ready: migrations applied, app and platform roles enabled',
+  );
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
