@@ -15,6 +15,10 @@ updates:
       # eslint-config-next fija ESLint 9 en apps/web.
       - dependency-name: eslint
         update-types: [version-update:semver-major]
+      # Node se sube a mano y solo a versiones LTS (los tipos siguen al runtime). apps/runner
+      # (la CLI) se queda en los tipos de Node 22 porque corre en el Node del repo runner.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:
