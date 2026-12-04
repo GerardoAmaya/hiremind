@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
-import type { JobComparison, JobComparisonItem } from '@hiremind/shared';
+import type { JobComparison, JobComparisonItem, ReportPartKey } from '@hiremind/shared';
 import { Button, CellBar, cn, Notice, Skeleton, SortHeader, Tag } from '@hiremind/ui';
 import { useApiErrorText } from '@/features/auth/use-form';
 import { useResource } from '@/features/shell/use-resource';
@@ -11,7 +11,7 @@ import { reportApi } from '@/lib/api/report';
 import {
   formatScore,
   nextSort,
-  PART_KEYS,
+  partKeysFor,
   sortComparison,
   VERDICT_TONE,
   type CompareDirection,
@@ -21,7 +21,8 @@ import {
 const TAG_TONE = { pass: 'pass', candidate: 'candidate', amber: 'amber', fail: 'fail' } as const;
 
 /**
- * Comparador de candidatos de una vacante: puntaje final, veredicto y las 4 partes. Tabla real
+ * Comparador de candidatos de una vacante: puntaje final, veredicto y las partes del modo de la
+ * vacante (las 4 del reto, o conductual + entrevista técnica). Tabla real
  * con cabeceras ordenables (botones con aria-sort: Tab + Enter/Espacio) y enlace al informe.
  */
 export function JobComparisonPanel({ orgId, jobId }: { orgId: string; jobId: string }) {
@@ -75,6 +76,15 @@ export function ComparisonTable({ data }: { data: JobComparison }) {
     () => sortComparison(data.items, sort.key, sort.direction),
     [data.items, sort],
   );
+  const keys = partKeysFor(data.evaluationMode);
+  const weightOf = (key: (typeof keys)[number]): number =>
+    data.evaluationMode === 'TECHNICAL_INTERVIEW'
+      ? key === 'behavioral' || key === 'technical'
+        ? data.technicalWeights[key]
+        : 0
+      : key === 'technical'
+        ? 0
+        : data.weights[key];
 
   if (data.items.length === 0) {
     return (
@@ -127,13 +137,14 @@ export function ComparisonTable({ data }: { data: JobComparison }) {
               {header('name', t('columns.name'), 'left')}
               {header('score', t('columns.score'))}
               {header('verdict', t('columns.verdict'), 'left')}
-              {PART_KEYS.map((key) => header(key, tp(key)))}
+              {keys.map((key) => header(key, tp(key)))}
             </tr>
           </thead>
           <tbody>
             {rows.map((row, index) => (
               <Row
                 key={row.interviewId}
+                keys={keys}
                 row={row}
                 rank={index + 1}
                 leader={index === 0}
@@ -145,7 +156,7 @@ export function ComparisonTable({ data }: { data: JobComparison }) {
       </div>
       <p className="font-mono text-[0.6875rem] text-text-3">
         {t('weights', {
-          summary: PART_KEYS.map((k) => `${tp(k)} ${data.weights[k]}%`).join(' · '),
+          summary: keys.map((k) => `${tp(k)} ${weightOf(k)}%`).join(' · '),
         })}
       </p>
     </div>
@@ -153,11 +164,13 @@ export function ComparisonTable({ data }: { data: JobComparison }) {
 }
 
 function Row({
+  keys,
   row,
   rank,
   leader,
   byScore,
 }: {
+  keys: readonly ReportPartKey[];
   row: JobComparisonItem;
   rank: number;
   leader: boolean;
@@ -205,7 +218,7 @@ function Row({
           {row.needsHumanReview ? <Tag tone="amber">{t('review')}</Tag> : null}
         </span>
       </td>
-      {PART_KEYS.map((key) => {
+      {keys.map((key) => {
         const score = row.parts.find((p) => p.key === key)?.score ?? null;
         return (
           <td key={key} className="px-4 py-3 text-right">

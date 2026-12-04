@@ -29,6 +29,9 @@ export type AiTask =
   // F6: banco de preguntas y evaluación de la defensa por voz.
   | 'defense_bank'
   | 'defense_eval'
+  // Modo TECHNICAL_INTERVIEW: preguntas fijas de la vacante y evaluación de la entrevista técnica.
+  | 'technical_questions'
+  | 'technical_eval'
   // F7: veredicto del informe y resumen para el candidato.
   | 'report_verdict'
   | 'candidate_feedback';

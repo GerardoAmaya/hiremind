@@ -4,19 +4,29 @@ import {
   gradeSlotScore,
   REPORT_PART_SOURCES,
   reportPartKeySchema,
+  reportWeights,
+  technicalReportWeights,
   weightedReportScore,
   type ChallengeTemplateKey,
+  type EvaluationMode,
   type GradePartSummary,
   type ReportPart,
   type ReportPartKey,
   type ReportReviewReason,
   type RoundWeights,
+  type TechnicalInterviewWeights,
   type Verdict,
 } from '@hiremind/shared';
 
 /** Lo que el informe necesita de las rondas y de la calificación (ya leído de la base). */
 export interface ScoreInputs {
+  /** Ausente = CHALLENGE (comportamiento de siempre). */
+  evaluationMode?: EvaluationMode;
   weights: RoundWeights;
+  /** Pesos del modo TECHNICAL_INTERVIEW (conductual + entrevista técnica). */
+  technicalWeights?: TechnicalInterviewWeights;
+  /** Round TECHNICAL.score (technicalInterviewScore, 0-100). */
+  technicalScore?: number | null;
   template: ChallengeTemplateKey | null;
   behavioralScore: number | null;
   defenseScore: number | null;
@@ -29,8 +39,17 @@ export interface ScoreInputs {
  * puntaje nunca lo decide la IA.
  */
 export function computeParts(input: ScoreInputs): ReportPart[] {
-  const weight = (key: ReportPartKey) => input.weights[key];
-  const round = (key: 'behavioral' | 'defense', score: number | null): ReportPart => ({
+  const technicalMode =
+    input.evaluationMode === 'TECHNICAL_INTERVIEW' && input.technicalWeights !== undefined;
+  const weights =
+    technicalMode && input.technicalWeights !== undefined
+      ? technicalReportWeights(input.technicalWeights)
+      : reportWeights(input.weights);
+  const weight = (key: ReportPartKey) => weights[key];
+  const round = (
+    key: 'behavioral' | 'defense' | 'technical',
+    score: number | null,
+  ): ReportPart => ({
     key,
     weight: weight(key),
     effectiveWeight: 0,
@@ -57,6 +76,13 @@ export function computeParts(input: ScoreInputs): ReportPart[] {
       sources: [...sources],
     };
   };
+  // Modo TECHNICAL_INTERVIEW: solo la ronda conductual y la entrevista técnica (sin reto).
+  if (technicalMode) {
+    return withTotals([
+      round('behavioral', input.behavioralScore),
+      round('technical', input.technicalScore ?? null),
+    ]).parts;
+  }
   return withTotals([
     round('behavioral', input.behavioralScore),
     slot('tests'),

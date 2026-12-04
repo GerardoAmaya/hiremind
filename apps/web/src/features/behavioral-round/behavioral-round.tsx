@@ -7,6 +7,7 @@ import type { BehavioralRoundSummary } from '@hiremind/shared';
 import {
   Button,
   buttonVariants,
+  cn,
   CountdownClock,
   MonoLabel,
   Notice,
@@ -24,6 +25,7 @@ import { candidateApi, type CandidateHome } from '@/lib/api/candidate';
 import { isApiError, type ApiErrorCode } from '@/lib/api/errors';
 import { behavioralSummaryOf, canEnterRoom } from '@/lib/candidate/rounds';
 import { CANDIDATE_HOME } from '@/lib/candidate/token';
+import { TECHNICAL_PATH } from '@/lib/technical/status';
 import { safeAvatarPath } from '@/lib/voice/avatar';
 import { recoveryDecision } from '@/lib/voice/room';
 
@@ -153,7 +155,13 @@ export function BehavioralRound({ wsUrl, avatarUrl }: { wsUrl: string; avatarUrl
   const ended = step === 'room' && outcome !== null;
 
   if (step === 'room' && outcome?.kind === 'finished') {
-    return <Thanks reason={outcome.reason} persona={personaName} />;
+    return (
+      <Thanks
+        reason={outcome.reason}
+        persona={personaName}
+        technical={interview.evaluationMode === 'TECHNICAL_INTERVIEW'}
+      />
+    );
   }
 
   return (
@@ -240,9 +248,12 @@ export function BehavioralRound({ wsUrl, avatarUrl }: { wsUrl: string; avatarUrl
 function Thanks({
   reason,
   persona,
+  technical,
 }: {
   reason: 'completed' | 'candidate_finished' | 'time_limit';
   persona: string;
+  /** Modo TECHNICAL_INTERVIEW: lo siguiente es la entrevista técnica, disponible ya. */
+  technical: boolean;
 }) {
   const t = useTranslations('behavioral.thanks');
   const tb = useTranslations('behavioral');
@@ -270,14 +281,23 @@ function Thanks({
           <span className="label-mono text-pass">✓</span>
         </li>
         <li className="flex items-center justify-between gap-3 px-4 py-4">
-          <span>{t('next')}</span>
-          <span className="label-mono text-text-3">{t('soon')}</span>
+          <span>{technical ? t('nextTechnical') : t('next')}</span>
+          <span className={cn('label-mono', technical ? 'text-amber-text' : 'text-text-3')}>
+            {technical ? t('available') : t('soon')}
+          </span>
         </li>
       </ol>
-      <p className="text-sm text-text-3">{t('closeHint')}</p>
-      <Link href={CANDIDATE_HOME} className={buttonVariants({ variant: 'outline' })}>
-        {tb('backHome')}
-      </Link>
+      <p className="text-sm text-text-3">{technical ? t('closeHintTechnical') : t('closeHint')}</p>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        {technical ? (
+          <Link href={TECHNICAL_PATH} className={buttonVariants({ size: 'lg' })}>
+            {t('technicalCta')}
+          </Link>
+        ) : null}
+        <Link href={CANDIDATE_HOME} className={buttonVariants({ variant: 'outline' })}>
+          {tb('backHome')}
+        </Link>
+      </div>
     </div>
   );
 }

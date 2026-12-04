@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { z } from 'zod';
-import type { Job, Persona } from '@hiremind/shared';
+import { TECHNICAL_TARGET_MINUTES, type Job, type Persona } from '@hiremind/shared';
 import {
   Button,
   buttonVariants,
@@ -29,6 +29,7 @@ import { ApiError, isApiError, type ApiErrorCode } from '@/lib/api/errors';
 import { jobTone } from '@/lib/hiring/status';
 import { ROUND_KEYS } from '@/lib/hiring/weights';
 import { JobComparisonPanel } from '@/features/report/job-comparison';
+import { JobTechnicalQuestions } from './job-technical-questions';
 
 // El panel del reto (terminal en vivo, HUs, contrato) se carga aparte: no pesa en la ficha.
 const JobChallengePanel = dynamic(
@@ -138,9 +139,22 @@ function Detail({
     }
   };
 
-  const summary = ROUND_KEYS.map((key) => `${tw(`rounds.${key}`)} ${job.weights[key]} %`).join(
-    ', ',
-  );
+  // Modo TECHNICAL_INTERVIEW: sin reto ni defensa; pesos conductual + entrevista técnica.
+  const technical = job.evaluationMode === 'TECHNICAL_INTERVIEW';
+  const weightParts = technical
+    ? (['behavioral', 'technical'] as const).map((key) => ({
+        key,
+        label: t(`technicalParts.${key}`),
+        value: job.technicalInterviewWeights[key],
+        tone: key === 'behavioral' ? ('candidate' as const) : ('amber' as const),
+      }))
+    : ROUND_KEYS.map((key) => ({
+        key,
+        label: tw(`rounds.${key}`),
+        value: job.weights[key],
+        tone: TONES[key],
+      }));
+  const summary = weightParts.map((p) => `${p.label} ${p.value} %`).join(', ');
 
   return (
     <div className="space-y-8">
@@ -182,13 +196,27 @@ function Detail({
               <Readout label={t('category')}>{tj(`categories.${job.category}`)}</Readout>
               <Readout label={t('level')}>{tj(`levels.${job.level}`)}</Readout>
               <Readout label={t('language')}>{tc(`languages.${job.language}`)}</Readout>
-              <Readout label={t('template')}>{tj(`templates.${job.template}`)}</Readout>
-              <Readout label={t('minutes')}>
-                {t('minutesValue', { n: job.challengeMinutes })}
-              </Readout>
-              <Readout label={t('technicalQuestions')}>
-                {t('technicalQuestionsValue', { n: job.technicalQuestions })}
-              </Readout>
+              {technical ? (
+                <>
+                  <Readout label={t('mode')}>{t('modes.TECHNICAL_INTERVIEW')}</Readout>
+                  <Readout label={t('interviewQuestions')}>
+                    {t('interviewQuestionsValue', { n: job.technicalInterviewQuestions.length })}
+                  </Readout>
+                  <Readout label={t('interviewMinutes')}>
+                    {t('minutesValue', { n: TECHNICAL_TARGET_MINUTES })}
+                  </Readout>
+                </>
+              ) : (
+                <>
+                  <Readout label={t('template')}>{tj(`templates.${job.template}`)}</Readout>
+                  <Readout label={t('minutes')}>
+                    {t('minutesValue', { n: job.challengeMinutes })}
+                  </Readout>
+                  <Readout label={t('technicalQuestions')}>
+                    {t('technicalQuestionsValue', { n: job.technicalQuestions })}
+                  </Readout>
+                </>
+              )}
             </dl>
             <ul aria-label={t('stack')} className="flex flex-wrap gap-1.5">
               {job.stack.map((item) => (
@@ -198,9 +226,11 @@ function Detail({
               ))}
             </ul>
             <p className="whitespace-pre-wrap leading-7 text-text-2">{job.description}</p>
-            <p className="font-mono text-xs text-text-3">
-              {job.aiAllowed ? `✓ ${t('aiAllowed')}` : `✗ ${t('aiNotAllowed')}`}
-            </p>
+            {technical ? null : (
+              <p className="font-mono text-xs text-text-3">
+                {job.aiAllowed ? `✓ ${t('aiAllowed')}` : `✗ ${t('aiNotAllowed')}`}
+              </p>
+            )}
           </section>
 
           <section aria-labelledby="job-weights" className="space-y-3">
@@ -209,24 +239,29 @@ function Detail({
             </h2>
             <WeightDistribution
               label={tw('barLabel', { summary, total: 100 })}
-              parts={ROUND_KEYS.map((key) => ({
-                key,
-                label: tw(`rounds.${key}`),
-                value: job.weights[key],
-                tone: TONES[key],
-              }))}
+              parts={weightParts}
             />
-            <dl className="grid grid-cols-2 gap-px border border-border bg-border sm:grid-cols-4">
-              {ROUND_KEYS.map((key) => (
-                <div key={key} className="bg-panel px-4 py-3">
-                  <dt className="label-mono text-text-3">{tw(`rounds.${key}`)}</dt>
+            <dl
+              className={
+                technical
+                  ? 'grid grid-cols-2 gap-px border border-border bg-border'
+                  : 'grid grid-cols-2 gap-px border border-border bg-border sm:grid-cols-4'
+              }
+            >
+              {weightParts.map((part) => (
+                <div key={part.key} className="bg-panel px-4 py-3">
+                  <dt className="label-mono text-text-3">{part.label}</dt>
                   <dd className="font-condensed text-2xl font-semibold tabular-nums">
-                    {job.weights[key]}%
+                    {part.value}%
                   </dd>
                 </div>
               ))}
             </dl>
           </section>
+
+          {technical ? (
+            <JobTechnicalQuestions orgId={organization.id} job={job} onUpdated={onUpdated} />
+          ) : null}
         </div>
 
         <aside className="space-y-6">
@@ -236,6 +271,7 @@ function Detail({
               name="job-status"
               legend={t('statusLegend')}
               hideLegend
+              orientation="vertical"
               value={status}
               onChange={(value) => {
                 setStatus(value);
@@ -270,7 +306,10 @@ function Detail({
             </h2>
             <ul className="divide-y divide-border">
               <PersonaRow label={t('behavioral')} name={personaName(job.behavioralPersonaId)} />
-              <PersonaRow label={t('defense')} name={personaName(job.defensePersonaId)} />
+              <PersonaRow
+                label={technical ? t('technicalInterviewer') : t('defense')}
+                name={personaName(job.defensePersonaId)}
+              />
             </ul>
           </section>
         </aside>
@@ -278,7 +317,9 @@ function Detail({
 
       <JobComparisonPanel orgId={organization.id} jobId={job.id} />
 
-      <JobChallengePanel orgId={organization.id} jobId={job.id} template={job.template} />
+      {technical ? null : (
+        <JobChallengePanel orgId={organization.id} jobId={job.id} template={job.template} />
+      )}
     </div>
   );
 }

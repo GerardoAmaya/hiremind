@@ -4,7 +4,10 @@ import {
   challengeGenerateRequestSchema,
   challengeTemplateSourceSchema,
   hiremindConfigSchema,
+  isInsideRepoDir,
   isOrgRepoConnectEnabled,
+  ownChallengeLevel,
+  ownTestTag,
   orgRepoFilePathSchema,
   repoValidationResultSchema,
   runnerRequestSchema,
@@ -57,6 +60,62 @@ describe('hiremindConfigSchema', () => {
     expect(hiremindConfigSchema.safeParse({ ...config, health: '/health?ready=1' }).success).toBe(
       true,
     );
+  });
+});
+
+describe('own hidden tests (level 2)', () => {
+  const level2 = {
+    ...config,
+    stories: 'docs/stories.md',
+    hidden_tests: 'hiremind-tests',
+    test: 'npm test',
+  };
+
+  it('accepts hidden_tests + test with stories and reports the level', () => {
+    const parsed = hiremindConfigSchema.safeParse(level2);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(ownChallengeLevel(parsed.data)).toBe('own_tests');
+    expect(ownChallengeLevel({ stories: 'docs/stories.md' })).toBe('own_stories');
+    expect(ownChallengeLevel({})).toBe('ai');
+  });
+
+  it('rejects incomplete or unsafe combinations', () => {
+    const bad: Record<string, unknown>[] = [
+      { ...level2, test: undefined },
+      { ...level2, hidden_tests: undefined },
+      { ...level2, stories: undefined },
+      { ...level2, hidden_tests: '.' },
+      { ...level2, hidden_tests: '../outside' },
+      { ...level2, hidden_tests: '/abs' },
+      { ...level2, hidden_tests: '.github/tests' },
+      { ...level2, hidden_tests: '.git' },
+      { ...level2, hidden_tests: 'services', workdir: 'services/api' },
+      { ...level2, hidden_tests: 'docs' },
+      { ...level2, test: 'npm test\nrm -rf /' },
+    ];
+    for (const value of bad) {
+      expect(hiremindConfigSchema.safeParse(value).success, JSON.stringify(value)).toBe(false);
+    }
+  });
+
+  it('isInsideRepoDir ignores case and never matches a sibling prefix', () => {
+    expect(isInsideRepoDir('HIREMIND-TESTS/a.js', 'hiremind-tests')).toBe(true);
+    expect(isInsideRepoDir('hiremind-tests', 'hiremind-tests')).toBe(true);
+    expect(isInsideRepoDir('hiremind-tests-public/a.js', 'hiremind-tests')).toBe(false);
+  });
+
+  it('ownTestTag reads the usual naming styles', () => {
+    expect(ownTestTag('HU-1 AC-2 returns 404')).toEqual({ storyKey: 'HU-1', criterionKey: 'AC-2' });
+    expect(ownTestTag('[HU-3][AC-10] x')).toEqual({ storyKey: 'HU-3', criterionKey: 'AC-10' });
+    expect(ownTestTag('test_hu_2_ac_01_rejects')).toEqual({
+      storyKey: 'HU-2',
+      criterionKey: 'AC-1',
+    });
+    expect(ownTestTag('com.acme.HU4AC3Test')).toEqual({ storyKey: 'HU-4', criterionKey: 'AC-3' });
+    expect(ownTestTag('CHU-1 AC-1')).toBeNull();
+    expect(ownTestTag('HU-6 AC-1')).toBeNull();
+    expect(ownTestTag('HU-12 AC-1')).toBeNull();
+    expect(ownTestTag('no tag here')).toBeNull();
   });
 });
 

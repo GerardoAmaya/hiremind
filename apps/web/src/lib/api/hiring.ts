@@ -9,6 +9,8 @@ import {
   jobSchema,
   personaListSchema,
   signedUrlSchema,
+  technicalQuestionRegenerateResponseSchema,
+  technicalQuestionsGenerateResponseSchema,
   type Candidate,
   type CandidateInput,
   type Interview,
@@ -21,6 +23,10 @@ import {
   type JobPatch,
   type Persona,
   type SignedUrl,
+  type TechnicalQuestionRegenerateRequest,
+  type TechnicalQuestionRegenerateResponse,
+  type TechnicalQuestionsGenerateRequest,
+  type TechnicalQuestionsGenerateResponse,
 } from '@hiremind/shared';
 import { apiClient, type ApiClient } from './client';
 
@@ -40,6 +46,30 @@ export function createHiringApi(client: ApiClient = apiClient) {
 
     draftJob(orgId: string, body: JobDraftRequest, signal?: AbortSignal): Promise<JobDraft> {
       return client.json(`${org(orgId)}/jobs/draft`, { body, schema: jobDraftSchema, signal });
+    },
+    /** Modo TECHNICAL_INTERVIEW: la IA propone 5-8 preguntas con sus puntos esperados. */
+    generateTechnicalQuestions(
+      orgId: string,
+      body: TechnicalQuestionsGenerateRequest,
+      signal?: AbortSignal,
+    ): Promise<TechnicalQuestionsGenerateResponse> {
+      return client.json(`${org(orgId)}/jobs/technical-questions/generate`, {
+        body,
+        schema: technicalQuestionsGenerateResponseSchema,
+        signal,
+      });
+    },
+    /** Regenera una sola pregunta (`index`) sin repetir las demás de la lista. */
+    regenerateTechnicalQuestion(
+      orgId: string,
+      body: TechnicalQuestionRegenerateRequest,
+      signal?: AbortSignal,
+    ): Promise<TechnicalQuestionRegenerateResponse> {
+      return client.json(`${org(orgId)}/jobs/technical-questions/regenerate`, {
+        body,
+        schema: technicalQuestionRegenerateResponseSchema,
+        signal,
+      });
     },
     async listJobs(orgId: string, signal?: AbortSignal): Promise<Job[]> {
       const list = await client.json(`${org(orgId)}/jobs`, { schema: jobListSchema, signal });

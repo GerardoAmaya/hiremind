@@ -344,20 +344,22 @@
     "steps": {
       "data": "Datos",
       "rounds": "Rondas y pesos",
-      "challenge": "Reto",
+      "evaluation": "Evaluación técnica",
       "interviewers": "Entrevistadores"
     },
     "titles": {
       "data": "¿Qué puesto buscas?",
       "rounds": "¿Cuánto pesa cada ronda?",
-      "challenge": "El reto técnico",
-      "interviewers": "¿Quién entrevista?"
+      "evaluation": "¿Cómo evalúas lo técnico?",
+      "interviewers": "¿Quién entrevista?",
+      "roundsTechnical": "¿Cuánto pesa cada parte?"
     },
     "ledes": {
       "data": "Escríbelo tú o descríbeselo al asistente y revisa lo que proponga.",
       "rounds": "El puntaje final pondera las cuatro rondas. Deben sumar 100.",
-      "challenge": "Plantilla del repositorio y tiempo para resolver las 3 historias de usuario.",
-      "interviewers": "Personas con voz y personalidad propias, del mismo idioma que la vacante."
+      "evaluation": "Un reto con tests ocultos, calificación y defensa, o una entrevista técnica por voz con preguntas fijas.",
+      "interviewers": "Personas con voz y personalidad propias, del mismo idioma que la vacante.",
+      "roundsTechnical": "El puntaje final pondera la ronda conductual y la entrevista técnica. Suman 100."
     },
     "data": {
       "aiFilled": "Campos rellenados por la IA. Revísalos: tú decides lo que se publica.",
@@ -522,7 +524,8 @@
           "title": "Caso, trampas y rúbrica revisados",
           "body": "Sin runner: la IA revisa que el caso sea coherente, que las trampas ocultas se puedan detectar y que la rúbrica sume 100. Tú lo revisas antes de publicar."
         }
-      }
+      },
+      "title": "El reto técnico"
     },
     "personas": {
       "none": "No hay entrevistadores para este rol en este idioma.",
@@ -534,7 +537,8 @@
       "filtered": "Mostrando entrevistadores en {language}, el idioma de la vacante.",
       "behavioral": "Ronda conductual",
       "defense": "Defensa técnica",
-      "required": "Elige un entrevistador."
+      "required": "Elige un entrevistador.",
+      "technical": "Entrevista técnica"
     },
     "category": {
       "legend": "Categoría del puesto",
@@ -577,7 +581,80 @@
     },
     "technical": {
       "legend": "Preguntas técnicas en la ronda conductual",
-      "explain": "{n, plural, =0 {Solo conductual: sin preguntas técnicas.} one {Tras la parte conductual, # pregunta corta de criterio anclada al CV y al puesto. Sin código.} other {Tras la parte conductual, # preguntas cortas de criterio ancladas al CV y al puesto. Sin código.}}"
+      "explain": "{n, plural, =0 {Solo conductual: sin preguntas técnicas.} one {Tras la parte conductual, # pregunta corta de criterio anclada al CV y al puesto. Sin código.} other {Tras la parte conductual, # preguntas cortas de criterio ancladas al CV y al puesto. Sin código.}}",
+      "title": "Preguntas de la entrevista técnica",
+      "lede": "Las mismas para todos los candidatos. El entrevistador las hace en orden y, si una respuesta es superficial, repregunta una vez.",
+      "aiLabel": "Asistente de IA",
+      "aiBody": "Propone preguntas a partir del puesto, el nivel, el stack y el idioma de la vacante, con los puntos que debería cubrir una buena respuesta.",
+      "count": "Cuántas preguntas",
+      "generateAi": "Generar con IA",
+      "replaceAi": "Reemplazar con IA",
+      "replaceHint": "Reemplaza todas las preguntas de la lista.",
+      "generating": "Generando preguntas",
+      "needsData": "Completa los datos del puesto (paso 1) para usar el asistente.",
+      "generated": "{n} preguntas generadas.",
+      "regenerated": "Pregunta {n} regenerada.",
+      "moved": "Pregunta movida de la posición {from} a la {to}.",
+      "removed": "Pregunta {n} eliminada.",
+      "added": "Pregunta {n} agregada.",
+      "quota": "Llegaste al límite de uso de la IA por ahora. Escribe las preguntas tú o inténtalo más tarde.",
+      "failed": "La IA no respondió. Inténtalo de nuevo.",
+      "countStatus": "{n} de {min} a {max} preguntas",
+      "sameForAll": "Los puntos esperados solo se usan para calificar; el entrevistador no los ve.",
+      "emptyTitle": "Todavía no hay preguntas.",
+      "emptyBody": "Genéralas con el asistente o agrégalas una por una.",
+      "listLabel": "Preguntas de la entrevista técnica",
+      "question": "Pregunta {n}",
+      "expectedPoints": "Puntos esperados (opcional)",
+      "expectedPointsHint": "Qué debería cubrir una buena respuesta.",
+      "moveUp": "Subir pregunta {n}",
+      "moveDown": "Bajar pregunta {n}",
+      "handle": "Reordenar pregunta {n} (Alt + flechas)",
+      "regenerate": "Regenerar",
+      "regenerateN": "Regenerar pregunta {n} con IA",
+      "remove": "Eliminar",
+      "removeN": "Eliminar pregunta {n}",
+      "add": "Agregar pregunta",
+      "addMax": "Máximo {max} preguntas",
+      "lockedLabel": "Bloqueadas",
+      "locked": "Un candidato ya empezó la entrevista técnica: las preguntas quedan fijas para que todos reciban las mismas.",
+      "errors": {
+        "count": "La entrevista técnica necesita entre {min} y {max} preguntas.",
+        "rows": "Revisa la pregunta {n}: cada pregunta lleva entre 10 y 400 caracteres y los puntos esperados hasta 600.",
+        "duplicate": "La pregunta {n} repite otra de la lista.",
+        "textShort": "Escribe al menos {min} caracteres.",
+        "textLong": "Máximo {max} caracteres.",
+        "pointsLong": "Máximo {max} caracteres."
+      }
+    },
+    "mode": {
+      "legend": "Modo de evaluación técnica",
+      "hint": "Aplica a todos los candidatos de la vacante.",
+      "options": {
+        "CHALLENGE": {
+          "label": "Reto técnico",
+          "description": "Reto práctico con tests ocultos, code review con IA y defensa por voz de su trabajo."
+        },
+        "TECHNICAL_INTERVIEW": {
+          "label": "Entrevista técnica",
+          "description": "Tras la ronda conductual, entre 5 y 8 preguntas técnicas fijas por voz, de unos 25 minutos. Sin reto."
+        }
+      }
+    },
+    "technicalWeights": {
+      "barLabel": "Distribución de pesos: {summary}",
+      "parts": {
+        "behavioral": "Ronda conductual",
+        "technical": "Entrevista técnica"
+      },
+      "details": {
+        "behavioral": "Experiencia y competencias, por voz.",
+        "technical": "Las preguntas fijas, contra sus puntos esperados."
+      },
+      "sliderLabel": "Peso de {part}",
+      "linked": "Las dos partes suman 100 %: mover una ajusta la otra.",
+      "reset": "Volver a 30 / 70",
+      "noShortQuestions": "La ronda conductual no hará preguntas técnicas cortas: lo técnico va en la entrevista técnica."
     }
   },
   "jobDetail": {
@@ -614,7 +691,33 @@
     "defense": "Defensa",
     "category": "Categoría",
     "technicalQuestions": "Preguntas técnicas",
-    "technicalQuestionsValue": "{n, plural, =0 {Ninguna} one {# pregunta} other {# preguntas}}"
+    "technicalQuestionsValue": "{n, plural, =0 {Ninguna} one {# pregunta} other {# preguntas}}",
+    "mode": "Evaluación técnica",
+    "modes": {
+      "CHALLENGE": "Reto técnico",
+      "TECHNICAL_INTERVIEW": "Entrevista técnica"
+    },
+    "interviewQuestions": "Preguntas",
+    "interviewQuestionsValue": "{n, plural, one {# pregunta} other {# preguntas}}",
+    "interviewMinutes": "Duración",
+    "technicalInterviewer": "Entrevista técnica",
+    "technicalParts": {
+      "behavioral": "Ronda conductual",
+      "technical": "Entrevista técnica"
+    },
+    "technical": {
+      "title": "Preguntas de la entrevista técnica ({n})",
+      "edit": "Editar preguntas",
+      "save": "Guardar preguntas",
+      "cancel": "Cancelar",
+      "saved": "Preguntas guardadas.",
+      "expectedPoints": "Puntos esperados",
+      "noExpectedPoints": "Sin puntos esperados: se califica con criterio general.",
+      "privateNote": "Los puntos esperados solo se usan para calificar; ni el entrevistador ni el candidato los ven.",
+      "lockedLabel": "Bloqueadas",
+      "locked": "Un candidato ya empezó la entrevista técnica: las preguntas quedan fijas para que todos reciban las mismas.",
+      "lockedNow": "Un candidato acaba de empezar la entrevista técnica: las preguntas ya no se pueden cambiar."
+    }
   },
   "candidates": {
     "metaTitle": "Candidatos",
@@ -754,6 +857,7 @@
       "CHALLENGE": "Reto",
       "GRADING": "Calificando",
       "DEFENSE": "Defensa",
+      "TECHNICAL": "Entrevista técnica",
       "EVALUATING": "Evaluando",
       "COMPLETED": "Completada",
       "EXPIRED": "Vencida",
@@ -846,8 +950,13 @@
         "defense": {
           "title": "Defensa por voz",
           "body": "Explicas tus decisiones sobre tu propio código."
+        },
+        "technical": {
+          "title": "Entrevista técnica por voz",
+          "body": "Preguntas técnicas sobre el puesto. Puedes pensar en voz alta."
         }
-      }
+      },
+      "devicesTechnical": "Las dos rondas son por voz y funcionan en el celular. Necesitas micrófono y un lugar tranquilo."
     },
     "consent": {
       "label": "Consentimiento",
@@ -886,7 +995,8 @@
         "contact": "Se agotaron las reconexiones.",
         "done": "Ronda conductual lista.",
         "challenge": "Siguiente: reto técnico.",
-        "defense": "Sigue: defensa por voz."
+        "defense": "Sigue: defensa por voz.",
+        "technical": "Sigue: entrevista técnica."
       },
       "lede": {
         "start": "{persona} te hará preguntas por voz sobre tu experiencia, unos 15 minutos. Antes probamos tu micrófono.",
@@ -905,7 +1015,12 @@
         "defense_unavailable": "No pudimos preparar tu defensa. La empresa ya está avisada y te contactará.",
         "defense_contact": "La conexión se cortó varias veces y la defensa no se puede retomar desde aquí.",
         "defense_done": "Tu defensa quedó grabada. La empresa recibirá el informe.",
-        "defense_locked": "Tu defensa se abrirá en este mismo link."
+        "defense_locked": "Tu defensa se abrirá en este mismo link.",
+        "technical_start": "{persona} te hará unas preguntas técnicas por voz, unos 25 minutos. Antes probamos tu micrófono.",
+        "technical_reconnect": "Tu entrevista técnica se cortó. Puedes retomarla donde quedó.",
+        "technical_contact": "La conexión se cortó varias veces y la entrevista técnica no se puede retomar desde aquí.",
+        "technical_done": "Tu entrevista técnica quedó grabada. La empresa recibirá el informe.",
+        "technical_locked": "Tu entrevista técnica se abrirá en este mismo link."
       },
       "roundsTitle": "Tus rondas",
       "upcoming": "Próximamente",
@@ -934,6 +1049,10 @@
           "body": "Explicas las decisiones detrás de tu propio trabajo.",
           "preparing": "Estamos preparando tus preguntas a partir de tu entrega.",
           "unavailable": "No disponible por ahora. La empresa te contactará."
+        },
+        "technical": {
+          "title": "Entrevista técnica por voz",
+          "body": "Preguntas técnicas sobre el puesto, una a la vez. Verás subtítulos todo el tiempo."
         }
       },
       "chip": {
@@ -952,7 +1071,10 @@
       "contactBody": "Escribe a la empresa que te invitó para que revisen tu caso.",
       "challengeCta": "Ir al reto",
       "challengeView": "Ver entrega",
-      "defenseCta": "Ir a la defensa"
+      "defenseCta": "Ir a la defensa",
+      "technicalPersona": "El entrevistador técnico",
+      "devicesTechnical": "Las dos rondas son por voz y funcionan en el celular.",
+      "technicalCta": "Ir a la entrevista técnica"
     },
     "closing": {
       "feedback": {
@@ -1250,7 +1372,11 @@
       "done": "Ronda conductual",
       "next": "Siguiente paso: reto técnico",
       "soon": "Próximamente",
-      "closeHint": "Puedes cerrar esta página. Te avisaremos por este mismo enlace cuando se abra el reto."
+      "closeHint": "Puedes cerrar esta página. Te avisaremos por este mismo enlace cuando se abra el reto.",
+      "nextTechnical": "Siguiente paso: entrevista técnica",
+      "available": "Disponible",
+      "closeHintTechnical": "Puedes seguir ahora o volver más tarde con este mismo enlace.",
+      "technicalCta": "Ir a la entrevista técnica"
     }
   },
   "interviewDetail": {
@@ -1510,7 +1636,49 @@
       }
     },
     "sectionDefense": "Defensa",
-    "sectionReport": "Informe"
+    "sectionReport": "Informe",
+    "sectionTechnical": "Entrevista técnica",
+    "techInterview": {
+      "title": "Entrevista técnica",
+      "loading": "Cargando la entrevista técnica",
+      "retry": "Reintentar",
+      "notStarted": "{name} todavía no empieza la entrevista técnica. Aquí aparecerán la grabación y la evaluación por pregunta.",
+      "interviewer": "Entrevistador",
+      "questionCount": "Preguntas",
+      "markerQuote": "Evidencia citada",
+      "score": "Puntaje de la entrevista técnica",
+      "questions": "Evaluación por pregunta",
+      "questionScore": "Puntaje",
+      "questionMeter": "Puntaje de la pregunta {n}, de 0 a 4",
+      "noEvidence": "Sin evidencia",
+      "notAsked": "No se preguntó",
+      "followUp": "Con repregunta",
+      "honestUnknown": "\"No sé\" honesto",
+      "coverage": "Frente a lo esperado",
+      "notEvaluated": "Sin evaluación para esta pregunta.",
+      "expectedPoints": "Puntos esperados",
+      "pending": {
+        "title": "Evaluación",
+        "terminal": "Estado de la evaluación",
+        "tag": {
+          "recorded": "voz",
+          "queued": "cola",
+          "evaluating": "eval"
+        },
+        "recorded": "Entrevista grabada",
+        "queued": "Evaluación en cola",
+        "evaluating": "Contrastando respuestas con los puntos esperados",
+        "failedBody": "La evaluación falló tras varios intentos.",
+        "body": {
+          "PENDING": "La entrevista técnica no ha empezado.",
+          "IN_PROGRESS": "El candidato está en la entrevista. Esta vista se actualiza sola.",
+          "COMPLETED": "La entrevista terminó; la evaluación empieza en breve.",
+          "EVALUATING": "Puntuando cada respuesta contra sus puntos esperados. Suele tardar menos de un minuto.",
+          "EVALUATED": "La evaluación no está disponible.",
+          "FAILED": "La evaluación falló tras varios intentos."
+        }
+      }
+    }
   },
   "challenge": {
     "untitled": "Reto sin título",
@@ -1655,7 +1823,15 @@
       "title": "La generación falló.",
       "reason": "Motivo",
       "noReason": "El servidor no dejó detalle del motivo.",
-      "body": "{n, plural, one {Se hizo # intento} other {Se hicieron # intentos}} sin pasar la validación. Puedes regenerar."
+      "body": "{n, plural, one {Se hizo # intento} other {Se hicieron # intentos}} sin pasar la validación. Puedes regenerar.",
+      "detailTitle": "Qué corregir en tus historias",
+      "wholeFile": "General",
+      "reasons": {
+        "own_stories_invalid": "Las historias de tu repositorio no se pudieron leer en el commit fijado.",
+        "stories_untestable": "La IA no pudo escribir tests objetivos para alguna de tus historias. Acláralas y regenera.",
+        "own_tests_invalid": "Tus tests ocultos no pasaron la comprobación en el sandbox. Corrígelos en el repositorio, revalida y regenera."
+      },
+      "detailTitleTests": "Qué corregir en tus tests"
     },
     "errors": {
       "conflict": "El reto cambió mientras tanto: hay una generación en curso o ya está publicado. Actualizamos la vista.",
@@ -1686,7 +1862,13 @@
       "review": "Base",
       "reviewBuiltin": "Plantilla de HireMind",
       "reviewOrgRepo": "{repo} @ {sha} · {runtime}",
-      "fullSha": "Commit fijado {sha}"
+      "fullSha": "Commit fijado {sha}",
+      "levelAi": "La IA escribe las HU, los tests ocultos y la referencia sobre tu repo.",
+      "levelOwnStories": "Reto propio: {n, plural, one {tu HU se usa} other {tus # HU se usan}} tal cual y la IA solo escribe los tests ocultos, validados en el sandbox.",
+      "reviewLevelAi": "HU escritas por la IA",
+      "reviewLevelOwnStories": "HU de tu equipo · tests de la IA",
+      "levelOwnTests": "Reto propio nivel 2: {n, plural, one {tu HU} other {tus # HU}} y tus tests ocultos, sin IA. Una corrida en el sandbox comprueba que el reporte JUnit cubre cada criterio.",
+      "reviewLevelOwnTests": "HU y tests de tu equipo"
     }
   },
   "candidateChallenge": {
@@ -2948,6 +3130,7 @@
     "loading": "Cargando informe…",
     "emptyTitle": "Todavía no hay informe",
     "emptyBody": "El informe se arma solo cuando la ronda conductual, la calificación del reto y la defensa ya están evaluadas.",
+    "emptyBodyTechnical": "El informe se arma solo cuando la ronda conductual y la entrevista técnica ya están evaluadas.",
     "refresh": "Volver a consultar",
     "reload": "Reintentar",
     "status": {
@@ -3020,12 +3203,14 @@
       "behavioral": "Conductual",
       "tests": "Tests",
       "review": "Review",
-      "defense": "Defensa"
+      "defense": "Defensa",
+      "technical": "Entrevista técnica"
     },
     "sections": {
       "behavioral": "la ronda conductual",
       "grade": "la calificación del reto",
-      "defense": "la defensa"
+      "defense": "la defensa",
+      "technical": "la entrevista técnica"
     },
     "verdicts": {
       "STRONG_HIRE": "Contratar sin duda",
@@ -3105,6 +3290,7 @@
       "kind": {
         "behavioral_quote": "VOZ",
         "defense_quote": "DEFENSA",
+        "technical_quote": "TÉCNICA",
         "test_criterion": "TEST",
         "review_comment": "REVIEW",
         "rubric_criterion": "RÚBRICA",
@@ -3258,7 +3444,10 @@
         "size": "tamaño del repositorio dentro del tope",
         "files": "cantidad de archivos dentro del tope",
         "ready": "listo para retos",
-        "problems": "{n, plural, one {# problema por resolver} other {# problemas por resolver}}"
+        "problems": "{n, plural, one {# problema por resolver} other {# problemas por resolver}}",
+        "levelAi": "modo IA · HireMind escribe las HU, los tests ocultos y la referencia",
+        "levelOwnStories": "reto propio · {n, plural, one {# HU de tu equipo} other {# HU de tu equipo}} · la IA solo escribe los tests",
+        "levelOwnTests": "reto propio nivel 2 · {n, plural, one {# HU} other {# HU}} de tu equipo · {files, plural, one {# archivo} other {# archivos}} de tests en {dir} (fuera del repo del candidato) · sin IA"
       },
       "meta": {
         "size": "{size} / {max}",
@@ -3271,7 +3460,7 @@
         "missing_config": {
           "title": "Falta {file}",
           "line": "{file} no encontrado",
-          "body": "No hay {file} en la raíz de la rama por defecto ({branch}), o pesa más de 4 KB.",
+          "body": "No hay {file} en la raíz de la rama por defecto ({branch}), o pesa más de 16 KB.",
           "fix": "Agrega este archivo en la raíz del repositorio, haz commit en {branch} y revalida. Elige tu runtime:"
         },
         "invalid_config": {
@@ -3304,6 +3493,26 @@
           "line": "repositorio no accesible",
           "body": "La app ya no lo ve: se quitó de la instalación, se borró o se renombró.",
           "fix": "En GitHub, abre la configuración de la app de HireMind en {account} y dale acceso a este repositorio, o elige otro."
+        },
+        "stories_missing": {
+          "title": "No se encuentra el archivo de historias",
+          "line": "{path} no encontrado",
+          "body": "{file} declara stories: {path}, pero ese archivo no está en la rama por defecto ({branch}) o pesa más de 32 KB.",
+          "fix": "Sube el archivo con el formato de “Reto propio” (abajo) o escribe las historias en línea dentro de {file}, haz commit y revalida."
+        },
+        "stories_invalid": {
+          "title": "Las historias no cumplen el formato",
+          "line": "historias inválidas",
+          "body": "Estos puntos de {path} tienen problemas:",
+          "fix": "Corrige cada punto, haz commit y revalida. HireMind nunca adivina ni reescribe tus historias.",
+          "wholeFile": "(archivo completo)",
+          "lineLabel": "línea {line}"
+        },
+        "hidden_tests_missing": {
+          "title": "No se encuentra la carpeta de tests ocultos",
+          "line": "{path}/ sin archivos",
+          "body": "{file} declara hidden_tests: {path}, pero esa carpeta no existe o está vacía en la rama por defecto ({branch}).",
+          "fix": "Sube tus tests a esa carpeta (o corrige la ruta en {file}), haz commit y revalida."
         }
       },
       "requirements": {
@@ -3317,7 +3526,10 @@
           "start": "Comando de una sola línea que arranca la app HTTP. El health check debe responder en {startSeconds} s.",
           "port": "Puerto en el que escucha la app, entre 1024 y 65535.",
           "health": "Ruta que responde 2xx cuando la app está lista, p. ej. /health.",
-          "workdir": "Carpeta dentro del repositorio donde corren los comandos, p. ej. services/api."
+          "workdir": "Carpeta dentro del repositorio donde corren los comandos, p. ej. services/api.",
+          "stories": "Reto propio, nivel 1: ruta a un .md del repositorio o lista en línea de 1 a 5 historias. HireMind las usa tal cual.",
+          "hidden_tests": "Reto propio, nivel 2: carpeta con tus tests ocultos, p. ej. hiremind-tests. Se quita del repo del candidato. Requiere stories y test.",
+          "test": "Reto propio, nivel 2: comando de una sola línea que corre tus tests y escribe JUnit XML en $HIREMIND_REPORT_DIR."
         }
       },
       "example": {
@@ -3326,6 +3538,52 @@
         "copied": "Copiado al portapapeles",
         "copyFailed": "No se pudo copiar. Selecciona el texto y cópialo a mano.",
         "label": "hiremind.yml de ejemplo para {runtime}"
+      },
+      "own": {
+        "title": "Reto propio: trae tus historias y tus tests",
+        "lede": "Por defecto, la IA escribe las historias, los tests ocultos y una solución de referencia sobre tu repositorio. Si agregas stories a {file}, el reto usa tus historias.",
+        "level1": {
+          "badge": "Nivel 1",
+          "title": "Historias propias, tests de IA",
+          "body": "El candidato ve tus historias tal cual. La IA solo escribe los tests ocultos (y una referencia que nadie ve) y los valida en el sandbox antes de publicar. Si una historia es ambigua o no se puede probar, la generación falla y te dice cuál y por qué."
+        },
+        "format": {
+          "title": "Formato del archivo de historias",
+          "rules": {
+            "stories": "De 1 a 5 historias numeradas en orden: <code>## HU-1: Título</code>.",
+            "description": "Debajo, la descripción (10 a 600 caracteres) y, si quieres, <code>Difficulty: EASY</code>, <code>MEDIUM</code> u <code>OPEN</code>.",
+            "criteria": "De 1 a 8 criterios por historia: <code>### AC-1</code> con <code>- Given:</code>, <code>- When:</code> y <code>- Then:</code> (o <code>Dado</code>, <code>Cuando</code>, <code>Entonces</code>).",
+            "plain": "Texto plano, sin HTML, hasta 32 KB. Lo que va antes de la primera historia se ignora."
+          }
+        },
+        "variant": {
+          "legend": "Dónde escribir las historias",
+          "file": "Archivo .md",
+          "inline": "En hiremind.yml"
+        },
+        "labels": {
+          "yml": "hiremind.yml con historias en un archivo",
+          "md": "Archivo de historias de ejemplo",
+          "inline": "hiremind.yml con historias en línea"
+        },
+        "level2": {
+          "badge": "Nivel 2",
+          "title": "Historias propias, tests propios",
+          "body": "Traes las historias y los tests ocultos. No hay IA: HireMind corre tu comando test en el sandbox, lee el reporte JUnit y cruza cada test con su HU y criterio para calificar.",
+          "rulesTitle": "Cómo funciona",
+          "rules": {
+            "strip": "La carpeta <code>hidden_tests</code> se quita del repo del candidato: recibe un repo nuevo con un único commit, sin tu historial. Los tests solo vuelven dentro del sandbox al calificar, desde tu commit fijado.",
+            "tag": "Pon <code>HU-n AC-m</code> en el nombre (o la clase) de cada test, p. ej. <code>HU-1 AC-2 rechaza cantidad 0</code>. Cada criterio necesita al menos un test.",
+            "report": "<code>test</code> debe escribir uno o más <code>*.xml</code> JUnit en <code>$HIREMIND_REPORT_DIR</code> (hasta 4 MB). Que fallen tests es normal: manda el reporte, no el código de salida.",
+            "network": "Los tests corren sin internet, con tu app ya arrancada en <code>$CHALLENGE_BASE_URL</code>, hasta 240 s.",
+            "deps": "Las dependencias de los tests las instala tu <code>install</code> (p. ej. devDependencies): tus tests no se ven al instalar.",
+            "validation": "Al generar, una corrida en el sandbox comprueba que el comando corre, que el reporte se lee y que cada criterio tiene su test. Tu código base no tiene que pasar los tests."
+          },
+          "labels": {
+            "yml": "hiremind.yml con tests propios",
+            "test": "Test oculto de ejemplo (node --test)"
+          }
+        }
       }
     },
     "home": {
@@ -4031,7 +4289,10 @@
         "password": "Contraseña",
         "GOOGLE": "Google",
         "none": "Solo invitación"
-      }
+      },
+      "invite": "Invitar persona",
+      "sent": "Invitación enviada a {email} para {org}. Aparecerá aquí cuando la acepte.",
+      "sentLink": "Ver la empresa"
     },
     "userDetail": {
       "metaTitle": "Detalle de persona",
@@ -4115,7 +4376,14 @@
         "body": "Le llega la invitación de siempre por correo (vence en 7 días). Si ya tiene cuenta, entra con la suya; si no, la crea al aceptar.",
         "role": "Rol",
         "submit": "Enviar invitación",
-        "conflict": "No se pudo invitar: ya es miembro o la empresa está suspendida."
+        "conflict": "No se pudo invitar: ya es miembro o la empresa está suspendida.",
+        "titleAny": "Invitar a una persona",
+        "org": "Empresa",
+        "orgPlaceholder": "Elige una empresa",
+        "orgLoading": "Cargando empresas…",
+        "orgRequired": "Elige la empresa a la que entra.",
+        "orgFailed": "No se pudieron cargar las empresas. Cierra y vuelve a intentarlo.",
+        "orgMore": "Solo se muestran las primeras 50 por nombre. Si no está, invítala desde su ficha en Empresas."
       },
       "pending": {
         "title": "Invitaciones pendientes",
@@ -5131,5 +5399,83 @@
     "reference": "Referencia: {digest}",
     "retry": "Reintentar",
     "home": "Volver al inicio"
+  },
+  "technicalRoom": {
+    "metaTitle": "Entrevista técnica",
+    "loading": "Preparando la entrevista técnica",
+    "retry": "Reintentar",
+    "backHome": "Volver al inicio",
+    "eyebrow": "Entrevista técnica",
+    "role": "Entrevistador técnico",
+    "stepReady": "Paso 1 de 2 · Briefing y equipo",
+    "stepRoom": "Paso 2 de 2 · Entrevista",
+    "titleReady": "Prepárate para tu entrevista técnica",
+    "titleRoom": "Entrevista técnica con {persona}",
+    "timeLeft": "Tiempo restante",
+    "lastMinute": "Último minuto",
+    "connected": "Conectado",
+    "connecting": "Conectando",
+    "disconnected": "Desconectado",
+    "invalid": {
+      "label": "Sesión no válida",
+      "title": "Abre el link de tu correo.",
+      "body": "Por seguridad, la entrevista solo se abre desde el link personal que te enviamos. Si venció, pide uno nuevo a la empresa."
+    },
+    "blocked": {
+      "locked": {
+        "title": "La entrevista técnica todavía no está abierta.",
+        "body": "Se abre cuando termines la ronda conductual. La encontrarás en este mismo link."
+      },
+      "done": {
+        "title": "Tu entrevista técnica terminó.",
+        "body": "La conversación quedó grabada. {organization} recibirá el informe."
+      },
+      "contact": {
+        "title": "No quedan reconexiones.",
+        "body": "La conexión se cortó varias veces. Escribe a {organization} para que lo revisen."
+      }
+    },
+    "briefing": {
+      "title": "Una conversación técnica de unos {minutes} minutos.",
+      "titleReconnect": "Retomemos tu entrevista técnica.",
+      "lede": "{persona} te hará {n, plural, one {# pregunta técnica} other {# preguntas técnicas}} sobre el puesto, una a la vez, por voz.",
+      "ledeReconnect": "{persona} seguirá donde se quedaron. {n, plural, one {Te queda # reconexión} other {Te quedan # reconexiones}}.",
+      "kinds": {
+        "questions": {
+          "title": "Preguntas fijas",
+          "body": "Las mismas {n} preguntas para todos los candidatos, en el mismo orden."
+        },
+        "followUp": {
+          "title": "Una repregunta",
+          "body": "Si una respuesta se queda corta, te pedirá profundizar una vez."
+        },
+        "reasoning": {
+          "title": "Tu razonamiento",
+          "body": "Importa cómo llegas a la respuesta, no solo la respuesta."
+        }
+      },
+      "noCode": "No hay código ni pantalla compartida: solo conversación. Puedes pedir que te repita una pregunta.",
+      "honest": "Un \"no sé\" honesto está bien. Explica cómo lo averiguarías."
+    },
+    "call": {
+      "label": "En la llamada",
+      "title": "{n, plural, one {# pregunta} other {# preguntas}}, una a la vez",
+      "tips": {
+        "think": "Piensa en voz alta: el razonamiento cuenta.",
+        "repeat": "Si no entendiste, pide que te repita la pregunta.",
+        "unknown": "Si no sabes algo, dilo y cuenta cómo lo resolverías.",
+        "finish": "Cuando terminen las preguntas, el entrevistador cerrará la conversación."
+      }
+    },
+    "thanks": {
+      "label": {
+        "completed": "Entrevista completa",
+        "candidate_finished": "Terminaste la entrevista",
+        "time_limit": "Se acabó el tiempo"
+      },
+      "title": "¡Gracias! Tu entrevista técnica quedó grabada.",
+      "body": "Gracias por tu tiempo con {persona}. La empresa recibirá el informe completo.",
+      "closeHint": "Puedes cerrar esta página. No tienes nada más que hacer."
+    }
   }
 }

@@ -12,7 +12,9 @@ import {
   type PlatformUserSort,
 } from '@hiremind/shared';
 import {
+  Button,
   Checkbox,
+  Notice,
   PageHeader,
   SelectField,
   Skeleton,
@@ -35,6 +37,7 @@ import {
 } from '@/lib/admin/user-query';
 import { adminApi } from '@/lib/api/admin';
 import { useAdminFormat } from './format';
+import { InvitePersonDialog } from './invite-dialogs';
 import { Pagination } from './pagination';
 import { AuthMethods, userStatusView } from './user-bits';
 
@@ -55,6 +58,9 @@ export function AdminUsers() {
   const search = userStateToSearch(state);
   const [query, setQuery] = useState(state.q);
   const lastPushed = useRef(state.q);
+  const [inviting, setInviting] = useState(false);
+  // Aviso tras invitar: la persona aparece en la lista solo cuando acepta.
+  const [sent, setSent] = useState<{ email: string; org: string; orgId: string } | null>(null);
 
   const navigate = (patch: Partial<UserListState>) => {
     router.replace(`${BASE}${userStateToSearch({ ...state, ...patch })}`, { scroll: false });
@@ -97,7 +103,47 @@ export function AdminUsers() {
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow={t('eyebrow')} title={t('title')} lede={t('lede')} />
+      <PageHeader
+        eyebrow={t('eyebrow')}
+        title={t('title')}
+        lede={t('lede')}
+        actions={
+          <Button
+            data-tour="admin-user-invite"
+            onClick={() => {
+              setInviting(true);
+            }}
+          >
+            + {t('invite')}
+          </Button>
+        }
+      />
+      <InvitePersonDialog
+        open={inviting}
+        org={null}
+        onClose={() => {
+          setInviting(false);
+        }}
+        onDone={(detail, email) => {
+          setInviting(false);
+          setSent({
+            email,
+            org: detail.organization.name,
+            orgId: detail.organization.id,
+          });
+        }}
+      />
+      {sent ? (
+        <Notice tone="pass">
+          {t('sent', { email: sent.email, org: sent.org })}{' '}
+          <Link
+            href={`/admin/orgs/${encodeURIComponent(sent.orgId)}`}
+            className="font-mono text-xs text-amber-text underline"
+          >
+            {t('sentLink')}
+          </Link>
+        </Notice>
+      ) : null}
 
       <UserCounts counts={resource.status === 'ready' ? resource.data.counts : null} />
 

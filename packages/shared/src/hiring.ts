@@ -3,6 +3,17 @@ import { errorCodeSchema, localeSchema } from './auth.js';
 import { roundStatusSchema, roundTypeSchema } from './behavioral.js';
 import { challengeTemplateKeySchema } from './challenge.js';
 import { isTemplateAllowed, jobCategorySchema, SUPPORTED_JOB_CATEGORIES } from './roles.js';
+import {
+  DEFAULT_EVALUATION_MODE,
+  DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
+  evaluationModeSchema,
+  isTechnicalQuestionCountValid,
+  technicalInterviewQuestionListSchema,
+  technicalInterviewQuestionSchema,
+  technicalInterviewWeightsSchema,
+  TECHNICAL_INTERVIEW_MAX_QUESTIONS,
+  TECHNICAL_INTERVIEW_MIN_QUESTIONS,
+} from './technical-interview-protocol.js';
 
 /**
  * Contrato de F2 (vacantes, personas, candidatos, entrevistas, magic link) entre apps/api y apps/web.
@@ -125,7 +136,15 @@ const jobFields = {
   defensePersonaId: id,
   status: jobStatusSchema,
   technicalQuestions: technicalQuestionsSchema,
+  // Modo de evaluación técnica (ver technical-interview.ts). Con TECHNICAL_INTERVIEW no hay reto,
+  // calificación ni defensa; la API fuerza `technicalQuestions` a 0 (redundante con la entrevista).
+  evaluationMode: evaluationModeSchema,
+  technicalInterviewQuestions: technicalInterviewQuestionListSchema,
+  technicalInterviewWeights: technicalInterviewWeightsSchema,
 };
+
+/** Error del refinamiento de cantidad de preguntas (lo reutiliza la API sobre el PATCH combinado). */
+export const TECHNICAL_QUESTIONS_COUNT_ERROR = `technical interview needs ${String(TECHNICAL_INTERVIEW_MIN_QUESTIONS)} to ${String(TECHNICAL_INTERVIEW_MAX_QUESTIONS)} questions`;
 
 export const jobInputSchema = z
   .strictObject({
@@ -136,7 +155,18 @@ export const jobInputSchema = z
     weights: jobFields.weights.default(DEFAULT_ROUND_WEIGHTS),
     status: jobFields.status.default('DRAFT'),
     technicalQuestions: jobFields.technicalQuestions.default(DEFAULT_TECHNICAL_QUESTIONS),
+    evaluationMode: jobFields.evaluationMode.default(DEFAULT_EVALUATION_MODE),
+    technicalInterviewQuestions: jobFields.technicalInterviewQuestions.default([]),
+    technicalInterviewWeights: jobFields.technicalInterviewWeights.default(
+      DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
+    ),
   })
+  .refine(
+    (job) =>
+      job.evaluationMode !== 'TECHNICAL_INTERVIEW' ||
+      isTechnicalQuestionCountValid(job.technicalInterviewQuestions.length),
+    { path: ['technicalInterviewQuestions'], error: TECHNICAL_QUESTIONS_COUNT_ERROR },
+  )
   .refine((job) => isTemplateAllowed(job.category, job.template), {
     path: ['template'],
     error: 'template not allowed for this category',
@@ -176,6 +206,17 @@ export const jobSchema = z.object({
   defensePersonaId: id,
   status: jobStatusSchema,
   technicalQuestions: technicalQuestionsSchema,
+  // Respuestas: con valores por defecto para tolerar una API anterior durante un despliegue.
+  evaluationMode: evaluationModeSchema.default(DEFAULT_EVALUATION_MODE),
+  technicalInterviewQuestions: z.array(technicalInterviewQuestionSchema).default([]),
+  technicalInterviewWeights: z
+    .object({ behavioral: z.number(), technical: z.number() })
+    .default(DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS),
+  /**
+   * El modo y las preguntas ya no se pueden cambiar: algún candidato empezó su entrevista (misma
+   * entrevista para todos = comparabilidad).
+   */
+  evaluationLocked: z.boolean().default(false),
   createdAt: isoDate,
   updatedAt: isoDate,
 });
@@ -273,6 +314,8 @@ export const interviewStatusSchema = z.enum([
   'CHALLENGE',
   'GRADING',
   'DEFENSE',
+  // Modo TECHNICAL_INTERVIEW: entrevista técnica por voz en lugar de reto, calificación y defensa.
+  'TECHNICAL',
   'EVALUATING',
   'COMPLETED',
   'EXPIRED',
@@ -324,6 +367,7 @@ export const interviewDetailSchema = interviewSchema.omit({ devOnlyMagicLink: tr
     level: jobLevelSchema,
     language: localeSchema,
     status: jobStatusSchema,
+    evaluationMode: evaluationModeSchema.default(DEFAULT_EVALUATION_MODE),
   }),
   rounds: z.array(interviewRoundSummarySchema),
 });
@@ -349,6 +393,8 @@ export const candidateInterviewSchema = z.object({
   jobTitle: z.string(),
   language: localeSchema,
   challengeMinutes: z.number(),
+  /** Qué sigue a la ronda conductual: el reto (CHALLENGE) o la entrevista técnica por voz. */
+  evaluationMode: evaluationModeSchema.default(DEFAULT_EVALUATION_MODE),
   behavioralPersona: z.object({ name: z.string(), avatarUrl: z.string().nullable() }),
   consentRequired: z.boolean(),
   linkExpiresAt: isoDate,
@@ -363,10 +409,12 @@ const TERMINAL: readonly InterviewStatus[] = ['COMPLETED', 'EXPIRED', 'CANCELLED
 const NEXT: Record<InterviewStatus, readonly InterviewStatus[]> = {
   INVITED: ['CONSENTED', 'EXPIRED'],
   CONSENTED: ['BEHAVIORAL', 'EXPIRED'],
-  BEHAVIORAL: ['CHALLENGE'],
+  // CHALLENGE o TECHNICAL según el modo de la vacante (lo decide el servicio, no la máquina).
+  BEHAVIORAL: ['CHALLENGE', 'TECHNICAL'],
   CHALLENGE: ['GRADING'],
   GRADING: ['DEFENSE'],
   DEFENSE: ['EVALUATING'],
+  TECHNICAL: ['EVALUATING'],
   EVALUATING: ['COMPLETED'],
   COMPLETED: [],
   EXPIRED: [],

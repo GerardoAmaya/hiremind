@@ -7,6 +7,8 @@
 // F4.6: conexión de la GitHub App de la empresa (GithubConnection) para usar su propio repo base.
 // F8: suspensión y cuotas por empresa (panel de la plataforma), empresas demo efímeras, bitácora de
 // la plataforma (PlatformAuditLog) y contador de demos por IP (DemoStart, IP en HMAC).
+// Modo TECHNICAL_INTERVIEW: modo de evaluación por vacante y preguntas congeladas por entrevista
+// (TechnicalQuestionSet) para la entrevista técnica por voz.
 // Toda tabla de una empresa lleva organizationId: filtro en la extensión de Prisma + RLS en PostgreSQL.
 
 generator client {
@@ -61,47 +63,48 @@ model Organization {
   createdAt             DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
 
-  memberships       Membership[]
-  invitations       Invitation[]
-  auditLogs         AuditLog[]
-  refreshTokens     RefreshToken[]
-  personas          Persona[]
-  jobs              Job[]
-  candidates        Candidate[]
-  interviews        Interview[]
-  aiCalls           AiCall[]
-  rounds            Round[]
-  voiceSessions     VoiceSession[]
-  segments          TranscriptSegment[]
-  recordings        Recording[]
-  evaluations       Evaluation[]
-  challenges        Challenge[]
-  challengeRuns     ChallengeRun[]
-  candidateRepos    CandidateRepo[]
-  pushEvents        PushEvent[]
-  deliverables      Deliverable[]
-  grades            Grade[]
-  reviewComments    CodeReviewComment[]
-  defenseBanks      DefenseBank[]
-  defenseHighlights DefenseHighlight[]
-  reports           Report[]
-  scoreOverrides    ScoreOverride[]
-  githubConnection  GithubConnection?
-  platformAuditLogs PlatformAuditLog[]
+  memberships           Membership[]
+  invitations           Invitation[]
+  auditLogs             AuditLog[]
+  refreshTokens         RefreshToken[]
+  personas              Persona[]
+  jobs                  Job[]
+  candidates            Candidate[]
+  interviews            Interview[]
+  aiCalls               AiCall[]
+  rounds                Round[]
+  voiceSessions         VoiceSession[]
+  segments              TranscriptSegment[]
+  recordings            Recording[]
+  evaluations           Evaluation[]
+  challenges            Challenge[]
+  challengeRuns         ChallengeRun[]
+  candidateRepos        CandidateRepo[]
+  pushEvents            PushEvent[]
+  deliverables          Deliverable[]
+  grades                Grade[]
+  reviewComments        CodeReviewComment[]
+  defenseBanks          DefenseBank[]
+  defenseHighlights     DefenseHighlight[]
+  reports               Report[]
+  scoreOverrides        ScoreOverride[]
+  githubConnection      GithubConnection?
+  platformAuditLogs     PlatformAuditLog[]
+  technicalQuestionSets TechnicalQuestionSet[]
 }
 
 // Usuario global: puede pertenecer a varias empresas a través de Membership.
 // passwordHash es NULL en cuentas creadas solo con Google: el login con contraseña las rechaza.
 // isPlatformAdmin (F8) solo se asigna por script; ningún endpoint lo lee ni lo escribe.
 model User {
-  id              String   @id @default(uuid(7)) @db.Uuid
-  email           String   @unique
+  id              String    @id @default(uuid(7)) @db.Uuid
+  email           String    @unique
   passwordHash    String?
   name            String
-  locale          Locale   @default(es)
-  isPlatformAdmin Boolean  @default(false)
-  createdAt       DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+  locale          Locale    @default(es)
+  isPlatformAdmin Boolean   @default(false)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
   // F8 · Personas: suspensión de la cuenta desde el panel de la plataforma (solo la escribe el rol
   // hiremind_platform). Suspendida = no entra por ninguna vía y pierde sus sesiones.
   suspendedAt     DateTime? @db.Timestamptz(3)
@@ -109,7 +112,7 @@ model User {
   // Espejo de `passwordHash IS NOT NULL` que mantiene un trigger de la base (ver la migración
   // 20270304000100_admin_people_rls): el panel sabe si hay contraseña sin poder leer el hash.
   // La app nunca lo escribe a mano.
-  hasPassword     Boolean  @default(false)
+  hasPassword     Boolean   @default(false)
 
   memberships     Membership[]
   refreshTokens   RefreshToken[]
@@ -260,10 +263,17 @@ enum InterviewStatus {
   CHALLENGE
   GRADING
   DEFENSE
+  TECHNICAL
   EVALUATING
   COMPLETED
   EXPIRED
   CANCELLED
+}
+
+// Qué sigue a la ronda conductual: el reto (lo de siempre) o la entrevista técnica por voz.
+enum EvaluationMode {
+  CHALLENGE
+  TECHNICAL_INTERVIEW
 }
 
 // Entrevistador virtual. Global (organizationId null, solo lectura para la app) o propio de la empresa.
@@ -287,27 +297,32 @@ model Persona {
 }
 
 model Job {
-  id                  String        @id @default(uuid(7)) @db.Uuid
-  organizationId      String        @db.Uuid
-  title               String
-  description         String
-  level               JobLevel
-  stack               String[]
-  language            Locale
-  category            JobCategory   @default(ENGINEERING)
-  template            ChallengeKind
-  challengeMinutes    Int
-  aiAllowed           Boolean
+  id                          String         @id @default(uuid(7)) @db.Uuid
+  organizationId              String         @db.Uuid
+  title                       String
+  description                 String
+  level                       JobLevel
+  stack                       String[]
+  language                    Locale
+  category                    JobCategory    @default(ENGINEERING)
+  template                    ChallengeKind
+  challengeMinutes            Int
+  aiAllowed                   Boolean
   // Pesos de las 4 rondas en % (validados con roundWeightsSchema antes de guardarse).
-  weights             Json
-  behavioralPersonaId String        @db.Uuid
-  defensePersonaId    String        @db.Uuid
-  status              JobStatus     @default(DRAFT)
+  weights                     Json
+  behavioralPersonaId         String         @db.Uuid
+  defensePersonaId            String         @db.Uuid
+  status                      JobStatus      @default(DRAFT)
   // Preguntas técnicas cortas al final de la ronda conductual (0 a 3; CHECK en la migración).
-  technicalQuestions  Int           @default(2)
-  createdById         String?       @db.Uuid
-  createdAt           DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime      @updatedAt @db.Timestamptz(3)
+  technicalQuestions          Int            @default(2)
+  // Modo de evaluación técnica. TECHNICAL_INTERVIEW: 5 a 8 preguntas fijas y technicalQuestions = 0
+  // (CHECK en la migración). Las preguntas y los pesos se validan con Zod antes de guardarse.
+  evaluationMode              EvaluationMode @default(CHALLENGE)
+  technicalInterviewQuestions Json           @default("[]")
+  technicalInterviewWeights   Json           @default("{\"behavioral\": 30, \"technical\": 70}")
+  createdById                 String?        @db.Uuid
+  createdAt                   DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt                   DateTime       @updatedAt @db.Timestamptz(3)
 
   organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   behavioralPersona Persona      @relation("BehavioralPersona", fields: [behavioralPersonaId], references: [id], onDelete: Restrict)
@@ -367,12 +382,13 @@ model Interview {
   job          Job          @relation(fields: [organizationId, jobId], references: [organizationId, id], onDelete: Restrict)
   candidate    Candidate    @relation(fields: [organizationId, candidateId], references: [organizationId, id], onDelete: Cascade)
 
-  rounds         Round[]
-  candidateRepos CandidateRepo[]
-  deliverables   Deliverable[]
-  grade          Grade?
-  defenseBank    DefenseBank?
-  report         Report?
+  rounds               Round[]
+  candidateRepos       CandidateRepo[]
+  deliverables         Deliverable[]
+  grade                Grade?
+  defenseBank          DefenseBank?
+  report               Report?
+  technicalQuestionSet TechnicalQuestionSet?
 
   // Llave compuesta: una ronda solo puede apuntar a una entrevista de su misma empresa (F3).
   @@unique([organizationId, id])
@@ -387,6 +403,7 @@ enum RoundType {
   BEHAVIORAL
   CHALLENGE
   DEFENSE
+  TECHNICAL
 }
 
 // PENDING -> IN_PROGRESS -> COMPLETED -> EVALUATING -> EVALUATED; EVALUATING -> FAILED (reencolable).
@@ -942,6 +959,25 @@ model DefenseHighlight {
 
   @@unique([roundId, seq])
   @@index([voiceSessionId])
+}
+
+// ---------- Modo TECHNICAL_INTERVIEW: entrevista técnica por voz ----------
+
+// Preguntas de la vacante congeladas para UNA entrevista al crear su ronda TECHNICAL (ids t1..tn,
+// frozenTechnicalQuestionListSchema): lo que se preguntó y se califica aunque la vacante cambie.
+model TechnicalQuestionSet {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @db.Uuid
+  interviewId    String   @unique @db.Uuid
+  questions      Json
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  interview    Interview    @relation(fields: [organizationId, interviewId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, interviewId])
+  @@index([organizationId, createdAt])
 }
 
 // ---------- F7: informe y cierre ----------

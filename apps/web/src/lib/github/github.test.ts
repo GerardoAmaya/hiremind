@@ -1,9 +1,16 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { hiremindConfigSchema, ORG_REPO_RUNTIMES } from '@hiremind/shared';
+import { hiremindConfigSchema, ORG_REPO_RUNTIMES, parseOwnStoriesMarkdown } from '@hiremind/shared';
 import { connectionResponse, validationFail } from '@/test/github-fixtures';
 import {
   EXAMPLE_CONFIGS,
   issuePath,
+  OWN_STORIES_FILE_YML,
+  OWN_STORIES_INLINE_YML,
+  OWN_STORIES_MARKDOWN,
+  OWN_TESTS_EXAMPLE,
+  OWN_TESTS_EXAMPLE_PATH,
+  OWN_TESTS_YML,
   parseSetupResult,
   shortSha,
   stripSetupQuery,
@@ -72,6 +79,8 @@ describe('usableOrgRepo', () => {
       repoFullName: 'acme/orders-api',
       commitSha: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678',
       runtime: 'node22',
+      level: 'ai',
+      storyCount: null,
     });
     expect(usableOrgRepo(null)).toBeNull();
     expect(usableOrgRepo({ ...ok, enabled: false })).toBeNull();
@@ -91,6 +100,17 @@ describe('hiremind.yml helpers', () => {
     expect(toYaml({ ...EXAMPLE_CONFIGS.node22, workdir: 'services/api' })).toContain(
       'workdir: services/api',
     );
+  });
+
+  it('keeps the own-challenge examples identical to examples/own-challenge (validated by the API tests)', () => {
+    const dir = new URL('../../../../../examples/own-challenge/', import.meta.url);
+    expect(OWN_STORIES_FILE_YML).toBe(readFileSync(new URL('hiremind.yml', dir), 'utf8'));
+    expect(OWN_STORIES_INLINE_YML).toBe(readFileSync(new URL('hiremind.inline.yml', dir), 'utf8'));
+    expect(OWN_STORIES_MARKDOWN).toBe(readFileSync(new URL('historias.md', dir), 'utf8'));
+    expect(OWN_TESTS_YML).toBe(readFileSync(new URL('hiremind.tests.yml', dir), 'utf8'));
+    expect(OWN_TESTS_EXAMPLE).toBe(readFileSync(new URL(OWN_TESTS_EXAMPLE_PATH, dir), 'utf8'));
+    const parsed = parseOwnStoriesMarkdown(OWN_STORIES_MARKDOWN);
+    expect(parsed.ok && parsed.stories.length).toBe(2);
   });
 
   it('formats issue paths and the short sha', () => {

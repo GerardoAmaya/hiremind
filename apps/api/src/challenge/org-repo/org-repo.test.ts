@@ -1,6 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import type { GeneratedOrgRepoChallenge } from '@hiremind/shared';
+import { HIREMIND_CONFIG_MAX_BYTES, type GeneratedOrgRepoChallenge } from '@hiremind/shared';
 import { buildTar, buildTarball, paxRecord, repoTarball } from '../../test/tar-builder.js';
 import { parseHiremindConfig } from './hiremind-yml.js';
 import { loadSampleOrgRepoChallenge } from './org-repo-snapshot.service.js';
@@ -48,7 +48,7 @@ describe('parseHiremindConfig', () => {
   });
 
   it('rejects files over the size cap', () => {
-    const result = parseHiremindConfig(`${VALID_YML}\n#${'x'.repeat(5000)}`);
+    const result = parseHiremindConfig(`${VALID_YML}\n#${'x'.repeat(HIREMIND_CONFIG_MAX_BYTES)}`);
     expect(result.ok).toBe(false);
   });
 

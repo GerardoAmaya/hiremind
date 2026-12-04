@@ -24,7 +24,8 @@ import { JobsService } from './jobs.service.js';
 
 /**
  * Alta de vacante: un cuerpo mal formado es 400; uno bien formado cuya categoría/plantilla no se
- * admite (refinamientos de jobInputSchema) es 422, como en el PATCH.
+ * admite, o en modo TECHNICAL_INTERVIEW sin 5 a 8 preguntas (refinamientos de jobInputSchema), es
+ * 422, como en el PATCH.
  */
 class JobInputPipe extends ZodValidationPipe<typeof jobInputSchema> {
   constructor() {
@@ -37,10 +38,17 @@ class JobInputPipe extends ZodValidationPipe<typeof jobInputSchema> {
       !result.success &&
       result.error.issues.every(
         (issue) =>
-          issue.code === 'custom' && (issue.path[0] === 'category' || issue.path[0] === 'template'),
+          issue.code === 'custom' &&
+          (issue.path[0] === 'category' ||
+            issue.path[0] === 'template' ||
+            issue.path[0] === 'technicalInterviewQuestions'),
       )
     ) {
-      throw new ApiError(422, 'validation_failed', 'The job category or template is not allowed');
+      throw new ApiError(
+        422,
+        'validation_failed',
+        'The job category, template or technical questions are not allowed',
+      );
     }
     return super.transform(value);
   }

@@ -2,13 +2,13 @@ import { isTerminalStatus, type InterviewStatus, type Job, type Candidate } from
 
 export type Tone = 'neutral' | 'amber' | 'candidate' | 'pass' | 'fail';
 
-/** Carriles de la franja de entrevistas: agrupan los 10 estados en 5 fases legibles. */
+/** Carriles de la franja de entrevistas: agrupan los 11 estados en 5 fases legibles. */
 export const INTERVIEW_LANES = [
   { id: 'invited', statuses: ['INVITED'], tone: 'amber' },
   { id: 'consented', statuses: ['CONSENTED'], tone: 'candidate' },
   {
     id: 'inProgress',
-    statuses: ['BEHAVIORAL', 'CHALLENGE', 'GRADING', 'DEFENSE', 'EVALUATING'],
+    statuses: ['BEHAVIORAL', 'CHALLENGE', 'GRADING', 'DEFENSE', 'TECHNICAL', 'EVALUATING'],
     tone: 'candidate',
   },
   { id: 'completed', statuses: ['COMPLETED'], tone: 'pass' },
@@ -38,7 +38,9 @@ export function interviewTone(status: InterviewStatus): Tone {
 
 /** Estados con actividad en curso: el chip late. */
 export function isLiveStatus(status: InterviewStatus): boolean {
-  return ['BEHAVIORAL', 'CHALLENGE', 'GRADING', 'DEFENSE', 'EVALUATING'].includes(status);
+  return ['BEHAVIORAL', 'CHALLENGE', 'GRADING', 'DEFENSE', 'TECHNICAL', 'EVALUATING'].includes(
+    status,
+  );
 }
 
 /** Cancelar: cualquier estado no terminal (la máquina de estados permite -> CANCELLED). */
