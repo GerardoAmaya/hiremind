@@ -16,7 +16,8 @@ import { runAndReport } from './run.js';
  *   node dist/cli.js run                         # petición JSON por stdin
  *   node dist/cli.js run --request-b64 <b64url>  # petición en base64url (GitHub Actions)
  *
- * Entorno: HIDDEN_TESTS_KEY, RUNNER_SHARED_SECRET, GITHUB_TOKEN (solo workspaces `repo`).
+ * Entorno: HIDDEN_TESTS_KEY, RUNNER_SHARED_SECRET, GITHUB_TOKEN (solo workspaces `repo`) y, para
+ * repos de empresa (F4.6), GITHUB_APP_ID y GITHUB_APP_PRIVATE_KEY.
  * Códigos de salida: 0 resultado entregado (aunque fallen tests), 1 error interno (entregado),
  * 2 petición o entorno inválidos (sin entregar), 3 no se pudo entregar el resultado.
  */

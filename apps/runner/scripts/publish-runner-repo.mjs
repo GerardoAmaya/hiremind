@@ -58,8 +58,9 @@ try {
   await add('runner-repo', '');
   await add('templates', 'templates/');
   // docker/app, docker/tests (vitest, API y QA), docker/playwright (FULLSTACK) y docker/signals
-  // (GRADE: ESLint con su config por defecto fija y tsc de respaldo): el runner construye cada
-  // imagen bajo demanda con el hash de su carpeta como tag.
+  // (GRADE: ESLint con su config por defecto fija y tsc de respaldo), docker/python y docker/java
+  // (F4.6, runtimes de repos de empresa): el runner construye cada imagen bajo demanda con el hash
+  // de su carpeta como tag.
   await add('docker', 'docker/');
 
   await ensureRepo(gh, org, repo, { description: 'HireMind hidden-tests runner (sandbox)' });
