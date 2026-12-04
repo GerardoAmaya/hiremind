@@ -5,6 +5,7 @@ import {
   type InterviewerState,
   type ServerMessage,
   type VoiceEndReason,
+  type VoiceEngineName,
 } from '@hiremind/shared';
 import { mergeCaption, type Caption } from './captions';
 import type { MicErrorKind } from './mic-check';
@@ -42,6 +43,8 @@ export interface RoomState {
   readonly epoch: number;
   readonly finishing: boolean;
   readonly outcome: RoomOutcome | null;
+  /** F7 · Motor de voz activo: con 'cascade' la sala muestra el indicador de voz de respaldo. */
+  readonly engine: VoiceEngineName | null;
 }
 
 export type RoomEvent =
@@ -63,6 +66,7 @@ export const initialRoomState: RoomState = {
   epoch: 0,
   finishing: false,
   outcome: null,
+  engine: null,
 };
 
 /** Motivo de `closed` -> resultado. `reason` es un VoiceEndReason o 'error' (texto libre en el contrato). */
@@ -106,6 +110,7 @@ export function roomReducer(state: RoomState, event: RoomEvent): RoomState {
         interviewer: 'idle',
         finishing: false,
         outcome: null,
+        engine: null,
         epoch: state.epoch + 1,
       };
     case 'socket_open':
@@ -147,6 +152,11 @@ function onServer(state: RoomState, message: ServerMessage): RoomState {
     case 'interrupted':
       return { ...state, interviewer: 'listening' };
     case 'turn_complete':
+      return state;
+    case 'engine':
+      return { ...state, engine: message.name };
+    // F7: las frases para la voz del navegador las consume la sesión (BehavioralSession).
+    case 'speak':
       return state;
     // F6: los resaltados de la defensa no cambian la sala; los consume quien escucha (useVoiceRoom).
     case 'show_code':

@@ -1,9 +1,12 @@
-import type { ClientControlMessage } from '@hiremind/shared';
+import type { ClientControlMessage, EngineMessage, Language } from '@hiremind/shared';
+import { SpeechSynthesisTts, type BrowserTts } from './browser-tts';
+import { CascadeVoice } from './cascade-voice';
 import { micErrorKind } from './mic-check';
 import type { MicCapture, MicFrame } from './microphone';
 import { encodeControl, parseServerMessage } from './protocol';
 import type { RoomEvent } from './room';
 import type { SpeechOutput } from './speech-output';
+import { EnergyVad } from './vad';
 
 /** Lo que usamos de WebSocket (inyectable para probar sin red). */
 export interface SocketLike {
@@ -26,6 +29,8 @@ export interface BehavioralSessionDeps {
   readonly startMic: (onFrame: (frame: MicFrame) => void) => Promise<MicCapture>;
   readonly onEvent: (event: RoomEvent) => void;
   readonly createSocket?: (url: string) => SocketLike;
+  /** F7 · Voz del navegador para la cascada (inyectable en los tests). */
+  readonly createTts?: () => BrowserTts;
 }
 
 /**
@@ -33,6 +38,10 @@ export interface BehavioralSessionDeps {
  * mensaje, abre el micrófono solo tras `ready`, reproduce el audio del entrevistador y traduce cada
  * mensaje del gateway en un evento para el reducer de la sala (room.ts).
  * Silenciar deja el micrófono abierto pero no envía nada; no termina la ronda.
+ *
+ * F7 · Si el gateway anuncia la cascada (`engine` con `clientTurns`), además marca los turnos con
+ * un VAD local (`vad start/end`) y, con `tts: 'browser'`, dice las frases `speak` con la voz del
+ * navegador y avisa cuándo terminó de sonar (`playback end`). La sala se ve igual.
  */
 export class BehavioralSession {
   private socket: SocketLike | null = null;
@@ -40,6 +49,11 @@ export class BehavioralSession {
   private muted = false;
   private disposed = false;
   private level = 0;
+  private engine: EngineMessage | null = null;
+  private language: Language | null = null;
+  private readonly vad = new EnergyVad();
+  private tts: BrowserTts | null = null;
+  private voice: CascadeVoice | null = null;
 
   constructor(private readonly deps: BehavioralSessionDeps) {}
 
@@ -79,7 +93,12 @@ export class BehavioralSession {
 
   setMuted(muted: boolean): void {
     this.muted = muted;
-    if (muted) this.level = 0;
+    if (muted) {
+      this.level = 0;
+      // Silenciar cierra el turno que estuviera abierto.
+      const event = this.vad.cut();
+      if (event) this.send({ type: 'vad', event });
+    }
   }
 
   isMuted(): boolean {
@@ -106,10 +125,19 @@ export class BehavioralSession {
     if (!message) return; // Desconocido o inválido: se ignora.
     switch (message.type) {
       case 'ready':
+        this.tts?.setLanguage(message.language);
+        this.language = message.language;
         void this.openMic();
+        break;
+      case 'engine':
+        this.onEngine(message);
+        break;
+      case 'speak':
+        this.voice?.speak(message.text);
         break;
       case 'interrupted':
         this.deps.output.interrupt();
+        this.voice?.interrupt();
         break;
       case 'turn_complete':
         this.deps.output.endTurn();
@@ -132,12 +160,38 @@ export class BehavioralSession {
     this.emit({ type: 'server', message });
   }
 
+  /** Motor activo (llega antes de `ready` y otra vez si el gateway cambia de motor). */
+  private onEngine(message: EngineMessage): void {
+    this.engine = message;
+    if (message.tts === 'browser') {
+      if (!this.voice) {
+        this.tts ??= (this.deps.createTts ?? (() => new SpeechSynthesisTts()))();
+        if (this.language) this.tts.setLanguage(this.language);
+        this.voice = new CascadeVoice(this.tts, this.deps.output, (event) => {
+          this.send({ type: 'playback', event });
+        });
+      }
+    } else {
+      this.voice?.interrupt();
+      this.voice = null;
+    }
+    if (!message.clientTurns) this.vad.cut();
+  }
+
   private async openMic(): Promise<void> {
     try {
       const mic = await this.deps.startMic(({ pcm, rms }) => {
         this.level = Math.min(1, rms * 6);
         if (this.muted || this.disposed) return;
-        if (this.socket?.readyState === OPEN) this.socket.send(pcm);
+        if (this.socket?.readyState !== OPEN) return;
+        this.socket.send(pcm);
+        if (this.engine?.clientTurns) {
+          // PCM 16-bit a 16 kHz: 32 bytes por milisegundo.
+          const event = this.vad.push(rms, pcm.byteLength / 32, {
+            ttsPlaying: this.voice?.isSpeaking() ?? false,
+          });
+          if (event) this.send({ type: 'vad', event });
+        }
       });
       if (this.disposed) {
         mic.stop();
@@ -167,5 +221,7 @@ export class BehavioralSession {
   private releaseAudio(): void {
     this.releaseMic();
     this.deps.output.interrupt();
+    this.voice?.interrupt();
+    this.voice = null;
   }
 }

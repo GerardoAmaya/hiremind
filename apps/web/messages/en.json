@@ -1066,7 +1066,9 @@
       "lastMinute": "Last minute",
       "connected": "Connected",
       "connecting": "Connecting",
-      "disconnected": "Disconnected"
+      "disconnected": "Disconnected",
+      "backupVoice": "Backup voice",
+      "backupVoiceHint": "The main voice service is unavailable. The interview continues with a backup voice; wait for the interviewer to finish before you answer."
     },
     "ticketError": {
       "conflict": "This round doesn't accept more connections. If you think this is a mistake, write to {organization}.",

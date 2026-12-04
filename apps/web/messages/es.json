@@ -1066,7 +1066,9 @@
       "lastMinute": "Último minuto",
       "connected": "Conectado",
       "connecting": "Conectando",
-      "disconnected": "Sin conexión"
+      "disconnected": "Sin conexión",
+      "backupVoice": "Voz de respaldo",
+      "backupVoiceHint": "El servicio de voz principal no está disponible. La entrevista sigue con una voz de respaldo; espera a que el entrevistador termine antes de responder."
     },
     "ticketError": {
       "conflict": "La ronda ya no admite más conexiones. Si crees que es un error, escribe a {organization}.",
