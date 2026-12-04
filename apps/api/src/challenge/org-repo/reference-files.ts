@@ -53,6 +53,21 @@ export function validateReferenceWrites(
   return errors;
 }
 
+/**
+ * Mínimos que el esquema de nivel 1 (org-repo-story-tests) no puede exigir por sí solo, porque con
+ * veredicto `untestable` esas listas van vacías: con `testable` tiene que haber contrato, tests y
+ * referencia. En el reto de la IA (F4.6 original) el esquema ya los exige y esto nunca falla.
+ */
+export function ownStoryTestsErrors(generated: GeneratedOrgRepoChallenge): string[] {
+  const errors: string[] = [];
+  if (generated.contract.length === 0) errors.push('contract must list at least one endpoint');
+  if (generated.hiddenTests.length === 0) errors.push('hiddenTests must have at least one file');
+  if (generated.referenceSolution.length === 0) {
+    errors.push('referenceSolution must have at least one file');
+  }
+  return errors;
+}
+
 /** Tests ocultos de un reto sobre repo propio: misma convención que la plantilla API. */
 const TEST_FILE = /^[a-z0-9-]{1,60}\.test\.ts$/;
 const FORBIDDEN_TEST_CODE: readonly [RegExp, string][] = [

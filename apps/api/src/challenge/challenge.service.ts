@@ -7,6 +7,7 @@ import {
   generatedProductCaseSchema,
   SIGNED_URL_TTL_SECONDS,
   isTemplateAllowed,
+  ownChallengeLevel,
   SUPPORTED_JOB_CATEGORIES,
   userStorySchema,
   challengeTemplateSourceSchema,
@@ -36,6 +37,7 @@ import {
   nextAttemptOrFail,
 } from './challenge-gen.processor.js';
 import { evaluateRun, runFeedback, type RunEvaluation } from './challenge-runs.js';
+import { decodeFailureDetail } from './org-repo/own-stories.js';
 import type { HiddenTestName } from './challenge-validation.js';
 import { evaluateQaRun, qaBugViewsSchema } from './qa-challenge.js';
 import { GradingService } from '../grading/grading.service.js';
@@ -85,6 +87,7 @@ export function sourceView(templateSource: unknown): ChallengeSourceView | undef
     repoFullName: parsed.data.repoFullName,
     commitSha: parsed.data.commitSha,
     runtime: parsed.data.runtime,
+    level: ownChallengeLevel(parsed.data.config),
   };
 }
 
@@ -108,6 +111,8 @@ const challengeSelect = {
   workbookKey: true,
   caseKeyCipher: true,
   failureReason: true,
+  // Reto propio: detalle accionable de algunos fallos (ver decodeFailureDetail).
+  lastFeedback: true,
   promptVersion: true,
   publishedAt: true,
   updatedAt: true,
@@ -191,6 +196,7 @@ async function loadDetail(
   const bugs = qaBugViewsSchema.safeParse(challenge.qaBugs);
   const productCase = generatedProductCaseSchema.safeParse(challenge.productCase);
   const source = sourceView(challenge.templateSource);
+  const failureDetail = decodeFailureDetail(challenge);
   return {
     id: challenge.id,
     jobId: challenge.jobId,
@@ -218,6 +224,7 @@ async function loadDetail(
     publishedAt: challenge.publishedAt?.toISOString() ?? null,
     updatedAt: challenge.updatedAt.toISOString(),
     ...(source === undefined ? {} : { source }),
+    ...(failureDetail === undefined ? {} : { failureDetail }),
     qa: challenge.template === 'QA' ? { bugs: bugs.success ? bugs.data : [] } : null,
     product: challenge.template === 'PRODUCT' && productCase.success ? productCase.data : null,
     ...roleCaseViews(challenge, hiddenKey),

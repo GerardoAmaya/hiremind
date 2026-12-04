@@ -178,6 +178,23 @@ describe('hiremind.yml re-validation', () => {
       'workdir',
     ]);
   });
+
+  it('diffConfig compares inline stories by value (own challenge)', () => {
+    const stories = [
+      {
+        id: 'HU-1',
+        title: 'Restock',
+        description: 'As a clerk I want to restock books.',
+        criteria: [{ given: 'a book', when: 'I restock it', then: 'its stock grows' }],
+      },
+    ];
+    expect(
+      diffConfig({ ...config, stories }, { ...config, stories: structuredClone(stories) }),
+    ).toEqual([]);
+    expect(diffConfig({ ...config, stories }, { ...config, stories: 'docs/hu.md' })).toEqual([
+      'stories',
+    ]);
+  });
 });
 
 describe('checkReferenceWrites', () => {

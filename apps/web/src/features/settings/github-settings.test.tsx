@@ -130,6 +130,15 @@ describe('GithubSettings · connected', () => {
             { code: 'too_many_files', files: 4100, maxFiles: 3000 },
             { code: 'unsupported_runtime', runtime: 'ruby3' },
             { code: 'not_accessible' },
+            { code: 'stories_missing', path: 'docs/historias.md' },
+            {
+              code: 'stories_invalid',
+              path: 'docs/stories.md',
+              issues: [
+                { line: 7, story: 'HU-2', message: 'Expected "### AC-2" (criteria go in order)' },
+                { line: null, story: null, message: 'At most 5 stories are allowed' },
+              ],
+            },
           ]),
         }),
       },
@@ -142,8 +151,9 @@ describe('GithubSettings · connected', () => {
     ]);
     renderSettings();
     const log = await screen.findByRole('log', { name: 'Repository validation result' });
-    expect(within(log).getAllByText('[FAIL]')).toHaveLength(6);
-    expect(within(log).getByText('6 problems to fix')).toBeTruthy();
+    expect(within(log).getAllByText('[FAIL]')).toHaveLength(8);
+    expect(within(log).getByText('8 problems to fix')).toBeTruthy();
+    expect(within(log).getByText('docs/historias.md not found')).toBeTruthy();
 
     expect(screen.getByText('hiremind.yml is missing')).toBeTruthy();
     expect(screen.getByText(/root of the default branch \(main\)/)).toBeTruthy();
@@ -154,12 +164,12 @@ describe('GithubSettings · connected', () => {
     expect(screen.getByLabelText('Example hiremind.yml for python3.12').textContent).toContain(
       'pip install -r requirements.txt',
     );
-    expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Copy' }).length).toBeGreaterThan(0);
 
     // invalid_config: rutas de campo, y el documento entero cuando la ruta está vacía.
     const fieldRow = screen.getByText('Too small: expected number to be >=1024').closest('div');
     expect(fieldRow?.querySelector('dt')?.textContent).toBe('port');
-    expect(screen.getByText('(whole file)')).toBeTruthy();
+    expect(screen.getAllByText('(whole file)')).toHaveLength(2);
 
     expect(screen.getByText('It weighs 30 MB; the limit is 25 MB.')).toBeTruthy();
     expect(screen.getByText('It has 4100 files; the limit is 3000.')).toBeTruthy();
@@ -167,7 +177,45 @@ describe('GithubSettings · connected', () => {
       screen.getByText(/asks for “ruby3”. Supported runtimes: node22, python3.12, java21/),
     ).toBeTruthy();
     expect(screen.getByText(/open the HireMind app settings for acme/)).toBeTruthy();
-    expect(screen.getAllByText('Fix')).toHaveLength(6);
+    // Reto propio: archivo de historias que falta y problemas por historia y línea.
+    expect(screen.getByText(/declares stories: docs\/historias\.md/)).toBeTruthy();
+    const storyRow = screen.getByText('Expected "### AC-2" (criteria go in order)').closest('div');
+    expect(storyRow?.querySelector('dt')?.textContent).toBe('HU-2 · line 7');
+    const fileRow = screen.getByText('At most 5 stories are allowed').closest('div');
+    expect(fileRow?.querySelector('dt')?.textContent).toBe('(whole file)');
+    // La guía del reto propio se abre sola cuando fallan las historias.
+    const guide = screen.getByText('Own challenge: bring your stories').closest('details');
+    expect(guide?.open).toBe(true);
+    expect(screen.getAllByText('Fix')).toHaveLength(8);
+  });
+
+  it('documents the own challenge with copyable examples (file and inline)', async () => {
+    mockFetch([
+      { method: 'GET', path: CONN, status: 200, body: connectionResponse() },
+      {
+        method: 'GET',
+        path: REPOS_PAGE_1,
+        status: 200,
+        body: { items: REPOS, page: 1, hasMore: false },
+      },
+    ]);
+    renderSettings();
+    const summary = await screen.findByText('Own challenge: bring your stories');
+    const guide = summary.closest('details');
+    expect(guide?.open).toBe(false);
+    if (!guide) throw new Error('no guide');
+    fireEvent.click(summary);
+    expect(within(guide).getByText('Your stories, AI tests')).toBeTruthy();
+    expect(
+      within(guide).getByLabelText('hiremind.yml with stories in a file').textContent,
+    ).toContain('stories: docs/historias.md');
+    expect(within(guide).getByLabelText('Example stories file').textContent).toContain(
+      '## HU-1: Reponer el stock de un libro',
+    );
+    fireEvent.click(within(guide).getByRole('radio', { name: 'In hiremind.yml' }));
+    expect(within(guide).getByLabelText('hiremind.yml with inline stories').textContent).toContain(
+      '- id: HU-1',
+    );
   });
 
   it('picks a repository with the keyboard and validates it', async () => {

@@ -12,7 +12,9 @@ import {
   HIREMIND_CONFIG_FILE,
   hiremindConfigSchema,
   ORG_REPO_REFERENCE_MAX_FILES,
+  OWN_STORIES_MAX,
 } from './hiremind-config.js';
+import { ownStoryIssueSchema } from './own-stories.js';
 
 /**
  * Contrato de F4.6 · Repo base propio de la empresa (opcional).
@@ -83,6 +85,14 @@ export const repoValidationIssueSchema = z.discriminatedUnion('code', [
   z.object({ code: z.literal('unsupported_runtime'), runtime: z.string().max(50) }),
   /** La instalación ya no ve el repo (quitado de la App, borrado o sin permiso). */
   z.object({ code: z.literal('not_accessible') }),
+  /** Reto propio: el markdown de `stories` no existe en el commit (o pasa del tope). */
+  z.object({ code: z.literal('stories_missing'), path: z.string().max(200) }),
+  /** Reto propio: el markdown de `stories` no cumple el formato (ver own-stories.ts). */
+  z.object({
+    code: z.literal('stories_invalid'),
+    path: z.string().max(200).nullable(),
+    issues: z.array(ownStoryIssueSchema).min(1).max(20),
+  }),
 ]);
 export type RepoValidationIssue = z.infer<typeof repoValidationIssueSchema>;
 
@@ -93,6 +103,8 @@ export const repoValidationResultSchema = z.discriminatedUnion('ok', [
     config: hiremindConfigSchema,
     files: z.number().int().nonnegative(),
     bytes: z.number().int().nonnegative(),
+    /** Reto propio: cuántas HUs de la empresa se leyeron (ausente = la IA escribe las HUs). */
+    storyCount: z.number().int().min(1).max(5).optional(),
     checkedAt: z.iso.datetime(),
   }),
   z.object({
@@ -239,3 +251,32 @@ export const generatedOrgRepoChallengeSchema = z.object({
   referenceSolution: z.array(orgRepoFileWriteSchema).min(1).max(ORG_REPO_REFERENCE_MAX_FILES),
 });
 export type GeneratedOrgRepoChallenge = z.infer<typeof generatedOrgRepoChallengeSchema>;
+
+// ---------------------------------------------------------------------------------------------
+// Reto propio · nivel 1: la IA escribe SOLO tests (+ referencia) para las HUs de la empresa
+// (prompt org-repo-story-tests). Raíz de objeto (las salidas estructuradas no admiten uniones en
+// la raíz): `verdict` decide qué campos cuentan.
+// ---------------------------------------------------------------------------------------------
+
+/** Por qué una HU de la empresa no se puede probar de forma objetiva (texto para la empresa). */
+export const untestableStorySchema = z.object({
+  storyKey: z.string().regex(/^HU-[1-5]$/),
+  reason: z.string().min(10).max(400),
+});
+export type UntestableStory = z.infer<typeof untestableStorySchema>;
+
+export const generatedOwnStoryTestsSchema = z.object({
+  /**
+   * `testable`: vienen contrato, tests y referencia. `untestable`: alguna HU es demasiado ambigua
+   * para escribir tests objetivos; `untestable` dice cuál y por qué, y la generación falla de
+   * forma controlada (nunca se adivina ni se reescribe la HU).
+   */
+  verdict: z.enum(['testable', 'untestable']),
+  untestable: z.array(untestableStorySchema).max(OWN_STORIES_MAX),
+  title: z.string().min(3).max(120),
+  businessContext: z.string().min(40).max(2000),
+  contract: z.array(contractEndpointSchema).max(20),
+  hiddenTests: z.array(generatedFileSchema).max(6),
+  referenceSolution: z.array(orgRepoFileWriteSchema).max(ORG_REPO_REFERENCE_MAX_FILES),
+});
+export type GeneratedOwnStoryTests = z.infer<typeof generatedOwnStoryTestsSchema>;

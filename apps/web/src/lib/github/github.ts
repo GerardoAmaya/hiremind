@@ -2,8 +2,10 @@ import {
   githubSetupResultSchema,
   type ChallengeTemplateKey,
   type GithubConnectionResponse,
+  ownChallengeLevel,
   type HiremindConfig,
   type OrgRepoRuntime,
+  type OwnChallengeLevel,
 } from '@hiremind/shared';
 
 /** Primeros 7 caracteres del commit, como GitHub. */
@@ -90,6 +92,10 @@ export interface OrgRepoOption {
   readonly repoFullName: string;
   readonly commitSha: string;
   readonly runtime: OrgRepoRuntime;
+  /** Reto propio detectado de hiremind.yml (qué escribe la IA y qué trae la empresa). */
+  readonly level: OwnChallengeLevel;
+  /** HUs propias leídas al validar (solo nivel own_stories). */
+  readonly storyCount: number | null;
 }
 
 /**
@@ -105,6 +111,8 @@ export function usableOrgRepo(response: GithubConnectionResponse | null): OrgRep
     repoFullName: connection.repo.fullName,
     commitSha: validation.commitSha,
     runtime: validation.config.runtime,
+    level: ownChallengeLevel(validation.config),
+    storyCount: validation.storyCount ?? null,
   };
 }
 
@@ -156,6 +164,76 @@ export function toYaml(config: HiremindConfig): string {
     .map((key) => `${key}: ${String(config[key])}`)
     .join('\n');
 }
+
+// ---------------------------------------------------------------------------------------------
+// Reto propio: ejemplos copiables (idénticos a examples/own-challenge/, lo comprueba un test)
+// ---------------------------------------------------------------------------------------------
+
+/** Nivel 1 con las historias en un markdown del repo. */
+export const OWN_STORIES_FILE_YML = `version: 1
+runtime: node22
+install: npm ci
+start: npm start
+port: 3000
+health: /health
+stories: docs/historias.md
+`;
+
+/** Markdown de historias de ejemplo (formato estricto, ver own-stories.ts en shared). */
+export const OWN_STORIES_MARKDOWN = `# Historias de usuario del reto
+
+Todo lo que va antes de la primera historia se ignora (sirve para notas internas).
+
+## HU-1: Reponer el stock de un libro
+
+Como encargado del inventario quiero sumar unidades al stock de un libro para reflejar lo que
+llega del proveedor.
+Difficulty: EASY
+
+### AC-1
+
+- Given: existe el libro 1 con stock 5
+- When: hago POST /books/1/restock con {"quantity": 3}
+- Then: recibo 200 y el libro con stock 8
+
+### AC-2
+
+- Given: existe el libro 1
+- When: hago POST /books/1/restock con {"quantity": 0}
+- Then: recibo 400 con {"error": "validation_failed"}
+
+## HU-2: Buscar libros por autor
+
+Como cliente quiero filtrar el catálogo por autor para encontrar rápido lo que busco.
+Difficulty: MEDIUM
+
+### AC-1
+
+- Given: hay libros de varios autores
+- When: hago GET /books?author=borges
+- Then: recibo 200 solo con los libros cuyo autor contiene "borges", sin distinguir mayúsculas
+`;
+
+/** Nivel 1 con las historias en línea dentro de hiremind.yml. */
+export const OWN_STORIES_INLINE_YML = `version: 1
+runtime: node22
+install: npm ci
+start: npm start
+port: 3000
+health: /health
+stories:
+  - id: HU-1
+    title: Reponer el stock de un libro
+    description: Como encargado del inventario quiero sumar unidades al stock de un libro.
+    difficulty: EASY
+    criteria:
+      - given: existe el libro 1 con stock 5
+        when: hago POST /books/1/restock con {"quantity":3}
+        then: recibo 200 y el libro con stock 8
+      - given: existe el libro 1
+        when: hago POST /books/1/restock con {"quantity":0}
+        then: recibo 400 con {"error":"validation_failed"}
+`;
 
 /**
  * Ruta de un problema de validación en notación legible: `install`, `services[0].port`.
