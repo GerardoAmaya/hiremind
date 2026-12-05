@@ -67,8 +67,24 @@ describe('CandidateCompare', () => {
       'DefenseWeight 25 %',
       'Strengths',
       'Risks',
+      'Decision',
       'Status',
     ]);
+  });
+
+  it('shows each candidate hiring decision as a text chip with its date, in matrix and ranking', async () => {
+    const region = await renderReady();
+    const decisionRow = within(region).getByRole('rowheader', { name: 'Decision' }).closest('tr');
+    if (!decisionRow) throw new Error('row');
+    const cells = within(decisionRow).getAllByRole('cell');
+    expect(cells[0]?.textContent).toMatch(/Hired/);
+    expect(cells[0]?.textContent).toMatch(/on /);
+    expect(cells[1]?.textContent).toMatch(/Advanced/);
+    expect(cells[2]?.textContent).toBe('No decision');
+    const ranking = screen.getByRole('region', { name: /^Candidate ranking/ });
+    expect(within(ranking).getByRole('columnheader', { name: 'Decision' })).toBeTruthy();
+    expect(within(ranking).getAllByText('Hired')).toHaveLength(1);
+    expect(within(ranking).getAllByText('No decision').length).toBeGreaterThan(0);
   });
 
   it('handles TECHNICAL_INTERVIEW jobs: behavioral + technical rows, no challenge or defense', async () => {

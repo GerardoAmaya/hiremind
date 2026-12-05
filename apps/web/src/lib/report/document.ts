@@ -1,7 +1,11 @@
 import type { ReportView, SharedReportView } from '@hiremind/shared';
 
-/** Lo que pinta el informe de solo lectura (pantalla y PDF): la vista compartida sin vencimiento. */
-export type ReportDocumentView = Omit<SharedReportView, 'expiresAt'>;
+/**
+ * Lo que pinta el informe de solo lectura (pantalla y PDF): la vista compartida sin vencimiento.
+ * La decisión de contratación es opcional: la trae el enlace compartido (solo valor y fecha).
+ */
+export type ReportDocumentView = Omit<SharedReportView, 'expiresAt' | 'decision' | 'decidedAt'> &
+  Partial<Pick<SharedReportView, 'decision' | 'decidedAt'>>;
 
 /**
  * Informe del reclutador -> documento imprimible. Misma selección que la vista pública de la API

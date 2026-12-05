@@ -53,7 +53,9 @@
     "demo_live_round_used": "Ya usaste tu ronda en vivo. Puedes ver la grabación de ejemplo.",
     "captcha_failed": "No pudimos verificar que eres una persona. Vuelve a intentarlo.",
     "account_suspended": "Tu cuenta está suspendida. Contacta al soporte de HireMind.",
-    "candidate_archived": "Este candidato está archivado. Restáuralo para invitarlo a una entrevista."
+    "candidate_archived": "Este candidato está archivado. Restáuralo para invitarlo a una entrevista.",
+    "decision_not_allowed": "Esa decisión no aplica ahora: solo se contrata con la evaluación terminada y no se avanza una entrevista cancelada o vencida.",
+    "challenge_not_applicable": "Esta vacante usa entrevista técnica por voz: no tiene reto de código."
   },
   "shell": {
     "panelLabel": "Estado del sistema de identidad",
@@ -741,6 +743,10 @@
       "copy": "Copiar link",
       "copied": "Link copiado",
       "copyFailed": "No se pudo copiar el link"
+    },
+    "noChallenge": {
+      "title": "Sin reto de código",
+      "body": "Esta vacante evalúa con una entrevista técnica por voz, así que no se genera reto (historias de usuario ni tests ocultos) y no se gasta IA en él. Si vuelves al modo reto, podrás generarlo de nuevo."
     }
   },
   "candidates": {
@@ -1902,7 +1908,8 @@
       "reasons": {
         "own_stories_invalid": "Las historias de tu repositorio no se pudieron leer en el commit fijado.",
         "stories_untestable": "La IA no pudo escribir tests objetivos para alguna de tus historias. Acláralas y regenera.",
-        "own_tests_invalid": "Tus tests ocultos no pasaron la comprobación en el sandbox. Corrígelos en el repositorio, revalida y regenera."
+        "own_tests_invalid": "Tus tests ocultos no pasaron la comprobación en el sandbox. Corrígelos en el repositorio, revalida y regenera.",
+        "technical_interview_mode": "La generación se detuvo porque la vacante pasó a entrevista técnica por voz. No se gastó IA en ella; puedes generar de nuevo."
       },
       "detailTitleTests": "Qué corregir en tus tests"
     },
@@ -3212,6 +3219,8 @@
       "narrativeMissing": "Sin narrativa (la IA no estuvo disponible)",
       "more": "+{n} más en el informe",
       "status": "Estado",
+      "decision": "Decisión",
+      "decidedAt": "el {at}",
       "review": "Requiere revisión",
       "purged": "Datos borrados",
       "openReport": "Abrir informe",
@@ -3231,6 +3240,7 @@
       "score": "Final",
       "verdict": "Veredicto",
       "noVerdict": "Sin veredicto",
+      "decision": "Decisión",
       "direction": {
         "ascending": "ascendente",
         "descending": "descendente"
@@ -3247,7 +3257,8 @@
     "columns": {
       "name": "Candidato",
       "score": "Final",
-      "verdict": "Veredicto"
+      "verdict": "Veredicto",
+      "decision": "Decisión"
     },
     "caption": "Candidatos de esta vacante, ordenados por {column}, {direction}.",
     "direction": {
@@ -3554,6 +3565,8 @@
       "verdict": "Veredicto",
       "noVerdict": "Sin veredicto",
       "review": "Requiere revisión humana",
+      "decision": "Decisión",
+      "decidedOn": "Decisión del {at}",
       "scaleAria": "Escala de veredictos con el puntaje {score}",
       "parts": "Desglose por etapa",
       "partsCaption": "Peso y puntaje de cada etapa de la entrevista",
@@ -5722,7 +5735,7 @@
     "column": "Decisión",
     "labels": {
       "PENDING": "Sin decisión",
-      "ADVANCED": "Avanza",
+      "ADVANCED": "Avanzado",
       "REJECTED": "Descartado",
       "HIRED": "Contratado"
     },
@@ -5747,9 +5760,23 @@
     "undoBody": "La entrevista vuelve a quedar sin decisión.",
     "undoBodyCancelled": "La entrevista vuelve a quedar sin decisión, pero sigue cancelada: para continuar, envía una invitación nueva.",
     "undoConfirm": "Deshacer",
+    "advance": "Avanzar",
+    "advanceFor": "Avanzar a {name}",
+    "advanceTitle": "¿Avanzar a {name} a la siguiente etapa?",
+    "advanceBody": "Queda marcado como avanzado en esta vacante. El candidato no recibe ningún aviso y puedes deshacerlo después.",
+    "advanceConfirm": "Sí, avanzar",
+    "hire": "Contratar",
+    "hireFor": "Contratar a {name}",
+    "hireTitle": "¿Contratar a {name} para esta vacante?",
+    "hireBody": "Registra la contratación con la evaluación ya terminada. El candidato no recibe ningún aviso desde HireMind; puedes deshacerlo después.",
+    "hireConfirm": "Sí, contratar",
+    "undoDecisionFor": "Deshacer la decisión sobre {name}",
+    "undoDecisionTitle": "¿Deshacer la decisión sobre {name}?",
+    "advanced": "{name} avanza a la siguiente etapa.",
+    "hired": "{name} quedó contratado para esta vacante.",
     "back": "Volver",
     "discarded": "{name} quedó descartado para esta vacante.",
-    "undone": "Se deshizo el descarte de {name}.",
+    "undone": "Se deshizo la decisión sobre {name}.",
     "decidedAt": "Decisión del {at}",
     "reasonInline": "Motivo: {reason}"
   },

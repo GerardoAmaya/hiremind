@@ -4,21 +4,25 @@ import {
   candidateErrorCodeSchema,
   errorCodeSchema,
   platformErrorCodeSchema,
+  processRuleErrorCodeSchema,
   type CandidateErrorCode,
   type ErrorCode,
   type PlatformErrorCode,
+  type ProcessRuleErrorCode,
 } from '@hiremind/shared';
 
 /**
  * Códigos que ve la UI: los del contrato de auth, los de IA de F2 (`quota_exceeded` 429 y
  * `ai_unavailable` 503, ver aiErrorCodeSchema), los de la plataforma de F8 (empresa suspendida,
  * cuotas, demo; ver platformErrorCodeSchema), `candidate_archived` (409 al invitar a un candidato
- * archivado) y dos fallos del lado del cliente.
+ * archivado), las reglas del proceso (`decision_not_allowed`, `challenge_not_applicable`) y dos
+ * fallos del lado del cliente.
  */
 export type ApiErrorCode =
   | ErrorCode
   | PlatformErrorCode
   | CandidateErrorCode
+  | ProcessRuleErrorCode
   | 'quota_exceeded'
   | 'ai_unavailable'
   | 'network'
@@ -31,6 +35,7 @@ const errorBodySchema = z.object({
     aiErrorCodeSchema,
     platformErrorCodeSchema,
     candidateErrorCodeSchema,
+    processRuleErrorCodeSchema,
   ]),
   message: z.string(),
 });

@@ -593,7 +593,10 @@ function FailedView({
         </p>
       </div>
       <Notice tone="fail" label={t('failed.reason')}>
-        {detail.failureReason ?? t('failed.noReason')}
+        {/* Generación cortada al pasar la vacante a entrevista técnica por voz (sin IA). */}
+        {detail.failureReason === 'technical_interview_mode'
+          ? t('failed.reasons.technical_interview_mode')
+          : (detail.failureReason ?? t('failed.noReason'))}
       </Notice>
       <FailureDetail detail={detail} />
       <TerminalBlock title={tl('terminalTitle')} label={tl('terminalLabel')} entries={entries} />

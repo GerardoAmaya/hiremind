@@ -53,7 +53,9 @@
     "demo_live_round_used": "You already used your live round. You can watch the sample recording.",
     "captcha_failed": "We couldn't verify you're a person. Please try again.",
     "account_suspended": "Your account is suspended. Contact HireMind support.",
-    "candidate_archived": "This candidate is archived. Restore them to invite them to an interview."
+    "candidate_archived": "This candidate is archived. Restore them to invite them to an interview.",
+    "decision_not_allowed": "That decision does not apply now: hire only after the evaluation is completed, and a cancelled or expired interview cannot advance.",
+    "challenge_not_applicable": "This job uses a voice technical interview: it has no code challenge."
   },
   "shell": {
     "panelLabel": "Identity system status",
@@ -741,6 +743,10 @@
       "copy": "Copy link",
       "copied": "Link copied",
       "copyFailed": "Couldn't copy the link"
+    },
+    "noChallenge": {
+      "title": "No code challenge",
+      "body": "This job evaluates with a voice technical interview, so no challenge (user stories or hidden tests) is generated and no AI is spent on it. Switch back to challenge mode to generate one again."
     }
   },
   "candidates": {
@@ -1902,7 +1908,8 @@
       "reasons": {
         "own_stories_invalid": "The stories in your repository could not be read at the pinned commit.",
         "stories_untestable": "The AI could not write objective tests for some of your stories. Clarify them and regenerate.",
-        "own_tests_invalid": "Your hidden tests did not pass the sandbox check. Fix them in the repository, revalidate and regenerate."
+        "own_tests_invalid": "Your hidden tests did not pass the sandbox check. Fix them in the repository, revalidate and regenerate.",
+        "technical_interview_mode": "Generation stopped because the job switched to a voice technical interview. No AI was spent on it; you can generate again."
       },
       "detailTitleTests": "What to fix in your tests"
     },
@@ -3212,6 +3219,8 @@
       "narrativeMissing": "No narrative (the AI was unavailable)",
       "more": "+{n} more in the report",
       "status": "Status",
+      "decision": "Decision",
+      "decidedAt": "on {at}",
       "review": "Needs review",
       "purged": "Data deleted",
       "openReport": "Open report",
@@ -3231,6 +3240,7 @@
       "score": "Final",
       "verdict": "Verdict",
       "noVerdict": "No verdict",
+      "decision": "Decision",
       "direction": {
         "ascending": "ascending",
         "descending": "descending"
@@ -3247,7 +3257,8 @@
     "columns": {
       "name": "Candidate",
       "score": "Final",
-      "verdict": "Verdict"
+      "verdict": "Verdict",
+      "decision": "Decision"
     },
     "caption": "Candidates for this job, sorted by {column}, {direction}.",
     "direction": {
@@ -3554,6 +3565,8 @@
       "verdict": "Verdict",
       "noVerdict": "No verdict",
       "review": "Needs human review",
+      "decision": "Decision",
+      "decidedOn": "Decided on {at}",
       "scaleAria": "Verdict scale with score {score}",
       "parts": "Breakdown by stage",
       "partsCaption": "Weight and score of each interview stage",
@@ -5722,7 +5735,7 @@
     "column": "Decision",
     "labels": {
       "PENDING": "No decision",
-      "ADVANCED": "Advancing",
+      "ADVANCED": "Advanced",
       "REJECTED": "Discarded",
       "HIRED": "Hired"
     },
@@ -5747,9 +5760,23 @@
     "undoBody": "The interview goes back to no decision.",
     "undoBodyCancelled": "The interview goes back to no decision but stays cancelled: to continue, send a new invitation.",
     "undoConfirm": "Undo",
+    "advance": "Advance",
+    "advanceFor": "Advance {name}",
+    "advanceTitle": "Advance {name} to the next stage?",
+    "advanceBody": "They are marked as advanced for this job. The candidate gets no notice and you can undo it later.",
+    "advanceConfirm": "Yes, advance",
+    "hire": "Hire",
+    "hireFor": "Hire {name}",
+    "hireTitle": "Hire {name} for this job?",
+    "hireBody": "Records the hire now that the evaluation is completed. HireMind sends the candidate no notice; you can undo it later.",
+    "hireConfirm": "Yes, hire",
+    "undoDecisionFor": "Undo the decision on {name}",
+    "undoDecisionTitle": "Undo the decision on {name}?",
+    "advanced": "{name} advances to the next stage.",
+    "hired": "{name} was hired for this job.",
     "back": "Back",
     "discarded": "{name} was discarded for this job.",
-    "undone": "Discarding {name} was undone.",
+    "undone": "The decision on {name} was undone.",
     "decidedAt": "Decided on {at}",
     "reasonInline": "Reason: {reason}"
   },

@@ -58,6 +58,18 @@ describe('DecisionChip', () => {
     renderWithIntl(<DecisionChip decision="REJECTED" />, 'es');
     expect(screen.getByText('Descartado')).toBeTruthy();
   });
+
+  it('labels advanced and hired decisions', () => {
+    renderWithIntl(
+      <>
+        <DecisionChip decision="ADVANCED" />
+        <DecisionChip decision="HIRED" />
+      </>,
+      'es',
+    );
+    expect(screen.getByText('Avanzado')).toBeTruthy();
+    expect(screen.getByText('Contratado')).toBeTruthy();
+  });
 });
 
 describe('DecisionActions', () => {
@@ -126,6 +138,110 @@ describe('DecisionActions', () => {
       expect(onChange).toHaveBeenCalledWith(expect.anything(), 'undone');
     });
     expect(bodyOf(fetch)).toEqual({ decision: 'PENDING' });
+  });
+
+  it('advances with an optional reason and never offers to notify the candidate', async () => {
+    const fetch = mockFetch([
+      {
+        method: 'POST',
+        path: PATH,
+        status: 200,
+        body: { ...interview, decision: 'ADVANCED', decidedAt: now },
+      },
+    ]);
+    const { onChange } = renderActions();
+    // En curso: se puede avanzar, todavía no contratar.
+    expect(screen.queryByRole('button', { name: 'Hire Ada' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Advance Ada' }));
+    expect(screen.getByRole('heading', { name: 'Advance Ada to the next stage?' })).toBeTruthy();
+    expect(screen.queryByLabelText(/Notify the candidate/)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Reason (optional)'), {
+      target: { value: '  Strong system design  ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, advance' }));
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalledWith(
+        expect.objectContaining({ decision: 'ADVANCED' }),
+        'advanced',
+      );
+    });
+    expect(bodyOf(fetch)).toEqual({ decision: 'ADVANCED', reason: 'Strong system design' });
+  });
+
+  it('hires only after the evaluation is completed, behind a confirmation', async () => {
+    const fetch = mockFetch([
+      {
+        method: 'POST',
+        path: PATH,
+        status: 200,
+        body: { ...interview, status: 'COMPLETED', decision: 'HIRED', decidedAt: now },
+      },
+    ]);
+    const { onChange } = renderActions({ ...interview, status: 'COMPLETED', decision: 'ADVANCED' });
+    // Ya avanzado: no se vuelve a avanzar; contratar, descartar o deshacer.
+    expect(screen.queryByRole('button', { name: 'Advance Ada' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Discard Ada' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Undo the decision on Ada' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Hire Ada' }));
+    expect(screen.getByRole('heading', { name: 'Hire Ada for this job?' })).toBeTruthy();
+    // Volver no envía nada.
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Hire Ada' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, hire' }));
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalledWith(
+        expect.objectContaining({ decision: 'HIRED' }),
+        'hired',
+      );
+    });
+    expect(bodyOf(fetch)).toEqual({ decision: 'HIRED' });
+  });
+
+  it('a hired candidate only offers undo, back to no decision', async () => {
+    const fetch = mockFetch([
+      { method: 'POST', path: PATH, status: 200, body: { ...interview, status: 'COMPLETED' } },
+    ]);
+    const { onChange } = renderActions({
+      ...interview,
+      status: 'COMPLETED',
+      decision: 'HIRED',
+      decidedAt: now,
+    });
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Undo the decision on Ada',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Undo the decision on Ada' }));
+    expect(screen.getByRole('heading', { name: 'Undo the decision on Ada?' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalledWith(expect.anything(), 'undone');
+    });
+    expect(bodyOf(fetch)).toEqual({ decision: 'PENDING' });
+  });
+
+  it('a cancelled interview cannot advance or be hired (same rules as the API)', () => {
+    mockFetch([]);
+    renderActions({ ...interview, status: 'CANCELLED' });
+    expect(screen.queryByRole('button', { name: 'Advance Ada' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Hire Ada' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Discard Ada' })).toBeTruthy();
+  });
+
+  it('labels the buttons in Spanish', () => {
+    mockFetch([]);
+    renderWithIntl(
+      <SessionProvider value={session}>
+        <DecisionActions
+          interview={{ ...interview, status: 'COMPLETED' }}
+          onChange={vi.fn()}
+          onError={vi.fn()}
+        />
+      </SessionProvider>,
+      'es',
+    );
+    expect(screen.getByRole('button', { name: 'Avanzar a Ada' }).textContent).toBe('Avanzar');
+    expect(screen.getByRole('button', { name: 'Contratar a Ada' }).textContent).toBe('Contratar');
   });
 
   it('reports API errors to the caller', async () => {

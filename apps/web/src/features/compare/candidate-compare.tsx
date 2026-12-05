@@ -29,6 +29,8 @@ import {
   Tag,
 } from '@hiremind/ui';
 import { useApiErrorText } from '@/features/auth/use-form';
+import { DecisionChip } from '@/features/interviews/decision-chip';
+import { useDateFormat } from '@/features/shell/format';
 import { useSession } from '@/features/shell/session-context';
 import { useResource } from '@/features/shell/use-resource';
 import { ApiError } from '@/lib/api/errors';
@@ -325,6 +327,7 @@ export function CompareMatrix({
   const tp = useTranslations('report.parts');
   const tv = useTranslations('report.verdicts');
   const ts = useTranslations('interviews.statuses');
+  const dates = useDateFormat();
 
   const bestVerdict = bestIndexes(columns.map((c) => verdictRank(c.verdict)));
   const bestScore = bestIndexes(columns.map((c) => c.score));
@@ -448,6 +451,21 @@ export function CompareMatrix({
             {columns.map((c) => (
               <Cell key={c.interviewId} best={false}>
                 <Findings item={c} side="concerns" />
+              </Cell>
+            ))}
+          </tr>
+          <tr>
+            <RowHead>{tm('decision')}</RowHead>
+            {columns.map((c) => (
+              <Cell key={c.interviewId} best={false}>
+                <span className="flex flex-wrap items-center gap-2">
+                  <DecisionChip decision={c.decision} />
+                  {c.decision !== 'PENDING' && c.decidedAt ? (
+                    <span className="font-mono text-xs text-text-3">
+                      {tm('decidedAt', { at: dates.date(c.decidedAt) })}
+                    </span>
+                  ) : null}
+                </span>
               </Cell>
             ))}
           </tr>
@@ -651,6 +669,9 @@ export function RankingTable({
               {header('name', 'left')}
               {header('score')}
               {header('verdict', 'left')}
+              <th scope="col" className="px-4 py-1.5 text-left font-normal">
+                <span className="label-mono text-text-3">{t('decision')}</span>
+              </th>
               {keys.map((key) => header(`part:${key}`))}
             </tr>
           </thead>
@@ -706,6 +727,9 @@ export function RankingTable({
                     ) : (
                       <Tag>{t('noVerdict')}</Tag>
                     )}
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <DecisionChip decision={row.decision} />
                   </td>
                   {keys.map((key) => (
                     <td key={key} className="px-4 py-2.5 text-right">

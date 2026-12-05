@@ -323,7 +323,18 @@ function Detail({
 
       <JobComparisonPanel orgId={organization.id} jobId={job.id} />
 
-      {technical ? null : (
+      {technical ? (
+        // Modo TECHNICAL_INTERVIEW: sin reto de código; la API también lo rechaza (409).
+        <section
+          aria-labelledby="job-no-challenge"
+          className="space-y-2 border border-dashed border-border px-5 py-4"
+        >
+          <h2 id="job-no-challenge" className="label-mono text-text-3">
+            {t('noChallenge.title')}
+          </h2>
+          <p className="max-w-prose text-sm leading-6 text-text-2">{t('noChallenge.body')}</p>
+        </section>
+      ) : (
         <JobChallengePanel orgId={organization.id} jobId={job.id} template={job.template} />
       )}
     </div>

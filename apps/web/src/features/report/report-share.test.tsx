@@ -179,6 +179,27 @@ describe('SharedReportPage', () => {
     expect(document.body.textContent).not.toMatch(/@/);
   });
 
+  it('shows the hiring decision label and date, never a reason', async () => {
+    const body = {
+      ...sharedView({ decision: 'HIRED', decidedAt: '2026-12-02T15:00:00.000Z' }),
+      // Aunque la API se equivocara y lo mandara, la página no pinta nada fuera del contrato.
+      decisionReason: 'motivo-interno-secreto',
+    };
+    mockFetch([{ method: 'POST', path: VIEW_PATH, status: 200, body }]);
+    renderWithIntl(<SharedReportPage token={TOKEN} />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ada Lovelace' })).toBeTruthy();
+    expect(screen.getByText('Hired')).toBeTruthy();
+    expect(screen.getByText(/^Decided on /)).toBeTruthy();
+    expect(document.body.textContent).not.toContain('motivo-interno-secreto');
+  });
+
+  it('shows "No decision" without a date while the decision is pending', async () => {
+    mockFetch([{ method: 'POST', path: VIEW_PATH, status: 200, body: sharedView() }]);
+    renderWithIntl(<SharedReportPage token={TOKEN} />, 'es');
+    expect(await screen.findByText('Sin decisión')).toBeTruthy();
+    expect(screen.queryByText(/^Decisión del /)).toBeNull();
+  });
+
   it.each([404, 400, 500])('shows the same generic page on %i', async (status) => {
     mockFetch([
       {
