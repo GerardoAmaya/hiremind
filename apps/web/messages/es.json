@@ -5747,7 +5747,7 @@
       "groupCount": "{count, plural, one {# vacante} other {# vacantes}}",
       "posted": "Publicada el",
       "workplaceFilter": "Filtrar por modalidad",
-      "allWorkplaces": "Cualquier modalidad"
+      "allWorkplaces": "Todas"
     },
     "categories": {
       "ENGINEERING": "Ingeniería",
@@ -5920,7 +5920,7 @@
       "benefits": "Qué ofrecemos"
     },
     "share": {
-      "title": "Comparte esta plaza",
+      "title": "Comparte esta vacante",
       "linkedin": "LinkedIn",
       "whatsapp": "WhatsApp",
       "copy": "Copiar link",
@@ -5946,7 +5946,9 @@
       }
     },
     "og": {
-      "openRoles": "{count, plural, =0 {Sin plazas abiertas} one {# plaza abierta} other {# plazas abiertas}}",
+      "openRoles": "{count, plural, =0 {Sin vacantes abiertas} one {# vacante abierta} other {# vacantes abiertas}}",
+      "jobAlt": "Vacante de {title} en {org}",
+      "orgAlt": "Vacantes abiertas en {org}",
       "apply": "Aplica en minutos",
       "poweredBy": "Empleos con HireMind AI"
     }
@@ -6020,7 +6022,8 @@
       "cancel": "Cancelar",
       "noneHint": "Publica una vacante abierta desde su ficha para que aparezca en la página.",
       "unavailable": "Las cuentas demo no tienen página pública de empleos.",
-      "editBranding": "Editar página de empleos"
+      "editBranding": "Editar página de empleos",
+      "viewBranding": "Ver página de empleos"
     },
     "archived": "Archivado",
     "archivedNotice": "Esta persona ya estaba en tu base y la archivaste. Para invitarla, primero hay que restaurarla.",
@@ -6063,6 +6066,8 @@
     "listRemove": "Quitar «{item}»",
     "listInvalid": "Cada punto lleva de 2 a 200 caracteres en una sola línea.",
     "listFull": "Llegaste al máximo de {max} puntos.",
+    "listDuplicate": "Ese punto ya está en la lista.",
+    "moreItems": "+{count} más",
     "edit": "Editar publicación",
     "save": "Guardar publicación",
     "saved": "Publicación guardada",
@@ -6076,7 +6081,7 @@
     "metaTitle": "Página de empleos",
     "eyebrow": "Ajustes",
     "title": "Página de empleos",
-    "lede": "Cómo se ve tu empresa en su página pública de empleos y cuando alguien comparte una plaza.",
+    "lede": "Cómo se ve tu empresa en su página pública de empleos y cuando alguien comparte una vacante.",
     "back": "Aplicaciones",
     "preview": "Abrir página de empleos",
     "newTab": "(se abre en otra pestaña)",
@@ -6092,6 +6097,7 @@
     "logoType": "Usa una imagen PNG, JPEG o WebP.",
     "logoInvalid": "No se pudo leer la imagen, es animada o su tamaño está fuera de 32–2048 px.",
     "logoNone": "Aún sin logo: se muestra tu inicial.",
+    "logoRatioWarning": "Google for Jobs no mostrará este logo: la proporción entre ancho y alto debe estar entre 0.75 y 2.5. En tu página de empleos sí se ve.",
     "about": "Sobre nosotros",
     "aboutHint": "Texto simple, hasta 600 caracteres.",
     "website": "Sitio web",

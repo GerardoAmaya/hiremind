@@ -113,6 +113,20 @@ export type LogoMimeType = z.infer<typeof logoMimeTypeSchema>;
 /** Versión del logo para invalidar cachés (?v=): aleatoria por subida, sin datos del archivo. */
 export const LOGO_VERSION_PATTERN = /^[a-z0-9]{8,32}$/;
 
+/**
+ * Google for Jobs ignora hiringOrganization.logo si la proporción ancho/alto sale de 0.75 a 2.5.
+ * Un logo fuera de rango se sigue mostrando en la página; solo no va en el JSON-LD.
+ */
+export const LOGO_GOOGLE_RATIO = { min: 0.75, max: 2.5 } as const;
+
+export function logoFitsGoogle(width: number | null, height: number | null): boolean {
+  if (width === null || height === null || width <= 0 || height <= 0) return false;
+  const ratio = width / height;
+  return ratio >= LOGO_GOOGLE_RATIO.min && ratio <= LOGO_GOOGLE_RATIO.max;
+}
+
+const logoDimensionSchema = z.number().int().min(LOGO_MIN_DIMENSION).max(LOGO_MAX_DIMENSION);
+
 export const companySizeSchema = z.enum([
   'SIZE_1_10',
   'SIZE_11_50',
@@ -171,6 +185,9 @@ export const careersProfileSchema = z.object({
   size: companySizeSchema.nullable(),
   industry: z.string().nullable(),
   logoVersion: z.string().regex(LOGO_VERSION_PATTERN).nullable(),
+  // Dimensiones del logo (ya validadas al subirlo); con default para tolerar una API anterior.
+  logoWidth: logoDimensionSchema.nullable().default(null),
+  logoHeight: logoDimensionSchema.nullable().default(null),
 });
 export type CareersProfile = z.infer<typeof careersProfileSchema>;
 
@@ -180,6 +197,8 @@ export const EMPTY_CAREERS_PROFILE: CareersProfile = {
   size: null,
   industry: null,
   logoVersion: null,
+  logoWidth: null,
+  logoHeight: null,
 };
 
 export const publicOrganizationSchema = z.object({
@@ -191,6 +210,8 @@ export const publicOrganizationSchema = z.object({
   size: companySizeSchema.nullable().default(null),
   industry: z.string().nullable().default(null),
   logoVersion: z.string().regex(LOGO_VERSION_PATTERN).nullable().default(null),
+  logoWidth: logoDimensionSchema.nullable().default(null),
+  logoHeight: logoDimensionSchema.nullable().default(null),
 });
 export type PublicOrganization = z.infer<typeof publicOrganizationSchema>;
 

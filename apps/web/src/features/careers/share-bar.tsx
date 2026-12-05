@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { CopyButton, Icon } from '@hiremind/ui';
+import { buttonVariants, CopyButton, Icon } from '@hiremind/ui';
 import { shareLinks } from '@/lib/careers/posting';
 
 export interface ShareBarProps {
@@ -11,8 +11,8 @@ export interface ShareBarProps {
   readonly org: string;
 }
 
-const linkClass =
-  'inline-flex h-8 items-center gap-2 border border-border px-3 text-sm text-text-2 transition-colors duration-150 hover:border-control hover:text-foreground';
+// Los enlaces usan la misma variante del sistema que "Copiar link": los tres botones se ven iguales.
+const linkClass = buttonVariants({ variant: 'outline', size: 'sm' });
 
 /**
  * Compartir el puesto: enlaces simples a LinkedIn y WhatsApp (sin scripts de terceros ni

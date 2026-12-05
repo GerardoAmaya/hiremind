@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { CompanyHero } from '@/features/careers/company-hero';
 import { RoleManifest } from '@/features/careers/role-manifest';
 import { careersPath } from '@/lib/api/careers';
-import { parseManifestFilters } from '@/lib/careers/filters';
+import { parseManifestFilters, reconcileManifestFilters } from '@/lib/careers/filters';
+import { ogImages } from '@/lib/careers/og-routes';
 import { fetchCareersPage } from '@/lib/careers/server';
 
 export async function generateMetadata({
@@ -19,13 +20,16 @@ export async function generateMetadata({
     org: page.organization.name,
     count: page.jobs.length,
   });
+  const url = careersPath(page.organization.slug);
+  const to = await getTranslations('careers.og');
+  // Tarjeta de opengraph-image.tsx en el idioma de la página (alt traducido, misma URL en X).
+  const images = ogImages(url, await getLocale(), to('orgAlt', { org: page.organization.name }));
   return {
     title,
     description,
-    alternates: { canonical: careersPath(page.organization.slug) },
-    // La imagen la pone opengraph-image.tsx de este segmento (y twitter-image.tsx).
-    openGraph: { title, description, type: 'website', url: careersPath(page.organization.slug) },
-    twitter: { card: 'summary_large_image', title, description },
+    alternates: { canonical: url },
+    openGraph: { title, description, type: 'website', url, ...images.openGraph },
+    twitter: { card: 'summary_large_image', title, description, ...images.twitter },
   };
 }
 
@@ -41,7 +45,8 @@ export default async function CareersPage({
   const page = await fetchCareersPage(orgSlug);
   if (page === null) notFound();
   const t = await getTranslations('careers.page');
-  const initial = parseManifestFilters(await searchParams);
+  // Filtros de la URL, sin los que no existen en esta lista (link viejo o compartido).
+  const initial = reconcileManifestFilters(parseManifestFilters(await searchParams), page.jobs);
   const count = page.jobs.length;
 
   return (
@@ -54,7 +59,12 @@ export default async function CareersPage({
         <h2 id="careers-roles" className="mb-6 font-condensed text-3xl font-medium">
           {t('rolesTitle')}
         </h2>
-        <RoleManifest slug={page.organization.slug} jobs={page.jobs} initial={initial} />
+        <RoleManifest
+          slug={page.organization.slug}
+          jobs={page.jobs}
+          initial={initial.filters}
+          staleQuery={initial.stale}
+        />
       </section>
     </>
   );

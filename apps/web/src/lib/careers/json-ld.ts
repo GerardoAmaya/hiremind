@@ -1,4 +1,4 @@
-import type { EmploymentType, PublicJobDetail } from '@hiremind/shared';
+import { logoFitsGoogle, type EmploymentType, type PublicJobDetail } from '@hiremind/shared';
 import { careersPath } from '@/lib/api/careers';
 import { logoPath, safeWebsite } from '@/lib/careers/posting';
 import { siteUrl } from '@/lib/site';
@@ -11,41 +11,45 @@ const EMPLOYMENT_TYPE: Record<EmploymentType, string> = {
   INTERNSHIP: 'INTERN',
 };
 
-/** Objeto JobPosting (schema.org) para buscadores; lo serializa jobPostingJsonLd. */
+/**
+ * Objeto JobPosting (schema.org) para buscadores; lo serializa jobPostingJsonLd. Google exige
+ * jobLocation (presencial o híbrido) o, en remoto, applicantLocationRequirements con al menos un
+ * país: sin país no hay JobPosting válido y se devuelve null (la página no emite el <script>, en
+ * vez de uno que Search Console marca con error). Es el caso de las vacantes anteriores a los
+ * datos de publicación y de las guardadas sin país.
+ */
 export function jobPostingData(
   detail: PublicJobDetail,
   env: Record<string, string | undefined> = process.env,
-): Record<string, unknown> {
-  const origin = siteUrl(env);
+): Record<string, unknown> | null {
   const { organization, job } = detail;
+  if (job.location === null) return null;
+  const origin = siteUrl(env);
   const logo = logoPath(organization.slug, organization.logoVersion);
+  // Google ignora el logo si la proporción sale de 0.75–2.5: solo se manda uno que cabe.
+  const googleLogo =
+    logo !== null && logoFitsGoogle(organization.logoWidth, organization.logoHeight) ? logo : null;
   const website = safeWebsite(organization.website);
-  const country = job.location?.country;
-  const remote = job.workplaceType === 'REMOTE';
+  const { country, city } = job.location;
 
-  // Presencial o híbrido con ubicación: jobLocation con la dirección (país y ciudad si la hay).
-  const jobLocation =
-    !remote && country !== undefined
+  // Remoto: TELECOMMUTE y desde qué país se puede aplicar. Presencial, híbrido o sin modalidad:
+  // jobLocation con la dirección (país y ciudad si la hay).
+  const locationFields =
+    job.workplaceType === 'REMOTE'
       ? {
+          jobLocationType: 'TELECOMMUTE',
+          applicantLocationRequirements: { '@type': 'Country', name: country },
+        }
+      : {
           jobLocation: {
             '@type': 'Place',
             address: {
               '@type': 'PostalAddress',
               addressCountry: country,
-              ...(job.location?.city ? { addressLocality: job.location.city } : {}),
+              ...(city ? { addressLocality: city } : {}),
             },
           },
-        }
-      : {};
-  // Remoto: TELECOMMUTE y, si se indicó país, desde dónde se puede aplicar.
-  const remoteFields = remote
-    ? {
-        jobLocationType: 'TELECOMMUTE',
-        ...(country !== undefined
-          ? { applicantLocationRequirements: { '@type': 'Country', name: country } }
-          : {}),
-      }
-    : {};
+        };
   // El salario solo llega si la empresa lo publicó (la API lo omite si no).
   const baseSalary =
     job.salary === null
@@ -81,11 +85,10 @@ export function jobPostingData(
       '@type': 'Organization',
       name: organization.name,
       sameAs: website ?? new URL(careersPath(organization.slug), origin).toString(),
-      ...(logo !== null ? { logo: new URL(logo, origin).toString() } : {}),
+      ...(googleLogo !== null ? { logo: new URL(googleLogo, origin).toString() } : {}),
     },
     ...(job.employmentType !== null ? { employmentType: EMPLOYMENT_TYPE[job.employmentType] } : {}),
-    ...jobLocation,
-    ...remoteFields,
+    ...locationFields,
     ...baseSalary,
     ...(job.stack.length > 0 ? { skills: job.stack.join(', ') } : {}),
     ...(job.responsibilities.length > 0
@@ -100,13 +103,16 @@ export function jobPostingData(
  * JobPosting serializado para un <script type="application/ld+json">. Solo campos que la vacante
  * pública ya muestra: nada de datos internos ni inventados (sin validThrough: la vacante no tiene
  * fecha de cierre). Se escapan "<", ">" y "&" para que el texto nunca cierre el <script> ni abra
- * HTML (un bloque ld+json es datos: el navegador no lo ejecuta como JS).
+ * HTML (un bloque ld+json es datos: el navegador no lo ejecuta como JS). null si la vacante no
+ * tiene ubicación (ver jobPostingData).
  */
 export function jobPostingJsonLd(
   detail: PublicJobDetail,
   env: Record<string, string | undefined> = process.env,
-): string {
-  return JSON.stringify(jobPostingData(detail, env))
+): string | null {
+  const data = jobPostingData(detail, env);
+  if (data === null) return null;
+  return JSON.stringify(data)
     .replace(/</g, '\\u003c')
     .replace(/>/g, '\\u003e')
     .replace(/&/g, '\\u0026');

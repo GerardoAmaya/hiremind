@@ -335,6 +335,8 @@ model Job {
   technicalInterviewWeights   Json           @default("{\"behavioral\": 30, \"technical\": 70}")
   // Careers: publicada en la página de empleos. Solo es pública si además está OPEN.
   published                   Boolean        @default(false)
+  // Cuándo pasó a ser pública (fecha de publicación original; las ediciones no la cambian).
+  publishedAt                 DateTime?      @db.Timestamptz(3)
   // Careers polish: datos de publicación (todos opcionales; CHECK de topes en la migración).
   workplaceType               WorkplaceType?
   employmentType              EmploymentType?

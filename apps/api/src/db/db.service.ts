@@ -264,7 +264,8 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
    * `app.careers_sitemap_scan` solo en esta transacción; las políticas dejan ver únicamente
    * empresas activas no demo y vacantes publicadas Y abiertas (y el WHERE lo repite). Devuelve
    * slug, id y fechas, nunca más columnas. `firstOfOrg` marca la primera vacante de cada empresa
-   * (ahí va la página de la empresa, una sola vez en todo el sitemap).
+   * (ahí va la página de la empresa, una sola vez en todo el sitemap). La fecha de la empresa es la
+   * más reciente entre sus vacantes y su marca (CareersProfile.updatedAt, lo único que se lee).
    */
   async careersSitemap(
     page: number,
@@ -298,10 +299,12 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
           }[]
         >`
           SELECT o."slug" AS "slug", j."id"::text AS "jobId", j."updatedAt" AS "jobUpdatedAt",
-            max(j."updatedAt") OVER (PARTITION BY o."id") AS "orgLastModified",
+            GREATEST(max(j."updatedAt") OVER (PARTITION BY o."id"), cp."updatedAt")
+              AS "orgLastModified",
             (row_number() OVER (PARTITION BY o."id" ORDER BY j."id") = 1) AS "firstOfOrg"
           FROM "Job" j
           JOIN "Organization" o ON o."id" = j."organizationId"
+          LEFT JOIN "CareersProfile" cp ON cp."organizationId" = o."id"
           WHERE j."published" AND j."status" = 'OPEN' AND o."suspendedAt" IS NULL AND NOT o."isDemo"
           ORDER BY o."slug", j."id"
           LIMIT ${pageSize}::int OFFSET ${offset}::int`;

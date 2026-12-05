@@ -282,6 +282,13 @@ export class JobsService {
         ...postingData(definedOnly(posting), salaryOf(current)),
       };
       if (mode === 'TECHNICAL_INTERVIEW') data.technicalQuestions = 0;
+      // Fecha de publicación (careers): cerrar o volver a borrador termina la publicación; si una
+      // vacante publicada se reabre, vuelve a ser pública hoy. Editar otros campos no la toca.
+      const status = patch.status ?? current.status;
+      if (status !== current.status) {
+        if (status !== 'OPEN') data.publishedAt = null;
+        else if (current.published) data.publishedAt = new Date();
+      }
       const row = await tx.job.update({ where: { id: jobId }, data, include: withLockCount });
       await audit(tx, {
         organizationId: auth.orgId,

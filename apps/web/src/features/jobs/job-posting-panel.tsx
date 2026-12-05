@@ -20,6 +20,8 @@ import {
 import { JobPostingFields } from './job-posting-fields';
 
 const LISTS = ['responsibilities', 'requirements', 'benefits'] as const;
+// Puntos de cada lista que se ven en la lectura (el resto, como "+N más").
+const PREVIEW_ITEMS = 3;
 
 /**
  * Ficha de la vacante → datos de publicación: lectura (modalidad, contrato, ubicación, salario y
@@ -187,15 +189,40 @@ export function JobPostingPanel({
               </span>
             </p>
           ) : null}
+          {/* Lo mismo que lee el candidato en "Qué harás / Qué buscamos / Qué ofrecemos": los
+              primeros puntos de cada lista, sin abrir la edición. */}
           <dl className="grid grid-cols-1 gap-px border border-border bg-border sm:grid-cols-3">
-            {LISTS.map((list) => (
-              <div key={list} className="bg-panel px-4 py-3">
-                <dt className="label-mono text-text-3">{t(list)}</dt>
-                <dd className="font-mono text-sm tabular-nums text-text-2">
-                  {t('items', { count: job[list].length })}
-                </dd>
-              </div>
-            ))}
+            {LISTS.map((list) => {
+              const items = job[list];
+              const hidden = items.length - PREVIEW_ITEMS;
+              return (
+                <div key={list} className="min-w-0 space-y-2 bg-panel px-4 py-3">
+                  <dt className="flex items-baseline justify-between gap-2">
+                    <span className="label-mono text-text-3">{t(list)}</span>
+                    <span className="font-mono text-xs tabular-nums text-text-3">
+                      {t('items', { count: items.length })}
+                    </span>
+                  </dt>
+                  {items.length > 0 ? (
+                    <dd>
+                      <ul className="space-y-1.5 text-sm leading-snug text-text-2">
+                        {items.slice(0, PREVIEW_ITEMS).map((item, index) => (
+                          <li key={index} className="grid grid-cols-[0.75rem_minmax(0,1fr)] gap-2">
+                            <span aria-hidden className="mt-[0.6em] h-px w-3 bg-amber-mark" />
+                            <span className="line-clamp-2 break-words">{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      {hidden > 0 ? (
+                        <p className="mt-1.5 pl-5 font-mono text-xs text-text-3">
+                          {t('moreItems', { count: hidden })}
+                        </p>
+                      ) : null}
+                    </dd>
+                  ) : null}
+                </div>
+              );
+            })}
           </dl>
         </div>
       )}

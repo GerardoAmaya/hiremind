@@ -3,13 +3,21 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import { startTransition, useMemo, useState, ViewTransition, type ReactNode } from 'react';
+import {
+  startTransition,
+  useEffect,
+  useMemo,
+  useState,
+  ViewTransition,
+  type ReactNode,
+} from 'react';
 import type { JobLevel, PublicJobSummary, WorkplaceType } from '@hiremind/shared';
 import { Button, CategoryMark, cn, Icon, LevelTicks, SegmentedControl, Tag } from '@hiremind/ui';
 import { careersPath } from '@/lib/api/careers';
 import {
   CATEGORY_CODE,
   LEVEL_STEP,
+  manifestQuery,
   WORKPLACE_ICON,
   type ManifestFilters,
 } from '@/lib/careers/filters';
@@ -18,7 +26,10 @@ import { formatLocation } from '@/lib/careers/posting';
 export interface RoleManifestProps {
   readonly slug: string;
   readonly jobs: readonly PublicJobSummary[];
+  /** Filtros iniciales ya reconciliados con la lista (reconcileManifestFilters). */
   readonly initial: ManifestFilters;
+  /** La URL traía un filtro que no existe en la lista: se reemplaza por la limpia al montar. */
+  readonly staleQuery?: boolean;
 }
 
 type LevelFilter = JobLevel | 'ALL';
@@ -32,7 +43,7 @@ const WORKPLACE_ORDER: readonly WorkplaceType[] = ['REMOTE', 'HYBRID', 'ONSITE']
  * Las filas se reordenan con View Transitions de React; sin soporte (o con movimiento reducido)
  * el cambio es directo.
  */
-export function RoleManifest({ slug, jobs, initial }: RoleManifestProps) {
+export function RoleManifest({ slug, jobs, initial, staleQuery = false }: RoleManifestProps) {
   const t = useTranslations('careers.manifest');
   const tc = useTranslations('careers.categories');
   const tl = useTranslations('careers.levels');
@@ -40,6 +51,18 @@ export function RoleManifest({ slug, jobs, initial }: RoleManifestProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [filters, setFilters] = useState<ManifestFilters>(initial);
+
+  const replaceUrl = (next: ManifestFilters) => {
+    const qs = manifestQuery(next);
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
+
+  // Un link con un filtro que no existe aquí: la URL vuelve a la que de verdad se muestra.
+  useEffect(() => {
+    if (!staleQuery) return;
+    const qs = manifestQuery(initial);
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [staleQuery, initial, pathname, router]);
 
   const categories = useMemo(() => {
     const counts = new Map<PublicJobSummary['category'], number>();
@@ -69,12 +92,7 @@ export function RoleManifest({ slug, jobs, initial }: RoleManifestProps) {
     startTransition(() => {
       setFilters(next);
     });
-    const params = new URLSearchParams();
-    if (next.category) params.set('category', next.category);
-    if (next.level) params.set('level', next.level);
-    if (next.workplace) params.set('workplace', next.workplace);
-    const qs = params.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    replaceUrl(next);
   };
 
   if (jobs.length === 0) {

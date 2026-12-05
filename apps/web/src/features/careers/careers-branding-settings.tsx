@@ -12,6 +12,7 @@ import {
   ORG_WEBSITE_MAX,
   careersProfileInputSchema,
   companySizeSchema,
+  logoFitsGoogle,
   type CareersProfile,
   type CareersSettings,
   type CompanySize,
@@ -132,10 +133,18 @@ function Branding({
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'pass' | 'fail'; text: string } | null>(null);
   const [logoError, setLogoError] = useState<string | null>(null);
+  // Aviso del logo en su propia sección (cerca de donde se actuó, también en móvil).
+  const [logoNotice, setLogoNotice] = useState<string | null>(null);
   const [logoBusy, setLogoBusy] = useState<'upload' | 'remove' | null>(null);
 
   const profile = settings.profile;
   const logo = logoPath(settings.slug, profile.logoVersion);
+  // Google for Jobs ignora logos muy alargados: se avisa (en la página se sigue viendo).
+  const logoTooWide =
+    logo !== null &&
+    profile.logoWidth !== null &&
+    profile.logoHeight !== null &&
+    !logoFitsGoogle(profile.logoWidth, profile.logoHeight);
 
   const edit = (next: Partial<ProfileDraft>) => {
     setDraft((current) => ({ ...current, ...next }));
@@ -188,7 +197,7 @@ function Branding({
   const upload = async (file: File | null) => {
     if (!file) return;
     setLogoError(null);
-    setNotice(null);
+    setLogoNotice(null);
     // Revisión rápida en el navegador; la de verdad (bytes mágicos, dimensiones, metadatos) es del
     // servidor.
     if (!(LOGO_MIME_TYPES as readonly string[]).includes(file.type)) {
@@ -202,7 +211,7 @@ function Branding({
     setLogoBusy('upload');
     try {
       onChange(await careersApi.uploadLogo(orgId, file));
-      setNotice({ tone: 'pass', text: t('logoUploaded') });
+      setLogoNotice(t('logoUploaded'));
     } catch (caught) {
       const status = isApiError(caught) ? caught.status : 0;
       setLogoError(
@@ -221,11 +230,14 @@ function Branding({
 
   const removeLogo = async () => {
     setLogoError(null);
-    setNotice(null);
+    setLogoNotice(null);
     setLogoBusy('remove');
     try {
       onChange(await careersApi.deleteLogo(orgId));
-      setNotice({ tone: 'pass', text: t('logoRemoved') });
+      setLogoNotice(t('logoRemoved'));
+      // El botón "Quitar logo" desaparece con el logo: el foco pasa al campo de subir (si no,
+      // caería al <body>).
+      requestAnimationFrame(() => document.getElementById('branding-logo')?.focus());
     } catch (caught) {
       setLogoError(apiErrorText(isApiError(caught) ? caught.code : 'internal'));
     } finally {
@@ -277,7 +289,11 @@ function Branding({
                   </Button>
                 ) : null}
                 {canEdit && !logo ? <p className="text-xs text-text-3">{t('logoNone')}</p> : null}
+                {logoTooWide ? <Notice tone="warn">{t('logoRatioWarning')}</Notice> : null}
               </div>
+            </div>
+            <div aria-live="polite">
+              {logoNotice ? <Notice tone="pass">{logoNotice}</Notice> : null}
             </div>
           </section>
 

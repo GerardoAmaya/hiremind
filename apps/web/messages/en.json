@@ -5947,6 +5947,8 @@
     },
     "og": {
       "openRoles": "{count, plural, =0 {No open roles} one {# open role} other {# open roles}}",
+      "jobAlt": "{title} role at {org}",
+      "orgAlt": "Open roles at {org}",
       "apply": "Apply in minutes",
       "poweredBy": "Jobs by HireMind AI"
     }
@@ -6020,7 +6022,8 @@
       "cancel": "Cancel",
       "noneHint": "Publish an open role from its page so it shows up here.",
       "unavailable": "Demo accounts don't have a public jobs page.",
-      "editBranding": "Edit jobs page"
+      "editBranding": "Edit jobs page",
+      "viewBranding": "View jobs page settings"
     },
     "archived": "Archived",
     "archivedNotice": "This person was already in your pool and you archived them. Restore them first to invite them.",
@@ -6063,6 +6066,8 @@
     "listRemove": "Remove “{item}”",
     "listInvalid": "Each item takes 2 to 200 characters on one line.",
     "listFull": "You reached the limit of {max} items.",
+    "listDuplicate": "That item is already on the list.",
+    "moreItems": "+{count} more",
     "edit": "Edit posting",
     "save": "Save posting",
     "saved": "Posting saved",
@@ -6092,6 +6097,7 @@
     "logoType": "Use a PNG, JPEG or WebP image.",
     "logoInvalid": "The image couldn’t be read, is animated or its size is outside 32–2048 px.",
     "logoNone": "No logo yet: your initial is shown instead.",
+    "logoRatioWarning": "Google for Jobs won’t show this logo: its width-to-height ratio must be between 0.75 and 2.5. It still shows on your jobs page.",
     "about": "About us",
     "aboutHint": "Plain text, up to 600 characters.",
     "website": "Website",

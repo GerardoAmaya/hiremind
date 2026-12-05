@@ -61,6 +61,8 @@ export function JobPostingFields({
   const t = useTranslations('jobPosting');
   const tp = useTranslations('careers.posting');
   const locale = useLocale();
+  // Sin título propio (bare) el contenedor tiene un h2: el salario baja un nivel, no dos.
+  const SalaryHeading = bare ? 'h3' : 'h4';
 
   // Países ordenados por su nombre en el idioma de la interfaz.
   const countries = useMemo(
@@ -160,10 +162,10 @@ export function JobPostingFields({
 
       <div className="space-y-4 border border-border bg-panel p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h4 className="flex items-center gap-2 font-condensed text-lg font-medium">
+          <SalaryHeading className="flex items-center gap-2 font-condensed text-lg font-medium">
             <Icon name="salary" className="text-amber-text" />
             {t('salary')}
-          </h4>
+          </SalaryHeading>
           <Button
             variant="ghost"
             size="sm"
@@ -274,6 +276,7 @@ export function JobPostingFields({
                 add: t('listAdd'),
                 remove: (item) => t('listRemove', { item }),
                 invalid: t('listInvalid'),
+                duplicate: t('listDuplicate'),
                 full: t('listFull', { max: POSTING_LIST_MAX_ITEMS }),
               }}
               {...(errors[list] ? { error: t('listInvalid') } : {})}

@@ -105,7 +105,8 @@ export function CareersLinkPanel() {
             className="inline-flex h-8 items-center gap-2 px-3 text-sm text-text-2 hover:text-foreground"
           >
             <Icon name="building" />
-            {t('editBranding')}
+            {/* Solo el OWNER edita la marca; el resto ve los ajustes en modo lectura. */}
+            {session.role === 'OWNER' ? t('editBranding') : t('viewBranding')}
           </Link>
           {session.role === 'OWNER' && !editing ? (
             <Button

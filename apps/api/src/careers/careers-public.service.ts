@@ -77,6 +77,7 @@ const publicJobSelect = {
   language: true,
   stack: true,
   updatedAt: true,
+  publishedAt: true,
   workplaceType: true,
   employmentType: true,
   locationCountry: true,
@@ -92,6 +93,7 @@ interface PublicJobRow {
   language: PublicJobSummary['language'];
   stack: string[];
   updatedAt: Date;
+  publishedAt: Date | null;
   workplaceType: PublicJobSummary['workplaceType'];
   employmentType: PublicJobSummary['employmentType'];
   locationCountry: string | null;
@@ -107,7 +109,9 @@ function toPublicBase(row: PublicJobRow): Omit<PublicJobSummary, 'excerpt'> {
     level: row.level,
     language: row.language,
     stack: row.stack.slice(0, 12),
-    postedAt: row.updatedAt.toISOString(),
+    // Fecha de publicación original (datePosted de Google): editar la vacante no la cambia.
+    // updatedAt solo queda de respaldo para una fila sin publishedAt.
+    postedAt: (row.publishedAt ?? row.updatedAt).toISOString(),
     workplaceType: row.workplaceType,
     employmentType: row.employmentType,
     location: locationOf(row),

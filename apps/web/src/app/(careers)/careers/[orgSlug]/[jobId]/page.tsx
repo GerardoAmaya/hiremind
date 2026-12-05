@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { ViewTransition } from 'react';
 import { BrandMark, CategoryMark, Icon, LevelTicks, Tag } from '@hiremind/ui';
 import { publicEnv } from '@/env';
@@ -18,6 +18,7 @@ import { careersPath } from '@/lib/api/careers';
 import { CATEGORY_CODE, LEVEL_STEP } from '@/lib/careers/filters';
 import { fetchPublicJob } from '@/lib/careers/server';
 import { jobPostingJsonLd } from '@/lib/careers/json-ld';
+import { ogImages } from '@/lib/careers/og-routes';
 import { logoPath } from '@/lib/careers/posting';
 import { siteUrl } from '@/lib/site';
 
@@ -31,13 +32,20 @@ export async function generateMetadata({
   const title = t('metaTitle', { title: detail.job.title, org: detail.organization.name });
   const description = detail.job.description.replace(/\s+/g, ' ').trim().slice(0, 160);
   const url = careersPath(detail.organization.slug, detail.job.id);
+  const to = await getTranslations('careers.og');
+  // Tarjeta de opengraph-image.tsx en el idioma de la página, con alt traducido; la misma URL
+  // sirve de twitter:image.
+  const images = ogImages(
+    url,
+    await getLocale(),
+    to('jobAlt', { title: detail.job.title, org: detail.organization.name }),
+  );
   return {
     title,
     description,
     alternates: { canonical: url },
-    // La imagen la pone opengraph-image.tsx de este segmento (y twitter-image.tsx).
-    openGraph: { title, description, type: 'website', url },
-    twitter: { card: 'summary_large_image', title, description },
+    openGraph: { title, description, type: 'website', url, ...images.openGraph },
+    twitter: { card: 'summary_large_image', title, description, ...images.twitter },
   };
 }
 
@@ -62,15 +70,19 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
     .map((block) => block.trim())
     .filter(Boolean);
   const canonical = new URL(careersPath(organization.slug, job.id), siteUrl()).toString();
+  // Sin ubicación, Google for Jobs rechaza el JobPosting: entonces no se emite (ver json-ld.ts).
+  const jsonLd = jobPostingJsonLd(detail);
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        nonce={nonce}
-        // JSON-LD: datos, no código. jobPostingJsonLd escapa "<" para que no cierre el <script>.
-        dangerouslySetInnerHTML={{ __html: jobPostingJsonLd(detail) }}
-      />
+      {jsonLd !== null ? (
+        <script
+          type="application/ld+json"
+          nonce={nonce}
+          // JSON-LD: datos, no código. jobPostingJsonLd escapa "<" para que no cierre el <script>.
+          dangerouslySetInnerHTML={{ __html: jsonLd }}
+        />
+      ) : null}
       <section className="border-b border-border">
         <div className="mx-auto max-w-6xl space-y-6 px-4 pb-10 pt-8 sm:px-8 lg:pb-12 lg:pt-10">
           <Link

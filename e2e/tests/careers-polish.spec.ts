@@ -220,12 +220,45 @@ test.describe('careers polish', () => {
     await expect(v.getByRole('link', { name: new RegExp(remoteTitle) })).toBeVisible();
     await v.goto(`/careers/${slug}?workplace=ONSITE`);
     await expect(v.getByRole('link', { name: new RegExp(remoteTitle) })).toHaveCount(0);
+    // Un link con una modalidad que ninguna vacante tiene: se ignora y la URL se limpia (sin
+    // lista vacía ni un control sin opción marcada).
+    await v.goto(`/careers/${slug}?workplace=HYBRID&level=SENIOR`);
+    await expect(v).toHaveURL(new RegExp(`/careers/${slug}\\?level=SENIOR$`));
+    await expect(v.getByRole('link', { name: new RegExp(onsiteTitle) })).toBeVisible();
+    await expect(
+      v
+        .getByRole('group', { name: t('careers.manifest.workplaceFilter') })
+        .getByRole('radio', { name: new RegExp(t('careers.manifest.allWorkplaces')) }),
+    ).toBeChecked();
+    // 320 px: ninguna etiqueta del filtro de modalidad se sale de su celda.
+    await v.setViewportSize({ width: 320, height: 800 });
+    await v.goto(`/careers/${slug}`);
+    const overflowing = await v
+      .getByRole('group', { name: t('careers.manifest.workplaceFilter') })
+      .locator('label')
+      .evaluateAll((labels) =>
+        labels
+          .filter((label) => {
+            const text = label.querySelector('span');
+            if (!text) return false;
+            return text.getBoundingClientRect().right > label.getBoundingClientRect().right + 0.5;
+          })
+          .map((label) => label.textContent),
+      );
+    expect(overflowing, 'workplace filter labels at 320px').toEqual([]);
+    await v.setViewportSize({ width: 1440, height: 900 });
     await v.goto(`/careers/${slug}`);
     expect(await seriousViolations(v), 'branded careers page').toEqual([]);
     await shot(v, 'company-dark-1440');
     const orgOg = await v.locator('meta[property="og:image"]').getAttribute('content');
     expect(await v.locator('meta[name="twitter:card"]').getAttribute('content')).toBe(
       'summary_large_image',
+    );
+    // Una sola tarjeta por idioma: la misma URL para X y alt traducido con el nombre.
+    expect(new URL(orgOg ?? '', URLS.web).pathname).toBe(`/careers/${slug}/og/es`);
+    expect(await v.locator('meta[name="twitter:image"]').getAttribute('content')).toBe(orgOg);
+    expect(await v.locator('meta[property="og:image:alt"]').getAttribute('content')).toBe(
+      t('careers.og.orgAlt', { org: orgName }),
     );
 
     // --- Ficha pública de la vacante ---------------------------------------------------------
@@ -263,6 +296,10 @@ test.describe('careers polish', () => {
     expect(await seriousViolations(v), 'job page').toEqual([]);
     await shot(v, 'job-dark-1440');
     const jobOg = await v.locator('meta[property="og:image"]').getAttribute('content');
+    expect(await v.locator('meta[name="twitter:image"]').getAttribute('content')).toBe(jobOg);
+    expect(await v.locator('meta[property="og:image:alt"]').getAttribute('content')).toBe(
+      t('careers.og.jobAlt', { title: remoteTitle, org: orgName }),
+    );
 
     // La vacante presencial no muestra salario (showSalary = false).
     const onsite = await v.request.get(`/api/v1/careers/${slug}`);
@@ -299,12 +336,19 @@ test.describe('careers polish', () => {
       const res = await v.request.get(new URL(url ?? '', URLS.web).pathname);
       expect(res.status(), name).toBe(200);
       expect(res.headers()['content-type']).toBe('image/png');
+      // Caché compartida corta en el CDN: cada visita de un bot no vuelve a dibujar la tarjeta.
+      expect(res.headers()['cache-control'], name).toContain('s-maxage=600');
       const png = await res.body();
       expect(png.subarray(1, 4).toString('ascii')).toBe('PNG');
       expect(png.readUInt32BE(16)).toBe(1200);
       expect(png.readUInt32BE(20)).toBe(630);
       if (SHOTS) writeFileSync(join(SHOTS, `${name}.png`), png);
     }
+    // Idioma fuera de la lista blanca o vacante inexistente: 404 sin dibujar nada.
+    expect((await v.request.get(`/careers/${slug}/og/fr`)).status()).toBe(404);
+    expect(
+      (await v.request.get(`/careers/${slug}/00000000-0000-4000-8000-000000000001/og/es`)).status(),
+    ).toBe(404);
 
     expect(problems.console, 'console errors').toEqual([]);
     expect(await cspViolations(v), 'CSP violations').toEqual([]);
@@ -369,6 +413,8 @@ test.describe('careers polish', () => {
     await page.goto('/app/settings/careers');
     await page.getByRole('button', { name: t('careersBranding.logoRemove') }).click();
     await expect(page.getByText(t('careersBranding.logoRemoved'))).toBeVisible();
+    // El botón desaparece con el logo: el foco pasa al campo de subir, no al <body>.
+    await expect(page.locator('#branding-logo')).toBeFocused();
     expect((await page.request.get(`/api/v1/careers/${slug}/logo`)).status()).toBe(404);
     await visitor.close();
   });

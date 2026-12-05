@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PublicJobDetail } from '@hiremind/shared';
 import { parseInboxFilters, safeExternalLink } from '@/features/careers/applications-inbox';
 import { PROCESS_STEPS } from '@/features/careers/hiring-process';
-import { parseManifestFilters } from './filters';
+import { manifestQuery, parseManifestFilters, reconcileManifestFilters } from './filters';
 import { parseHashToken } from './hash-token';
 import { jobPostingData, jobPostingJsonLd } from './json-ld';
 import {
@@ -37,6 +37,8 @@ const detail = (
     size: null,
     industry: null,
     logoVersion: null,
+    logoWidth: null,
+    logoHeight: null,
     ...org,
   },
   job: {
@@ -79,6 +81,42 @@ describe('parseManifestFilters', () => {
   });
 });
 
+describe('reconcileManifestFilters', () => {
+  const jobs = [
+    { category: 'ENGINEERING', workplaceType: 'REMOTE' },
+    { category: 'QA', workplaceType: null },
+  ] as const;
+
+  it('drops a modality or category that no job has and flags the URL as stale', () => {
+    const shared = parseManifestFilters({ workplace: 'HYBRID', level: 'MID' });
+    expect(reconcileManifestFilters(shared, jobs)).toEqual({
+      filters: { category: null, level: 'MID', workplace: null },
+      stale: true,
+    });
+    const category = parseManifestFilters({ category: 'HR', workplace: 'REMOTE' });
+    expect(reconcileManifestFilters(category, jobs)).toEqual({
+      filters: { category: null, level: null, workplace: 'REMOTE' },
+      stale: true,
+    });
+  });
+
+  it('drops any modality when no job declares one (the control is hidden)', () => {
+    const legacy = [{ category: 'QA', workplaceType: null }] as const;
+    expect(
+      reconcileManifestFilters(parseManifestFilters({ workplace: 'REMOTE' }), legacy).filters
+        .workplace,
+    ).toBeNull();
+  });
+
+  it('keeps filters that exist and builds the clean query', () => {
+    const ok = parseManifestFilters({ category: 'ENGINEERING', workplace: 'REMOTE' });
+    const result = reconcileManifestFilters(ok, jobs);
+    expect(result).toEqual({ filters: ok, stale: false });
+    expect(manifestQuery(result.filters)).toBe('category=ENGINEERING&workplace=REMOTE');
+    expect(manifestQuery({ category: null, level: null, workplace: null })).toBe('');
+  });
+});
+
 describe('parseInboxFilters', () => {
   it('accepts only a uuid job and a known inbox status', () => {
     expect(parseInboxFilters(new URLSearchParams(`jobId=${JOB}&status=NEW`))).toEqual({
@@ -118,7 +156,9 @@ describe('parseHashToken', () => {
 describe('jobPostingJsonLd', () => {
   it('describes the public job with absolute URLs and no internal data', () => {
     const json = JSON.parse(
-      jobPostingJsonLd(detail(), { SITE_URL: 'https://hiremind.test' }),
+      jobPostingJsonLd(detail({ location: { country: 'SV', city: null } }), {
+        SITE_URL: 'https://hiremind.test',
+      }) ?? 'null',
     ) as Record<string, unknown>;
     expect(json).toMatchObject({
       '@type': 'JobPosting',
@@ -132,10 +172,14 @@ describe('jobPostingJsonLd', () => {
   });
 
   it('escapes markup so a description can never close the script tag', () => {
-    const out = jobPostingJsonLd(
-      detail({ description: '</script><script>alert(1)</script> & more' }),
-      { SITE_URL: 'https://hiremind.test' },
-    );
+    const out =
+      jobPostingJsonLd(
+        detail({
+          description: '</script><script>alert(1)</script> & more',
+          location: { country: 'SV', city: null },
+        }),
+        { SITE_URL: 'https://hiremind.test' },
+      ) ?? '';
     expect(out).not.toContain('<');
     expect(out).not.toContain('>');
     expect(out).not.toContain('&');
@@ -177,9 +221,30 @@ describe('jobPostingData (Google for Jobs shape)', () => {
       jobBenefits: 'Health insurance',
     });
     expect(json).not.toHaveProperty('jobLocationType');
+    expect(json).not.toHaveProperty('applicantLocationRequirements');
     expect(json).not.toHaveProperty('baseSalary');
     expect(json).not.toHaveProperty('validThrough');
-    expect(json.description).toContain('- Design APIs');
+    expect(json?.description).toContain('- Design APIs');
+  });
+
+  it('emits no JobPosting without a location (Google rejects it without jobLocation)', () => {
+    // Vacante anterior a los datos de publicación: sin modalidad ni ubicación.
+    expect(jobPostingData(detail(), env)).toBeNull();
+    expect(jobPostingJsonLd(detail(), env)).toBeNull();
+    // Remota sin país: sin applicantLocationRequirements tampoco es válida.
+    expect(jobPostingData(detail({ workplaceType: 'REMOTE', location: null }), env)).toBeNull();
+    // Híbrida o presencial sin país: sin jobLocation.
+    for (const workplaceType of ['HYBRID', 'ONSITE'] as const) {
+      expect(jobPostingData(detail({ workplaceType, location: null }), env)).toBeNull();
+    }
+  });
+
+  it('uses jobLocation when only the country is known and the mode is not set', () => {
+    const json = jobPostingData(detail({ location: { country: 'GT', city: null } }), env);
+    expect(json).toMatchObject({
+      jobLocation: { address: { '@type': 'PostalAddress', addressCountry: 'GT' } },
+    });
+    expect(json).not.toHaveProperty('jobLocationType');
   });
 
   it('maps a remote job to TELECOMMUTE with the applicant country', () => {
@@ -196,10 +261,13 @@ describe('jobPostingData (Google for Jobs shape)', () => {
 
   it('adds baseSalary only when the API published it', () => {
     const json = jobPostingData(
-      detail({ salary: { min: 1800, max: 2600, currency: 'USD', period: 'MONTH' } }),
+      detail({
+        location: { country: 'SV', city: null },
+        salary: { min: 1800, max: 2600, currency: 'USD', period: 'MONTH' },
+      }),
       env,
     );
-    expect(json.baseSalary).toEqual({
+    expect(json?.baseSalary).toEqual({
       '@type': 'MonetaryAmount',
       currency: 'USD',
       value: { '@type': 'QuantitativeValue', minValue: 1800, maxValue: 2600, unitText: 'MONTH' },
@@ -208,15 +276,54 @@ describe('jobPostingData (Google for Jobs shape)', () => {
 
   it('uses the company logo and https website in hiringOrganization', () => {
     const json = jobPostingData(
-      detail({}, { logoVersion: 'abcdef1234', website: 'https://acme.example.com' }),
+      detail(
+        { location: { country: 'SV', city: null } },
+        {
+          logoVersion: 'abcdef1234',
+          logoWidth: 200,
+          logoHeight: 100,
+          website: 'https://acme.example.com',
+        },
+      ),
       env,
     );
-    expect(json.hiringOrganization).toEqual({
+    expect(json?.hiringOrganization).toEqual({
       '@type': 'Organization',
       name: 'Acme',
       sameAs: 'https://acme.example.com/',
       logo: 'https://hiremind.test/api/v1/careers/acme-1a2b3c/logo?v=abcdef1234',
     });
+  });
+
+  it('leaves out a logo whose ratio Google ignores (outside 0.75–2.5)', () => {
+    for (const [logoWidth, logoHeight] of [
+      [1000, 100],
+      [100, 400],
+      [null, null],
+    ] as const) {
+      const json = jobPostingData(
+        detail(
+          { location: { country: 'SV', city: null } },
+          { logoVersion: 'abcdef1234', logoWidth, logoHeight },
+        ),
+        env,
+      );
+      expect(json?.hiringOrganization).not.toHaveProperty('logo');
+    }
+    for (const [logoWidth, logoHeight] of [
+      [75, 100],
+      [250, 100],
+      [512, 512],
+    ] as const) {
+      const json = jobPostingData(
+        detail(
+          { location: { country: 'SV', city: null } },
+          { logoVersion: 'abcdef1234', logoWidth, logoHeight },
+        ),
+        env,
+      );
+      expect(json?.hiringOrganization).toHaveProperty('logo');
+    }
   });
 });
 

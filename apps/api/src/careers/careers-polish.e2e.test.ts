@@ -192,6 +192,37 @@ describe('careers polish: posting data, branding and sitemap (e2e)', () => {
       await owner.client.patch(`/v1/orgs/${orgId}/jobs/${job.id}`, { showSalary: false });
     });
 
+    it('postedAt is the original publication date: edits and re-publishing keep it', async () => {
+      const postedAt = async (id: string) =>
+        ((await (await anon.get(`/v1/careers/${slug}/jobs/${id}`)).json()) as PublicJobDetail).job
+          .postedAt;
+      const fresh = await createJob(owner.client, orgId, { title: 'Dated posting', ...POSTING });
+      expect((await publish(owner.client, orgId, fresh.id)).status).toBe(200);
+      const original = await postedAt(fresh.id);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const patched = await owner.client.patch(`/v1/orgs/${orgId}/jobs/${fresh.id}`, {
+        salary: { min: 2000, max: 3000, currency: 'USD', period: 'MONTH' },
+        benefits: ['Otro beneficio'],
+        workplaceType: 'ONSITE',
+      });
+      expect(patched.status).toBe(200);
+      const edited = (await patched.json()) as Job;
+      expect(edited.updatedAt > original).toBe(true);
+      expect(await postedAt(fresh.id)).toBe(original);
+      // Despublicar y volver a publicar no la cambia.
+      await publish(owner.client, orgId, fresh.id, false);
+      await publish(owner.client, orgId, fresh.id, true);
+      expect(await postedAt(fresh.id)).toBe(original);
+      // Cerrar termina la publicación: reabierta, vuelve a ser pública con fecha nueva.
+      await owner.client.patch(`/v1/orgs/${orgId}/jobs/${fresh.id}`, { status: 'CLOSED' });
+      expect((await anon.get(`/v1/careers/${slug}/jobs/${fresh.id}`)).status).toBe(404);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await owner.client.patch(`/v1/orgs/${orgId}/jobs/${fresh.id}`, { status: 'OPEN' });
+      expect(await postedAt(fresh.id)).not.toBe(original);
+      expect((await postedAt(fresh.id)) > original).toBe(true);
+      await publish(owner.client, orgId, fresh.id, false);
+    });
+
     it('an unpublished job with posting data stays invisible', async () => {
       const draft = await createJob(owner.client, orgId, {
         title: 'Secret posting',
@@ -217,7 +248,12 @@ describe('careers polish: posting data, branding and sitemap (e2e)', () => {
       const res = await owner.client.put(`/v1/orgs/${orgId}/careers/profile`, profile);
       expect(res.status).toBe(200);
       const settings = (await res.json()) as CareersSettings;
-      expect(settings.profile).toEqual({ ...profile, logoVersion: null });
+      expect(settings.profile).toEqual({
+        ...profile,
+        logoVersion: null,
+        logoWidth: null,
+        logoHeight: null,
+      });
       const page = (await (await anon.get(`/v1/careers/${slug}`)).json()) as PublicCareersPage;
       expect(page.organization).toMatchObject(profile);
     });
@@ -258,6 +294,10 @@ describe('careers polish: posting data, branding and sitemap (e2e)', () => {
       expect(res.status).toBe(200);
       const settings = (await res.json()) as CareersSettings;
       expect(settings.profile.logoVersion).toMatch(/^[a-z0-9]{8,32}$/);
+      // Dimensiones públicas: la web decide con ellas si el logo cabe en Google for Jobs.
+      expect(settings.profile).toMatchObject({ logoWidth: 96, logoHeight: 96 });
+      const branded = (await (await anon.get(`/v1/careers/${slug}`)).json()) as PublicCareersPage;
+      expect(branded.organization).toMatchObject({ logoWidth: 96, logoHeight: 96 });
       const stored = [...storage().objects.keys()].filter((k) =>
         k.startsWith(`${orgId}/branding/`),
       );
@@ -305,7 +345,11 @@ describe('careers polish: posting data, branding and sitemap (e2e)', () => {
 
       const res = await owner.client.request('DELETE', `/v1/orgs/${orgId}/careers/logo`);
       expect(res.status).toBe(200);
-      expect(((await res.json()) as CareersSettings).profile.logoVersion).toBeNull();
+      expect(((await res.json()) as CareersSettings).profile).toMatchObject({
+        logoVersion: null,
+        logoWidth: null,
+        logoHeight: null,
+      });
       expect((await anon.get(`/v1/careers/${slug}/logo`)).status).toBe(404);
       expect([...storage().objects.keys()].some((k) => k.startsWith(`${orgId}/branding/`))).toBe(
         false,
@@ -360,6 +404,59 @@ describe('careers polish: posting data, branding and sitemap (e2e)', () => {
         'UPDATE "Organization" SET "isDemo" = false, "demoExpiresAt" = NULL WHERE "id" = $1',
         [otherOrgId],
       );
+    });
+
+    it('bumps the org lastModified when only the branding changes', async () => {
+      const orgDate = async () =>
+        ((await (await anon.get('/v1/careers-sitemap')).json()) as CareersSitemapPage).orgs.find(
+          (o) => o.slug === slug,
+        )?.lastModified;
+      const before = await orgDate();
+      expect(before).toBeDefined();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const res = await owner.client.put(`/v1/orgs/${orgId}/careers/profile`, {
+        about: 'Nueva descripción de la marca.',
+        website: null,
+        size: null,
+        industry: null,
+      });
+      expect(res.status).toBe(200);
+      const after = await orgDate();
+      expect(after).toBeDefined();
+      expect((after ?? '') > (before ?? '')).toBe(true);
+    });
+
+    it('paginates across sheets: every job once and every org page exactly once', async () => {
+      // Más vacantes públicas propias para que la empresa ocupe varias hojas de tamaño 1.
+      for (const title of ['Paged one', 'Paged two']) {
+        const extra = await createJob(owner.client, orgId, { title });
+        await publish(owner.client, orgId, extra.id);
+      }
+      // Otros archivos de tests corren en paralelo sobre la misma base: si el total cambia entre la
+      // primera y la última hoja, se repite el recorrido.
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const first = await t.db.careersSitemap(0, 1);
+        const sheets = [first];
+        for (let page = 1; page < first.total; page += 1) {
+          sheets.push(await t.db.careersSitemap(page, 1));
+        }
+        const last = await t.db.careersSitemap(0, 1);
+        if (last.total !== first.total) continue;
+        expect(sheets.every((sheet) => sheet.rows.length === 1)).toBe(true);
+        const jobIds = sheets.flatMap((sheet) => sheet.rows.map((row) => row.jobId));
+        expect(new Set(jobIds).size).toBe(jobIds.length);
+        const orgPages = sheets.flatMap((sheet) =>
+          sheet.rows.filter((row) => row.firstOfOrg).map((row) => row.slug),
+        );
+        expect(new Set(orgPages).size).toBe(orgPages.length);
+        expect(orgPages.filter((s) => s === slug)).toHaveLength(1);
+        const mine = sheets.flatMap((sheet) => sheet.rows.filter((row) => row.slug === slug));
+        expect(mine.length).toBeGreaterThanOrEqual(4);
+        // Todas las hojas cuentan lo mismo: pageCount = ceil(total / tamaño).
+        expect(new Set(sheets.map((sheet) => sheet.total)).size).toBe(1);
+        return;
+      }
+      throw new Error('The sitemap kept changing during the test');
     });
 
     it('validates the page query and returns empty pages past the end', async () => {

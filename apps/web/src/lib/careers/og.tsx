@@ -2,10 +2,16 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
-import { LOGO_MAX_BYTES, logoMimeTypeSchema, orgSlugParamSchema } from '@hiremind/shared';
-import { logoPath } from './posting';
 
 export const OG_SIZE = { width: 1200, height: 630 } as const;
+
+/**
+ * Caché compartida corta (CDN) para las tarjetas: un enlace compartido trae muchas visitas de
+ * bots a la vez y cada render es Satori + resvg (CPU). Despublicar una vacante llega a la tarjeta
+ * en unos 10 minutos (s-maxage) más, como mucho, otros 10 sirviendo la copia vieja mientras se
+ * regenera (stale-while-revalidate). El navegador no guarda copia (max-age=0).
+ */
+export const OG_CACHE_CONTROL = 'public, max-age=0, s-maxage=600, stale-while-revalidate=600';
 
 /**
  * Colores de Mission Control (tokens.css, tema oscuro): Satori dibuja a PNG y no lee variables
@@ -36,30 +42,6 @@ function loadFonts() {
     { name: 'Plex Mono', data: mono, weight: 400 as const },
   ]);
   return fontsPromise;
-}
-
-/**
- * Logo como data URL, leído de NUESTRA API (API_URL del servidor, nunca una URL del usuario), con
- * el slug y la versión validados, el tipo en lista blanca y el tamaño acotado. Sin logo: null.
- */
-export async function logoDataUrl(slug: string, version: string | null): Promise<string | null> {
-  const apiUrl = process.env.API_URL;
-  const path = logoPath(slug, version);
-  if (!apiUrl || path === null || !orgSlugParamSchema.safeParse(slug).success) return null;
-  try {
-    const response = await fetch(`${apiUrl.replace(/\/+$/, '')}${path.replace(/^\/api/, '')}`, {
-      signal: AbortSignal.timeout(3000),
-      cache: 'no-store',
-    });
-    if (!response.ok) return null;
-    const type = logoMimeTypeSchema.safeParse(response.headers.get('content-type'));
-    if (!type.success) return null;
-    const bytes = Buffer.from(await response.arrayBuffer());
-    if (bytes.byteLength === 0 || bytes.byteLength > LOGO_MAX_BYTES) return null;
-    return `data:${type.data};base64,${bytes.toString('base64')}`;
-  } catch {
-    return null;
-  }
 }
 
 function truncate(text: string, max: number): string {
@@ -213,6 +195,6 @@ export async function careersOgImage(input: CareersOgInput): Promise<ImageRespon
         </div>
       </div>
     </div>,
-    { ...OG_SIZE, fonts },
+    { ...OG_SIZE, fonts, headers: { 'Cache-Control': OG_CACHE_CONTROL } },
   );
 }
