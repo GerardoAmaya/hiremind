@@ -1,6 +1,7 @@
+// Solo constantes sin zod y tipos: lo usan componentes del cliente de la página de empleos.
 import {
   LOGO_VERSION_PATTERN,
-  orgSlugParamSchema,
+  ORG_SLUG_PARAM_PATTERN,
   type CountryCode,
   type JobLocation,
   type SalaryRange,
@@ -8,7 +9,7 @@ import {
 
 /**
  * Formato de los datos de publicación (careers polish) y enlaces derivados. Puro: lo usan las
- * páginas del servidor, los componentes del cliente, el JSON-LD y las imágenes OpenGraph.
+ * páginas del servidor, los componentes del cliente y las imágenes OpenGraph.
  */
 
 /** Nombre del país en el idioma pedido (Intl.DisplayNames); el código si no hay datos. */
@@ -47,7 +48,7 @@ export function formatSalaryRange(salary: SalaryRange, locale: string): string {
  */
 export function logoPath(slug: string, version: string | null): string | null {
   if (version === null || !LOGO_VERSION_PATTERN.test(version)) return null;
-  if (!orgSlugParamSchema.safeParse(slug).success) return null;
+  if (!ORG_SLUG_PARAM_PATTERN.test(slug)) return null;
   return `/api/v1/careers/${slug}/logo?v=${version}`;
 }
 

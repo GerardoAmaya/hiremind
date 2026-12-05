@@ -4,7 +4,7 @@ import {
   APPLICATION_LINK_MAX,
   APPLICATION_LINKS_MAX,
   APPLICATION_MOTIVATION_MAX,
-} from './careers.js';
+} from './enum-values.js';
 
 /**
  * Contrato de las cuentas de candidato (opcionales) de la página pública de empleos.
@@ -63,17 +63,6 @@ import {
  *        -> 201 candidateAccountApplied | 400 cv_required / captcha_failed | 404 | 409 ya aplicó
  */
 
-export const CANDIDATE_ACCOUNT_COOKIES = {
-  access: 'hm_ca',
-  refresh: 'hm_cr',
-  oauth: 'hm_coa',
-  /**
-   * Pista sin secreto (valor "1", legible por la web): "probablemente hay sesión". Evita que cada
-   * visita anónima a /careers pida /me y un refresh; no autoriza nada (eso lo hace hm_ca).
-   */
-  hint: 'hm_cah',
-} as const;
-
 export const CANDIDATE_ACCESS_TTL_SECONDS = 15 * 60;
 export const CANDIDATE_REFRESH_TTL_SECONDS = 14 * 24 * 60 * 60;
 /** Vida del link mágico de entrada (un solo uso). */
@@ -82,22 +71,6 @@ export const CANDIDATE_OAUTH_TTL_SECONDS = 10 * 60;
 
 /** Versión del aviso de privacidad de las cuentas de candidato. Cambia si cambia el texto. */
 export const CANDIDATE_ACCOUNT_CONSENT_VERSION = 'candidate-account-2026-12';
-
-export const CANDIDATE_RETURN_TO_DEFAULT = '/candidate/profile';
-// Lista blanca de caracteres de una ruta relativa: sin esquema (':'), barras invertidas ni controles.
-const RETURN_TO_CHARS = /^[A-Za-z0-9\-._~/?#&=%+]*$/;
-
-/**
- * Destino tras entrar: solo rutas propias del área de candidato o de la página de empleos.
- * Cualquier otra cosa (incluido /app) se descarta y se usa el destino por defecto.
- */
-export function sanitizeCandidateReturnTo(value: unknown): string | null {
-  if (typeof value !== 'string' || value.length === 0 || value.length > 512) return null;
-  if (!RETURN_TO_CHARS.test(value)) return null;
-  if (!/^\/(?:careers|candidate)(?:[/?#]|$)/.test(value)) return null;
-  if (value.includes('//') || value.includes('..')) return null;
-  return value;
-}
 
 /** Códigos que la API pone en /candidate/sign-in?error=... cuando Google no termina. */
 export const candidateAuthErrorCodeSchema = z.enum([

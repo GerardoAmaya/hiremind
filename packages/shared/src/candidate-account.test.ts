@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { AUTH_COOKIES, GOOGLE_COOKIES } from './auth.js';
 import {
   CANDIDATE_ACCOUNT_CONSENT_VERSION,
-  CANDIDATE_ACCOUNT_COOKIES,
   CANDIDATE_INTERVIEW_PATH,
   candidateApplicationSchema,
   candidateInterviewSessionSchema,
@@ -11,8 +10,8 @@ import {
   candidateProfileInputSchema,
   maskEmail,
   parseCandidateAuthErrorCode,
-  sanitizeCandidateReturnTo,
 } from './candidate-account.js';
+import { CANDIDATE_ACCOUNT_COOKIES, sanitizeCandidateReturnTo } from './candidate-constants.js';
 import { CANDIDATE_SESSION_COOKIE } from './hiring.js';
 
 const base = {

@@ -265,6 +265,16 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
         },
       },
       {
+        id: 'careers-metrics',
+        label: t('actions.careersMetrics'),
+        group: act,
+        hint: '/app/applications/metrics',
+        keywords: [t('keywords.careersMetrics')],
+        onSelect: () => {
+          router.push('/app/applications/metrics');
+        },
+      },
+      {
         id: 'invite-interview',
         label: t('actions.inviteInterview'),
         group: act,

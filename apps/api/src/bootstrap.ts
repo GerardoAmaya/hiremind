@@ -1,4 +1,4 @@
-import { DELIVERABLE_MAX_BYTES, type ApiEnv } from '@hiremind/shared';
+import { CAREERS_EVENT_MAX_BYTES, DELIVERABLE_MAX_BYTES, type ApiEnv } from '@hiremind/shared';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import express, { type Request } from 'express';
@@ -30,6 +30,11 @@ export const GITHUB_WEBHOOK_BODY_LIMIT = '1mb';
 export const CANDIDATE_DELIVERABLE_PATH = '/v1/candidate/deliverable';
 /** F4.5b: respuestas del CASE (borrador y entrega), mismo tope; la evidencia va por multipart. */
 export const CANDIDATE_CASE_PATH = '/v1/candidate/case';
+/**
+ * Beacon de métricas de careers (público, sin sesión, el más llamado): un objeto de dos campos.
+ * Tope propio muy por debajo del general para no leer ni parsear 32 KB antes de que Zod lo rechace.
+ */
+export const CAREERS_EVENTS_PATH = /^\/v1\/careers\/[^/]+\/events\/?$/;
 
 /** Parser JSON que guarda el cuerpo crudo para verificar la firma HMAC byte a byte. */
 function rawJson(limit: string) {
@@ -94,6 +99,8 @@ export function configureApp(app: NestExpressApplication, env: ApiEnv): void {
   // Más grande que el tope general (32 KB) pero acotado: un cuerpo mayor responde 413.
   app.use(CANDIDATE_DELIVERABLE_PATH, express.json({ limit: DELIVERABLE_MAX_BYTES }));
   app.use(CANDIDATE_CASE_PATH, express.json({ limit: DELIVERABLE_MAX_BYTES }));
+  // Más chico que el general: un cuerpo mayor responde 413.
+  app.use(CAREERS_EVENTS_PATH, express.json({ limit: CAREERS_EVENT_MAX_BYTES }));
   app.useBodyParser('json', { limit: '32kb' });
   app.enableShutdownHooks();
 }

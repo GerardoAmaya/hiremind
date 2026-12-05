@@ -128,6 +128,15 @@ export { LevelScale, type LevelScaleProps } from './components/level-scale';
 export { LevelTicks, type LevelTicksProps } from './components/level-ticks';
 export { CategoryMark, type CategoryMarkProps } from './components/category-mark';
 export { Icon, type IconName, type IconProps } from './components/icons';
+export {
+  FilterMenu,
+  FilterToken,
+  type FilterMenuOption,
+  type FilterMenuProps,
+  type FilterTokenProps,
+} from './components/filter-menu';
+export { SearchInput, type SearchInputProps } from './components/search-input';
+export { FunnelBars, type FunnelBarsProps, type FunnelStage } from './components/funnel-bars';
 export { ProcessTrack, type ProcessStep, type ProcessTrackProps } from './components/process-track';
 export { SignalLock, type SignalLockProps } from './components/signal-lock';
 export { FitSignal, type FitSignalProps } from './components/fit-signal';

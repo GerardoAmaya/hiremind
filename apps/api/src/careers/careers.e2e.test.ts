@@ -163,8 +163,6 @@ describe('public careers page and applications (e2e)', () => {
         size: null,
         industry: null,
         logoVersion: null,
-        logoWidth: null,
-        logoHeight: null,
       });
       const ids = page.jobs.map((j) => j.id);
       expect(ids).toContain(publicJob.id);

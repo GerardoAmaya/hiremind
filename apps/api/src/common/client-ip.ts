@@ -70,6 +70,26 @@ export function normalizeIp(value: string | undefined): string | undefined {
   return mapped?.[1] ?? trimmed.toLowerCase();
 }
 
+/**
+ * Clave de rate limit para una IP. Una IPv6 se agrupa por su prefijo /64: un solo equipo suele
+ * tener la /64 entera y podría rotar direcciones para saltarse un límite por dirección exacta.
+ * Las IPv4 (y 'unknown') se devuelven tal cual.
+ */
+export function ipRateKey(ip: string): string {
+  if (isIP(ip) !== 6) return ip;
+  const [head = '', tail = ''] = ip.toLowerCase().split('::');
+  const left = head === '' ? [] : head.split(':');
+  const right = tail === '' ? [] : tail.split(':');
+  // Sin '::' la dirección ya trae sus 8 grupos; con '::' se rellena con ceros en medio.
+  const groups = ip.includes('::')
+    ? [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right]
+    : left;
+  const prefix = groups
+    .slice(0, 4)
+    .map((group) => (group === '' ? '0' : group.replace(/^0+(?=.)/, '')));
+  return `${prefix.join(':')}::/64`;
+}
+
 // Una cabecera repetida llega como lista: se une como haría Node, y normalizeIp la rechaza.
 function header(req: ClientIpRequest, name: string): string | undefined {
   const value = req.headers[name];

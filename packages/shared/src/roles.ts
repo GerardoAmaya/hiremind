@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { JOB_CATEGORY_VALUES } from './enum-values.js';
 import {
   bugReplacementSchema,
   contractEndpointSchema,
@@ -56,14 +57,7 @@ import {
 // Categorías
 // ---------------------------------------------------------------------------------------------
 
-export const jobCategorySchema = z.enum([
-  'ENGINEERING',
-  'QA',
-  'PRODUCT',
-  'AUDIT',
-  'ACCOUNTING',
-  'HR',
-]);
+export const jobCategorySchema = z.enum(JOB_CATEGORY_VALUES);
 export type JobCategory = z.infer<typeof jobCategorySchema>;
 
 /** Categorías que ya se pueden publicar (F4.5b: todas). */

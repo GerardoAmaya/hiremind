@@ -22,6 +22,8 @@ import {
   applicationFormSchema,
   applicationListQuerySchema,
   applicationTokenRequestSchema,
+  careersEventSchema,
+  careersMetricsQuerySchema,
   careersProfileInputSchema,
   careersSettingsInputSchema,
   careersSitemapQuerySchema,
@@ -39,6 +41,9 @@ import {
   type ApplicationReceived,
   type ApplicationSummary,
   type ApplicationTokenRequest,
+  type CareersEvent,
+  type CareersMetrics,
+  type CareersMetricsQuery,
   type CareersProfileValues,
   type CareersSettings,
   type CareersSettingsInput,
@@ -65,6 +70,7 @@ import { UuidParamPipe } from '../common/uuid-param.pipe.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { API_ENV } from '../config.js';
 import { ApplicationsService } from './applications.service.js';
+import { CareersMetricsService } from './careers-metrics.service.js';
 import { CareersProfileService } from './careers-profile.service.js';
 import { CareersPublicService } from './careers-public.service.js';
 
@@ -140,6 +146,33 @@ export class CareersPublicController {
   ): Promise<ApplicationDeletion> {
     await this.careers.deleteData(body.token);
     return { status: 'deletion_scheduled' };
+  }
+
+  /**
+   * Beacon de métricas (sendBeacon / fetch keepalive). 204 siempre que el cuerpo sea válido, se
+   * cuente o no: sin oráculo de qué vacantes son públicas ni de si la petición pareció un bot.
+   */
+  @Post(':orgSlug/events')
+  @HttpCode(204)
+  @UseGuards(RateLimitGuard)
+  @RateLimit('careersEvents')
+  async event(
+    @Param('orgSlug', OrgSlugPipe) slug: string,
+    @Body(new ZodValidationPipe(careersEventSchema)) body: CareersEvent,
+    @Req() req: Request,
+  ): Promise<void> {
+    await this.careers.recordEvent(
+      slug,
+      body,
+      {
+        userAgent: req.get('user-agent'),
+        dnt: req.get('dnt'),
+        gpc: req.get('sec-gpc'),
+        purpose: req.get('purpose'),
+        secPurpose: req.get('sec-purpose'),
+      },
+      clientIp(req, clientIpOptions(this.env)),
+    );
   }
 
   @Get(':orgSlug')
@@ -281,11 +314,21 @@ export class CareersSettingsController {
   constructor(
     private readonly applications: ApplicationsService,
     private readonly profile: CareersProfileService,
+    private readonly metrics: CareersMetricsService,
   ) {}
 
   @Get('careers')
   settings(@CurrentAuth() auth: AuthContext): Promise<CareersSettings> {
     return this.applications.careersSettings(auth);
+  }
+
+  /** Métricas de la página de empleos (OWNER y RECRUITER). La empresa sale del contexto ya validado. */
+  @Get('careers/metrics')
+  careersMetrics(
+    @CurrentAuth() auth: AuthContext,
+    @Query(new ZodValidationPipe(careersMetricsQuerySchema)) query: CareersMetricsQuery,
+  ): Promise<CareersMetrics> {
+    return this.metrics.metrics(auth.orgId, query.days);
   }
 
   @Put('careers')

@@ -1,99 +1,233 @@
 'use client';
 
-import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   startTransition,
+  useCallback,
   useEffect,
+  useId,
   useMemo,
+  useRef,
   useState,
   ViewTransition,
-  type ReactNode,
 } from 'react';
-import type { JobLevel, PublicJobSummary, WorkplaceType } from '@hiremind/shared';
-import { Button, CategoryMark, cn, Icon, LevelTicks, SegmentedControl, Tag } from '@hiremind/ui';
-import { careersPath } from '@/lib/api/careers';
+import type { JobCategory, PublicJobSummary, WorkplaceType } from '@hiremind/shared';
 import {
+  Button,
+  CategoryMark,
+  cn,
+  FilterMenu,
+  FilterToken,
+  Icon,
+  Modal,
+  SearchInput,
+} from '@hiremind/ui';
+import {
+  activeFilterCount,
+  availableFacets,
+  byNewest,
   CATEGORY_CODE,
-  LEVEL_STEP,
+  CATEGORY_ORDER,
+  cleanQuery,
+  EMPTY_FILTERS,
+  facetCounts,
+  filterJobs,
+  isFiltering,
+  LEVEL_ORDER,
   manifestQuery,
-  WORKPLACE_ICON,
+  parseManifestFilters,
+  reconcileManifestFilters,
+  toggleValue,
+  WORKPLACE_ORDER,
+  type FacetKey,
   type ManifestFilters,
+  type SearchJob,
+  type SearchLabels,
 } from '@/lib/careers/filters';
 import { formatLocation } from '@/lib/careers/posting';
+import { JobCard } from './job-card';
 
 export interface RoleManifestProps {
   readonly slug: string;
   readonly jobs: readonly PublicJobSummary[];
-  /** Filtros iniciales ya reconciliados con la lista (reconcileManifestFilters). */
+  /** Filtros iniciales ya reconciliados con la lista (reconcileManifestFilters), del servidor. */
   readonly initial: ManifestFilters;
   /** La URL traía un filtro que no existe en la lista: se reemplaza por la limpia al montar. */
   readonly staleQuery?: boolean;
 }
 
-type LevelFilter = JobLevel | 'ALL';
-type WorkplaceFilter = WorkplaceType | 'ALL';
-const WORKPLACE_ORDER: readonly WorkplaceType[] = ['REMOTE', 'HYBRID', 'ONSITE'];
+/** Vacantes mínimas por área para agrupar (con menos, la lista plana se lee mejor). */
+export const GROUP_MIN = 3;
+
+/** La cascada de entrada dura ~1 s con 9 tarjetas; después la clase se retira (no se repite). */
+const STAGGER_MS = 1200;
+
+/** Espera antes de escribir la búsqueda en la URL (la lista se filtra al instante igual). */
+const QUERY_URL_DELAY_MS = 300;
+
+const sameFilters = (a: ManifestFilters, b: ManifestFilters) =>
+  manifestQuery(a) === manifestQuery(b);
 
 /**
- * Manifiesto de puestos: una lista de filas ricas (no una rejilla de tarjetas), agrupada por
- * categoría, con filtros instantáneos en el cliente sincronizados con la URL
- * (?category=&level=&workplace=).
- * Las filas se reordenan con View Transitions de React; sin soporte (o con movimiento reducido)
- * el cambio es directo.
+ * Vacantes de la empresa con una barra de filtros única: búsqueda ("/" la enfoca), facetas de
+ * selección múltiple (Área, Nivel, Modalidad) con conteos cruzados, fichas de filtros activos y
+ * "Limpiar". En móvil, las facetas viven en una hoja inferior. Todo se sincroniza con la URL
+ * (compartible; atrás y adelante funcionan) y el estado inicial llega del servidor.
+ *
+ * Por defecto la lista es plana y de la más reciente a la más vieja: cada tarjeta ya lleva su área.
+ * Solo se agrupa por área cuando paga (sin filtros y con al menos GROUP_MIN vacantes en CADA
+ * área); con grupos de una o dos tarjetas la página se vuelve larga, con filas a medio llenar y
+ * encabezados que repiten lo que dice cada tarjeta. Una sola lista estable (los encabezados son
+ * elementos de la misma rejilla) conserva la identidad de las tarjetas al filtrar: no se vuelven
+ * a montar ni a animar; la cascada de entrada solo se ve al cargar la página.
  */
 export function RoleManifest({ slug, jobs, initial, staleQuery = false }: RoleManifestProps) {
   const t = useTranslations('careers.manifest');
   const tc = useTranslations('careers.categories');
   const tl = useTranslations('careers.levels');
   const tw = useTranslations('careers.posting.workplace');
-  const router = useRouter();
+  const tp = useTranslations('careers.posting');
+  const locale = useLocale();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const uid = useId();
   const [filters, setFilters] = useState<ManifestFilters>(initial);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  // Cascada de entrada solo en la primera pintura: filtrar no debe hacer parpadear resultados.
+  const [entering, setEntering] = useState(true);
+  const queryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const replaceUrl = (next: ManifestFilters) => {
-    const qs = manifestQuery(next);
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  };
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setEntering(false);
+    }, STAGGER_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, []);
+
+  // La búsqueda mira los mismos textos que muestra la tarjeta, en el idioma de la página.
+  const searchLabels = useMemo<SearchLabels>(
+    () => ({
+      category: (category: JobCategory) => tc(category),
+      location: (job: SearchJob) => {
+        const where = formatLocation(job.location, locale);
+        if (where === null) return '';
+        return job.workplaceType === 'REMOTE' ? tp('remoteFrom', { country: where }) : where;
+      },
+      workplace: (mode: WorkplaceType) => tw(mode),
+    }),
+    [tc, tp, tw, locale],
+  );
+  const facets = useMemo(() => availableFacets(jobs), [jobs]);
+
+  const writeUrl = useCallback(
+    (next: ManifestFilters, mode: 'push' | 'replace') => {
+      const qs = manifestQuery(next);
+      const url = qs ? `${pathname}?${qs}` : pathname;
+      // History API nativa: Next sincroniza useSearchParams sin pedir otra vez la página.
+      if (mode === 'push') window.history.pushState(null, '', url);
+      else window.history.replaceState(null, '', url);
+    },
+    [pathname],
+  );
+
+  // Atrás / adelante (o un link interno): la URL manda y el estado la sigue. Se ajusta durante el
+  // render (no en un efecto) para no pintar un cuadro con los filtros viejos.
+  const urlKey = searchParams.toString();
+  const [syncedUrl, setSyncedUrl] = useState<string | null>(null);
+  if (syncedUrl !== urlKey) {
+    setSyncedUrl(urlKey);
+    const fromUrl = reconcileManifestFilters(
+      parseManifestFilters(new URLSearchParams(urlKey)),
+      jobs,
+    ).filters;
+    if (!sameFilters(filters, fromUrl)) setFilters(fromUrl);
+  }
 
   // Un link con un filtro que no existe aquí: la URL vuelve a la que de verdad se muestra.
   useEffect(() => {
-    if (!staleQuery) return;
-    const qs = manifestQuery(initial);
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  }, [staleQuery, initial, pathname, router]);
+    if (staleQuery) writeUrl(initial, 'replace');
+  }, [staleQuery, initial, writeUrl]);
 
-  const categories = useMemo(() => {
-    const counts = new Map<PublicJobSummary['category'], number>();
-    for (const job of jobs) counts.set(job.category, (counts.get(job.category) ?? 0) + 1);
-    return [...counts.entries()];
-  }, [jobs]);
-
-  // Solo las modalidades que alguna vacante declara (sin datos, no hay filtro de modalidad).
-  const workplaces = useMemo(
-    () => WORKPLACE_ORDER.filter((type) => jobs.some((job) => job.workplaceType === type)),
-    [jobs],
+  useEffect(
+    () => () => {
+      clearTimeout(queryTimer.current);
+    },
+    [],
   );
 
-  const visible = jobs.filter(
-    (job) =>
-      (filters.category === null || job.category === filters.category) &&
-      (filters.level === null || job.level === filters.level) &&
-      (filters.workplace === null || job.workplaceType === filters.workplace),
-  );
-  const groups = useMemo(() => {
-    const map = new Map<PublicJobSummary['category'], PublicJobSummary[]>();
-    for (const job of visible) map.set(job.category, [...(map.get(job.category) ?? []), job]);
-    return [...map.entries()];
-  }, [visible]);
-
-  const apply = (next: ManifestFilters) => {
+  const applyFacets = (next: ManifestFilters) => {
+    clearTimeout(queryTimer.current);
     startTransition(() => {
       setFilters(next);
     });
-    replaceUrl(next);
+    writeUrl(next, 'push');
   };
+
+  const applyQuery = (value: string) => {
+    const next = { ...filters, q: cleanQuery(value) };
+    setFilters(next);
+    clearTimeout(queryTimer.current);
+    queryTimer.current = setTimeout(() => {
+      writeUrl({ ...next, q: next.q.trim() }, 'replace');
+    }, QUERY_URL_DELAY_MS);
+  };
+
+  const toggle = (facet: FacetKey, value: string) => {
+    if (facet === 'categories') {
+      const order = CATEGORY_ORDER as readonly string[];
+      if (!order.includes(value)) return;
+      applyFacets({
+        ...filters,
+        categories: toggleValue(filters.categories, value as JobCategory, CATEGORY_ORDER),
+      });
+    } else if (facet === 'levels') {
+      const found = LEVEL_ORDER.find((level) => level === value);
+      if (found)
+        applyFacets({ ...filters, levels: toggleValue(filters.levels, found, LEVEL_ORDER) });
+    } else {
+      const found = WORKPLACE_ORDER.find((mode) => mode === value);
+      if (found) {
+        applyFacets({
+          ...filters,
+          workplaces: toggleValue(filters.workplaces, found, WORKPLACE_ORDER),
+        });
+      }
+    }
+  };
+
+  const clearFacet = (facet: FacetKey) => {
+    applyFacets({ ...filters, [facet]: [] });
+  };
+  const clearAll = () => {
+    applyFacets(EMPTY_FILTERS);
+  };
+
+  const visible = useMemo(
+    () => filterJobs(jobs, filters, searchLabels),
+    [jobs, filters, searchLabels],
+  );
+  const filtering = isFiltering(filters);
+  const groups = useMemo(() => {
+    const map = new Map<JobCategory, PublicJobSummary[]>();
+    for (const job of visible) map.set(job.category, [...(map.get(job.category) ?? []), job]);
+    return CATEGORY_ORDER.flatMap((category) => {
+      const items = map.get(category);
+      return items ? [[category, items] as const] : [];
+    });
+  }, [visible]);
+  const flat = useMemo(() => byNewest(visible), [visible]);
+  const grouped =
+    !filtering && groups.length > 1 && groups.every(([, items]) => items.length >= GROUP_MIN);
+  // Una sola rejilla para ambos modos: en agrupado, cada encabezado ocupa una fila completa.
+  const rows: readonly GridRow[] = grouped
+    ? groups.flatMap(([category, items]) => [
+        { kind: 'group' as const, category, count: items.length },
+        ...items.map((job) => ({ kind: 'job' as const, job })),
+      ])
+    : flat.map((job) => ({ kind: 'job' as const, job }));
 
   if (jobs.length === 0) {
     return (
@@ -104,246 +238,267 @@ export function RoleManifest({ slug, jobs, initial, staleQuery = false }: RoleMa
     );
   }
 
-  const levelOptions: { value: LevelFilter; label: string }[] = [
-    { value: 'ALL', label: t('allLevels') },
-    { value: 'JUNIOR', label: tl('JUNIOR') },
-    { value: 'MID', label: tl('MID') },
-    { value: 'SENIOR', label: tl('SENIOR') },
-  ];
+  const facetDefs = [
+    {
+      key: 'categories' as const,
+      label: t('facetCategory'),
+      options: facets.categories.map((value) => ({ value, label: tc(value) })),
+      selected: filters.categories as readonly string[],
+    },
+    {
+      key: 'levels' as const,
+      label: t('facetLevel'),
+      options: facets.levels.map((value) => ({ value, label: tl(value) })),
+      selected: filters.levels as readonly string[],
+    },
+    {
+      key: 'workplaces' as const,
+      label: t('facetWorkplace'),
+      options: facets.workplaces.map((value) => ({ value, label: tw(value) })),
+      selected: filters.workplaces as readonly string[],
+    },
+  ]
+    // Una faceta con una sola opción no filtra nada útil (y sin datos de modalidad, no existe).
+    .filter((facet) => facet.options.length > 1 || facet.selected.length > 0)
+    .map((facet) => {
+      const counts = facetCounts(jobs, filters, facet.key, searchLabels);
+      return {
+        ...facet,
+        options: facet.options.map((option) => ({
+          ...option,
+          count: counts.get(option.value) ?? 0,
+        })),
+      };
+    });
+
+  const tokens = facetDefs.flatMap((facet) =>
+    facet.options
+      .filter((option) => facet.selected.includes(option.value))
+      .map((option) => ({ facet, option })),
+  );
+  const activeCount = activeFilterCount(filters);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 border-y border-border py-4 lg:flex-row lg:items-end lg:justify-between">
-        <div role="group" aria-label={t('categoryFilter')} className="flex flex-wrap gap-1.5">
-          <FilterChip
-            pressed={filters.category === null}
-            onClick={() => {
-              apply({ ...filters, category: null });
-            }}
-          >
-            {t('allCategories')} <span className="text-text-3">{jobs.length}</span>
-          </FilterChip>
-          {categories.map(([category, count]) => (
-            <FilterChip
-              key={category}
-              pressed={filters.category === category}
-              onClick={() => {
-                apply({ ...filters, category: filters.category === category ? null : category });
-              }}
-            >
-              {tc(category)} <span className="text-text-3">{count}</span>
-            </FilterChip>
-          ))}
-        </div>
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
-          {workplaces.length > 0 ? (
-            <SegmentedControl<WorkplaceFilter>
-              name="careers-workplace"
-              legend={t('workplaceFilter')}
-              hideLegend
-              size="sm"
-              orientation="grid"
-              options={[
-                { value: 'ALL', label: t('allWorkplaces') },
-                ...workplaces.map((value) => ({ value, label: tw(value) })),
-              ]}
-              value={filters.workplace ?? 'ALL'}
-              onChange={(value) => {
-                apply({ ...filters, workplace: value === 'ALL' ? null : value });
-              }}
-            />
-          ) : null}
-          <SegmentedControl<LevelFilter>
-            name="careers-level"
-            legend={t('levelFilter')}
-            hideLegend
-            size="sm"
-            orientation="grid"
-            options={levelOptions}
-            value={filters.level ?? 'ALL'}
-            onChange={(value) => {
-              apply({ ...filters, level: value === 'ALL' ? null : value });
-            }}
+    <div className="space-y-5">
+      <search aria-label={t('toolbarLabel')} className="space-y-3">
+        <div className="flex items-stretch border border-control bg-panel">
+          <SearchInput
+            id={`${uid}-q`}
+            label={t('searchLabel')}
+            placeholder={t('searchPlaceholder')}
+            clearLabel={t('clearSearch')}
+            shortcut="/"
+            value={filters.q}
+            onValueChange={applyQuery}
+            className="min-w-0 flex-1"
           />
+          {facetDefs.length > 0 ? (
+            <>
+              <div className="hidden md:flex">
+                {facetDefs.map((facet) => (
+                  <FilterMenu
+                    key={facet.key}
+                    label={facet.label}
+                    options={facet.options}
+                    selected={facet.selected}
+                    onToggle={(value) => {
+                      toggle(facet.key, value);
+                    }}
+                    onClear={() => {
+                      clearFacet(facet.key);
+                    }}
+                    clearLabel={t('clearFacet')}
+                    selectedLabel={(count) => t('selectedCount', { count })}
+                    className="border-l border-border"
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={sheetOpen}
+                onClick={() => {
+                  setSheetOpen(true);
+                }}
+                className="inline-flex min-h-11 items-center gap-2 border-l border-border px-3.5 text-sm text-text-2 hover:text-foreground md:hidden"
+              >
+                <Icon name="sliders" size={16} />
+                <span className="label-mono">{t('filters')}</span>
+                {activeCount > 0 ? (
+                  <>
+                    <span
+                      aria-hidden
+                      className="inline-flex h-5 min-w-5 items-center justify-center bg-amber px-1 font-mono text-[0.6875rem] font-medium tabular-nums text-on-amber"
+                    >
+                      {activeCount}
+                    </span>
+                    <span className="sr-only"> ({t('selectedCount', { count: activeCount })})</span>
+                  </>
+                ) : null}
+              </button>
+            </>
+          ) : null}
         </div>
-      </div>
 
-      <p role="status" className="text-sm text-text-3">
-        {t('showing', { count: visible.length, total: jobs.length })}
-      </p>
+        <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2">
+          <p role="status" className="label-mono text-text-3">
+            {filtering
+              ? t('showing', { count: visible.length, total: jobs.length })
+              : t('showingAll', { count: jobs.length })}
+            {visible.length > 1 ? (
+              <span className="text-text-3"> · {grouped ? t('byArea') : t('newestFirst')}</span>
+            ) : null}
+          </p>
+          {tokens.length > 0 ? (
+            <ul aria-label={t('activeFilters')} className="flex flex-wrap items-center gap-1.5">
+              {tokens.map(({ facet, option }) => (
+                <li key={`${facet.key}-${option.value}`}>
+                  <FilterToken
+                    label={option.label}
+                    facet={facet.label}
+                    removeLabel={t('removeFilter')}
+                    onRemove={() => {
+                      toggle(facet.key, option.value);
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {filtering ? (
+            <button
+              type="button"
+              onClick={clearAll}
+              className="text-sm text-text-2 underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-amber"
+            >
+              {t('clearAll')}
+            </button>
+          ) : null}
+        </div>
+      </search>
 
       {visible.length === 0 ? (
         <div className="border border-dashed border-control px-6 py-12 text-center">
-          <p className="font-condensed text-xl font-medium">{t('noMatchTitle')}</p>
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-4"
-            onClick={() => {
-              apply({ category: null, level: null, workplace: null });
-            }}
-          >
+          <Icon name="searchX" size={28} className="mx-auto text-text-3" />
+          <p className="mt-3 font-condensed text-xl font-medium">{t('noMatchTitle')}</p>
+          <p className="mx-auto mt-1 max-w-md text-sm text-text-2">{t('noMatchBody')}</p>
+          <Button variant="outline" size="sm" className="mt-4" onClick={clearAll}>
             {t('clearFilters')}
           </Button>
         </div>
       ) : (
-        <div className="hm-stagger space-y-10">
-          {groups.map(([category, items]) => (
-            <section key={category} aria-labelledby={`careers-group-${category}`}>
-              <h3
-                id={`careers-group-${category}`}
-                className="mb-2 flex items-baseline gap-3 border-b border-border pb-2"
+        <ul
+          className={cn(
+            'grid gap-3 md:grid-cols-2',
+            // Filas iguales en la lista plana; con encabezados, cada fila mide lo suyo.
+            !grouped && 'auto-rows-fr',
+            entering && 'hm-stagger',
+          )}
+        >
+          {rows.map((row) =>
+            row.kind === 'group' ? (
+              <li
+                key={`group-${row.category}`}
+                className="col-span-full flex items-baseline gap-3 border-b border-border pb-2 pt-6 first:pt-0"
               >
-                <CategoryMark code={CATEGORY_CODE[category]} label={tc(category)} />
-                <span className="font-mono text-xs tabular-nums text-text-3">
-                  {t('groupCount', { count: items.length })}
-                </span>
-              </h3>
-              <ul className="divide-y divide-border">
-                {items.map((job, index) => (
-                  <ViewTransition key={job.id}>
-                    <li>
-                      <ManifestRow slug={slug} job={job} featured={index === 0} />
-                    </li>
-                  </ViewTransition>
-                ))}
-              </ul>
-            </section>
+                <h3 className="flex items-baseline gap-3">
+                  <CategoryMark code={CATEGORY_CODE[row.category]} label={tc(row.category)} />
+                  <span className="font-mono text-xs tabular-nums text-text-3">
+                    {t('groupCount', { count: row.count })}
+                  </span>
+                </h3>
+              </li>
+            ) : (
+              <ViewTransition key={row.job.id}>
+                <li className="min-w-0">
+                  <JobCard
+                    slug={slug}
+                    job={row.job}
+                    headingLevel={grouped ? 4 : 3}
+                    showCategory={!grouped}
+                  />
+                </li>
+              </ViewTransition>
+            ),
+          )}
+        </ul>
+      )}
+
+      <Modal
+        open={sheetOpen}
+        onClose={() => {
+          setSheetOpen(false);
+        }}
+        labelledBy={`${uid}-sheet-title`}
+        placement="sheet"
+      >
+        <div className="flex items-center justify-between gap-4 border-b border-border px-5 py-4">
+          <h2 id={`${uid}-sheet-title`} className="font-condensed text-xl font-medium">
+            {t('filtersTitle')}
+          </h2>
+          <button
+            type="button"
+            onClick={() => {
+              setSheetOpen(false);
+            }}
+            className="inline-flex size-10 items-center justify-center text-text-2 hover:text-foreground"
+          >
+            <Icon name="close" size={18} label={t('close')} />
+          </button>
+        </div>
+        <div className="space-y-6 px-5 py-5">
+          {facetDefs.map((facet) => (
+            <fieldset key={facet.key} className="space-y-2.5">
+              <legend className="label-mono mb-2.5 text-text-3">{facet.label}</legend>
+              <div className="flex flex-wrap gap-2">
+                {facet.options.map((option) => {
+                  const pressed = facet.selected.includes(option.value);
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={pressed}
+                      onClick={() => {
+                        toggle(facet.key, option.value);
+                      }}
+                      className={cn(
+                        'inline-flex min-h-11 items-center gap-2 border px-3.5 text-sm transition-colors duration-150',
+                        pressed
+                          ? 'border-amber bg-amber/12 text-foreground'
+                          : option.count === 0
+                            ? 'border-border text-text-3 hover:border-control'
+                            : 'border-border text-text-2 hover:border-control hover:text-foreground',
+                      )}
+                    >
+                      {pressed ? <Icon name="check" size={14} className="text-amber-text" /> : null}
+                      {option.label}
+                      <span className="font-mono text-xs tabular-nums text-text-3">
+                        {option.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
           ))}
         </div>
-      )}
+        <div className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-border bg-panel px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <Button variant="ghost" onClick={clearAll} disabled={!filtering}>
+            {t('clearAll')}
+          </Button>
+          <Button
+            onClick={() => {
+              setSheetOpen(false);
+            }}
+          >
+            {t('showResults', { count: visible.length })}
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 }
 
-function FilterChip({
-  pressed,
-  onClick,
-  children,
-}: {
-  pressed: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={cn(
-        'inline-flex h-9 items-center gap-2 border px-3 text-sm transition-colors duration-150',
-        pressed
-          ? 'border-amber bg-amber/12 text-foreground'
-          : 'border-border text-text-2 hover:border-control hover:text-foreground',
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-function ManifestRow({
-  slug,
-  job,
-  featured,
-}: {
-  slug: string;
-  job: PublicJobSummary;
-  featured: boolean;
-}) {
-  const t = useTranslations('careers.manifest');
-  const tl = useTranslations('careers.levels');
-  const tlang = useTranslations('careers.languages');
-  const tp = useTranslations('careers.posting');
-  const locale = useLocale();
-  const format = useFormatter();
-  const posted = format.dateTime(new Date(job.postedAt), { day: 'numeric', month: 'short' });
-  const location = formatLocation(job.location, locale);
-  const hasFacts = job.workplaceType !== null || job.employmentType !== null || location !== null;
-  return (
-    <Link
-      href={careersPath(slug, job.id)}
-      className={cn(
-        'hm-manifest-row group grid gap-x-6 gap-y-3 px-4 transition-colors duration-150 hover:bg-panel/80 focus-visible:bg-panel/80',
-        'md:grid-cols-[minmax(0,1fr)_8.5rem_4.5rem_5rem_1.25rem] md:items-center',
-        featured ? 'py-6' : 'py-4',
-      )}
-    >
-      <span className="min-w-0 space-y-1.5">
-        <ViewTransition name={`careers-job-${job.id}`}>
-          <span
-            className={cn(
-              'block font-condensed font-medium leading-tight text-foreground',
-              featured ? 'text-2xl sm:text-3xl' : 'text-xl',
-            )}
-          >
-            {job.title}
-          </span>
-        </ViewTransition>
-        <span
-          className={cn(
-            'block max-w-[68ch] text-sm text-text-2',
-            featured ? 'line-clamp-3' : 'line-clamp-1 max-md:hidden',
-          )}
-        >
-          {job.excerpt}
-        </span>
-        {hasFacts ? (
-          <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-text-2">
-            {job.workplaceType !== null ? (
-              <span className="inline-flex items-center gap-1.5">
-                <Icon name={WORKPLACE_ICON[job.workplaceType]} size={14} className="text-text-3" />
-                <span className="sr-only">{tp('workplaceLabel')}: </span>
-                {tp(`workplace.${job.workplaceType}`)}
-              </span>
-            ) : null}
-            {job.employmentType !== null ? (
-              <span className="inline-flex items-center gap-1.5">
-                <Icon name="briefcase" size={14} className="text-text-3" />
-                <span className="sr-only">{tp('employmentLabel')}: </span>
-                {tp(`employment.${job.employmentType}`)}
-              </span>
-            ) : null}
-            {location !== null ? (
-              <span className="inline-flex items-center gap-1.5">
-                <Icon name="mapPin" size={14} className="text-text-3" />
-                <span className="sr-only">{tp('locationLabel')}: </span>
-                {job.workplaceType === 'REMOTE'
-                  ? tp('remoteFrom', { country: location })
-                  : location}
-              </span>
-            ) : null}
-          </span>
-        ) : null}
-        {featured && job.stack.length > 0 ? (
-          <span className="flex flex-wrap gap-1.5 pt-1">
-            {job.stack.slice(0, 6).map((item) => (
-              <span
-                key={item}
-                className="border border-border px-2 py-0.5 font-mono text-xs text-text-2"
-              >
-                {item}
-              </span>
-            ))}
-          </span>
-        ) : null}
-      </span>
-      <span className="flex flex-wrap items-center gap-x-5 gap-y-2 md:contents">
-        <LevelTicks level={LEVEL_STEP[job.level]} text={tl(job.level)} />
-        <span>
-          <Tag className="normal-case">{job.language.toUpperCase()}</Tag>
-          <span className="sr-only">{tlang(job.language)}</span>
-        </span>
-        <span className="font-mono text-xs tabular-nums text-text-3">
-          <span className="sr-only">{t('posted')} </span>
-          {posted}
-        </span>
-      </span>
-      <Icon
-        name="arrowUpRight"
-        size={18}
-        className="hm-manifest-arrow hidden text-text-3 group-hover:text-amber-text md:block"
-      />
-    </Link>
-  );
-}
+type GridRow =
+  | { readonly kind: 'group'; readonly category: JobCategory; readonly count: number }
+  | { readonly kind: 'job'; readonly job: PublicJobSummary };

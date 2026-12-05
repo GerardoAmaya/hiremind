@@ -132,6 +132,7 @@ import { PlatformUsersService } from './platform/platform-users.service.js';
 import { OrgRoutedDefenseAi, OrgRoutedGradingAi, OrgRoutedReportAi } from './demo/demo-routing.js';
 import { OrgPolicyService } from './platform/org-policy.service.js';
 import { ApplicationsService } from './careers/applications.service.js';
+import { CareersMetricsService } from './careers/careers-metrics.service.js';
 import { CareersProfileService } from './careers/careers-profile.service.js';
 import { CareersPublicService } from './careers/careers-public.service.js';
 import { CareersSweepService } from './careers/careers-sweep.service.js';
@@ -373,6 +374,7 @@ export class AppModule {
         ApplicationsService,
         CareersSweepService,
         CareersProfileService,
+        CareersMetricsService,
         // Cuentas de candidato · reino de autenticación propio y "Aplicar con mi perfil".
         CandidateSessionService,
         CandidateAuthService,

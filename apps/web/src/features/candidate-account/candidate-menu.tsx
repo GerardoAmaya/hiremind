@@ -6,7 +6,6 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 import { sanitizeCandidateReturnTo } from '@hiremind/shared';
 import { Icon, Skeleton, cn } from '@hiremind/ui';
-import { candidateAccountApi } from '@/lib/api/candidate-account';
 import { setCandidateSession, useCandidateSession } from '@/lib/candidate/session';
 import { initialsOf, signInHref } from '@/lib/candidate/paths';
 
@@ -71,7 +70,10 @@ export function CandidateMenu({ hint }: { readonly hint: boolean }) {
   const { account } = session.session;
   const signOut = async () => {
     setLeaving(true);
-    await candidateAccountApi.logout().catch(() => undefined);
+    // Import dinámico: el cliente de la API no viaja con la cabecera de /careers.
+    await import('@/lib/api/candidate-account')
+      .then(({ candidateAccountApi }) => candidateAccountApi.logout())
+      .catch(() => undefined);
     // En /candidate/* el marco de la cuenta ve la sesión cerrada y lleva a "Entrar".
     setCandidateSession(null);
     setLeaving(false);

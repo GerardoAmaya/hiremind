@@ -11,7 +11,7 @@ import { Reflector } from '@nestjs/core';
 import type { Request, Response } from 'express';
 import { API_ENV } from '../../config.js';
 import { getTenantStore } from '../../db/tenant-context.js';
-import { clientIp, clientIpOptions } from '../client-ip.js';
+import { clientIp, clientIpOptions, ipRateKey } from '../client-ip.js';
 import { type RateLimitRule, RateLimiter } from './rate-limiter.js';
 
 /**
@@ -87,6 +87,9 @@ export const RATE_LIMITS = {
   careersApply: { limit: 10, windowSeconds: 60 * 60 },
   careersConfirm: { limit: 20, windowSeconds: 15 * 60 },
   careersDelete: { limit: 5, windowSeconds: 60 * 60 },
+  // Beacons de métricas (sin sesión, por IP): holgado para navegar varias vacantes, corto para
+  // que nadie infle contadores a mano.
+  careersEvents: { limit: 60, windowSeconds: 60 },
   // Subida del logo de la marca (solo OWNER), por empresa.
   careersLogo: { limit: 20, windowSeconds: 60 * 60, by: 'org' },
   // Cuentas de candidato. Entrada (sin sesión, por IP; el link mágico además por correo en el
@@ -164,7 +167,8 @@ export class RateLimitGuard implements CanActivate {
       subject = `candidate:${accountId}`;
     } else {
       // Nunca req.ip: clientIp ignora el X-Forwarded-For que manda el cliente (anti suplantación).
-      subject = clientIp(req, clientIpOptions(this.env));
+      // Las IPv6 cuentan por su /64 (ipRateKey) para que rotar direcciones no esquive el límite.
+      subject = ipRateKey(clientIp(req, clientIpOptions(this.env)));
     }
     const result = await this.limiter.hit(`${policy}:${subject}`, rule);
     if (!result.allowed)

@@ -250,7 +250,8 @@
       "archivedCandidates": "archived hidden restore candidates archivados",
       "discardedInterviews": "discarded rejected decision interviews descartados",
       "applications": "applications aplicaciones candidates careers jobs",
-      "viewApplications": "view new applications inbox applicants"
+      "viewApplications": "view new applications inbox applicants",
+      "careersMetrics": "metrics jobs page views funnel conversion"
     },
     "actions": {
       "newJob": "New job",
@@ -260,7 +261,8 @@
       "compareCandidates": "Compare candidates",
       "archivedCandidates": "View archived candidates",
       "discardedInterviews": "View discarded interviews",
-      "viewApplications": "View applications"
+      "viewApplications": "View applications",
+      "careersMetrics": "View jobs page metrics"
     },
     "interviewCommand": "{name}'s interview",
     "groupInterviews": "Interviews",
@@ -4242,7 +4244,8 @@
     "code": "404 // Signal lost",
     "title": "We couldn't find this page",
     "body": "The link doesn't exist or is no longer available.",
-    "home": "Back to home"
+    "home": "Back to home",
+    "login": "Sign in"
   },
   "admin": {
     "metaTitle": "Platform",
@@ -5769,17 +5772,36 @@
     "manifest": {
       "emptyTitle": "No open roles right now",
       "emptyBody": "Check back soon: new roles show up here as soon as the company publishes them.",
-      "categoryFilter": "Filter by area",
-      "allCategories": "All",
-      "levelFilter": "Filter by level",
-      "allLevels": "All",
       "showing": "{count, plural, =0 {No roles match} one {# role of {total}} other {# roles of {total}}}",
       "noMatchTitle": "No roles match those filters",
       "clearFilters": "Clear filters",
       "groupCount": "{count, plural, one {# role} other {# roles}}",
       "posted": "Posted on",
-      "workplaceFilter": "Filter by work mode",
-      "allWorkplaces": "Any mode"
+      "toolbarLabel": "Search and filter roles",
+      "searchLabel": "Search roles",
+      "searchPlaceholder": "Role, stack or location",
+      "clearSearch": "Clear search",
+      "facetCategory": "Area",
+      "facetLevel": "Level",
+      "facetWorkplace": "Work mode",
+      "selectedCount": "{count, plural, one {# selected} other {# selected}}",
+      "clearFacet": "Clear",
+      "removeFilter": "Remove filter",
+      "activeFilters": "Active filters",
+      "clearAll": "Clear filters",
+      "filters": "Filters",
+      "filtersTitle": "Filter roles",
+      "showResults": "{count, plural, =0 {No results} one {Show # role} other {Show # roles}}",
+      "close": "Close",
+      "newestFirst": "newest first",
+      "noMatchBody": "Try fewer filters or a different word.",
+      "stack": "Stack",
+      "moreStack": "{count, plural, one {and # more technology} other {and # more technologies}}",
+      "level": "Level",
+      "language": "Interview language",
+      "newTab": "opens in a new tab",
+      "showingAll": "{count, plural, one {# role} other {# roles}}",
+      "byArea": "by area"
     },
     "categories": {
       "ENGINEERING": "Engineering",
@@ -5988,6 +6010,23 @@
       "orgAlt": "Open roles at {org}",
       "apply": "Apply in minutes",
       "poweredBy": "Jobs by HireMind AI"
+    },
+    "embed": {
+      "metaTitle": "Jobs at {org}",
+      "title": "Open roles at {org}",
+      "count": "{count, plural, =0 {No open roles} one {# open role} other {# open roles}}",
+      "viewAll": "View the jobs page",
+      "newTab": "opens in a new tab",
+      "empty": "No open roles right now.",
+      "poweredBy": "Powered by HireMind AI"
+    },
+    "notFound": {
+      "companyTitle": "This jobs page doesn't exist",
+      "companyBody": "The company changed its link or no longer posts roles here. Check the address or go back home.",
+      "myApplications": "My applications",
+      "jobTitle": "This role is no longer available",
+      "jobBody": "It was closed, unpublished or the link is incomplete. The company may have other open roles.",
+      "backToJobs": "See the company's open roles"
     }
   },
   "applications": {
@@ -6060,7 +6099,9 @@
       "noneHint": "Publish an open role from its page so it shows up here.",
       "unavailable": "Demo accounts don't have a public jobs page.",
       "editBranding": "Edit jobs page",
-      "viewBranding": "View jobs page settings"
+      "viewBranding": "View jobs page settings",
+      "metrics": "Metrics",
+      "embed": "Embed on your site"
     },
     "archived": "Archived",
     "archivedNotice": "This person was already in your pool and you archived them. Restore them first to invite them.",
@@ -6070,7 +6111,7 @@
   },
   "jobPosting": {
     "title": "Posting details",
-    "lede": "Shown on your public jobs page and in search results. All optional.",
+    "lede": "Shown on your public jobs page and in the preview when a job is shared. All optional.",
     "workplace": "Work mode",
     "employment": "Contract type",
     "notSpecified": "Not specified",
@@ -6134,7 +6175,6 @@
     "logoType": "Use a PNG, JPEG or WebP image.",
     "logoInvalid": "The image couldn’t be read, is animated or its size is outside 32–2048 px.",
     "logoNone": "No logo yet: your initial is shown instead.",
-    "logoRatioWarning": "Google for Jobs won’t show this logo: its width-to-height ratio must be between 0.75 and 2.5. It still shows on your jobs page.",
     "about": "About us",
     "aboutHint": "Plain text, up to 600 characters.",
     "website": "Website",
@@ -6461,5 +6501,71 @@
       "signInToApply": "Sign in and apply with your profile",
       "signInAgain": "Sign in again"
     }
+  },
+  "careersMetrics": {
+    "metaTitle": "Jobs page metrics",
+    "eyebrow": "Applications // Metrics",
+    "title": "Your jobs page metrics",
+    "lede": "How many people see your roles and how many go on to apply. Anonymous daily counters: no cookies, no tracking and no third-party services.",
+    "back": "Back to applications",
+    "range": "Period",
+    "days": "{count} days",
+    "privacy": "No cookies or personal data. Visitors with Do Not Track or GPC on are not counted.",
+    "loading": "Loading metrics",
+    "empty": "No data in this period yet. Share your jobs page link or embed it on your site to start measuring.",
+    "totals": "Period totals",
+    "kpi": {
+      "companyViews": "Company page views",
+      "views": "Role page views",
+      "applyStarts": "Started applying",
+      "submissions": "Applications sent",
+      "confirmations": "Email confirmed"
+    },
+    "noPrevious": "No previous period",
+    "delta": "{direction, select, up {{value}% more} other {{value}% less}} than the previous period",
+    "traffic": "Views per day",
+    "trafficSummary": "Views in the last {days} days: {views} on roles and {companyViews} on the company page.",
+    "day": "Day",
+    "total": "Total",
+    "showTable": "Show table",
+    "hideTable": "Hide table",
+    "noTraffic": "No views in this period.",
+    "funnel": "Application funnel",
+    "funnelNote": "Each percentage is the conversion from the previous step. Applications made with a candidate account count as sent and confirmed at once.",
+    "byJob": "By role",
+    "noJobs": "No published roles or activity in this period.",
+    "byJobCaption": "Funnel by role in the last {days} days",
+    "job": "Role",
+    "conversion": "View → confirmed",
+    "unpublished": "Unpublished",
+    "conversionNote": "Days are counted in UTC. A person counts once per tab even if they reload.",
+    "noRate": "Not enough data"
+  },
+  "careersEmbed": {
+    "title": "Embed on your site",
+    "lede": "Show your open roles inside your company website. Copy this code and paste it where you want them to appear; it updates itself when you publish or close a role.",
+    "open": "Open the embeddable version",
+    "newTab": "(opens in a new tab)",
+    "theme": "Theme",
+    "themes": {
+      "dark": "Dark",
+      "light": "Light"
+    },
+    "language": "Language",
+    "languages": {
+      "auto": "Auto",
+      "es": "Español",
+      "en": "English"
+    },
+    "autoHeight": "Fit height automatically",
+    "autoHeightHint": "Adds a tiny script that sizes the iframe to the list. It only accepts messages from HireMind.",
+    "snippetLabel": "Embed code",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Couldn't copy",
+    "safety": "Read-only: no forms, sessions or cookies inside the iframe.",
+    "links": "Each role opens its full page in a new tab to apply.",
+    "preview": "Preview",
+    "iframeTitle": "Open roles at {org}"
   }
 }

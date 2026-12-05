@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { clientIp, clientIpOptions, isValidEdgeSecret, normalizeIp } from './client-ip.js';
+import {
+  clientIp,
+  clientIpOptions,
+  ipRateKey,
+  isValidEdgeSecret,
+  normalizeIp,
+} from './client-ip.js';
 
 const SECRET = 'edge-secret-for-tests-with-32-plus-chars';
 const CLOUD_RUN = { edgeSecret: SECRET, trustProxy: true };
@@ -85,5 +91,24 @@ describe('clientIp helpers', () => {
       edgeSecret: undefined,
       trustProxy: false,
     });
+  });
+});
+
+describe('ipRateKey', () => {
+  it('keeps IPv4 and unknown as they are', () => {
+    expect(ipRateKey('203.0.113.7')).toBe('203.0.113.7');
+    expect(ipRateKey('unknown')).toBe('unknown');
+  });
+
+  it('groups IPv6 by its /64 so rotating addresses inside it shares one bucket', () => {
+    const a = ipRateKey('2001:db8:abcd:12:1111:2222:3333:4444');
+    const b = ipRateKey('2001:db8:abcd:12::9');
+    const c = ipRateKey('2001:0db8:abcd:0012:ffff::1');
+    expect(a).toBe('2001:db8:abcd:12::/64');
+    expect(b).toBe(a);
+    expect(c).toBe(a);
+    expect(ipRateKey('2001:db8:abcd:13::1')).not.toBe(a);
+    expect(ipRateKey('::1')).toBe('0:0:0:0::/64');
+    expect(ipRateKey('fe80::1')).toBe('fe80:0:0:0::/64');
   });
 });

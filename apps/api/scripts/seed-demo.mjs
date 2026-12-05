@@ -5,7 +5,9 @@
  *
  * Crea: empresa "TechTeam Solutions", un RECRUITER (invitado y aceptado), 11 vacantes de las 6 categorías
  * (borrador, abiertas y cerrada; contaduría y RR. HH. con entrevista técnica en vez de reto), 3 candidatos ficticios con CV en formato Harvard (scripts/demo-cvs.mjs) y sus entrevistas
- * (una INVITED, una CONSENTED por las rutas del candidato y una CANCELLED).
+ * (una INVITED, una CONSENTED por las rutas del candidato y una CANCELLED). Cada vacante lleva
+ * datos de publicación realistas (modalidad, ciudad, contrato, salario y listas); al re-ejecutar
+ * se actualizan con PATCH solo si cambiaron.
  *
  * Variables:
  *   SEED_BASE_URL        http://localhost:3000/api (por el rewrite de la web) o la API directa
@@ -13,6 +15,7 @@
  *   DEMO_OWNER_NAME      nombre del dueño (por defecto "Demo Owner")
  *   DEMO_OWNER_PASSWORD  contraseña del dueño (y del recruiter), 12+ caracteres
  *   DEMO_ORIGIN          origen permitido por CORS_ORIGINS (http://localhost:3000)
+ *   SEED_PUBLISH_OPEN    1 = publica en la página de empleos las vacantes abiertas (opcional)
  *
  * Uso: pnpm --filter @hiremind/api seed:demo
  */
@@ -29,6 +32,7 @@ const OWNER_EMAIL = process.env.DEMO_OWNER_EMAIL?.trim().toLowerCase();
 const OWNER_NAME = process.env.DEMO_OWNER_NAME?.trim().slice(0, 100) || 'Demo Owner';
 const PASSWORD = process.env.DEMO_OWNER_PASSWORD;
 const ORG_NAME = 'TechTeam Solutions';
+const PUBLISH_OPEN = process.env.SEED_PUBLISH_OPEN === '1';
 // Personas globales sembradas por la migración (Lucía conductual; la de defensa también hace la entrevista técnica).
 const PERSONAS = {
   es: {
@@ -356,6 +360,203 @@ const JOBS = [
   },
 ];
 
+/**
+ * Datos de publicación de cada vacante (página de empleos): mezcla de modalidades, ciudades de
+ * Latinoamérica, tipos de contrato y salarios (algunos publicados y otros ocultos) con listas de
+ * responsabilidades, requisitos y beneficios. Se aplican con PATCH solo si difieren (idempotente).
+ */
+const POSTINGS = {
+  api: {
+    workplaceType: 'REMOTE',
+    employmentType: 'FULL_TIME',
+    location: { country: 'SV', city: 'San Salvador' },
+    salary: { min: 1800, max: 2600, currency: 'USD', period: 'MONTH' },
+    showSalary: true,
+    responsibilities: [
+      'Diseñar y mantener APIs REST con NestJS y PostgreSQL',
+      'Escribir pruebas unitarias y de integración para cada cambio',
+      'Revisar código del equipo y documentar decisiones técnicas',
+    ],
+    requirements: [
+      '3 años o más con Node.js y TypeScript',
+      'SQL sólido y experiencia con Prisma u otro ORM',
+      'Nociones de OWASP y autenticación con tokens',
+    ],
+    benefits: ['Seguro médico privado', 'Horario flexible', 'Presupuesto anual de aprendizaje'],
+  },
+  fullstack: {
+    workplaceType: 'HYBRID',
+    employmentType: 'FULL_TIME',
+    location: { country: 'MX', city: 'Ciudad de México' },
+    salary: { min: 55000, max: 75000, currency: 'MXN', period: 'MONTH' },
+    showSalary: false,
+    responsibilities: [
+      'Ship product features end to end with React, Next.js and Node.js',
+      'Own the UI, the API and the tests of the hiring dashboard',
+      'Pair with design on accessibility and performance',
+    ],
+    requirements: [
+      '5+ years building web products with TypeScript',
+      'Deep React knowledge (server components a plus)',
+      'Experience designing REST APIs and relational schemas',
+    ],
+    benefits: [
+      'Two office days a week in Roma Norte',
+      'Private health insurance',
+      'Yearly hardware budget',
+    ],
+  },
+  devops: {
+    workplaceType: 'REMOTE',
+    employmentType: 'CONTRACT',
+    location: { country: 'CR', city: null },
+    salary: null,
+    showSalary: false,
+    responsibilities: [
+      'Automatizar despliegues en Cloud Run con GitHub Actions',
+      'Configurar observabilidad y alertas para servicios Node.js',
+    ],
+    requirements: ['Experiencia con GCP o AWS', 'Docker y Terraform en producción'],
+    benefits: ['Contrato de 12 meses renovable', 'Trabajo 100 % remoto'],
+  },
+  qa: {
+    workplaceType: 'HYBRID',
+    employmentType: 'FULL_TIME',
+    location: { country: 'GT', city: 'Ciudad de Guatemala' },
+    salary: { min: 12000, max: 16000, currency: 'GTQ', period: 'MONTH' },
+    showSalary: true,
+    responsibilities: [
+      'Automatizar pruebas end to end con Playwright',
+      'Definir la estrategia de calidad junto a producto',
+      'Mantener la suite de regresión en el CI',
+    ],
+    requirements: [
+      '2 años automatizando pruebas web',
+      'JavaScript o TypeScript',
+      'Criterio para priorizar casos de prueba por riesgo',
+    ],
+    benefits: ['Tres días de oficina en zona 10', 'Seguro médico', 'Bono anual por desempeño'],
+  },
+  product: {
+    workplaceType: 'REMOTE',
+    employmentType: 'FULL_TIME',
+    location: { country: 'CO', city: 'Bogotá' },
+    salary: { min: 3500, max: 4800, currency: 'USD', period: 'MONTH' },
+    showSalary: false,
+    responsibilities: [
+      'Own discovery and the roadmap for the B2B hiring product',
+      'Talk to customers every week and turn insights into specs',
+      'Define and track product metrics with engineering',
+    ],
+    requirements: [
+      '4+ years as a product manager in B2B SaaS',
+      'Comfortable with SQL and product analytics',
+      'Fluent English and Spanish',
+    ],
+    benefits: ['Remote across Latin America', 'Stock options', 'Home office stipend'],
+  },
+  audit: {
+    workplaceType: 'ONSITE',
+    employmentType: 'FULL_TIME',
+    location: { country: 'SV', city: 'Santa Tecla' },
+    salary: { min: 1600, max: 2200, currency: 'USD', period: 'MONTH' },
+    showSalary: true,
+    responsibilities: [
+      'Planificar y ejecutar auditorías internas por procesos',
+      'Evaluar controles internos y dar seguimiento a hallazgos',
+      'Presentar informes al comité de auditoría',
+    ],
+    requirements: [
+      'Licenciatura en Contaduría Pública',
+      '5 años en auditoría interna o externa',
+      'Conocimiento de COSO y NIA',
+    ],
+    benefits: ['Seguro de vida y médico', 'Aguinaldo extendido', 'Parqueo'],
+  },
+  auditSystems: {
+    workplaceType: 'HYBRID',
+    employmentType: 'FULL_TIME',
+    location: { country: 'CR', city: 'San José' },
+    salary: { min: 1500000, max: 2100000, currency: 'CRC', period: 'MONTH' },
+    showSalary: false,
+    responsibilities: [
+      'Auditar controles generales de TI y accesos',
+      'Evaluar la seguridad de aplicaciones y bases de datos',
+    ],
+    requirements: ['Certificación CISA o en curso', 'Experiencia con ISO 27001'],
+    benefits: ['Dos días de teletrabajo', 'Capacitación certificada'],
+  },
+  accountant: {
+    workplaceType: 'ONSITE',
+    employmentType: 'FULL_TIME',
+    location: { country: 'GT', city: 'Quetzaltenango' },
+    salary: { min: 9000, max: 12500, currency: 'GTQ', period: 'MONTH' },
+    showSalary: true,
+    responsibilities: [
+      'Llevar la contabilidad general y los cierres mensuales',
+      'Preparar estados financieros bajo NIIF',
+      'Atender a auditores externos y a la administración tributaria',
+    ],
+    requirements: [
+      'Contador público autorizado',
+      '4 años de experiencia en cierres contables',
+      'Excel avanzado',
+    ],
+    benefits: ['Seguro médico', 'Bono 14 y aguinaldo', 'Comedor subsidiado'],
+  },
+  accountingAnalyst: {
+    workplaceType: 'HYBRID',
+    employmentType: 'PART_TIME',
+    location: { country: 'SV', city: 'San Salvador' },
+    salary: { min: 700, max: 900, currency: 'USD', period: 'MONTH' },
+    showSalary: true,
+    responsibilities: [
+      'Registrar facturas y conciliaciones bancarias',
+      'Apoyar en la preparación de declaraciones de IVA',
+    ],
+    requirements: ['Estudiante de último año de Contaduría', 'Manejo de Excel'],
+    benefits: ['Horario compatible con estudios', 'Mentoría con el contador general'],
+  },
+  hrbp: {
+    workplaceType: 'ONSITE',
+    employmentType: 'FULL_TIME',
+    location: { country: 'MX', city: 'Monterrey' },
+    salary: { min: 45000, max: 60000, currency: 'MXN', period: 'MONTH' },
+    showSalary: false,
+    responsibilities: [
+      'Acompañar a los líderes en gestión del talento y desempeño',
+      'Diseñar planes de desarrollo y sucesión',
+      'Gestionar el clima laboral y las relaciones laborales',
+    ],
+    requirements: [
+      'Licenciatura en Psicología o Administración',
+      '5 años como HRBP o generalista',
+      'Conocimiento de la Ley Federal del Trabajo',
+    ],
+    benefits: ['Vales de despensa', 'Fondo de ahorro', 'Seguro de gastos médicos mayores'],
+  },
+  recruiter: {
+    workplaceType: 'REMOTE',
+    employmentType: 'CONTRACT',
+    location: { country: 'GT', city: null },
+    salary: null,
+    showSalary: false,
+    responsibilities: [
+      'Source and screen engineering candidates across Latin America',
+      'Run structured interviews and keep the pipeline moving',
+    ],
+    requirements: ['2+ years recruiting software engineers', 'Fluent English'],
+    benefits: ['Fully remote', 'Flexible hours'],
+  },
+};
+
+/** ¿Los datos de publicación de la vacante ya coinciden con los de la semilla? */
+function postingMatches(job, posting) {
+  return Object.entries(posting).every(
+    ([field, value]) => JSON.stringify(job[field] ?? null) === JSON.stringify(value),
+  );
+}
+
 function tokenFromLink(link) {
   return /\/i\/([A-Za-z0-9_-]+)$/.exec(link ?? '')?.[1];
 }
@@ -426,6 +627,13 @@ async function main() {
           },
         })
       ).body;
+    // Datos de publicación (PATCH solo si difieren: re-ejecutar no cambia nada).
+    const posting = POSTINGS[job.key];
+    if (posting && !postingMatches(jobs[job.key], posting)) {
+      jobs[job.key] = (
+        await owner.expect('PATCH', `${org}/jobs/${jobs[job.key].id}`, [200], { json: posting })
+      ).body;
+    }
     // Estado objetivo de cada vacante (DRAFT, OPEN o CLOSED): así hay de los tres en el demo.
     if (jobs[job.key].status !== job.input.status) {
       jobs[job.key] = (
@@ -433,6 +641,18 @@ async function main() {
           json: { status: job.input.status },
         })
       ).body;
+    }
+  }
+
+  // 3b. Página de empleos (opcional, SEED_PUBLISH_OPEN=1): publica las vacantes abiertas.
+  if (PUBLISH_OPEN) {
+    for (const job of Object.values(jobs)) {
+      if (job.status === 'OPEN' && !job.published) {
+        await owner.expect('POST', `${org}/jobs/${job.id}/publish`, [200], {
+          json: { published: true },
+        });
+        job.published = true;
+      }
     }
   }
 
@@ -512,7 +732,7 @@ async function main() {
   console.warn(`  recruiter:    ${recruiterEmail} - ${recruiterStatus}`);
   console.warn(
     `  jobs:         ${Object.values(jobs)
-      .map((j) => `${j.title} [${j.status}]`)
+      .map((j) => `${j.title} [${j.status}${j.published ? ', published' : ''}]`)
       .join(', ')}`,
   );
   console.table(summary);

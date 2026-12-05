@@ -1,4 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { apiClient } from '../security/support.js';
@@ -210,45 +212,105 @@ test.describe('careers polish', () => {
     const logoImg = v.locator(`img[src^="/api/v1/careers/${slug}/logo?v="]`).first();
     await expect(logoImg).toBeVisible();
     expect(await logoImg.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-    // Filtro de modalidad sincronizado con la URL.
+    // Filtro de modalidad (menú de casillas) sincronizado con la URL.
     await v
-      .getByRole('group', { name: t('careers.manifest.workplaceFilter') })
+      .getByRole('button', { name: new RegExp(`^${t('careers.manifest.facetWorkplace')}`) })
+      .click();
+    await v
+      .getByRole('group', { name: t('careers.manifest.facetWorkplace') })
       .getByText(t('careers.posting.workplace.REMOTE'))
       .click();
     await expect(v).toHaveURL(/workplace=REMOTE/);
     await expect(v.getByRole('link', { name: new RegExp(onsiteTitle) })).toHaveCount(0);
     await expect(v.getByRole('link', { name: new RegExp(remoteTitle) })).toBeVisible();
+    // Atrás vuelve a la lista sin filtros.
+    await v.goBack();
+    await expect(v).toHaveURL(new RegExp(`/careers/${slug}$`));
+    await expect(v.getByRole('link', { name: new RegExp(onsiteTitle) })).toBeVisible();
     await v.goto(`/careers/${slug}?workplace=ONSITE`);
     await expect(v.getByRole('link', { name: new RegExp(remoteTitle) })).toHaveCount(0);
-    // Un link con una modalidad que ninguna vacante tiene: se ignora y la URL se limpia (sin
-    // lista vacía ni un control sin opción marcada).
+    // Un link con una modalidad que ninguna vacante tiene: se ignora y la URL se limpia.
     await v.goto(`/careers/${slug}?workplace=HYBRID&level=SENIOR`);
     await expect(v).toHaveURL(new RegExp(`/careers/${slug}\\?level=SENIOR$`));
     await expect(v.getByRole('link', { name: new RegExp(onsiteTitle) })).toBeVisible();
-    await expect(
-      v
-        .getByRole('group', { name: t('careers.manifest.workplaceFilter') })
-        .getByRole('radio', { name: new RegExp(t('careers.manifest.allWorkplaces')) }),
-    ).toBeChecked();
-    // 320 px: ninguna etiqueta del filtro de modalidad se sale de su celda.
+    // Búsqueda: "/" la enfoca y filtra al escribir.
+    await v.goto(`/careers/${slug}`);
+    const searchbox = v.getByRole('searchbox', { name: t('careers.manifest.searchLabel') });
+    // El atajo vive en un efecto: se reintenta hasta que la página terminó de hidratar.
+    await expect(async () => {
+      await v.keyboard.press('/');
+      await expect(searchbox).toBeFocused({ timeout: 1_000 });
+    }).toPass();
+    await expect(searchbox).toHaveValue('');
+    await v.keyboard.type('riesgo');
+    await expect(v.getByRole('link', { name: new RegExp(remoteTitle) })).toHaveCount(0);
+    await expect(v).toHaveURL(/q=riesgo/);
+    // 320 px: las facetas viven en una hoja inferior (diálogo modal) y nada se desborda.
     await v.setViewportSize({ width: 320, height: 800 });
     await v.goto(`/careers/${slug}`);
-    const overflowing = await v
-      .getByRole('group', { name: t('careers.manifest.workplaceFilter') })
-      .locator('label')
-      .evaluateAll((labels) =>
-        labels
-          .filter((label) => {
-            const text = label.querySelector('span');
-            if (!text) return false;
-            return text.getBoundingClientRect().right > label.getBoundingClientRect().right + 0.5;
+    await v.getByRole('button', { name: new RegExp(`^${t('careers.manifest.filters')}`) }).click();
+    const filterSheet = v.getByRole('dialog', { name: t('careers.manifest.filtersTitle') });
+    await expect(filterSheet).toBeVisible();
+    expect(await seriousViolations(v), 'filter sheet 320').toEqual([]);
+    const overflow = await v.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(overflow, 'horizontal overflow at 320px').toBe(false);
+    await v.keyboard.press('Escape');
+    await expect(filterSheet).toHaveCount(0);
+    // Tarjetas a 320 px: ninguna etiqueta de stack queda recortada fuera de su fila (cada una se
+    // trunca y "+N" queda siempre visible).
+    const clipped = await v.evaluate(() =>
+      [...document.querySelectorAll('article ul')].flatMap((list) => {
+        const box = list.getBoundingClientRect();
+        return [...list.querySelectorAll('li')]
+          .filter((li) => li.getClientRects().length > 0)
+          .filter((li) => {
+            const r = li.getBoundingClientRect();
+            return r.bottom > box.bottom + 0.5 || r.right > box.right + 0.5;
           })
-          .map((label) => label.textContent),
-      );
-    expect(overflowing, 'workplace filter labels at 320px').toEqual([]);
+          .map((li) => li.textContent);
+      }),
+    );
+    expect(clipped, 'stack tags clipped at 320px').toEqual([]);
     await v.setViewportSize({ width: 1440, height: 900 });
     await v.goto(`/careers/${slug}`);
     expect(await seriousViolations(v), 'branded careers page').toEqual([]);
+    // Página insertable enmarcada por otro documento con el script del snippet: el iframe crece
+    // hasta el alto del contenido (no se queda en los 480 px iniciales). 360 px: una columna.
+    const host = await visitor.newPage();
+    const webOrigin = new URL(v.url()).origin;
+    // Sitio "de la empresa" en OTRO origen: un servidor HTTP local de la prueba (un documento
+    // simulado con route() cuenta como red pública y Chrome bloquea el iframe hacia localhost).
+    const hostHtml = `<!doctype html><html><body style="margin:0">
+      <iframe id="hm" src="${webOrigin}/careers/${slug}/embed?theme=light"
+        style="display:block;width:360px;height:480px;border:0"></iframe>
+      <script>
+        var frame = document.getElementById('hm');
+        window.addEventListener('message', function (event) {
+          if (event.origin !== ${JSON.stringify(webOrigin)} || event.source !== frame.contentWindow) return;
+          var data = event.data;
+          if (!data || data.type !== 'hiremind:embed:height' || typeof data.height !== 'number') return;
+          frame.style.height = Math.min(Math.max(Math.round(data.height), 240), 20000) + 'px';
+        });
+      </script></body></html>`;
+    const hostServer = createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      res.end(hostHtml);
+    });
+    await new Promise<void>((resolve) => hostServer.listen(0, '127.0.0.1', resolve));
+    const { port } = hostServer.address() as AddressInfo;
+    await host.goto(`http://127.0.0.1:${String(port)}/`);
+    const frameHeight = () =>
+      host.evaluate(() => document.getElementById('hm')?.getBoundingClientRect().height ?? 0);
+    await expect.poll(frameHeight).toBeGreaterThan(480);
+    const content = await host
+      .frameLocator('#hm')
+      .locator('#hm-embed-content')
+      .evaluate((el) => Math.ceil(el.getBoundingClientRect().height));
+    expect(Math.abs((await frameHeight()) - content)).toBeLessThanOrEqual(2);
+    await host.close();
+    hostServer.close();
     await shot(v, 'company-dark-1440');
     const orgOg = await v.locator('meta[property="og:image"]').getAttribute('content');
     expect(await v.locator('meta[name="twitter:card"]').getAttribute('content')).toBe(
@@ -278,21 +340,8 @@ test.describe('careers polish', () => {
     const whatsapp = v.getByRole('link', { name: new RegExp(t('careers.share.whatsapp')) });
     expect(await whatsapp.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/\?text=/);
     await expect(v.getByRole('button', { name: t('careers.share.copy') })).toBeVisible();
-    const ld = JSON.parse(
-      (await v.locator('script[type="application/ld+json"]').textContent()) ?? '{}',
-    ) as Record<string, unknown>;
-    expect(ld).toMatchObject({
-      '@type': 'JobPosting',
-      jobLocationType: 'TELECOMMUTE',
-      employmentType: 'FULL_TIME',
-      applicantLocationRequirements: { '@type': 'Country', name: 'SV' },
-      baseSalary: {
-        '@type': 'MonetaryAmount',
-        currency: 'USD',
-        value: { minValue: 1800, maxValue: 2600, unitText: 'MONTH' },
-      },
-      hiringOrganization: { name: orgName, sameAs: 'https://lumen.example/' },
-    });
+    // Sin datos estructurados JSON-LD en la ficha.
+    await expect(v.locator('script[type="application/ld+json"]')).toHaveCount(0);
     expect(await seriousViolations(v), 'job page').toEqual([]);
     await shot(v, 'job-dark-1440');
     const jobOg = await v.locator('meta[property="og:image"]').getAttribute('content');

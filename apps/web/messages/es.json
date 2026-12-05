@@ -250,7 +250,8 @@
       "archivedCandidates": "archivados archived ocultos restaurar candidatos",
       "discardedInterviews": "descartados rechazados rejected discarded decisión entrevistas",
       "applications": "aplicaciones applications postulaciones careers empleos",
-      "viewApplications": "ver aplicaciones nuevas bandeja inbox postulantes"
+      "viewApplications": "ver aplicaciones nuevas bandeja inbox postulantes",
+      "careersMetrics": "métricas página de empleos visitas embudo conversión"
     },
     "actions": {
       "newJob": "Nueva vacante",
@@ -260,7 +261,8 @@
       "compareCandidates": "Comparar candidatos",
       "archivedCandidates": "Ver candidatos archivados",
       "discardedInterviews": "Ver entrevistas descartadas",
-      "viewApplications": "Ver aplicaciones"
+      "viewApplications": "Ver aplicaciones",
+      "careersMetrics": "Ver métricas de la página de empleos"
     },
     "interviewCommand": "Entrevista de {name}",
     "groupInterviews": "Entrevistas",
@@ -4242,7 +4244,8 @@
     "code": "404 // Señal perdida",
     "title": "No encontramos esta página",
     "body": "El enlace no existe o ya no está disponible.",
-    "home": "Volver al inicio"
+    "home": "Volver al inicio",
+    "login": "Iniciar sesión"
   },
   "admin": {
     "metaTitle": "Plataforma",
@@ -5769,17 +5772,36 @@
     "manifest": {
       "emptyTitle": "No hay vacantes abiertas en este momento",
       "emptyBody": "Vuelve pronto: cuando la empresa publique una vacante aparecerá aquí.",
-      "categoryFilter": "Filtrar por área",
-      "allCategories": "Todas",
-      "levelFilter": "Filtrar por nivel",
-      "allLevels": "Todos",
       "showing": "{count, plural, =0 {Ninguna vacante coincide} one {# vacante de {total}} other {# vacantes de {total}}}",
       "noMatchTitle": "Ninguna vacante coincide con esos filtros",
-      "clearFilters": "Quitar filtros",
+      "clearFilters": "Limpiar filtros",
       "groupCount": "{count, plural, one {# vacante} other {# vacantes}}",
       "posted": "Publicada el",
-      "workplaceFilter": "Filtrar por modalidad",
-      "allWorkplaces": "Todas"
+      "toolbarLabel": "Buscar y filtrar vacantes",
+      "searchLabel": "Buscar vacantes",
+      "searchPlaceholder": "Puesto, stack o ubicación",
+      "clearSearch": "Borrar búsqueda",
+      "facetCategory": "Área",
+      "facetLevel": "Nivel",
+      "facetWorkplace": "Modalidad",
+      "selectedCount": "{count, plural, one {# seleccionada} other {# seleccionadas}}",
+      "clearFacet": "Limpiar",
+      "removeFilter": "Quitar filtro",
+      "activeFilters": "Filtros activos",
+      "clearAll": "Limpiar filtros",
+      "filters": "Filtros",
+      "filtersTitle": "Filtrar vacantes",
+      "showResults": "{count, plural, =0 {Sin resultados} one {Ver # vacante} other {Ver # vacantes}}",
+      "close": "Cerrar",
+      "newestFirst": "más recientes primero",
+      "noMatchBody": "Prueba con menos filtros o con otra palabra.",
+      "stack": "Stack",
+      "moreStack": "{count, plural, one {y # tecnología más} other {y # tecnologías más}}",
+      "level": "Nivel",
+      "language": "Idioma de la entrevista",
+      "newTab": "se abre en otra pestaña",
+      "showingAll": "{count, plural, one {# vacante} other {# vacantes}}",
+      "byArea": "por área"
     },
     "categories": {
       "ENGINEERING": "Ingeniería",
@@ -5988,6 +6010,23 @@
       "orgAlt": "Vacantes abiertas en {org}",
       "apply": "Aplica en minutos",
       "poweredBy": "Empleos con HireMind AI"
+    },
+    "embed": {
+      "metaTitle": "Vacantes de {org}",
+      "title": "Vacantes en {org}",
+      "count": "{count, plural, =0 {Sin vacantes abiertas} one {# vacante abierta} other {# vacantes abiertas}}",
+      "viewAll": "Ver la página de empleos",
+      "newTab": "se abre en otra pestaña",
+      "empty": "No hay vacantes abiertas en este momento.",
+      "poweredBy": "Con la tecnología de HireMind AI"
+    },
+    "notFound": {
+      "companyTitle": "Esta página de empleos no existe",
+      "companyBody": "La empresa cambió su enlace o ya no publica vacantes aquí. Revisa la dirección o vuelve al inicio.",
+      "myApplications": "Mis aplicaciones",
+      "jobTitle": "Esta vacante ya no está disponible",
+      "jobBody": "Se cerró, dejó de publicarse o el enlace está incompleto. La empresa puede tener otras vacantes abiertas.",
+      "backToJobs": "Ver las vacantes de la empresa"
     }
   },
   "applications": {
@@ -6060,7 +6099,9 @@
       "noneHint": "Publica una vacante abierta desde su ficha para que aparezca en la página.",
       "unavailable": "Las cuentas demo no tienen página pública de empleos.",
       "editBranding": "Editar página de empleos",
-      "viewBranding": "Ver página de empleos"
+      "viewBranding": "Ver página de empleos",
+      "metrics": "Métricas",
+      "embed": "Insertar en tu sitio"
     },
     "archived": "Archivado",
     "archivedNotice": "Esta persona ya estaba en tu base y la archivaste. Para invitarla, primero hay que restaurarla.",
@@ -6070,7 +6111,7 @@
   },
   "jobPosting": {
     "title": "Datos de la publicación",
-    "lede": "Se muestran en tu página de empleos y en los buscadores. Todo es opcional.",
+    "lede": "Se muestran en tu página de empleos y en la vista previa al compartir cada vacante. Todo es opcional.",
     "workplace": "Modalidad",
     "employment": "Tipo de contrato",
     "notSpecified": "Sin indicar",
@@ -6134,7 +6175,6 @@
     "logoType": "Usa una imagen PNG, JPEG o WebP.",
     "logoInvalid": "No se pudo leer la imagen, es animada o su tamaño está fuera de 32–2048 px.",
     "logoNone": "Aún sin logo: se muestra tu inicial.",
-    "logoRatioWarning": "Google for Jobs no mostrará este logo: la proporción entre ancho y alto debe estar entre 0.75 y 2.5. En tu página de empleos sí se ve.",
     "about": "Sobre nosotros",
     "aboutHint": "Texto simple, hasta 600 caracteres.",
     "website": "Sitio web",
@@ -6461,5 +6501,71 @@
       "signInToApply": "Entra y aplica con tu perfil",
       "signInAgain": "Volver a entrar"
     }
+  },
+  "careersMetrics": {
+    "metaTitle": "Métricas de la página de empleos",
+    "eyebrow": "Aplicaciones // Métricas",
+    "title": "Métricas de tu página de empleos",
+    "lede": "Cuánta gente ve tus vacantes y cuántas personas llegan a aplicar. Contadores diarios anónimos: sin cookies, sin rastreo y sin servicios de terceros.",
+    "back": "Volver a aplicaciones",
+    "range": "Periodo",
+    "days": "{count} días",
+    "privacy": "Sin cookies ni datos personales. Quien activa Do Not Track o GPC no se cuenta.",
+    "loading": "Cargando métricas",
+    "empty": "Todavía no hay datos en este periodo. Comparte el enlace de tu página de empleos o insértala en tu sitio para empezar a medir.",
+    "totals": "Totales del periodo",
+    "kpi": {
+      "companyViews": "Visitas a la empresa",
+      "views": "Visitas a vacantes",
+      "applyStarts": "Empezaron a aplicar",
+      "submissions": "Aplicaciones enviadas",
+      "confirmations": "Correo confirmado"
+    },
+    "noPrevious": "Sin periodo anterior",
+    "delta": "{direction, select, up {{value} % más} other {{value} % menos}} que el periodo anterior",
+    "traffic": "Visitas por día",
+    "trafficSummary": "Visitas de los últimos {days} días: {views} a vacantes y {companyViews} a la página de la empresa.",
+    "day": "Día",
+    "total": "Total",
+    "showTable": "Ver tabla",
+    "hideTable": "Ocultar tabla",
+    "noTraffic": "Sin visitas en este periodo.",
+    "funnel": "Embudo de aplicación",
+    "funnelNote": "Cada porcentaje es la conversión desde la etapa anterior. Las aplicaciones con tu cuenta de candidato cuentan como enviadas y confirmadas a la vez.",
+    "byJob": "Por vacante",
+    "noJobs": "No hay vacantes publicadas ni actividad en este periodo.",
+    "byJobCaption": "Embudo por vacante en los últimos {days} días",
+    "job": "Vacante",
+    "conversion": "Visita → confirmada",
+    "unpublished": "No publicada",
+    "conversionNote": "Los días se cuentan en hora UTC. Una persona cuenta una vez por pestaña aunque recargue.",
+    "noRate": "Sin datos para calcular"
+  },
+  "careersEmbed": {
+    "title": "Insertar en tu sitio",
+    "lede": "Muestra tus vacantes abiertas dentro de la web de tu empresa. Copia este código y pégalo donde quieras que aparezcan; se actualiza solo cuando publicas o cierras una vacante.",
+    "open": "Abrir la versión insertable",
+    "newTab": "(se abre en otra pestaña)",
+    "theme": "Tema",
+    "themes": {
+      "dark": "Oscuro",
+      "light": "Claro"
+    },
+    "language": "Idioma",
+    "languages": {
+      "auto": "Auto",
+      "es": "Español",
+      "en": "English"
+    },
+    "autoHeight": "Ajustar el alto automáticamente",
+    "autoHeightHint": "Agrega un script mínimo que acomoda el alto del iframe a la lista. Solo acepta mensajes de HireMind.",
+    "snippetLabel": "Código para insertar",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copyFailed": "No se pudo copiar",
+    "safety": "Solo lectura: sin formularios, sesión ni cookies dentro del iframe.",
+    "links": "Cada vacante abre su página completa en otra pestaña para aplicar.",
+    "preview": "Vista previa",
+    "iframeTitle": "Vacantes en {org}"
   }
 }

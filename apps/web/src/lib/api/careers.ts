@@ -5,6 +5,7 @@ import {
   applicationListSchema,
   applicationSchema,
   applicationSummarySchema,
+  careersMetricsSchema,
   careersSettingsSchema,
   jobSchema,
   type Application,
@@ -12,6 +13,8 @@ import {
   type ApplicationInvited,
   type ApplicationListQuery,
   type ApplicationSummary,
+  type CareersMetrics,
+  type CareersMetricsRange,
   type CareersProfileInput,
   type CareersSettings,
   type Job,
@@ -92,6 +95,17 @@ export function createCareersApi(client: ApiClient = apiClient) {
         schema: applicationInvitedSchema,
       });
     },
+    /** Métricas de la página de empleos (OWNER y RECRUITER). */
+    metrics(
+      orgId: string,
+      days: CareersMetricsRange,
+      signal?: AbortSignal,
+    ): Promise<CareersMetrics> {
+      return client.json(`${org(orgId)}/careers/metrics?days=${String(days)}`, {
+        schema: careersMetricsSchema,
+        signal,
+      });
+    },
     settings(orgId: string, signal?: AbortSignal): Promise<CareersSettings> {
       return client.json(`${org(orgId)}/careers`, { schema: careersSettingsSchema, signal });
     },
@@ -136,7 +150,5 @@ export function createCareersApi(client: ApiClient = apiClient) {
 
 export const careersApi = createCareersApi();
 
-/** Ruta pública de la página de empleos de una empresa (y de un puesto). */
-export function careersPath(slug: string, jobId?: string): string {
-  return jobId ? `/careers/${seg(slug)}/${seg(jobId)}` : `/careers/${seg(slug)}`;
-}
+// La ruta pública vive en un módulo sin dependencias; se reexporta para los imports existentes.
+export { careersPath } from '@/lib/careers/paths';

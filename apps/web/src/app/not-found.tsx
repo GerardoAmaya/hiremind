@@ -13,6 +13,9 @@ export default async function NotFound() {
   await connection();
   const t = await getTranslations('notFound');
   return (
-    <NotFoundView copy={{ code: t('code'), title: t('title'), body: t('body'), home: t('home') }} />
+    <NotFoundView
+      copy={{ code: t('code'), title: t('title'), body: t('body'), home: t('home') }}
+      after={[{ href: '/login', label: t('login') }]}
+    />
   );
 }

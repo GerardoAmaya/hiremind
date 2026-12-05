@@ -451,30 +451,52 @@
       var(--hm-inset);
   }
 
-  /* Fila del manifiesto de puestos: un riel ámbar crece a la izquierda al pasar o enfocar. */
-  .hm-manifest-row {
+  /* Modal abierto: la página de fondo no se desplaza (Modal la pone en <html>). */
+  .hm-scroll-lock,
+  .hm-scroll-lock body {
+    overflow: hidden;
+  }
+
+  /* Tarjeta de vacante: el riel ámbar sube por el borde izquierdo y la flecha avanza al pasar o
+     enfocar (misma gramática que la fila del manifiesto). */
+  .hm-job-card {
     position: relative;
   }
-  .hm-manifest-row::before {
+  .hm-job-card::before {
     content: '';
     position: absolute;
-    inset: 0 auto 0 0;
+    inset: -1px auto -1px -1px;
     width: 2px;
     background: var(--hm-amber);
     transform: scaleY(0);
-    transform-origin: top;
+    transform-origin: bottom;
     transition: transform var(--hm-duration-base) var(--hm-ease-out);
   }
-  .hm-manifest-row:hover::before,
-  .hm-manifest-row:focus-within::before {
+  .hm-job-card:hover::before,
+  .hm-job-card:has(:focus-visible)::before {
     transform: scaleY(1);
   }
-  .hm-manifest-row .hm-manifest-arrow {
-    transition: transform var(--hm-duration-base) var(--hm-ease-out);
+  .hm-job-card .hm-job-card-arrow {
+    transition:
+      transform var(--hm-duration-base) var(--hm-ease-out),
+      color var(--hm-duration-fast) linear;
   }
-  .hm-manifest-row:hover .hm-manifest-arrow,
-  .hm-manifest-row:focus-within .hm-manifest-arrow {
-    transform: translate(2px, -2px);
+  .hm-job-card:hover .hm-job-card-arrow,
+  .hm-job-card:has(:focus-visible) .hm-job-card-arrow {
+    transform: translate(3px, -3px);
+    color: var(--hm-amber-text);
+  }
+
+  /* Capas que aparecen (menú de filtro, ficha de filtro activo) y hoja inferior de móvil. */
+  .hm-pop-in {
+    animation: hm-pop-in var(--hm-duration-fast) var(--hm-ease-out) both;
+  }
+  .hm-sheet-in {
+    animation: hm-sheet-in var(--hm-duration-base) var(--hm-ease-out) both;
+  }
+  /* Un estado nuevo que sube y aparece (confirmación de postulación), sin JS de animación. */
+  .hm-rise-in {
+    animation: hm-rise 280ms var(--hm-ease-out) both;
   }
 
   /* Señal confirmada: tres marcos que se cierran sobre la marca y un trazo que se dibuja. */
@@ -519,6 +541,19 @@
   }
 }
 
+@keyframes hm-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+@keyframes hm-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
 @keyframes hm-check-draw {
   from {
     stroke-dashoffset: 26;
@@ -531,8 +566,11 @@
 @media (prefers-reduced-motion: reduce) {
   .hm-signal-lock > span,
   .hm-signal-check,
-  .hm-manifest-row::before,
-  .hm-manifest-row .hm-manifest-arrow {
+  .hm-job-card::before,
+  .hm-job-card .hm-job-card-arrow,
+  .hm-pop-in,
+  .hm-sheet-in,
+  .hm-rise-in {
     animation: none !important;
     transition: none !important;
   }

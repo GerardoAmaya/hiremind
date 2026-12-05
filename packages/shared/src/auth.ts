@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LOCALE_VALUES } from './enum-values.js';
 
 /**
  * Contrato de identidad (F1) entre apps/api y apps/web.
@@ -36,7 +37,7 @@ import { z } from 'zod';
 export const roleSchema = z.enum(['OWNER', 'RECRUITER']);
 export type Role = z.infer<typeof roleSchema>;
 
-export const localeSchema = z.enum(['es', 'en']);
+export const localeSchema = z.enum(LOCALE_VALUES);
 export type Locale = z.infer<typeof localeSchema>;
 
 // Normaliza antes de validar: " A@B.com " se acepta como "a@b.com".

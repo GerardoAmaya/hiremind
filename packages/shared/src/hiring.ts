@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { JOB_LEVEL_VALUES } from './enum-values.js';
 import { errorCodeSchema, localeSchema } from './auth.js';
 import { roundStatusSchema, roundTypeSchema } from './behavioral.js';
 import { challengeTemplateKeySchema } from './challenge.js';
@@ -80,7 +81,6 @@ export const hiringErrorResponseSchema = z.object({
 });
 export type HiringErrorResponse = z.infer<typeof hiringErrorResponseSchema>;
 
-export const CV_MAX_BYTES = 5 * 1024 * 1024;
 export const MAGIC_LINK_TTL_SECONDS = 7 * 24 * 60 * 60;
 export const SIGNED_URL_TTL_SECONDS = 5 * 60;
 export const CANDIDATE_SESSION_COOKIE = 'hm_cs';
@@ -91,7 +91,7 @@ const title = z.string().trim().min(2).max(120);
 
 // ---------- Vacantes ----------
 
-export const jobLevelSchema = z.enum(['JUNIOR', 'MID', 'SENIOR']);
+export const jobLevelSchema = z.enum(JOB_LEVEL_VALUES);
 export type JobLevel = z.infer<typeof jobLevelSchema>;
 // QA y PRODUCT: F4.5; ACCOUNTING, AUDIT y HR: F4.5b. La combinación válida está en roles.ts.
 export const challengeTemplateSchema = challengeTemplateKeySchema;

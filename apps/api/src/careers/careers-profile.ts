@@ -12,8 +12,6 @@ interface ProfileRow {
   industry: string | null;
   logoKey: string | null;
   logoVersion: string | null;
-  logoWidth: number | null;
-  logoHeight: number | null;
 }
 
 /**
@@ -33,8 +31,5 @@ export function profileOf(row: ProfileRow | null): CareersProfile {
     size: size.success ? size.data : null,
     industry: row.industry,
     logoVersion: version,
-    // Sin logo vigente no hay dimensiones (la web decide con ellas si el logo va al JSON-LD).
-    logoWidth: version !== null ? row.logoWidth : null,
-    logoHeight: version !== null ? row.logoHeight : null,
   };
 }

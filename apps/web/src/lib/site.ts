@@ -33,11 +33,3 @@ export const NON_INDEXABLE_PATHS = [
   '/careers/confirm',
   '/careers/delete',
 ];
-
-/**
- * Excepciones dentro de /api que los buscadores sí deben leer: el logo público de la empresa (lo
- * enlaza hiringOrganization.logo del JobPosting y lo muestra Google for Jobs). Google aplica la
- * regla más larga, así que este Allow gana sobre el Disallow de /api. Solo el logo: nada más de la
- * API queda rastreable.
- */
-export const CRAWLABLE_API_PATHS = ['/api/v1/careers/*/logo'];
