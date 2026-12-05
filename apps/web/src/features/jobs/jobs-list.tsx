@@ -7,7 +7,8 @@ import { buttonVariants, DataTable, PageHeader, StatusChip, Tag } from '@hiremin
 import { useDateFormat } from '@/features/shell/format';
 import { LoadState } from '@/features/shell/load-state';
 import { useSession } from '@/features/shell/session-context';
-import { useResource } from '@/features/shell/use-resource';
+import { ListLoadMore } from '@/features/shell/list-load-more';
+import { useCursorList } from '@/features/shell/use-cursor-list';
 import { hiringApi } from '@/lib/api/hiring';
 import { jobTone } from '@/lib/hiring/status';
 
@@ -17,8 +18,8 @@ export function JobsList() {
   const ts = useTranslations('jobs.statuses');
   const { organization } = useSession();
   const dates = useDateFormat();
-  const { state, reload } = useResource(`jobs:${organization.id}`, (signal) =>
-    hiringApi.listJobs(organization.id, signal),
+  const list = useCursorList(`jobs:${organization.id}`, (cursor, signal) =>
+    hiringApi.listJobs(organization.id, signal, { cursor }),
   );
 
   return (
@@ -33,12 +34,13 @@ export function JobsList() {
           </Link>
         }
       />
-      <LoadState resource={state} onRetry={reload} loadingLabel={t('loading')}>
+      <LoadState resource={list.resource} onRetry={list.reload} loadingLabel={t('loading')}>
         {(jobs) => (
           <div data-tour="jobs-table">
             <DataTable<Job>
               caption={t('tableCaption')}
               rows={jobs}
+              loadingRows={list.loadingMore ? 3 : 0}
               rowKey={(job) => job.id}
               empty={
                 <span className="space-y-3">
@@ -119,6 +121,7 @@ export function JobsList() {
                 },
               ]}
             />
+            <ListLoadMore list={list} />
           </div>
         )}
       </LoadState>

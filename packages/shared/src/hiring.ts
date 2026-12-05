@@ -6,6 +6,13 @@ import { challengeTemplateKeySchema } from './challenge.js';
 import { isTemplateAllowed, jobCategorySchema, SUPPORTED_JOB_CATEGORIES } from './roles.js';
 import { jobPostingFields, jobPostingResponseFields } from './job-posting.js';
 import {
+  PAGE_LIMIT_DEFAULT,
+  PAGE_LIMIT_MAX,
+  pageCursorSchema,
+  pageQueryFields,
+  pageSchema,
+} from './pagination.js';
+import {
   DEFAULT_EVALUATION_MODE,
   DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
   evaluationModeSchema,
@@ -25,17 +32,22 @@ import {
  * Empresa (cookie hm_at, rol OWNER o RECRUITER salvo que se indique):
  * - GET   /v1/orgs/:orgId/personas                          -> 200 personaList (globales + propias)
  * - POST  /v1/orgs/:orgId/jobs/draft     body jobDraftRequest   -> 200 jobDraft (IA; 429 quota_exceeded)
- * - GET   /v1/orgs/:orgId/jobs                              -> 200 jobList
+ * - GET   /v1/orgs/:orgId/jobs?status&cursor&limit          -> 200 jobList (paginada, ver pagination.ts)
+ * - GET   /v1/orgs/:orgId/jobs/summary                      -> 200 jobSummary (conteos del panel)
  * - POST  /v1/orgs/:orgId/jobs           body jobInput          -> 201 job
  * - GET   /v1/orgs/:orgId/jobs/:jobId                       -> 200 job | 404
  * - PATCH /v1/orgs/:orgId/jobs/:jobId    body jobPatch          -> 200 job
- * - GET   /v1/orgs/:orgId/candidates                        -> 200 candidateList
+ * - GET   /v1/orgs/:orgId/candidates?includeArchived&q&cursor&limit -> 200 candidateList (paginada)
+ * - GET   /v1/orgs/:orgId/candidates/summary                -> 200 candidateSummary
  * - POST  /v1/orgs/:orgId/candidates     multipart: fields de candidateInput + archivo `cv`
  *                                          (PDF, <= CV_MAX_BYTES, se valida por magic bytes) -> 201 candidate
  *                                          La extracción del perfil con IA es asíncrona (profileStatus).
  * - GET   /v1/orgs/:orgId/candidates/:candidateId           -> 200 candidate
  * - GET   /v1/orgs/:orgId/candidates/:candidateId/cv        -> 200 signedUrl (expira en 5 min)
- * - GET   /v1/orgs/:orgId/interviews                        -> 200 interviewList
+ * - GET   /v1/orgs/:orgId/interviews?lane&decision&candidateId&jobId&cursor&limit
+ *                                                           -> 200 interviewList (paginada)
+ * - GET   /v1/orgs/:orgId/interviews/summary                -> 200 interviewSummary (conteos por
+ *                                                              estado x decisión, para carriles)
  * - GET   /v1/orgs/:orgId/interviews/:interviewId           -> 200 interviewDetail | 404
  * - POST  /v1/orgs/:orgId/interviews     body interviewInput    -> 201 interview (envía el magic link por correo)
  * - POST  /v1/orgs/:orgId/interviews/:interviewId/cancel    -> 200 interview
@@ -259,7 +271,21 @@ export const jobSchema = z.object({
   updatedAt: isoDate,
 });
 export type Job = z.infer<typeof jobSchema>;
-export const jobListSchema = z.object({ items: z.array(jobSchema) });
+export const jobListSchema = pageSchema(jobSchema);
+
+/** Query de la lista de vacantes: estado opcional (los selectores piden solo OPEN) + página. */
+export const jobListQuerySchema = z.strictObject({
+  status: jobStatusSchema.optional(),
+  ...pageQueryFields,
+});
+export type JobListQuery = z.infer<typeof jobListQuerySchema>;
+
+/** Conteos del panel sin bajar la lista: todas las vacantes y las abiertas. */
+export const jobSummarySchema = z.object({
+  total: z.number().int().min(0),
+  open: z.number().int().min(0),
+});
+export type JobSummary = z.infer<typeof jobSummarySchema>;
 
 /** Asistente de vacante: el reclutador describe el puesto en lenguaje natural. */
 export const jobDraftRequestSchema = z.strictObject({
@@ -340,16 +366,53 @@ export const candidateSchema = z.object({
   createdAt: isoDate,
 });
 export type Candidate = z.infer<typeof candidateSchema>;
-export const candidateListSchema = z.object({ items: z.array(candidateSchema) });
 
-/** Query de la lista de candidatos (lista blanca: solo `includeArchived=true|false`). */
+/** Largo máximo de la búsqueda por nombre o correo en la lista de candidatos. */
+export const CANDIDATE_SEARCH_MAX = 100;
+
+/** Texto de búsqueda por nombre o correo: acotado; uno vacío no filtra. */
+const candidateSearchText = z
+  .string()
+  .trim()
+  .max(CANDIDATE_SEARCH_MAX)
+  .transform((value) => (value === '' ? undefined : value))
+  .optional();
+
+/**
+ * Query de la lista de candidatos (lista blanca): `includeArchived=true|false` y página. La
+ * búsqueda NO va en la query (ver candidateSearchSchema).
+ */
 export const candidateListQuerySchema = z.strictObject({
   includeArchived: z
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
+  ...pageQueryFields,
 });
-export type CandidateListQuery = z.infer<typeof candidateListQuerySchema>;
+
+/**
+ * Búsqueda de candidatos (`POST .../candidates/search`, lista blanca). El texto suele ser el nombre
+ * o el correo de una persona externa: va en el cuerpo para que no quede en los registros de
+ * peticiones (Cloud Run y Vercel guardan la URL completa). Misma paginación que la lista.
+ */
+export const candidateSearchSchema = z.strictObject({
+  q: candidateSearchText,
+  includeArchived: z.boolean().default(false),
+  cursor: pageCursorSchema.optional(),
+  limit: z.number().int().min(1).max(PAGE_LIMIT_MAX).default(PAGE_LIMIT_DEFAULT),
+});
+
+/** Lo que recibe el servicio, venga de la lista (GET) o de la búsqueda (POST). */
+export type CandidateListQuery = z.infer<typeof candidateListQuerySchema> & {
+  readonly q?: string | undefined;
+};
+
+/** Conteos del panel (sin archivados): candidatos y perfiles listos. */
+export const candidateSummarySchema = z.object({
+  total: z.number().int().min(0),
+  ready: z.number().int().min(0),
+});
+export type CandidateSummary = z.infer<typeof candidateSummarySchema>;
 
 export const signedUrlSchema = z.object({ url: z.url(), expiresAt: isoDate });
 export type SignedUrl = z.infer<typeof signedUrlSchema>;
@@ -435,7 +498,68 @@ export const interviewSchema = z.object({
   devOnlyMagicLink: z.string().optional(),
 });
 export type Interview = z.infer<typeof interviewSchema>;
-export const interviewListSchema = z.object({ items: z.array(interviewSchema) });
+export const interviewListSchema = pageSchema(interviewSchema);
+
+/**
+ * Carriles del tablero de entrevistas: agrupan los 11 estados en 5 fases legibles. Viven aquí
+ * porque la API filtra por carril (`?lane=`) y la web pinta la franja con los mismos grupos.
+ */
+export const INTERVIEW_LANES = [
+  { id: 'invited', statuses: ['INVITED'] },
+  { id: 'consented', statuses: ['CONSENTED'] },
+  {
+    id: 'inProgress',
+    statuses: ['BEHAVIORAL', 'CHALLENGE', 'GRADING', 'DEFENSE', 'TECHNICAL', 'EVALUATING'],
+  },
+  { id: 'completed', statuses: ['COMPLETED'] },
+  { id: 'closed', statuses: ['EXPIRED', 'CANCELLED'] },
+] as const satisfies readonly { id: string; statuses: readonly InterviewStatus[] }[];
+export const interviewLaneSchema = z.enum([
+  'invited',
+  'consented',
+  'inProgress',
+  'completed',
+  'closed',
+]);
+export type InterviewLane = z.infer<typeof interviewLaneSchema>;
+
+export function laneStatuses(lane: InterviewLane): readonly InterviewStatus[] {
+  return INTERVIEW_LANES.find((l) => l.id === lane)?.statuses ?? [];
+}
+
+/** Query de la lista de entrevistas: filtros combinables (carril, decisión, candidato, vacante). */
+export const interviewListQuerySchema = z.strictObject({
+  lane: interviewLaneSchema.optional(),
+  decision: hiringDecisionSchema.optional(),
+  candidateId: id.optional(),
+  jobId: id.optional(),
+  ...pageQueryFields,
+});
+export type InterviewListQuery = z.infer<typeof interviewListQuerySchema>;
+
+/**
+ * Conteos de entrevistas por estado y decisión (a lo más 11 x 4 filas). Con ellos la web calcula
+ * los carriles, los filtros de decisión y los indicadores del panel sin bajar la lista entera.
+ */
+export const interviewSummarySchema = z.object({
+  counts: z
+    .array(
+      z.object({
+        status: interviewStatusSchema,
+        decision: hiringDecisionSchema,
+        count: z.number().int().min(0),
+      }),
+    )
+    .max(interviewStatusSchema.options.length * hiringDecisionSchema.options.length),
+});
+export type InterviewSummary = z.infer<typeof interviewSummarySchema>;
+
+/** Fila de la lista de candidatos: el candidato y la decisión de su entrevista más reciente. */
+export const candidateListItemSchema = candidateSchema.extend({
+  latestDecision: hiringDecisionSchema.nullable().default(null),
+});
+export type CandidateListItem = z.infer<typeof candidateListItemSchema>;
+export const candidateListSchema = pageSchema(candidateListItemSchema);
 
 /** Resumen de una ronda en el detalle de la entrevista (sin transcripción ni evaluación). */
 export const interviewRoundSummarySchema = z.object({

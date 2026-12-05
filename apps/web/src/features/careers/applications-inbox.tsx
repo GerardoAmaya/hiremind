@@ -15,14 +15,17 @@ import {
   Notice,
   PageHeader,
   SelectField,
+  SkeletonRows,
   StatusChip,
   Tag,
   type StatusChipTone,
 } from '@hiremind/ui';
 import { useApiErrorText } from '@/features/auth/use-form';
 import { useDateFormat } from '@/features/shell/format';
+import { ListLoadMore } from '@/features/shell/list-load-more';
 import { LoadState } from '@/features/shell/load-state';
 import { useSession } from '@/features/shell/session-context';
+import { useCursorList } from '@/features/shell/use-cursor-list';
 import { useResource } from '@/features/shell/use-resource';
 import { careersApi } from '@/lib/api/careers';
 import { isApiError } from '@/lib/api/errors';
@@ -77,16 +80,19 @@ export function ApplicationsInbox() {
   const uid = useId();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const jobs = useResource(`jobs:${organization.id}`, (signal) =>
-    hiringApi.listJobs(organization.id, signal),
+  // Filtro de vacante: todas las vacantes (recorrido acotado de páginas, ver collectPages).
+  const jobs = useResource(`jobs:all:${organization.id}`, (signal) =>
+    hiringApi.listAllJobs(organization.id, signal),
   );
+  // La clave lleva los filtros: si cambian, la lista vuelve a la primera página (sin cursor).
   const key = `applications:${organization.id}:${filters.jobId ?? ''}:${filters.status ?? ''}`;
-  const { state, reload, replace } = useResource(key, (signal) =>
+  const list = useCursorList(key, (cursor, signal) =>
     careersApi.listApplications(
       organization.id,
       {
         ...(filters.jobId ? { jobId: filters.jobId } : {}),
         ...(filters.status ? { status: filters.status } : {}),
+        cursor,
       },
       signal,
     ),
@@ -152,7 +158,7 @@ export function ApplicationsInbox() {
         </div>
       </div>
 
-      <LoadState resource={state} onRetry={reload} loadingLabel={t('loading')}>
+      <LoadState resource={list.resource} onRetry={list.reload} loadingLabel={t('loading')}>
         {(items) => {
           if (items.length === 0) {
             return (
@@ -166,27 +172,31 @@ export function ApplicationsInbox() {
           }
           const selected = items.find((item) => item.id === selectedId) ?? items[0];
           const update = (next: Application) => {
-            replace(items.map((item) => (item.id === next.id ? next : item)));
+            list.update(next);
             notifyApplicationsChanged();
           };
           return (
             <div className="grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
-              <ul
-                aria-label={t('listLabel')}
-                className="divide-y divide-border border border-border bg-panel"
-              >
-                {items.map((item) => (
-                  <li key={item.id}>
-                    <ApplicationRow
-                      application={item}
-                      active={item.id === selected?.id}
-                      onSelect={() => {
-                        setSelectedId(item.id);
-                      }}
-                    />
-                  </li>
-                ))}
-              </ul>
+              <div className="min-w-0">
+                <ul
+                  aria-label={t('listLabel')}
+                  className="divide-y divide-border border border-border bg-panel"
+                >
+                  {items.map((item) => (
+                    <li key={item.id}>
+                      <ApplicationRow
+                        application={item}
+                        active={item.id === selected?.id}
+                        onSelect={() => {
+                          setSelectedId(item.id);
+                        }}
+                      />
+                    </li>
+                  ))}
+                </ul>
+                {list.loadingMore ? <SkeletonRows rows={2} className="border-b" /> : null}
+                <ListLoadMore list={list} />
+              </div>
               {selected ? (
                 <ApplicationDetail key={selected.id} application={selected} onChange={update} />
               ) : null}
@@ -212,6 +222,7 @@ function ApplicationRow({
   return (
     <button
       type="button"
+      data-row-key={application.id}
       aria-current={active ? 'true' : undefined}
       onClick={onSelect}
       className={cn(

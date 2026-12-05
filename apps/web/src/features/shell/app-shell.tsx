@@ -583,9 +583,9 @@ function usePaletteInterviews(orgId: string, open: boolean): Interview[] {
     if (!open) return;
     const controller = new AbortController();
     hiringApi
-      .listInterviews(orgId, controller.signal)
-      .then((list) => {
-        setItems(list.slice(0, 30));
+      .listInterviews(orgId, controller.signal, { limit: 30 })
+      .then((page) => {
+        setItems(page.items);
       })
       .catch(() => undefined);
     return () => {

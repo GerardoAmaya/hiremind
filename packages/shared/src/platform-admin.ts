@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { emailSchema, localeSchema, personNameSchema, roleSchema } from './auth.js';
 import { interviewStatusSchema } from './hiring.js';
+import { pageQueryFields, pageSchema } from './pagination.js';
 
 /**
  * Contrato de F8 · Panel de super admin de la plataforma (`/admin` en la web, `/v1/admin/*` en la
@@ -26,6 +27,8 @@ import { interviewStatusSchema } from './hiring.js';
  * - GET   /v1/admin/orgs?q&status&includeDemo&sort&order&page&pageSize
  *                                                             -> 200 platformOrgList
  * - GET   /v1/admin/orgs/:orgId                               -> 200 platformOrgDetail | 404
+ * - GET   /v1/admin/orgs/:orgId/activity?cursor&limit         -> 200 platformOrgActivityList | 404
+ *        Actividad de la empresa (AuditLog) paginada por cursor, la más nueva primero.
  * - PATCH /v1/admin/orgs/:orgId/quotas   body platformQuotaUpdateRequest -> 200 platformOrgDetail
  * - POST  /v1/admin/orgs/:orgId/suspend  body platformSuspendRequest     -> 200 platformOrgDetail
  *        409 conflict si ya está suspendida o si el admin es miembro de esa empresa (anti autobloqueo).
@@ -264,6 +267,10 @@ export const platformOrgActivitySchema = z.object({
   actorKind: z.enum(['member', 'platform_admin', 'system']),
 });
 export type PlatformOrgActivity = z.infer<typeof platformOrgActivitySchema>;
+export const platformOrgActivityListSchema = pageSchema(platformOrgActivitySchema);
+export type PlatformOrgActivityList = z.infer<typeof platformOrgActivityListSchema>;
+export const platformOrgActivityQuerySchema = z.strictObject({ ...pageQueryFields });
+export type PlatformOrgActivityQuery = z.infer<typeof platformOrgActivityQuerySchema>;
 
 // ---------- Detalle de empresa ----------
 
@@ -303,7 +310,10 @@ export const platformOrgDetailSchema = z.object({
   interviewsByStatus: z.partialRecord(interviewStatusSchema, count),
   /** Últimas acciones de la plataforma sobre esta empresa (suspensiones, cuotas, alertas). */
   platformAudit: z.array(platformAuditEntrySchema).max(PLATFORM_RECENT_ACTIVITY_MAX),
-  /** Actividad reciente de la empresa, sin detalles ni identidades. */
+  /**
+   * Actividad reciente de la empresa, sin detalles ni identidades. Obsoleto: la web pagina con
+   * GET /v1/admin/orgs/:orgId/activity; se conserva para clientes anteriores durante el despliegue.
+   */
   recentActivity: z.array(platformOrgActivitySchema).max(PLATFORM_RECENT_ACTIVITY_MAX),
   /** Invitaciones sin aceptar (vigentes o vencidas), las más nuevas primero. Nunca el token. */
   pendingInvitations: z.array(platformInvitationSchema).max(PLATFORM_PENDING_INVITATIONS_MAX),

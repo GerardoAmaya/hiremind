@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   CAREERS_CONSENT_VERSION,
   CV_MAX_BYTES,
+  applicationListSchema,
   type Application,
   type ApplicationInvited,
   type CareersSettings,
@@ -545,6 +546,56 @@ describe('public careers page and applications (e2e)', () => {
       expect(still.interviewId).toBeNull();
       // Sin sesión: 401.
       expect((await anon.get(`/v1/orgs/${orgId}/applications`)).status).toBe(401);
+    });
+
+    it('pages the inbox by confirmation date, composed with the filters', async () => {
+      const job = await createJob(owner.client, orgId, { title: 'Paged inbox role' });
+      expect((await publish(owner.client, orgId, job.id)).status).toBe(200);
+      const confirmed: Application[] = [];
+      for (let i = 0; i < 3; i++) confirmed.push((await applyAndConfirm(job.id)).application);
+      const base = `/v1/orgs/${orgId}/applications?jobId=${job.id}`;
+      const ids: string[] = [];
+      let cursor: string | null = null;
+      let pages = 0;
+      do {
+        const res: Response = await owner.client.get(
+          `${base}&limit=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+        );
+        expect(res.status).toBe(200);
+        const page = applicationListSchema.parse(await res.json());
+        expect(page.items.length).toBeLessThanOrEqual(1);
+        ids.push(...page.items.map((a) => a.id));
+        cursor = page.nextCursor;
+        pages += 1;
+      } while (cursor !== null && pages < 10);
+      // La confirmación más nueva primero, cada una una sola vez.
+      expect(ids).toEqual(confirmed.map((a) => a.id).reverse());
+
+      // El filtro de estado se combina con la página (la revisada sale de NEW).
+      await owner.client.post(`/v1/orgs/${orgId}/applications/${confirmed[0]?.id ?? ''}/review`);
+      const fresh = applicationListSchema.parse(
+        await (await owner.client.get(`${base}&status=NEW&limit=100`)).json(),
+      );
+      expect(fresh.items.map((a) => a.id)).toEqual([confirmed[2]?.id, confirmed[1]?.id]);
+      expect(fresh.nextCursor).toBeNull();
+
+      // Un cursor de esta bandeja en la otra empresa no trae nada de aquí.
+      const first = applicationListSchema.parse(
+        await (await owner.client.get(`${base}&limit=1`)).json(),
+      );
+      const otherOrg = other.session.organization.id;
+      const leak = applicationListSchema.parse(
+        await (
+          await other.client.get(
+            `/v1/orgs/${otherOrg}/applications?cursor=${first.nextCursor ?? ''}&limit=100`,
+          )
+        ).json(),
+      );
+      expect(leak.items.filter((a) => confirmed.some((c) => c.id === a.id))).toEqual([]);
+
+      for (const bad of ['limit=0', 'limit=101', 'cursor=bad!', 'page=1', 'limit=1&limit=2']) {
+        expect((await owner.client.get(`${base}&${bad}`)).status, bad).toBe(400);
+      }
     });
   });
 

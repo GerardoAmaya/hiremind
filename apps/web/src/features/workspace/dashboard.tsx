@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { isTerminalStatus } from '@hiremind/shared';
+import { isTerminalStatus, type InterviewStatus } from '@hiremind/shared';
 import {
   cn,
   CountUp,
@@ -28,6 +28,9 @@ import { GradingSettingsForm } from './grading-settings';
 import { PrivacySettingsForm } from './privacy-settings';
 import { InviteMemberForm } from './invite-member-form';
 
+/** Entrevistas recientes que muestra el panel. */
+const RECENT_INTERVIEWS = 6;
+
 /** Panel: lecturas de la operación (vacantes, candidatos, entrevistas) y accesos rápidos. */
 export function Dashboard() {
   const t = useTranslations('dashboard');
@@ -38,13 +41,15 @@ export function Dashboard() {
   const dates = useDateFormat();
   const demo = useDemo();
   const orgId = session.organization.id;
+  // Conteos agregados en la API y solo las 6 entrevistas recientes (nada de bajar listas enteras).
   const { state, reload } = useResource(`dashboard:${orgId}`, async (signal) => {
-    const [jobs, candidates, interviews] = await Promise.all([
-      hiringApi.listJobs(orgId, signal),
-      hiringApi.listCandidates(orgId, signal),
-      hiringApi.listInterviews(orgId, signal),
+    const [jobs, candidates, summary, recent] = await Promise.all([
+      hiringApi.jobSummary(orgId, signal),
+      hiringApi.candidateSummary(orgId, signal),
+      hiringApi.interviewSummary(orgId, signal),
+      hiringApi.listInterviews(orgId, signal, { limit: RECENT_INTERVIEWS }),
     ]);
-    return { jobs, candidates, interviews };
+    return { jobs, candidates, summary, recent: recent.items };
   });
 
   return (
@@ -67,11 +72,14 @@ export function Dashboard() {
           </div>
         }
       >
-        {({ jobs, candidates, interviews }) => {
-          const open = jobs.filter((j) => j.status === 'OPEN').length;
-          const ready = candidates.filter((c) => c.profileStatus === 'READY').length;
-          const active = interviews.filter((i) => !isTerminalStatus(i.status)).length;
-          const invited = interviews.filter((i) => i.status === 'INVITED').length;
+        {({ jobs, candidates, summary, recent }) => {
+          const open = jobs.open;
+          const ready = candidates.ready;
+          const sum = (keep: (status: InterviewStatus) => boolean) =>
+            summary.counts.filter((c) => keep(c.status)).reduce((n, c) => n + c.count, 0);
+          const interviewTotal = sum(() => true);
+          const active = sum((status) => !isTerminalStatus(status));
+          const invited = sum((status) => status === 'INVITED');
           return (
             <div className="space-y-10">
               <dl
@@ -82,23 +90,23 @@ export function Dashboard() {
                   href="/app/jobs"
                   label={t('stats.openJobs')}
                   value={open}
-                  detail={t('stats.ofTotal', { n: jobs.length })}
-                  meter={jobs.length ? open / jobs.length : 0}
+                  detail={t('stats.ofTotal', { n: jobs.total })}
+                  meter={jobs.total ? open / jobs.total : 0}
                 />
                 <Stat
                   href="/app/candidates"
                   label={t('stats.candidates')}
-                  value={candidates.length}
+                  value={candidates.total}
                   detail={t('stats.profilesReady', { n: ready })}
-                  meter={candidates.length ? ready / candidates.length : 0}
+                  meter={candidates.total ? ready / candidates.total : 0}
                   tone="candidate"
                 />
                 <Stat
                   href="/app/interviews"
                   label={t('stats.active')}
                   value={active}
-                  detail={t('stats.ofTotal', { n: interviews.length })}
-                  meter={interviews.length ? active / interviews.length : 0}
+                  detail={t('stats.ofTotal', { n: interviewTotal })}
+                  meter={interviewTotal ? active / interviewTotal : 0}
                   tone="candidate"
                 />
                 <Stat
@@ -106,7 +114,7 @@ export function Dashboard() {
                   label={t('stats.awaiting')}
                   value={invited}
                   detail={t('stats.awaitingDetail')}
-                  meter={interviews.length ? invited / interviews.length : 0}
+                  meter={interviewTotal ? invited / interviewTotal : 0}
                 />
               </dl>
 
@@ -123,13 +131,13 @@ export function Dashboard() {
                       {t('seeAll')} →
                     </Link>
                   </div>
-                  {interviews.length === 0 ? (
+                  {recent.length === 0 ? (
                     <div className="border border-dashed border-border p-6 text-sm text-text-2">
                       {t('noInterviews')}
                     </div>
                   ) : (
                     <ol className="hm-stagger divide-y divide-border border border-border bg-panel">
-                      {interviews.slice(0, 6).map((i) => (
+                      {recent.map((i) => (
                         <li
                           key={i.id}
                           className="flex items-center justify-between gap-4 px-4 py-3"

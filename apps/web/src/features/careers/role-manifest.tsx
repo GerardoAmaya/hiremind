@@ -55,6 +55,11 @@ export interface RoleManifestProps {
   readonly initial: ManifestFilters;
   /** La URL traía un filtro que no existe en la lista: se reemplaza por la limpia al montar. */
   readonly staleQuery?: boolean;
+  /**
+   * Total de vacantes publicadas (la API trae solo las más recientes, con tope). Si supera la
+   * lista, se avisa en vez de ocultar las demás en silencio.
+   */
+  readonly totalJobs?: number | undefined;
 }
 
 /** Vacantes mínimas por área para agrupar (con menos, la lista plana se lee mejor). */
@@ -82,7 +87,13 @@ const sameFilters = (a: ManifestFilters, b: ManifestFilters) =>
  * elementos de la misma rejilla) conserva la identidad de las tarjetas al filtrar: no se vuelven
  * a montar ni a animar; la cascada de entrada solo se ve al cargar la página.
  */
-export function RoleManifest({ slug, jobs, initial, staleQuery = false }: RoleManifestProps) {
+export function RoleManifest({
+  slug,
+  jobs,
+  initial,
+  staleQuery = false,
+  totalJobs,
+}: RoleManifestProps) {
   const t = useTranslations('careers.manifest');
   const tc = useTranslations('careers.categories');
   const tl = useTranslations('careers.levels');
@@ -347,6 +358,12 @@ export function RoleManifest({ slug, jobs, initial, staleQuery = false }: RoleMa
               : t('showingAll', { count: jobs.length })}
             {visible.length > 1 ? (
               <span className="text-text-3"> · {grouped ? t('byArea') : t('newestFirst')}</span>
+            ) : null}
+            {totalJobs !== undefined && totalJobs > jobs.length ? (
+              <span className="text-text-3">
+                {' '}
+                · {t('capped', { shown: jobs.length, total: totalJobs })}
+              </span>
             ) : null}
           </p>
           {tokens.length > 0 ? (

@@ -1,5 +1,6 @@
 import {
   platformAuditListSchema,
+  platformOrgActivityListSchema,
   platformOrgDetailSchema,
   platformOrgListSchema,
   platformOverviewSchema,
@@ -9,6 +10,7 @@ import {
   type PlatformAuditList,
   type PlatformCreateOrgRequest,
   type PlatformInviteRequest,
+  type PlatformOrgActivityList,
   type PlatformOrgDetail,
   type PlatformOrgList,
   type PlatformOrgSort,
@@ -120,6 +122,20 @@ export function createAdminApi(client: ApiClient = apiClient) {
     },
     getOrg(orgId: string, signal?: AbortSignal): Promise<PlatformOrgDetail> {
       return client.json(org(orgId), { schema: platformOrgDetailSchema, signal });
+    },
+    /** Actividad de la empresa por página (cursor opaco de la respuesta anterior). */
+    orgActivity(
+      orgId: string,
+      page: { cursor?: string | undefined; limit?: number | undefined } = {},
+      signal?: AbortSignal,
+    ): Promise<PlatformOrgActivityList> {
+      return client.json(
+        `${org(orgId)}/activity${toQuery({ cursor: page.cursor, limit: page.limit })}`,
+        {
+          schema: platformOrgActivityListSchema,
+          signal,
+        },
+      );
     },
     createOrg(body: PlatformCreateOrgRequest): Promise<PlatformOrgDetail> {
       return client.json('/admin/orgs', { body, schema: platformOrgDetailSchema });

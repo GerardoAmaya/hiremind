@@ -13,7 +13,9 @@ export default async function Page({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   // Solo `?archived=1` activa el filtro (lista blanca); la clave remonta si la paleta lo cambia.
-  const showArchived = (await searchParams).archived === '1';
+  // La búsqueda no se lee de la URL: es un dato personal y no debe quedar en registros.
+  const params = await searchParams;
+  const showArchived = params.archived === '1';
   return (
     <CandidatesList key={showArchived ? 'archived' : 'active'} initialShowArchived={showArchived} />
   );
