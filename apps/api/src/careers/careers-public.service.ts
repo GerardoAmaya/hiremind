@@ -11,6 +11,7 @@ import {
   type ApiEnv,
   type ApplicationConfirmed,
   type ApplicationForm,
+  type CareersEvent,
   type PublicCareersPage,
   type PublicJobDetail,
   type PublicJobSummary,
@@ -33,6 +34,11 @@ import { RetentionService } from '../report/retention.service.js';
 import { applicationCvKey, StorageService } from '../storage/storage.service.js';
 import { locationOf, salaryOf } from '../jobs/job-posting.js';
 import { GuestApplicationLinkService } from '../candidate-account/guest-application-link.service.js';
+import {
+  CareersMetricsService,
+  shouldCount,
+  type BeaconSignals,
+} from './careers-metrics.service.js';
 import { profileOf } from './careers-profile.js';
 
 /** Correos de confirmación por dirección y hora (anti email-bombing). Excedido = respuesta neutra. */
@@ -110,7 +116,7 @@ function toPublicBase(row: PublicJobRow): Omit<PublicJobSummary, 'excerpt'> {
     level: row.level,
     language: row.language,
     stack: row.stack.slice(0, 12),
-    // Fecha de publicación original (datePosted de Google): editar la vacante no la cambia.
+    // Fecha de publicación original: editar la vacante no la cambia.
     // updatedAt solo queda de respaldo para una fila sin publishedAt.
     postedAt: (row.publishedAt ?? row.updatedAt).toISOString(),
     workplaceType: row.workplaceType,
@@ -168,6 +174,7 @@ export class CareersPublicService {
     private readonly turnstile: TurnstileVerifier,
     private readonly retention: RetentionService,
     private readonly guestLinks: GuestApplicationLinkService,
+    private readonly metrics: CareersMetricsService,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
@@ -258,6 +265,26 @@ export class CareersPublicService {
       },
       consentVersion: CAREERS_CONSENT_VERSION,
     };
+  }
+
+  /**
+   * Beacon de métricas. Nunca falla hacia afuera (el controlador responde 204 siempre): con DNT,
+   * GPC, prefetch o pinta de bot no se cuenta; tampoco para una empresa no pública ni para una
+   * vacante que no esté publicada Y abierta en ESA empresa.
+   */
+  async recordEvent(slug: string, event: CareersEvent, signals: BeaconSignals): Promise<void> {
+    if (!shouldCount(signals)) return;
+    const org = await this.db.careersOrgBySlug(slug);
+    if (org === null) return;
+    let isPublicJob = false;
+    if (event.jobId !== undefined) {
+      const jobId = event.jobId;
+      const job = await this.db.asOrg(org.id, (tx) =>
+        tx.job.findFirst({ where: { id: jobId, ...PUBLIC_WHERE }, select: { id: true } }),
+      );
+      isPublicJob = job !== null;
+    }
+    await this.metrics.recordEvent(org.id, event, isPublicJob);
   }
 
   /** Turnstile del formulario (también lo usa "Aplicar con mi perfil": la cuenta no lo salta). */
@@ -403,6 +430,8 @@ export class CareersPublicService {
         if (isUniqueViolation(error)) return;
         throw error;
       }
+      // Métrica: una aplicación nueva enviada (renovar el link de una pendiente no cuenta).
+      await this.metrics.increment(org.id, job.id, 'submissions', now);
     }
 
     const base = this.env.WEB_BASE_URL;
@@ -450,6 +479,7 @@ export class CareersPublicService {
       return attached === null ? null : { ...attached, email: app.email };
     });
     if (outcome === null) throw invalidLink();
+    await this.metrics.increment(outcome.organizationId, outcome.jobId, 'confirmations', now);
     // Correo recién verificado por el link: si ya hay una cuenta de candidato con ese correo, la
     // aplicación aparece en su "Mis aplicaciones". Nunca rompe la confirmación.
     await this.guestLinks.linkConfirmedApplicationSafely(
@@ -496,7 +526,10 @@ export class CareersPublicService {
     if (claimed.count !== 1) return null;
     const details = await tx.application.findUniqueOrThrow({
       where: { id: app.id },
-      select: { job: { select: { title: true } }, organization: { select: { name: true } } },
+      select: {
+        job: { select: { id: true, title: true } },
+        organization: { select: { name: true } },
+      },
     });
     const existing = await tx.candidate.findUnique({
       where: { organizationId_email: { organizationId: app.organizationId, email: app.email } },
@@ -553,6 +586,7 @@ export class CareersPublicService {
       needsProfile,
       orphanKey,
       organizationName: details.organization.name,
+      jobId: details.job.id,
       jobTitle: details.job.title,
     };
   }

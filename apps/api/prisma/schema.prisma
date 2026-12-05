@@ -98,6 +98,7 @@ model Organization {
   technicalQuestionSets TechnicalQuestionSet[]
   applications          Application[]
   careersProfile        CareersProfile?
+  careersMetrics        CareersMetric[]
 }
 
 // Usuario global: puede pertenecer a varias empresas a través de Membership.
@@ -633,6 +634,25 @@ model CareersProfile {
   updatedAt       DateTime     @updatedAt @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+// Métricas de la página de empleos: contadores diarios agregados (sin IP, cookies ni datos
+// personales) por empresa, día UTC y vacante. La página de la empresa usa jobId = NIL_UUID (sin FK:
+// los contadores sobreviven a la vacante hasta que la retención los borra).
+model CareersMetric {
+  organizationId String   @db.Uuid
+  day            DateTime @db.Date
+  jobId          String   @db.Uuid
+  pageViews      Int      @default(0)
+  applyStarts    Int      @default(0)
+  submissions    Int      @default(0)
+  confirmations  Int      @default(0)
+  updatedAt      DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@id([organizationId, day, jobId])
+  @@index([day])
 }
 
 // Reserva atómica de "Importar desde CV" (IA): una fila por importación, ANTES de llamar a la IA,

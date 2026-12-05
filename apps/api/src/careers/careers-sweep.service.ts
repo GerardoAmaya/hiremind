@@ -12,6 +12,7 @@ import { API_ENV } from '../config.js';
 import { DbService } from '../db/db.service.js';
 import { JobQueue } from '../queue/job-queue.js';
 import { StorageService } from '../storage/storage.service.js';
+import { CareersMetricsService } from './careers-metrics.service.js';
 import { CareersPublicService } from './careers-public.service.js';
 
 export const CAREERS_SWEEP_JOB = 'careers_sweep';
@@ -42,13 +43,15 @@ export interface CareersSweepResult {
   failed: number;
   /** Cuentas de candidato: links mágicos y refresh tokens vencidos borrados. */
   candidateAuthPurged?: number;
+  /** Contadores de métricas más viejos que la retención, borrados. */
+  metricsPurged?: number;
 }
 
 const errorName = (error: unknown) => (error instanceof Error ? error.name : 'UnknownError');
 
 /**
- * Barrido de careers: borra las aplicaciones sin confirmar vencidas (fila y CV en R2) y reintenta
- * los perfiles que quedaron en cola por cuota de IA. Idempotente: si R2 falla, la fila queda para
+ * Barrido de careers: borra las aplicaciones sin confirmar vencidas (fila y CV en R2), reintenta
+ * los perfiles que quedaron en cola por cuota de IA y aplica la retención de las métricas. Idempotente: si R2 falla, la fila queda para
  * la siguiente corrida.
  */
 @Injectable()
@@ -62,6 +65,7 @@ export class CareersSweepService implements OnModuleInit, OnModuleDestroy {
     private readonly storage: StorageService,
     private readonly queue: JobQueue,
     private readonly careers: CareersPublicService,
+    private readonly metrics: CareersMetricsService,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
@@ -117,6 +121,12 @@ export class CareersSweepService implements OnModuleInit, OnModuleDestroy {
     } catch (error) {
       result.failed += 1;
       this.logger.warn(`Candidate auth sweep failed (${errorName(error)})`);
+    }
+    try {
+      result.metricsPurged = await this.metrics.purgeExpired(now);
+    } catch (error) {
+      result.failed += 1;
+      this.logger.warn(`Careers metrics retention failed (${errorName(error)})`);
     }
     if (result.purged + result.profilesQueued + result.failed > 0) {
       this.logger.log(

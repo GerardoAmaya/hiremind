@@ -363,6 +363,21 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
+  /**
+   * Retención de las métricas de careers: borra, entre empresas, los contadores con día anterior a
+   * `cutoff` (YYYY-MM-DD). Activa `app.careers_metrics_purge_scan` solo en esta transacción; la
+   * política deja ver y borrar únicamente filas más viejas que la retención. Devuelve un conteo.
+   */
+  async purgeCareersMetrics(cutoff: string): Promise<number> {
+    return tenantStorage.run({ crossTenant: true }, () =>
+      this.client.$transaction(async (tx) => {
+        await applyContext(tx, {});
+        await tx.$executeRaw`SELECT set_config('app.careers_metrics_purge_scan', 'on', true)`;
+        return tx.$executeRaw`DELETE FROM "CareersMetric" WHERE "day" < ${cutoff}::date`;
+      }),
+    );
+  }
+
   // ---------- Cuentas de candidato ----------
 
   /**

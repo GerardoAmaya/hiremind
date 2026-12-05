@@ -87,6 +87,9 @@ export const RATE_LIMITS = {
   careersApply: { limit: 10, windowSeconds: 60 * 60 },
   careersConfirm: { limit: 20, windowSeconds: 15 * 60 },
   careersDelete: { limit: 5, windowSeconds: 60 * 60 },
+  // Beacons de métricas (sin sesión, por IP): holgado para navegar varias vacantes, corto para
+  // que nadie infle contadores a mano.
+  careersEvents: { limit: 60, windowSeconds: 60 },
   // Subida del logo de la marca (solo OWNER), por empresa.
   careersLogo: { limit: 20, windowSeconds: 60 * 60, by: 'org' },
   // Cuentas de candidato. Entrada (sin sesión, por IP; el link mágico además por correo en el

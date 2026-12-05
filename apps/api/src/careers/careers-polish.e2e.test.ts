@@ -294,7 +294,7 @@ describe('careers polish: posting data, branding and sitemap (e2e)', () => {
       expect(res.status).toBe(200);
       const settings = (await res.json()) as CareersSettings;
       expect(settings.profile.logoVersion).toMatch(/^[a-z0-9]{8,32}$/);
-      // Dimensiones públicas: la web decide con ellas si el logo cabe en Google for Jobs.
+      // Dimensiones públicas del logo (ya validadas al subirlo).
       expect(settings.profile).toMatchObject({ logoWidth: 96, logoHeight: 96 });
       const branded = (await (await anon.get(`/v1/careers/${slug}`)).json()) as PublicCareersPage;
       expect(branded.organization).toMatchObject({ logoWidth: 96, logoHeight: 96 });

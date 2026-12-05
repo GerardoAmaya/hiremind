@@ -9,6 +9,7 @@ import {
 import { audit } from '../audit/audit.js';
 import { isUniqueViolation } from '../auth/auth.service.js';
 import { generateOpaqueToken, hashToken } from '../auth/token.service.js';
+import { CareersMetricsService } from '../careers/careers-metrics.service.js';
 import { CareersPublicService } from '../careers/careers-public.service.js';
 import { ApiError, badRequest, conflict, notFound } from '../common/api-error.js';
 import { RateLimiter, type RateLimitRule } from '../common/rate-limit/rate-limiter.js';
@@ -43,6 +44,7 @@ export class CandidateApplyService {
     private readonly careers: CareersPublicService,
     private readonly limiter: RateLimiter,
     private readonly email: EmailService,
+    private readonly metrics: CareersMetricsService,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
@@ -177,6 +179,9 @@ export class CandidateApplyService {
       throw error;
     }
     if (outcome === null) throw conflict('You already applied to this job');
+    // Métricas: con la cuenta, enviar ya confirma (el correo lo verificó la cuenta).
+    await this.metrics.increment(org.id, job.id, 'submissions', now);
+    await this.metrics.increment(org.id, job.id, 'confirmations', now);
 
     if (outcome.orphanKey !== null) {
       await this.storage.delete(outcome.orphanKey).catch(() => {
