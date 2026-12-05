@@ -17,7 +17,8 @@ import {
 import { TEST_DB, withPg } from '../test/test-db.js';
 
 /**
- * Decisiones de contratación por entrevista (descartar / deshacer) y archivo de candidatos.
+ * Decisiones de contratación por entrevista (descartar, avanzar, contratar, deshacer) y archivo de
+ * candidatos.
  * Lo crítico: aislamiento entre empresas (anti-BOLA), que descartar cancele el magic link y que un
  * candidato archivado no pueda recibir entrevistas nuevas.
  */
@@ -183,12 +184,12 @@ describe('hiring decisions and candidate archive (e2e)', () => {
       expect(mail?.text).not.toMatch(/https?:\/\//);
     });
 
-    it('allows other decisions without cancelling (ADVANCED, HIRED)', async () => {
+    it('advancing does not cancel the interview and keeps its status', async () => {
       const { interview } = await freshInterview();
       const advanced = await decide(owner.client, interview.id, { decision: 'ADVANCED' });
+      expect(advanced.status).toBe(200);
       expect(await advanced.json()).toMatchObject({ decision: 'ADVANCED', status: 'INVITED' });
-      const hired = await decide(owner.client, interview.id, { decision: 'HIRED' });
-      expect(await hired.json()).toMatchObject({ decision: 'HIRED', status: 'INVITED' });
+      expect(await auditCount('interview.cancelled', interview.id)).toBe(0);
     });
 
     it('validates the body as a whitelist', async () => {
@@ -215,6 +216,104 @@ describe('hiring decisions and candidate archive (e2e)', () => {
           })
         ).status,
       ).toBe(404);
+    });
+  });
+
+  describe('advance and hire rules', () => {
+    const setStatus = (interviewId: string, status: string) =>
+      withPg(TEST_DB.migrationUrl, (pg) =>
+        pg.query(`UPDATE "Interview" SET status = $2::"InterviewStatus" WHERE id = $1`, [
+          interviewId,
+          status,
+        ]),
+      );
+
+    it('hire is allowed only once the evaluation is completed (409 decision_not_allowed)', async () => {
+      const { interview } = await freshInterview();
+      for (const status of ['INVITED', 'BEHAVIORAL', 'TECHNICAL', 'EVALUATING', 'CANCELLED']) {
+        await setStatus(interview.id, status);
+        const res = await decide(owner.client, interview.id, { decision: 'HIRED' });
+        expect(res.status, status).toBe(409);
+        expect(await res.json()).toMatchObject({ error: 'decision_not_allowed' });
+      }
+      expect(await auditCount('interview.decision_set', interview.id)).toBe(0);
+
+      await setStatus(interview.id, 'COMPLETED');
+      const hired = await decide(owner.client, interview.id, {
+        decision: 'HIRED',
+        reason: '  Excelente defensa técnica  ',
+      });
+      expect(hired.status).toBe(200);
+      const body = (await hired.json()) as Interview;
+      expect(body).toMatchObject({
+        status: 'COMPLETED',
+        decision: 'HIRED',
+        decisionReason: 'Excelente defensa técnica',
+      });
+      expect(body.decidedAt).not.toBeNull();
+      expect(await auditCount('interview.decision_set', interview.id)).toBe(1);
+      // El motivo no va a la auditoría.
+      await withPg(TEST_DB.migrationUrl, async (pg) => {
+        const leak = await pg.query(
+          `SELECT 1 FROM "AuditLog" WHERE "targetId" = $1 AND "after"::text LIKE '%defensa%'`,
+          [interview.id],
+        );
+        expect(leak.rowCount).toBe(0);
+      });
+    });
+
+    it('advance is allowed while the process is alive, not once cancelled or expired', async () => {
+      const { interview } = await freshInterview();
+      for (const status of ['CANCELLED', 'EXPIRED']) {
+        await setStatus(interview.id, status);
+        const res = await decide(owner.client, interview.id, { decision: 'ADVANCED' });
+        expect(res.status, status).toBe(409);
+        expect(await res.json()).toMatchObject({ error: 'decision_not_allowed' });
+      }
+      await setStatus(interview.id, 'EVALUATING');
+      const advanced = await decide(owner.client, interview.id, {
+        decision: 'ADVANCED',
+        reason: 'Pasa a entrevista con el equipo',
+      });
+      expect(advanced.status).toBe(200);
+      expect(await advanced.json()).toMatchObject({
+        decision: 'ADVANCED',
+        status: 'EVALUATING',
+        decisionReason: 'Pasa a entrevista con el equipo',
+      });
+    });
+
+    it('advance -> hire -> undo back to PENDING clears reason and date', async () => {
+      const { interview } = await freshInterview();
+      await setStatus(interview.id, 'COMPLETED');
+      expect((await decide(owner.client, interview.id, { decision: 'ADVANCED' })).status).toBe(200);
+      expect((await decide(owner.client, interview.id, { decision: 'ADVANCED' })).status).toBe(409);
+      expect(
+        (await decide(owner.client, interview.id, { decision: 'HIRED', reason: 'ok' })).status,
+      ).toBe(200);
+      const undone = await decide(owner.client, interview.id, { decision: 'PENDING' });
+      expect(undone.status).toBe(200);
+      expect(await undone.json()).toMatchObject({
+        decision: 'PENDING',
+        decisionReason: null,
+        decidedAt: null,
+        status: 'COMPLETED',
+      });
+      expect(await auditCount('interview.decision_undone', interview.id)).toBe(1);
+    });
+
+    it('advancing or hiring never emails the candidate', async () => {
+      const { interview } = await freshInterview();
+      await setStatus(interview.id, 'COMPLETED');
+      const sent = t.email.sent.length;
+      expect((await decide(owner.client, interview.id, { decision: 'ADVANCED' })).status).toBe(200);
+      expect((await decide(owner.client, interview.id, { decision: 'HIRED' })).status).toBe(200);
+      expect(t.email.sent.length).toBe(sent);
+      // Avisar al candidato solo existe con el descarte.
+      expect(
+        (await decide(owner.client, interview.id, { decision: 'PENDING', notifyCandidate: true }))
+          .status,
+      ).toBe(400);
     });
   });
 
@@ -318,6 +417,43 @@ describe('hiring decisions and candidate archive (e2e)', () => {
       const otherList = await other.client.get(`${otherBase}/candidates?includeArchived=true`);
       const ids = ((await otherList.json()) as { items: Candidate[] }).items.map((c) => c.id);
       expect(ids).not.toContain(candidate.id);
+    });
+
+    it('anti-BOLA: another org cannot advance or hire (403 foreign path, 404 own path)', async () => {
+      const { interview } = await freshInterview();
+      await withPg(TEST_DB.migrationUrl, (pg) =>
+        pg.query(`UPDATE "Interview" SET status = 'COMPLETED' WHERE id = $1`, [interview.id]),
+      );
+      const other = await registerOrg(t.baseUrl, 'Decisions Intruder Org 2');
+      const otherBase = `/v1/orgs/${other.session.organization.id}`;
+      for (const decision of ['ADVANCED', 'HIRED']) {
+        expect((await decide(other.client, interview.id, { decision })).status).toBe(403);
+        expect(
+          (
+            await other.client.post(`${otherBase}/interviews/${interview.id}/decision`, {
+              decision,
+            })
+          ).status,
+        ).toBe(404);
+      }
+      await withPg(TEST_DB.migrationUrl, async (pg) => {
+        const i = await pg.query<{ decision: string; decidedById: string | null }>(
+          'SELECT decision, "decidedById" FROM "Interview" WHERE id = $1',
+          [interview.id],
+        );
+        expect(i.rows[0]).toEqual({ decision: 'PENDING', decidedById: null });
+      });
+    });
+
+    it('a RECRUITER can advance and hire (like the OWNER)', async () => {
+      const recruiter = await newRecruiter();
+      const { interview } = await freshInterview();
+      await withPg(TEST_DB.migrationUrl, (pg) =>
+        pg.query(`UPDATE "Interview" SET status = 'COMPLETED' WHERE id = $1`, [interview.id]),
+      );
+      expect((await decide(recruiter, interview.id, { decision: 'ADVANCED' })).status).toBe(200);
+      expect((await decide(recruiter, interview.id, { decision: 'HIRED' })).status).toBe(200);
+      expect((await decide(recruiter, interview.id, { decision: 'PENDING' })).status).toBe(200);
     });
 
     it('a RECRUITER can discard, undo, archive and restore (like the OWNER)', async () => {

@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   assertTransition,
+  decisionAllowed,
   isTerminalStatus,
   MAGIC_LINK_TTL_SECONDS,
   type ApiEnv,
@@ -14,7 +15,13 @@ import {
 import { audit } from '../audit/audit.js';
 import type { AuthContext } from '../auth/guards.js';
 import { generateOpaqueToken, hashToken } from '../auth/token.service.js';
-import { ApiError, candidateArchived, conflict, notFound } from '../common/api-error.js';
+import {
+  ApiError,
+  candidateArchived,
+  conflict,
+  decisionNotAllowed,
+  notFound,
+} from '../common/api-error.js';
 import { normalizeEmail } from '../common/normalize-email.js';
 import { API_ENV } from '../config.js';
 import { DbService, type Tx } from '../db/db.service.js';
@@ -332,7 +339,8 @@ export class InterviewsService {
 
   /**
    * Decisión de contratación. REJECTED ("descartar") cancela la entrevista si sigue en curso;
-   * PENDING ("deshacer") limpia la decisión pero no reabre una entrevista ya cerrada. El motivo es
+   * PENDING ("deshacer") limpia la decisión pero no reabre una entrevista ya cerrada. ADVANCED
+   * ("avanzar") y HIRED ("contratar") siguen decisionAllowed (409 decision_not_allowed). El motivo es
    * una nota interna: no va a la auditoría (solo si existe) ni al correo del candidato.
    */
   async decide(
@@ -349,14 +357,28 @@ export class InterviewsService {
       if (current.decision === input.decision) {
         throw conflict('The interview already has this decision');
       }
+      // Reglas compartidas con la web: contratar solo con la evaluación terminada; avanzar
+      // mientras el proceso no se haya detenido.
+      if (!decisionAllowed(input.decision, current.status)) {
+        throw decisionNotAllowed(
+          input.decision === 'HIRED'
+            ? 'A candidate can be hired only after the evaluation is completed'
+            : 'The interview was cancelled or expired; it cannot advance',
+        );
+      }
       const cancels = input.decision === 'REJECTED' && !isTerminalStatus(current.status);
       if (cancels) await this.cancelInTx(tx, auth, interviewId, current.status);
 
       const pending = input.decision === 'PENDING';
       const reason = input.reason === undefined || input.reason === '' ? null : input.reason;
-      // Condicionado a la decisión leída: dos reclutadores a la vez no se pisan.
+      // Condicionado a la decisión (y al estado, si no se canceló aquí) leídos: dos reclutadores a
+      // la vez no se pisan y una regla de estado no se salta por una carrera.
       const updated = await tx.interview.updateMany({
-        where: { id: interviewId, decision: current.decision },
+        where: {
+          id: interviewId,
+          decision: current.decision,
+          ...(cancels ? {} : { status: current.status }),
+        },
         data: {
           decision: input.decision,
           decisionReason: pending ? null : reason,

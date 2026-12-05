@@ -469,6 +469,7 @@ export class ReportService {
         select: {
           id: true,
           status: true,
+          decision: true,
           updatedAt: true,
           candidate: { select: { id: true, name: true } },
           report: {
@@ -494,6 +495,7 @@ export class ReportService {
       candidateId: i.candidate.id,
       candidateName: i.candidate.name,
       interviewStatus: i.status,
+      decision: i.decision,
       reportStatus: i.report?.status ?? null,
       score: i.report?.score ?? null,
       verdict: verdictOrNull(i.report?.verdict ?? null),
@@ -531,6 +533,9 @@ export class ReportService {
         select: {
           id: true,
           status: true,
+          // Decisión y fecha (el motivo interno no entra en la comparación).
+          decision: true,
+          decidedAt: true,
           dataPurgedAt: true,
           candidate: { select: { id: true, name: true } },
           report: {

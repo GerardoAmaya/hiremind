@@ -7,6 +7,7 @@ import {
   type ReportShareCreated,
   type ReportShareCreateRequest,
   type ReportShareList,
+  type HiringDecision,
   type ReportView,
   type SharedReportView,
 } from '@hiremind/shared';
@@ -63,13 +64,16 @@ export function toReportShare(row: ShareRow, now: Date): ReportShare {
 }
 
 /**
- * Informe del reclutador -> lo que ve quien abre el enlace: solo el nombre del candidato y el
- * contenido del informe; nada interno (ids, modelo, prompt, ajustes, resumen al candidato).
+ * Informe del reclutador -> lo que ve quien abre el enlace: solo el nombre del candidato, el
+ * contenido del informe y la decisión de contratación con su fecha; nada interno (ids, modelo,
+ * prompt, ajustes, resumen al candidato, motivo de la decisión ni quién decidió).
  */
 export function toSharedReportView(
   view: ReportView,
   organizationName: string,
   expiresAt: Date,
+  /** Solo la decisión y su fecha: nunca el motivo interno ni quién decidió. */
+  hiring: { decision: HiringDecision; decidedAt: Date | null },
 ): SharedReportView {
   return {
     language: view.language,
@@ -86,6 +90,8 @@ export function toSharedReportView(
     needsHumanReview: view.needsHumanReview,
     narrative: view.narrative,
     generatedAt: view.generatedAt,
+    decision: hiring.decision,
+    decidedAt: hiring.decision === 'PENDING' ? null : (hiring.decidedAt?.toISOString() ?? null),
     expiresAt: expiresAt.toISOString(),
   };
 }
@@ -236,7 +242,13 @@ export class ReportShareService {
       if (org === null || !orgOpenForCandidates(org, now)) return null;
       const interview = await tx.interview.findUnique({
         where: { id: share.interviewId },
-        select: { dataDeletionRequestedAt: true, dataPurgedAt: true },
+        // Decisión y fecha para la página pública; el motivo y quién decidió no se leen.
+        select: {
+          dataDeletionRequestedAt: true,
+          dataPurgedAt: true,
+          decision: true,
+          decidedAt: true,
+        },
       });
       if (
         interview === null ||
@@ -251,7 +263,10 @@ export class ReportShareService {
         where: { id: share.id, revokedAt: null },
         data: { lastViewedAt: now, viewCount: { increment: 1 } },
       });
-      return toSharedReportView(toReportView(report), org.name, share.expiresAt);
+      return toSharedReportView(toReportView(report), org.name, share.expiresAt, {
+        decision: interview.decision,
+        decidedAt: interview.decidedAt,
+      });
     });
     if (result === null) throw linkNotAvailable();
     return result;

@@ -51,6 +51,8 @@ function row(overrides: Partial<CompareSourceRow['report']> = {}, name = 'Ana'):
   return {
     id: randomUUID(),
     status: 'COMPLETED',
+    decision: 'PENDING',
+    decidedAt: null,
     dataPurgedAt: null,
     candidate: { id: randomUUID(), name },
     report: {
@@ -94,6 +96,16 @@ describe('report compare (pure)', () => {
       narrativeMissing: false,
       dataPurged: false,
     });
+  });
+
+  it('carries the hiring decision and its date, never a reason', () => {
+    const decidedAt = new Date('2027-01-02T10:00:00Z');
+    const item = toCompareItem({ ...row(), decision: 'HIRED', decidedAt });
+    expect(jobCandidateCompareItemSchema.parse(item)).toEqual(item);
+    expect(item).toMatchObject({ decision: 'HIRED', decidedAt: decidedAt.toISOString() });
+    expect(Object.keys(item)).not.toContain('decisionReason');
+    // Sin decisión no hay fecha (aunque quede una vieja en la fila).
+    expect(toCompareItem({ ...row(), decidedAt }).decidedAt).toBeNull();
   });
 
   it('keeps TECHNICAL_INTERVIEW parts (behavioral + technical) and technical quotes as stored', () => {
