@@ -3,6 +3,7 @@ import {
   assertTransition,
   decisionAllowed,
   isTerminalStatus,
+  laneStatuses,
   MAGIC_LINK_TTL_SECONDS,
   type ApiEnv,
   type HiringDecision,
@@ -10,8 +11,11 @@ import {
   type InterviewDecision,
   type InterviewDetail,
   type InterviewInput,
+  type InterviewListQuery,
   type InterviewStatus,
+  type InterviewSummary,
   type Locale,
+  type Page,
 } from '@hiremind/shared';
 import { audit } from '../audit/audit.js';
 import type { AuthContext } from '../auth/guards.js';
@@ -24,6 +28,7 @@ import {
   notFound,
 } from '../common/api-error.js';
 import { normalizeEmail } from '../common/normalize-email.js';
+import { keysetAfter, keysetOrder, keysetTake, toPage } from '../common/pagination.js';
 import { API_ENV } from '../config.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { EmailService } from '../email/email.service.js';
@@ -139,15 +144,39 @@ export class InterviewsService {
     return `${this.env.WEB_BASE_URL}/i/${token}`;
   }
 
-  async list(): Promise<{ items: Interview[] }> {
+  /** Página de entrevistas (las más nuevas primero) con filtros combinables del tablero. */
+  async list(query: InterviewListQuery): Promise<Page<Interview>> {
     const rows = await this.db.tenant((tx) =>
       tx.interview.findMany({
+        where: {
+          AND: [
+            query.lane === undefined ? {} : { status: { in: [...laneStatuses(query.lane)] } },
+            query.decision === undefined ? {} : { decision: query.decision },
+            query.candidateId === undefined ? {} : { candidateId: query.candidateId },
+            query.jobId === undefined ? {} : { jobId: query.jobId },
+            keysetAfter(query.cursor, 'createdAt'),
+          ],
+        },
         include: interviewInclude,
-        orderBy: { createdAt: 'desc' },
-        take: 500,
+        orderBy: keysetOrder('createdAt'),
+        take: keysetTake(query),
       }),
     );
-    return { items: rows.map(toInterview) };
+    return toPage(rows, query, (r) => r.createdAt, toInterview);
+  }
+
+  /** Conteos por estado y decisión (agrupado en la base, a lo más 11 x 4 filas). */
+  async summary(): Promise<InterviewSummary> {
+    const groups = await this.db.tenant((tx) =>
+      tx.interview.groupBy({
+        by: ['status', 'decision'],
+        _count: { _all: true },
+        orderBy: [{ status: 'asc' }, { decision: 'asc' }],
+      }),
+    );
+    return {
+      counts: groups.map((g) => ({ status: g.status, decision: g.decision, count: g._count._all })),
+    };
   }
 
   /**

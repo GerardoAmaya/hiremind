@@ -3,6 +3,10 @@ import {
   assertTransition,
   canTransition,
   candidateListQuerySchema,
+  candidateSearchSchema,
+  INTERVIEW_LANES,
+  interviewListQuerySchema,
+  laneStatuses,
   DECISION_REASON_MAX,
   decisionAllowed,
   interviewDecisionInputSchema,
@@ -155,12 +159,59 @@ describe('interviewDecisionInputSchema', () => {
 
 describe('candidateListQuerySchema', () => {
   it('por defecto oculta archivados y solo acepta true/false', () => {
-    expect(candidateListQuerySchema.parse({})).toEqual({ includeArchived: false });
+    expect(candidateListQuerySchema.parse({})).toEqual({ includeArchived: false, limit: 25 });
     expect(candidateListQuerySchema.parse({ includeArchived: 'true' })).toEqual({
       includeArchived: true,
+      limit: 25,
     });
     expect(candidateListQuerySchema.safeParse({ includeArchived: '1' }).success).toBe(false);
     expect(candidateListQuerySchema.safeParse({ other: 'x' }).success).toBe(false);
+  });
+
+  it('no acepta la búsqueda en la query (va en el cuerpo de /search)', () => {
+    expect(candidateListQuerySchema.safeParse({ q: 'ana' }).success).toBe(false);
+  });
+});
+
+describe('candidateSearchSchema', () => {
+  it('acepta búsqueda acotada y una vacía no filtra', () => {
+    expect(candidateSearchSchema.parse({ q: '  ana ' })).toEqual({
+      q: 'ana',
+      includeArchived: false,
+      limit: 25,
+    });
+    expect(candidateSearchSchema.parse({ q: '   ' }).q).toBeUndefined();
+    expect(candidateSearchSchema.safeParse({ q: 'x'.repeat(101) }).success).toBe(false);
+    expect(candidateSearchSchema.safeParse({ q: ['a', 'b'] }).success).toBe(false);
+  });
+
+  it('valida página y filtros en lista blanca', () => {
+    expect(candidateSearchSchema.parse({ includeArchived: true, limit: 100 }).limit).toBe(100);
+    expect(candidateSearchSchema.safeParse({ limit: 101 }).success).toBe(false);
+    expect(candidateSearchSchema.safeParse({ limit: '10' }).success).toBe(false);
+    expect(candidateSearchSchema.safeParse({ includeArchived: 'true' }).success).toBe(false);
+    expect(candidateSearchSchema.safeParse({ cursor: 'nope' }).success).toBe(false);
+    expect(candidateSearchSchema.safeParse({ other: 'x' }).success).toBe(false);
+  });
+});
+
+describe('interviewListQuerySchema', () => {
+  it('acepta filtros en lista blanca y rechaza lo demás', () => {
+    expect(interviewListQuerySchema.parse({ lane: 'inProgress', decision: 'HIRED' })).toEqual({
+      lane: 'inProgress',
+      decision: 'HIRED',
+      limit: 25,
+    });
+    expect(interviewListQuerySchema.safeParse({ lane: 'other' }).success).toBe(false);
+    expect(interviewListQuerySchema.safeParse({ decision: 'hired' }).success).toBe(false);
+    expect(interviewListQuerySchema.safeParse({ candidateId: 'x' }).success).toBe(false);
+    expect(interviewListQuerySchema.safeParse({ status: 'INVITED' }).success).toBe(false);
+  });
+
+  it('cada estado pertenece a un solo carril', () => {
+    const all = INTERVIEW_LANES.flatMap((l) => l.statuses);
+    expect([...all].sort()).toEqual([...interviewStatusSchema.options].sort());
+    expect(laneStatuses('closed')).toEqual(['EXPIRED', 'CANCELLED']);
   });
 });
 

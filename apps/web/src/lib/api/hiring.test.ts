@@ -98,11 +98,35 @@ const call = (fetch: ReturnType<typeof setup>['fetch'], index = 0) => {
 };
 
 describe('hiring API', () => {
-  it('lists jobs under the org path and unwraps items', async () => {
-    const { fetch, hiring } = setup(json(200, { items: [job] }));
-    await expect(hiring.listJobs(ORG)).resolves.toEqual([job]);
+  it('lists a page of jobs under the org path with the cursor and filters', async () => {
+    const { fetch, hiring } = setup(
+      json(200, { items: [job], nextCursor: 'abc_-1' }),
+      json(200, { items: [job] }),
+    );
+    await expect(hiring.listJobs(ORG)).resolves.toEqual({ items: [job], nextCursor: 'abc_-1' });
     expect(call(fetch).url).toBe(`/api/v1/orgs/${ORG}/jobs`);
     expect(call(fetch).init.method).toBe('GET');
+    // Una API anterior sin nextCursor se toma como última página.
+    await expect(
+      hiring.listJobs(ORG, undefined, { status: 'OPEN', cursor: 'abc_-1', limit: 10 }),
+    ).resolves.toEqual({ items: [job], nextCursor: null });
+    expect(call(fetch, 1).url).toBe(`/api/v1/orgs/${ORG}/jobs?status=OPEN&cursor=abc_-1&limit=10`);
+  });
+
+  it('collects every page for selectors, bounded', async () => {
+    const pages = Array.from({ length: 12 }, (_, i) =>
+      json(200, {
+        items: [{ ...job, id: `${JOB.slice(0, -2)}${String(i).padStart(2, '0')}` }],
+        nextCursor: `c${String(i)}`,
+      }),
+    );
+    const { fetch, hiring } = setup(...pages);
+    const all = await hiring.listAllJobs(ORG, undefined, { status: 'OPEN' });
+    // Tope de 10 páginas de 100: nunca un bucle sin fin aunque la API siga dando cursores.
+    expect(all).toHaveLength(10);
+    expect(fetch).toHaveBeenCalledTimes(10);
+    expect(call(fetch, 0).url).toBe(`/api/v1/orgs/${ORG}/jobs?status=OPEN&limit=100`);
+    expect(call(fetch, 1).url).toBe(`/api/v1/orgs/${ORG}/jobs?status=OPEN&cursor=c0&limit=100`);
   });
 
   it('creates and patches jobs with JSON bodies', async () => {
@@ -143,15 +167,24 @@ describe('hiring API', () => {
   it('lists candidates without archived by default and with them on request', async () => {
     const archived = { ...candidate, archivedAt: now };
     const { fetch, hiring } = setup(
-      json(200, { items: [candidate] }),
-      json(200, { items: [candidate, archived] }),
+      json(200, { items: [candidate], nextCursor: null }),
+      json(200, { items: [candidate, archived], nextCursor: null }),
     );
-    await expect(hiring.listCandidates(ORG)).resolves.toEqual([candidate]);
-    await expect(
-      hiring.listCandidates(ORG, undefined, { includeArchived: true }),
-    ).resolves.toHaveLength(2);
+    const first = await hiring.listCandidates(ORG);
+    expect(first.items).toEqual([{ ...candidate, latestDecision: null }]);
+    const all = await hiring.listCandidates(ORG, undefined, {
+      includeArchived: true,
+      q: ' ana ',
+    });
+    expect(all.items).toHaveLength(2);
     expect(call(fetch, 0).url).toBe(`/api/v1/orgs/${ORG}/candidates`);
-    expect(call(fetch, 1).url).toBe(`/api/v1/orgs/${ORG}/candidates?includeArchived=true`);
+    // La búsqueda va en el cuerpo de un POST: el texto no aparece en la URL.
+    expect(call(fetch, 1).url).toBe(`/api/v1/orgs/${ORG}/candidates/search`);
+    expect(call(fetch, 1).init.method).toBe('POST');
+    expect(JSON.parse(String(call(fetch, 1).init.body))).toEqual({
+      q: 'ana',
+      includeArchived: true,
+    });
   });
 
   it('archives and restores a candidate with POST', async () => {

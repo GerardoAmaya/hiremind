@@ -13,6 +13,7 @@ import {
   platformAuditQuerySchema,
   platformCreateOrgRequestSchema,
   platformInviteRequestSchema,
+  platformOrgActivityQuerySchema,
   platformOrgListQuerySchema,
   platformQuotaUpdateRequestSchema,
   platformSuspendRequestSchema,
@@ -22,6 +23,8 @@ import {
   type PlatformCreateOrg,
   type PlatformInvite,
   type PlatformAuditQuery,
+  type PlatformOrgActivityList,
+  type PlatformOrgActivityQuery,
   type PlatformOrgDetail,
   type PlatformOrgList,
   type PlatformOrgListQuery,
@@ -95,6 +98,15 @@ export class PlatformAdminController {
   @RateLimit('platformAdmin')
   orgDetail(@Param('orgId', UuidParamPipe) orgId: string): Promise<PlatformOrgDetail> {
     return this.admin.orgDetail(orgId);
+  }
+
+  @Get('orgs/:orgId/activity')
+  @RateLimit('platformAdmin')
+  orgActivity(
+    @Param('orgId', UuidParamPipe) orgId: string,
+    @Query(new ZodValidationPipe(platformOrgActivityQuerySchema)) query: PlatformOrgActivityQuery,
+  ): Promise<PlatformOrgActivityList> {
+    return this.admin.orgActivity(orgId, query);
   }
 
   @Patch('orgs/:orgId/quotas')

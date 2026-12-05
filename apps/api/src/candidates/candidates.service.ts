@@ -4,7 +4,11 @@ import {
   SIGNED_URL_TTL_SECONDS,
   type Candidate,
   type CandidateInput,
+  type CandidateListItem,
   type CandidateListQuery,
+  type CandidateSummary,
+  type HiringDecision,
+  type Page,
   type SignedUrl,
   DEMO_UPLOAD_MAX_BYTES,
 } from '@hiremind/shared';
@@ -13,6 +17,7 @@ import { audit } from '../audit/audit.js';
 import { isUniqueViolation } from '../auth/auth.service.js';
 import type { AuthContext } from '../auth/guards.js';
 import { conflict, demoFeatureDisabled, notFound } from '../common/api-error.js';
+import { keysetAfter, keysetOrder, keysetTake, toPage } from '../common/pagination.js';
 import { DbService } from '../db/db.service.js';
 import type { Candidate as CandidateRow } from '../generated/prisma/client.js';
 import { JobQueue } from '../queue/job-queue.js';
@@ -46,16 +51,59 @@ export class CandidatesService {
     private readonly policy: OrgPolicyService,
   ) {}
 
-  /** Por defecto sin archivados; `includeArchived` los suma (el filtro "Mostrar archivados"). */
-  async list(query: CandidateListQuery): Promise<{ items: Candidate[] }> {
-    const rows = await this.db.tenant((tx) =>
-      tx.candidate.findMany({
-        where: query.includeArchived ? {} : { archivedAt: null },
-        orderBy: { createdAt: 'desc' },
-        take: 500,
-      }),
-    );
-    return { items: rows.map(toCandidate) };
+  /**
+   * Página de candidatos, los más nuevos primero. Por defecto sin archivados; `includeArchived`
+   * los suma (el filtro "Mostrar archivados") y `q` busca por nombre o correo. Cada fila trae la
+   * decisión de su entrevista más reciente (una consulta acotada a los ids de la página).
+   */
+  async list(query: CandidateListQuery): Promise<Page<CandidateListItem>> {
+    return this.db.tenant(async (tx) => {
+      const rows = await tx.candidate.findMany({
+        where: {
+          AND: [
+            query.includeArchived ? {} : { archivedAt: null },
+            query.q === undefined
+              ? {}
+              : {
+                  OR: [
+                    { name: { contains: query.q, mode: 'insensitive' } },
+                    { email: { contains: query.q, mode: 'insensitive' } },
+                  ],
+                },
+            keysetAfter(query.cursor, 'createdAt'),
+          ],
+        },
+        orderBy: keysetOrder('createdAt'),
+        take: keysetTake(query),
+      });
+      const page = toPage(rows, query, (r) => r.createdAt, toCandidate);
+      const latest = new Map<string, HiringDecision>();
+      if (page.items.length > 0) {
+        // Una fila por candidato: la entrevista más nueva (DISTINCT ON con el mismo orden).
+        const interviews = await tx.interview.findMany({
+          where: { candidateId: { in: page.items.map((c) => c.id) } },
+          orderBy: [{ candidateId: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }],
+          distinct: ['candidateId'],
+          select: { candidateId: true, decision: true },
+        });
+        for (const i of interviews) latest.set(i.candidateId, i.decision);
+      }
+      return {
+        items: page.items.map((c) => ({ ...c, latestDecision: latest.get(c.id) ?? null })),
+        nextCursor: page.nextCursor,
+      };
+    });
+  }
+
+  /** Conteos del panel sin archivados: total y perfiles listos. */
+  async summary(): Promise<CandidateSummary> {
+    return this.db.tenant(async (tx) => {
+      const [total, ready] = await Promise.all([
+        tx.candidate.count({ where: { archivedAt: null } }),
+        tx.candidate.count({ where: { archivedAt: null, profileStatus: 'READY' } }),
+      ]);
+      return { total, ready };
+    });
   }
 
   /**

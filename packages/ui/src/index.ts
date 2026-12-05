@@ -36,6 +36,13 @@ export {
 } from './components/command-palette';
 export { ConfirmDialog, type ConfirmDialogProps } from './components/confirm-dialog';
 export { DataTable, type DataColumn, type DataTableProps } from './components/data-table';
+export {
+  LoadMore,
+  SkeletonRows,
+  type LoadMoreLabels,
+  type LoadMoreProps,
+} from './components/load-more';
+export { Pager, pageCount, type PagerLabels, type PagerProps } from './components/pager';
 export { FileDrop, type FileDropProps } from './components/file-drop';
 export { Kbd } from './components/kbd';
 export { Modal, type ModalProps } from './components/modal';

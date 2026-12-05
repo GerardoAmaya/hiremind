@@ -161,6 +161,8 @@ describe('careers polish: posting data, branding and sitemap (e2e)', () => {
   describe('public exposure', () => {
     it('shows modality, type and location on the list, never the salary', async () => {
       const page = (await (await anon.get(`/v1/careers/${slug}`)).json()) as PublicCareersPage;
+      // Bajo el tope, el total coincide con la lista (nunca se ocultan vacantes en silencio).
+      expect(page.totalJobs).toBe(page.jobs.length);
       const summary = page.jobs.find((j) => j.id === job.id);
       expect(summary).toMatchObject({
         workplaceType: 'HYBRID',

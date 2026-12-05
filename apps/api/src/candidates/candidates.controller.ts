@@ -14,10 +14,14 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import {
   candidateInputSchema,
   candidateListQuerySchema,
+  candidateSearchSchema,
   CV_MAX_BYTES,
   type Candidate,
   type CandidateInput,
+  type CandidateListItem,
   type CandidateListQuery,
+  type CandidateSummary,
+  type Page,
   type SignedUrl,
 } from '@hiremind/shared';
 import {
@@ -64,8 +68,26 @@ export class CandidatesController {
   @Get()
   list(
     @Query(new ZodValidationPipe(candidateListQuerySchema)) query: CandidateListQuery,
-  ): Promise<{ items: Candidate[] }> {
+  ): Promise<Page<CandidateListItem>> {
     return this.candidates.list(query);
+  }
+
+  /**
+   * Búsqueda por nombre o correo con POST: el texto (datos personales de un tercero) viaja en el
+   * cuerpo y no en la URL, que sí queda en los registros de peticiones. Solo lee: responde 200.
+   */
+  @Post('search')
+  @HttpCode(200)
+  search(
+    @Body(new ZodValidationPipe(candidateSearchSchema)) body: CandidateListQuery,
+  ): Promise<Page<CandidateListItem>> {
+    return this.candidates.list(body);
+  }
+
+  // Antes de ':candidateId' para que "summary" no se tome como id.
+  @Get('summary')
+  summary(): Promise<CandidateSummary> {
+    return this.candidates.summary();
   }
 
   // Los guards (auth, empresa, límite) corren antes del interceptor: nadie sin sesión sube bytes.
