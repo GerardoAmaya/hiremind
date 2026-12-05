@@ -159,7 +159,7 @@ describe('careers polish: posting data, branding and sitemap (e2e)', () => {
   });
 
   describe('public exposure', () => {
-    it('shows modality, type and location on the list, never the salary', async () => {
+    it('shows modality, type and location on the list, never an unpublished salary', async () => {
       const page = (await (await anon.get(`/v1/careers/${slug}`)).json()) as PublicCareersPage;
       // Bajo el tope, el total coincide con la lista (nunca se ocultan vacantes en silencio).
       expect(page.totalJobs).toBe(page.jobs.length);
@@ -169,9 +169,11 @@ describe('careers polish: posting data, branding and sitemap (e2e)', () => {
         employmentType: 'FULL_TIME',
         location: { country: 'SV', city: 'San Salvador' },
       });
+      // Sin "mostrar salario" la fila trae salary: null (fase A2) y ningún monto.
+      expect(summary?.salary).toBeNull();
       const raw = JSON.stringify(page);
       expect(raw).not.toContain('1800');
-      expect(raw).not.toContain('salary');
+      expect(raw).not.toContain('2600');
       expect(raw).not.toContain('showSalary');
     });
 

@@ -5,7 +5,8 @@ import type { PublicJobSummary } from '@hiremind/shared';
 import { cn, Icon, LevelTicks } from '@hiremind/ui';
 import { LEVEL_STEP } from '@/lib/careers/filters';
 import { careersPath } from '@/lib/careers/paths';
-import { formatShortLocation } from '@/lib/careers/posting';
+import { formatSalaryRange, formatShortLocation } from '@/lib/careers/posting';
+import { formatMinutes, processMinutes } from '@/lib/careers/process';
 
 /** Etiquetas de stack visibles en la fila (solo desde lg). */
 export const ROW_STACK_MAX = 3;
@@ -29,8 +30,9 @@ export interface JobRowProps {
  * Fila de vacante del índice de careers. Un solo enlace (el título) estirado a toda la fila: el
  * nombre accesible es el puesto y los datos se leen como descripción (aria-describedby). Primera
  * línea, el título (con el mismo nombre de transición que el h1 de la ficha: viaja al abrirla);
- * segunda, los datos en mono: nivel, modalidad, ubicación, idioma de la entrevista, contrato y,
- * desde lg, hasta tres tecnologías. La flecha avanza al pasar o enfocar. Sin hooks de cliente:
+ * segunda, los datos en mono: nivel, modalidad, ubicación, idioma de la entrevista, contrato, el
+ * proceso (modo y duración total) y, desde lg, hasta tres tecnologías. Si la vacante publicó el
+ * salario, va en su propia columna (mono, cifras tabulares; en móvil, en su línea); si no, nada. La flecha avanza al pasar o enfocar. Sin hooks de cliente:
  * sirve en el servidor (insertable, "más vacantes") y en el cliente (índice con filtros).
  */
 export function JobRow({
@@ -53,6 +55,9 @@ export function JobRow({
   const metaId = `${idPrefix}-${job.id}-meta`;
   const location = formatShortLocation(job.location, locale);
   const stack = job.stack.slice(0, ROW_STACK_MAX);
+  // Salario solo si la vacante lo publicó (la API no lo manda si no); sin él, la columna no existe.
+  const salary = job.salary;
+  const salaryId = `${idPrefix}-${job.id}-salary`;
 
   const meta: { key: string; node: ReactNode }[] = [
     {
@@ -89,6 +94,21 @@ export function JobRow({
   if (job.employmentType !== null) {
     meta.push({ key: 'type', node: tp(`employment.${job.employmentType}`) });
   }
+  if (job.process !== null) {
+    // Qué sigue a la conversación por voz y cuánto toma en total (constantes de la plataforma).
+    meta.push({
+      key: 'process',
+      node: (
+        <>
+          <span className="sr-only">{ti('processLabel')}: </span>
+          {ti('process', {
+            mode: job.process,
+            duration: formatMinutes(processMinutes(job.process)),
+          })}
+        </>
+      ),
+    });
+  }
   if (showDate) {
     meta.push({
       key: 'date',
@@ -107,6 +127,8 @@ export function JobRow({
     <article
       className={cn(
         'hm-job-row grid min-h-16 grid-cols-[minmax(0,1fr)_1.5rem] items-start gap-x-4 border-b border-border px-3 py-4 sm:min-h-[4.75rem] sm:items-center sm:px-4 lg:gap-x-6',
+        // Con salario: columna propia entre los datos y la flecha desde sm (en móvil, su línea).
+        salary !== null && 'sm:grid-cols-[minmax(0,1fr)_auto_1.5rem]',
         'has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ring',
       )}
     >
@@ -114,7 +136,7 @@ export function JobRow({
         <Heading className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[1.1875rem] font-medium leading-snug text-foreground">
           <Link
             href={careersPath(slug, job.id)}
-            aria-describedby={metaId}
+            aria-describedby={salary !== null ? `${metaId} ${salaryId}` : metaId}
             {...(external ? { target: '_blank', rel: 'noopener', prefetch: false } : {})}
             className="line-clamp-2 text-balance after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
           >
@@ -162,10 +184,25 @@ export function JobRow({
           </p>
         </div>
       </div>
+      {salary !== null ? (
+        <p
+          id={salaryId}
+          className="col-start-1 row-start-2 mt-2 font-mono text-sm tabular-nums text-foreground sm:col-start-2 sm:row-start-1 sm:mt-0 sm:text-right"
+        >
+          <span className="sr-only">{ti('salaryLabel')}: </span>
+          <span className="whitespace-nowrap">{formatSalaryRange(salary, locale)}</span>{' '}
+          <span className="whitespace-nowrap font-sans text-xs text-text-2">
+            {tp(`period.${salary.period}`)}
+          </span>
+        </p>
+      ) : null}
       <Icon
         name={external ? 'external' : 'arrowUpRight'}
         size={18}
-        className="hm-job-row-arrow mt-1 text-text-2 sm:mt-0"
+        className={cn(
+          'hm-job-row-arrow col-start-2 row-start-1 mt-1 text-text-2 sm:mt-0',
+          salary !== null && 'sm:col-start-3',
+        )}
       />
     </article>
   );

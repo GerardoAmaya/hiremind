@@ -11,15 +11,26 @@ type PublicJob = PublicJobDetail['job'];
 /**
  * Ficha de la vacante en el héroe (derecha desde lg; debajo de los chips en móvil, en dos columnas):
  * salario (o "No publicado", sin inventar), modalidad, ubicación, contrato, idioma de la entrevista,
- * el proceso con su duración total y la fecha. Debajo, "Aplicar" (lleva al formulario): el llamado a
+ * el proceso con su duración total, la fecha y, si la empresa lo fijó (fase B), cuándo responde. Debajo, "Aplicar" (lleva al formulario): el llamado a
  * aplicar queda arriba del pliegue. Su centinela (data-apply-cta) decide cuándo el masthead y la
  * barra móvil ofrecen aplicar.
  */
-export async function RoleLedger({ job }: { job: PublicJob }) {
+export async function RoleLedger({
+  job,
+  org,
+  responseSlaDays = null,
+}: {
+  job: PublicJob;
+  /** Nombre de la empresa (para su compromiso de respuesta). */
+  org?: string;
+  /** Compromiso de respuesta en días hábiles (fase B); sin él, la fila no se pinta. */
+  responseSlaDays?: number | null;
+}) {
   const t = await getTranslations('careers.job');
   const tp = await getTranslations('careers.posting');
   const tm = await getTranslations('careers.manifest');
   const tlang = await getTranslations('careers.languages');
+  const tledger = await getTranslations('careers.ledger');
   const locale = await getLocale();
   const format = await getFormatter();
   const location = formatLocation(job.location, locale);
@@ -83,6 +94,19 @@ export async function RoleLedger({ job }: { job: PublicJob }) {
       ),
     },
   );
+  if (responseSlaDays !== null && org !== undefined) {
+    rows.push({
+      key: 'response',
+      label: tledger('responseKey'),
+      // Corto: la ficha ya es de la empresa ("≤ 5 días hábiles"); el nombre va para lectores.
+      value: (
+        <>
+          <span className="sr-only">{tledger('responseSla', { org, days: responseSlaDays })}</span>
+          <span aria-hidden>{t('responseValue', { days: responseSlaDays })}</span>
+        </>
+      ),
+    });
+  }
   return (
     <HudFrame className="self-start px-5 pb-5 pt-4">
       <p

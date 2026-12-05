@@ -666,6 +666,21 @@ model CareersProfile {
   logoHeight      Int?
   // Aleatoria por subida (?v= en la URL pública): invalida cachés sin exponer nada del archivo.
   logoVersion     String?
+  // Marca fase B (todo opcional; CHECK en la migración con los mismos topes del contrato).
+  // brandColor: #rrggbb en minúsculas; la página deriva de él tokens AA (no se guardan).
+  brandColor      String?      @db.VarChar(7)
+  careersTagline  String?      @db.VarChar(120)
+  // Compromiso público de respuesta, en días hábiles (1-30).
+  responseSlaDays Int?         @db.SmallInt
+  foundedYear     Int?         @db.SmallInt
+  hqCity          String?      @db.VarChar(80)
+  // ISO 3166-1 alfa-2 (countryCodeSchema); la ciudad y el país van juntos o ninguno.
+  hqCountry       String?      @db.Char(2)
+  // [{ title, text }] (hasta 6), validado con careersValueSchema al escribir y al leer.
+  careersValues   Json         @default("[]")
+  careersPerks    String[]     @default([])
+  // { linkedin?, github?, x?, instagram? }: https de la lista blanca de cada red; nunca se visitan.
+  socialLinks     Json         @default("{}")
   createdAt       DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime     @updatedAt @db.Timestamptz(3)
 

@@ -1,6 +1,8 @@
+import { headers } from 'next/headers';
 import { CareersChrome } from '@/features/careers/careers-chrome';
 import { CareersOrgChrome } from '@/features/careers/careers-org-chrome';
 import { fetchCareersPage } from '@/lib/careers/server';
+import { hasBenefitsSection } from '@/lib/careers/stats';
 
 /**
  * Marco de la página de una empresa y de sus vacantes. Empresa desconocida o sin página pública:
@@ -17,8 +19,15 @@ export default async function CareersOrgLayout({
   const { orgSlug } = await params;
   const page = await fetchCareersPage(orgSlug).catch(() => null);
   if (page === null) return <CareersChrome>{children}</CareersChrome>;
+  // Nonce de la CSP (lo pone src/proxy.ts): el color de marca va en un <style nonce>.
+  const nonce = (await headers()).get('x-nonce') ?? '';
   return (
-    <CareersOrgChrome organization={page.organization} count={page.totalJobs ?? page.jobs.length}>
+    <CareersOrgChrome
+      nonce={nonce}
+      organization={page.organization}
+      count={page.totalJobs ?? page.jobs.length}
+      benefits={hasBenefitsSection(page)}
+    >
       {children}
     </CareersOrgChrome>
   );

@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { deriveBrandTokens, type BrandTokens } from '@hiremind/shared';
 import { apiClient } from '../security/support.js';
 import { URLS } from '../support/env.js';
 import { logoPng } from '../support/images.js';
@@ -296,6 +297,35 @@ test.describe('careers polish', () => {
     await v.setViewportSize({ width: 1440, height: 900 });
     await v.goto(`/careers/${slug}`);
     expect(await seriousViolations(v), 'branded careers page').toEqual([]);
+    // Resumen público (A2): el salario publicado sale en su fila; el oculto, en ninguna parte de la
+    // página ni del insertable. Los beneficios de las vacantes tienen su sección y entrada en el
+    // índice, y el proceso dice su modo y duración en cada fila.
+    const remoteRow = v.locator('article').filter({ hasText: remoteTitle });
+    // En español: "1.800-2.600 USD al mes".
+    await expect(remoteRow).toContainText(/1\.800.2\.600\s?USD/);
+    await expect(remoteRow).toContainText('Voz + reto · 1 h 37 min');
+    const onsiteRow = v.locator('article').filter({ hasText: onsiteTitle });
+    await expect(onsiteRow).not.toContainText('USD');
+    for (const html of [
+      await v.content(),
+      await (await v.request.get(`/careers/${slug}/embed`)).text(),
+    ]) {
+      // Formateado (30.000, 30,000, 30 000) o crudo en las props del cliente ("min":30000).
+      expect(html).not.toMatch(/\b30[.,\s\u00a0\u202f]?000\b|\b42[.,\s\u00a0\u202f]?000\b/);
+      for (const field of ['showSalary', 'salaryMin', 'salaryMax']) {
+        expect(html).not.toContain(field);
+      }
+    }
+    const benefits = v.locator('#beneficios');
+    await expect(
+      benefits.getByRole('heading', { name: t('careers.benefits.title') }),
+    ).toBeVisible();
+    await expect(benefits).toContainText('Seguro médico');
+    await expect(
+      v
+        .getByRole('navigation', { name: t('careers.masthead.sections') })
+        .getByRole('link', { name: t('careers.masthead.benefits') }),
+    ).toHaveAttribute('href', '#beneficios');
     // Página insertable enmarcada por otro documento con el script del snippet: el iframe toma el
     // alto del contenido (no se queda en los 480 px iniciales). 360 px: una columna.
     const host = await visitor.newPage();
@@ -490,6 +520,80 @@ test.describe('careers polish', () => {
     // El botón desaparece con el logo: el foco pasa al campo de subir, no al <body>.
     await expect(page.locator('#branding-logo')).toBeFocused();
     expect((await page.request.get(`/api/v1/careers/${slug}/logo`)).status()).toBe(404);
+    await visitor.close();
+  });
+
+  test('company brand layer: color, tagline and response commitment on the public page', async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    await muteTours(page.context());
+    const orgName = `Volcán Brand ${Date.now().toString(36)}`;
+    const api = await apiClient();
+    const reg = await api.post('/v1/auth/register', {
+      data: {
+        organizationName: orgName,
+        name: 'Bea Brand',
+        email: uniqueEmail('brand-owner'),
+        password: PASSWORD,
+        locale: 'es',
+      },
+    });
+    expect(reg.status(), await reg.text()).toBe(201);
+    const session = (await reg.json()) as Session;
+    await page.context().addCookies((await api.storageState()).cookies);
+    await api.dispose();
+    const slug = session.organization.slug;
+
+    // --- Ajustes: el color inválido se marca y el válido se guarda con su vista previa ---------
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/app/settings/careers');
+    const hex = page.getByLabel(t('careersBranding.brand.colorHex'));
+    await hex.fill('#000;}body{display:none');
+    await page.getByRole('button', { name: t('careersBranding.brand.save') }).click();
+    await expect(page.getByText(t('careersBranding.brand.colorInvalid'))).toBeVisible();
+    await hex.fill('#0F766E');
+    const tagline = 'Software contable para pymes de Centroamérica';
+    await page.getByLabel(t('careersBranding.brand.tagline')).fill(tagline);
+    await page.getByLabel(t('careersBranding.brand.sla')).fill('5');
+    await page.getByRole('button', { name: t('careersBranding.brand.save') }).click();
+    await expect(page.getByText(t('careersBranding.brand.stateSaved'))).toBeVisible();
+    expect(await seriousViolations(page), 'brand settings').toEqual([]);
+    await shot(page, 'brand-settings-dark-1440');
+
+    // --- Visitante: <style nonce> con los tokens AA, sin violaciones de la CSP ----------------
+    const tokens = deriveBrandTokens('#0f766e') as BrandTokens;
+    expect(tokens).not.toBeNull();
+    const visitor = await browser.newContext({
+      locale: 'es-ES',
+      viewport: { width: 1440, height: 900 },
+    });
+    const v = await visitor.newPage();
+    const problems = await watchProblems(v);
+    await v.goto(`/careers/${slug}`);
+    await expect(v.getByRole('heading', { level: 1, name: orgName })).toBeVisible();
+    await expect(v.getByText(tagline).first()).toBeVisible();
+    await expect(v.getByText(`${orgName} responde en ≤ 5 días hábiles`).first()).toBeVisible();
+    const style = v.locator('style[data-brand-css]');
+    await expect(style).toHaveCount(1);
+    // El nonce real lo oculta el navegador del atributo; la propiedad sí lo conserva.
+    expect(await style.evaluate((el: HTMLStyleElement) => el.nonce.length)).toBeGreaterThan(0);
+    const brandVar = () =>
+      v
+        .locator('[data-careers-brand]')
+        .first()
+        .evaluate((el) => getComputedStyle(el).getPropertyValue('--hm-brand').trim());
+    expect(await brandVar()).toBe(tokens.dark.brand);
+    // Ningún style="" en el HTML del servidor (CSP solo con nonce).
+    const html = await (await v.request.get(`/careers/${slug}`)).text();
+    expect(html).not.toMatch(/\sstyle="/);
+    await visitor.addCookies([{ name: 'hm_theme', value: 'light', url: URLS.web }]);
+    await v.reload();
+    expect(await brandVar()).toBe(tokens.light.brand);
+    await shot(v, 'brand-company-light-1440');
+    expect(problems.console, 'console errors').toEqual([]);
+    expect(await cspViolations(v), 'CSP violations').toEqual([]);
     await visitor.close();
   });
 });

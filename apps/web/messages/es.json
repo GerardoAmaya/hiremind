@@ -4506,6 +4506,7 @@
           "candidate__cv_purged": "Se purgó el CV de un candidato",
           "candidate__cv_viewed": "Abrió el CV de un candidato",
           "candidate__restored": "Restauró a un candidato",
+          "careers__brand_updated": "Cambió la marca de la página de empleos",
           "careers__logo_deleted": "Quitó el logo de la página de empleos",
           "careers__logo_updated": "Cambió el logo de la página de empleos",
           "careers__profile_updated": "Editó la página de empleos",
@@ -5999,7 +6000,8 @@
       "moreRoles": "Más vacantes en {org}",
       "allRoles": "{count, plural, one {Ver la vacante de {org}} other {Ver las # vacantes de {org}}}",
       "applyCta": "Aplicar",
-      "companyTitle": "La empresa"
+      "companyTitle": "La empresa",
+      "responseValue": "≤ {days, plural, one {# día hábil} other {# días hábiles}}"
     },
     "rail": {
       "label": "Atajo para aplicar",
@@ -6057,7 +6059,10 @@
       },
       "sectionTitle": "Cómo contratamos",
       "totalRange": "≈ {min} a {max} en total según la vacante, a tu ritmo dentro del plazo",
-      "total": "≈ {duration} en total, a tu ritmo dentro del plazo"
+      "total": "≈ {duration} en total, a tu ritmo dentro del plazo",
+      "modeLegend": "El proceso depende de la vacante",
+      "modeChallenge": "Con ejercicio práctico ({count})",
+      "modeTechnical": "Con entrevista técnica ({count})"
     },
     "apply": {
       "title": "Aplica a esta vacante",
@@ -6162,7 +6167,8 @@
       "salaryNote": "Rango bruto publicado por {org}.",
       "responsibilities": "Qué harás",
       "requirements": "Qué buscamos",
-      "benefits": "Qué ofrecemos"
+      "benefits": "Qué ofrecemos",
+      "companyWide": "Toda la empresa"
     },
     "share": {
       "title": "Comparte esta vacante",
@@ -6228,7 +6234,8 @@
       "prefs": "Preferencias",
       "prefsTitle": "Preferencias de la página",
       "account": "Tu cuenta",
-      "close": "Cerrar"
+      "close": "Cerrar",
+      "benefits": "Beneficios"
     },
     "hero": {
       "kicker": "Empleos",
@@ -6250,7 +6257,11 @@
       "responseFallback": "Te avisamos por correo en cada paso",
       "pillApply": "2 min para aplicar",
       "pillVoice": "Voz · 20 min",
-      "pillHuman": "Decide una persona"
+      "pillHuman": "Decide una persona",
+      "salaryKey": "Salario",
+      "salaryValue": "Publicado en {count} de {total, plural, one {# vacante} other {# vacantes}}",
+      "responseSla": "{org} responde en ≤ {days, plural, one {# día hábil} other {# días hábiles}}",
+      "pillSla": "Respuesta en ≤ {days, plural, one {# día} other {# días}}"
     },
     "spec": {
       "label": "La empresa en cifras",
@@ -6258,7 +6269,9 @@
       "locations": "Ubicaciones",
       "flexible": "Remoto o híbrido",
       "flexibleOf": "de {total}",
-      "languages": "Idiomas de entrevista"
+      "languages": "Idiomas de entrevista",
+      "founded": "Fundada",
+      "hq": "Sede"
     },
     "index": {
       "title": "Vacantes",
@@ -6277,7 +6290,10 @@
       "emptyCta": "Crear mi perfil",
       "visit": "Visitar {host}",
       "flatNewest": "Más recientes primero",
-      "paletteKey": "Búsqueda rápida"
+      "paletteKey": "Búsqueda rápida",
+      "process": "{mode, select, CHALLENGE {Voz + reto · {duration}} other {Voz + técnica · {duration}}}",
+      "processLabel": "Proceso",
+      "salaryLabel": "Salario"
     },
     "palette": {
       "label": "Buscar vacantes y acciones",
@@ -6333,18 +6349,38 @@
       "modality": "Modalidad",
       "languages": "Idiomas de entrevista",
       "rolesIn": "{count, plural, one {# vacante} other {# vacantes}}",
-      "modeMeter": "{mode}: {count} de {total}"
+      "modeMeter": "{mode}: {count} de {total}",
+      "values": "Cómo trabajamos",
+      "founded": "Fundada",
+      "hq": "Sede",
+      "social": "Redes de {org}",
+      "networks": {
+        "linkedin": "LinkedIn",
+        "github": "GitHub",
+        "x": "X",
+        "instagram": "Instagram"
+      }
     },
     "closing": {
       "folio": "Fin",
       "title": "¿No ves tu puesto? Queremos conocerte igual.",
       "profile": "Crea tu perfil y aplica en un clic",
-      "website": "Visitar {host}"
+      "website": "Visitar {host}",
+      "sla": "{org} responde en ≤ {days, plural, one {# día hábil} other {# días hábiles}}"
     },
     "colophon": {
       "label": "Pie de la página de empleos",
       "signature": "Hecho con HireMind AI",
       "delete": "Borrar mis datos"
+    },
+    "benefits": {
+      "title": "Beneficios",
+      "lede": "Lo que ofrecen las vacantes abiertas hoy, de lo más común a lo menos.",
+      "scope": "En {count} de {total, plural, one {# vacante} other {# vacantes}}",
+      "scopeAll": "{total, plural, one {En la vacante} =2 {En las dos vacantes} other {En las # vacantes}}",
+      "companyWide": "Toda la empresa",
+      "ledeCompany": "Lo que la empresa ofrece a todo su equipo.",
+      "ledeMixed": "Primero lo que la empresa ofrece a todo su equipo; después, lo que suman las vacantes abiertas."
     }
   },
   "applications": {
@@ -6517,7 +6553,91 @@
     "loading": "Cargando la configuración de la página de empleos…",
     "logoPrompt": "Suelta una imagen aquí o elige un archivo",
     "logoUploading": "Subiendo logo…",
-    "aboutPlaceholder": "Qué hace tu empresa y por qué a la gente le gusta trabajar ahí."
+    "aboutPlaceholder": "Qué hace tu empresa y por qué a la gente le gusta trabajar ahí.",
+    "brand": {
+      "title": "Marca",
+      "lede": "El color y los datos que hacen tuya la página de empleos. Todo es opcional: lo que dejes vacío no se muestra.",
+      "color": "Color de marca",
+      "colorHelp": "Lo usamos en botones, filtros activos y detalles de tu página de empleos. Ajustamos el tono para que siempre se lea bien.",
+      "colorPicker": "Elegir",
+      "colorHex": "Código hex",
+      "colorInvalid": "Usa un color en formato #rrggbb, por ejemplo #0057ff.",
+      "clear": "Quitar color",
+      "adjusted": "Ajustamos el tono para que se lea bien en {themes, select, both {ambos temas} dark {el tema oscuro} other {el tema claro}}.",
+      "fallback": "Este color no alcanza el contraste mínimo; usaremos el ámbar de HireMind.",
+      "derived": "Tonos que usará la página",
+      "themeDark": "Tema oscuro",
+      "themeLight": "Tema claro",
+      "tokenBrand": "Botones",
+      "tokenText": "Texto y enlaces",
+      "tokenMark": "Líneas y marcas",
+      "tokenOnBrand": "Texto sobre botón",
+      "ratio": "{ratio}:1",
+      "story": "Lo que dices",
+      "tagline": "Frase principal",
+      "taglineHelp": "Una línea que diga qué hacen. Máximo 120 caracteres, sin saltos de línea.",
+      "taglineCount": "Caracteres usados:",
+      "sla": "Días para responder",
+      "slaHelp": "Se muestra como compromiso público (días hábiles, de 1 a 30). Cúmplelo.",
+      "slaInvalid": "Escribe un número entero de 1 a 30.",
+      "founded": "Año de fundación",
+      "foundedInvalid": "Escribe un año entre 1800 y el actual.",
+      "hqCity": "Ciudad de la sede",
+      "hqCountry": "País de la sede",
+      "hqNone": "Sin indicar",
+      "hqCityInvalid": "Escribe la ciudad con letras (2 a 80 caracteres).",
+      "hqCountryMissing": "Elige el país de la sede.",
+      "values": "Valores",
+      "valuesHelp": "Hasta 6. Un título corto y una frase que lo explique con hechos.",
+      "valueTitle": "Título del valor {n}",
+      "valueText": "Explicación del valor {n}",
+      "valueInvalid": "Escribe un título (hasta 40 caracteres) o quita la fila.",
+      "valueAdd": "Agregar valor",
+      "valueRemove": "Quitar «{title}»",
+      "valueUp": "Subir «{title}»",
+      "valueDown": "Bajar «{title}»",
+      "valueHandle": "Mover «{title}»",
+      "valuesFull": "Llegaste al máximo de {max} valores.",
+      "perks": "Beneficios de toda la empresa",
+      "perksLabel": "Beneficio",
+      "perksHelp": "Aparecen primero en la página y en cada vacante, marcados como de toda la empresa.",
+      "perksPlaceholder": "Por ejemplo: Seguro médico familiar",
+      "perksAdd": "Agregar",
+      "perksRemove": "Quitar «{item}»",
+      "perksInvalid": "Escribe hasta 60 caracteres.",
+      "perksDuplicate": "Ese beneficio ya está en la lista.",
+      "perksFull": "Llegaste al máximo de {max} beneficios.",
+      "social": "Redes",
+      "socialHelp": "Enlaces https a los perfiles de la empresa. No los visitamos; solo los mostramos.",
+      "socialInvalid": "Usa un enlace https de {network}.",
+      "networks": {
+        "linkedin": "LinkedIn",
+        "github": "GitHub",
+        "x": "X",
+        "instagram": "Instagram"
+      },
+      "placeholders": {
+        "linkedin": "https://www.linkedin.com/company/…",
+        "github": "https://github.com/…",
+        "x": "https://x.com/…",
+        "instagram": "https://www.instagram.com/…"
+      },
+      "save": "Guardar marca",
+      "saveFailed": "No se pudo guardar la marca.",
+      "stateIdle": "Sin cambios",
+      "stateDirty": "Cambios sin guardar",
+      "stateSaving": "Guardando…",
+      "stateSaved": "Marca guardada",
+      "stateError": "Revisa los campos marcados",
+      "stateLocked": "Solo lectura",
+      "preview": "Vista previa de la marca",
+      "openPage": "Abrir página de empleos",
+      "newTab": "(se abre en otra pestaña)",
+      "previewCta": "Aplicar",
+      "previewRow": "Analista contable",
+      "previewRowMeta": "Semi senior · Híbrido · San Salvador",
+      "previewLink": "Ver beneficios"
+    }
   },
   "candidateAccount": {
     "menu": {

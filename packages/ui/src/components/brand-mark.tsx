@@ -43,10 +43,14 @@ export function monogramOf(name: string): string {
 
 /**
  * Marca de una empresa: su logo sobre una placa clara (los logos suelen ser oscuros) dentro de las
- * esquinas abiertas del sistema, o un monograma de dos iniciales si no hay logo. En careers, el
- * monograma toma el acento de la empresa (`tone="brand"`): sin color propio es el ámbar del
- * sistema, y con color propio (fase B) uno derivado con contraste AA garantizado. El logo en sí
- * nunca se recolorea: solo ocupa su placa.
+ * esquinas abiertas del sistema, o un monograma de dos iniciales si no hay logo.
+ *
+ * Color (decisión de la fase B, aprobada; reemplaza la regla anterior "el logo nunca cambia los
+ * colores del sistema"): en careers la empresa puede fijar su color de marca y ese color pasa a ser
+ * el acento de su página. El monograma lo toma con `tone="brand"`: sin color propio es el ámbar del
+ * sistema; con color propio, el tono de texto que deriva deriveBrandTokens con contraste AA
+ * garantizado en cada tema. Fuera de careers (`tone="system"`, la consola) sigue siendo ámbar. El
+ * logo en sí nunca se recolorea ni se analiza para cambiar colores: solo ocupa su placa.
  */
 export function BrandMark({
   name,

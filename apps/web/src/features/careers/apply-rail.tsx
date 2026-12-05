@@ -82,6 +82,7 @@ export function ApplyRail({
   const rail = visibility.rail || railFocus.inside;
   const cta = visibility.cta || railFocus.inside;
   const bar = visibility.bar || barFocus.inside;
+  const salaryFact = facts.find((fact) => fact.key === 'salary');
 
   const onJump = (event: MouseEvent<HTMLAnchorElement>) => {
     const panel = document.getElementById(panelId);
@@ -199,7 +200,15 @@ export function ApplyRail({
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-8">
           <div className="min-w-0 flex-1">
             <p className="truncate font-condensed text-base font-medium leading-tight">{title}</p>
-            <p className="truncate text-xs text-text-3">{orgName}</p>
+            {salaryFact !== undefined ? (
+              // Con salario publicado, la barra lo dice (es lo que más pesa al decidir).
+              <p className="truncate font-mono text-xs tabular-nums text-foreground">
+                <span className="sr-only">{salaryFact.label}: </span>
+                {salaryFact.value}
+              </p>
+            ) : (
+              <p className="truncate text-xs text-text-3">{orgName}</p>
+            )}
           </div>
           <a
             href={`#${panelId}`}

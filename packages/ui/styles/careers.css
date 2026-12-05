@@ -4,9 +4,11 @@
  * - Marca: las utilidades brand-* (bg-brand, text-brand-text, border-brand, bg-brand-wash...) solo
  *   se usan dentro de [data-careers-brand]. La consola y el área del candidato nunca usan "brand".
  *   Sin color propio, la marca es el ámbar del sistema; con color propio (fase B), un bloque
- *   <style nonce> en el layout de la empresa redefine estas cuatro variables con valores ya
- *   comprobados para AA en cada tema. Las variables se resuelven en el propio scope, así heredan
- *   el tema correcto (oscuro, claro o sistema).
+ *   <style nonce> en el layout de la empresa (BrandStyle, apps/web) redefine estas cinco variables
+ *   con los tokens que derivó deriveBrandTokens (@hiremind/shared), ya comprobados para AA en cada
+ *   tema, con selectores más específicos que esta regla base. Las variables se resuelven en el
+ *   propio scope, así heredan el tema correcto (oscuro, claro o sistema). La vista previa de
+ *   ajustes usa BrandScope (CSSOM, sin atributos style).
  * - Todo por clases y atributos data-*: la CSP con nonce no admite atributos style en el HTML del
  *   servidor.
  */
@@ -15,6 +17,9 @@
   --hm-brand-text: var(--hm-amber-text);
   --hm-brand-mark: var(--hm-amber-mark);
   --hm-on-brand: var(--hm-on-amber);
+  /* Hover del botón de marca: con el ámbar, el mismo tinte de antes (alfa 90 %; el texto oscuro
+     sobre ámbar sobra de contraste). Con color propio, BrandStyle pone un relleno sólido. */
+  --hm-brand-hover: color-mix(in oklab, var(--hm-amber) 90%, transparent);
 }
 
 /* Anclas (#vacantes, #proceso, #apply...) y filas enfocadas con teclado nunca quedan debajo de la

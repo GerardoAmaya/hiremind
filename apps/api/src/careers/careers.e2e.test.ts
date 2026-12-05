@@ -164,7 +164,17 @@ describe('public careers page and applications (e2e)', () => {
         size: null,
         industry: null,
         logoVersion: null,
+        // Marca fase B: vacía hasta que la empresa la llene (nunca el color guardado tal cual).
+        tagline: null,
+        brand: null,
+        responseSlaDays: null,
+        foundedYear: null,
+        headquarters: null,
+        values: [],
+        perks: [],
+        socialLinks: {},
       });
+      expect(page.benefitsSummary).toEqual([]);
       const ids = page.jobs.map((j) => j.id);
       expect(ids).toContain(publicJob.id);
       expect(ids).not.toContain(draft.id);
@@ -183,6 +193,8 @@ describe('public careers page and applications (e2e)', () => {
           'workplaceType',
           'employmentType',
           'location',
+          'process',
+          'salary',
         ].sort(),
       );
       const raw = JSON.stringify(page);

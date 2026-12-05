@@ -19,7 +19,7 @@ import { InterviewsService, type IssuedInterview } from '../interviews/interview
 import { toJob, withLockCount } from '../jobs/jobs.service.js';
 import { OrgPolicyService } from '../platform/org-policy.service.js';
 import { computeFit } from './fit.js';
-import { profileOf } from './careers-profile.js';
+import { brandOf, profileOf } from './careers-profile.js';
 
 const applicationNotFound = () => notFound('Application not found');
 
@@ -298,6 +298,7 @@ export class ApplicationsService {
         publishedJobs,
         available: !org.isDemo,
         profile: profileOf(profile),
+        brand: brandOf(profile),
       };
     });
   }

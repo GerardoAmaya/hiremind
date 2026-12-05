@@ -39,10 +39,13 @@ export function folioCount(count: number): string {
 export async function CareersMasthead({
   organization,
   count,
+  benefits = false,
   hint,
 }: {
   organization: PublicOrganization;
   count: number;
+  /** Solo si la sección de beneficios se pinta (nunca un enlace a algo que no está). */
+  benefits?: boolean;
   hint: boolean;
 }) {
   const t = await getTranslations('careers.masthead');
@@ -50,6 +53,7 @@ export async function CareersMasthead({
   const sections: MastheadSection[] = [
     { id: CAREERS_SECTION_IDS.roles, label: t('roles'), count: folioCount(count) },
     { id: CAREERS_SECTION_IDS.process, label: t('process') },
+    ...(benefits ? [{ id: CAREERS_SECTION_IDS.benefits, label: t('benefits') }] : []),
     { id: CAREERS_SECTION_IDS.company, label: t('company') },
   ];
   return (

@@ -19,12 +19,31 @@ const JOB_KEYS = [
   'level',
   'location',
   'postedAt',
+  'process',
+  'salary',
   'stack',
   'title',
   'workplaceType',
 ];
 // Marca pública de la empresa: nunca su id, la llave del logo en el bucket ni datos internos.
-const ORG_KEYS = ['about', 'industry', 'logoVersion', 'name', 'size', 'slug', 'website'];
+// Fase B agrega la marca: tokens AA ya derivados (brand), nunca el color crudo (brandColor).
+const ORG_KEYS = [
+  'about',
+  'brand',
+  'foundedYear',
+  'headquarters',
+  'industry',
+  'logoVersion',
+  'name',
+  'perks',
+  'responseSlaDays',
+  'size',
+  'slug',
+  'socialLinks',
+  'tagline',
+  'values',
+  'website',
+];
 
 function applyMultipart(
   email: string,
@@ -74,6 +93,7 @@ test.describe('public careers', () => {
       expect(body.jobs.map((j) => j.title)).toEqual(['Vacante pública de A']);
       for (const job of body.jobs) expect(Object.keys(job).sort()).toEqual(JOB_KEYS);
       expect(JSON.stringify(body)).not.toContain(a.orgId);
+      expect(body.organization).not.toHaveProperty('brandColor');
 
       const notFound = [
         `/v1/careers/${a.slug}/jobs/${hiddenJob}`,
