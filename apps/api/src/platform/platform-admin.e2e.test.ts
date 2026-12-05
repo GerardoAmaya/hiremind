@@ -1,5 +1,6 @@
 import {
   platformAuditListSchema,
+  platformOrgActivityListSchema,
   platformOrgDetailSchema,
   platformOrgListSchema,
   platformOverviewSchema,
@@ -124,6 +125,80 @@ describe('platform admin panel (F8)', () => {
     }
     expect((await admin.client.get('/v1/admin/orgs?pageSize=500')).status).toBe(400);
     expect((await admin.client.get('/v1/admin/orgs/not-a-uuid')).status).toBe(404);
+  });
+
+  it('pages the org activity by cursor without leaking other orgs or identities', async () => {
+    // Actividad conocida: 3 filas extra de esta empresa con la MISMA fecha (desempate por id).
+    const at = '2026-06-01T12:00:00.000Z';
+    await withPg(TEST_DB.migrationUrl, async (pg) => {
+      for (let i = 0; i < 3; i++) {
+        await pg.query(
+          `INSERT INTO "AuditLog" (id, "organizationId", action, "targetType", "createdAt", "after")
+           VALUES (gen_random_uuid(), $1, 'interview.link_resent', 'Interview', $2, $3)`,
+          [orgId, at, JSON.stringify({ email: candidateEmail })],
+        );
+      }
+    });
+    const path = `/v1/admin/orgs/${orgId}/activity`;
+    const ids: string[] = [];
+    let cursor: string | null = null;
+    let pages = 0;
+    do {
+      const res: Response = await admin.client.get(
+        `${path}?limit=2${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+      );
+      expect(res.status).toBe(200);
+      const text = await res.text();
+      expect(text).not.toContain(candidateEmail);
+      expect(text).not.toContain(owner.email);
+      const page = platformOrgActivityListSchema.parse(JSON.parse(text));
+      expect(page.items.length).toBeLessThanOrEqual(2);
+      ids.push(...page.items.map((a) => a.id));
+      cursor = page.nextCursor;
+      pages += 1;
+    } while (cursor !== null && pages < 50);
+    expect(new Set(ids).size).toBe(ids.length);
+    const total = await withPg(TEST_DB.migrationUrl, async (pg) => {
+      const { rows } = await pg.query<{ n: number }>(
+        'SELECT count(*)::int AS n FROM "AuditLog" WHERE "organizationId" = $1',
+        [orgId],
+      );
+      return rows[0]?.n ?? 0;
+    });
+    expect(ids).toHaveLength(total);
+
+    // El primer lote coincide con el resumen del detalle (las 20 más nuevas).
+    const detail = platformOrgDetailSchema.parse(
+      await (await admin.client.get(`/v1/admin/orgs/${orgId}`)).json(),
+    );
+    expect(ids.slice(0, detail.recentActivity.length)).toEqual(
+      detail.recentActivity.map((a) => a.id),
+    );
+
+    // Un cursor de esta empresa usado en otra solo recorre la otra.
+    const first = platformOrgActivityListSchema.parse(
+      await (await admin.client.get(`${path}?limit=1`)).json(),
+    );
+    const otherOrg = admin.session.organization.id;
+    const foreign = platformOrgActivityListSchema.parse(
+      await (
+        await admin.client.get(
+          `/v1/admin/orgs/${otherOrg}/activity?limit=100&cursor=${first.nextCursor ?? ''}`,
+        )
+      ).json(),
+    );
+    expect(foreign.items.filter((a) => ids.includes(a.id))).toEqual([]);
+
+    // Entradas inválidas: 400; empresa inexistente: 404; quien no es admin: 404; sin sesión: 401.
+    for (const bad of ['limit=0', 'limit=101', 'cursor=x', 'page=2', 'limit=1&limit=2']) {
+      expect((await admin.client.get(`${path}?${bad}`)).status, bad).toBe(400);
+    }
+    expect(
+      (await admin.client.get('/v1/admin/orgs/00000000-0000-4000-8000-000000000000/activity'))
+        .status,
+    ).toBe(404);
+    expect((await owner.client.get(path)).status).toBe(404);
+    expect((await new HttpClient(t.baseUrl).get(path)).status).toBe(401);
   });
 
   it('suspends an org with a reason: members get 403, candidates a neutral state, all audited', async () => {

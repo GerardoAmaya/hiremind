@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   computeBudgetStatus,
+  encodePageCursor,
   interviewStatusSchema,
   platformAuditActionSchema,
   PLATFORM_COST_DAYS,
@@ -14,6 +15,8 @@ import {
   type PlatformAuditList,
   type PlatformAuditQuery,
   type PlatformOrgActivity,
+  type PlatformOrgActivityList,
+  type PlatformOrgActivityQuery,
   type PlatformOrgDetail,
   type PlatformOrgList,
   type PlatformOrgListItem,
@@ -36,6 +39,30 @@ import { PlatformDbService } from './platform-db.service.js';
  */
 
 type Db = Pick<PrismaClient, '$queryRaw' | '$executeRaw'>;
+
+interface ActivityRow {
+  id: string;
+  createdAt: Date;
+  action: string;
+  targetType: string | null;
+  actorId: string | null;
+}
+
+/** Fila de AuditLog sin detalles ni identidades: solo qué, sobre qué tipo y qué clase de actor. */
+function toOrgActivity(a: ActivityRow): PlatformOrgActivity {
+  return {
+    id: a.id,
+    createdAt: a.createdAt.toISOString(),
+    action: a.action.slice(0, 120),
+    targetType: a.targetType?.slice(0, 60) ?? null,
+    actorKind:
+      a.actorId === null
+        ? 'system'
+        : a.action.startsWith('platform.')
+          ? 'platform_admin'
+          : 'member',
+  };
+}
 
 interface AiRow {
   calls: number;
@@ -251,18 +278,10 @@ export class PlatformAdminService {
     const byStatus = await db.$queryRaw<{ status: string; n: number }[]>`
       SELECT i."status"::text AS status, count(*)::int AS n FROM "Interview" i
       WHERE i."organizationId" = ${orgId}::uuid GROUP BY i."status"`;
-    const activity = await db.$queryRaw<
-      {
-        id: string;
-        createdAt: Date;
-        action: string;
-        targetType: string | null;
-        actorId: string | null;
-      }[]
-    >`
+    const activity = await db.$queryRaw<ActivityRow[]>`
       SELECT l."id"::text AS id, l."createdAt", l."action", l."targetType", l."actorId"::text AS "actorId"
       FROM "AuditLog" l WHERE l."organizationId" = ${orgId}::uuid
-      ORDER BY l."createdAt" DESC LIMIT ${PLATFORM_RECENT_ACTIVITY_MAX}::int`;
+      ORDER BY l."createdAt" DESC, l."id" DESC LIMIT ${PLATFORM_RECENT_ACTIVITY_MAX}::int`;
 
     const invitations = await db.$queryRaw<
       { id: string; email: string; role: string; createdAt: Date; expiresAt: Date }[]
@@ -277,18 +296,7 @@ export class PlatformAdminService {
       const parsed = interviewStatusSchema.safeParse(s.status);
       if (parsed.success) interviewsByStatus[parsed.data] = s.n;
     }
-    const recentActivity: PlatformOrgActivity[] = activity.map((a) => ({
-      id: a.id,
-      createdAt: a.createdAt.toISOString(),
-      action: a.action.slice(0, 120),
-      targetType: a.targetType?.slice(0, 60) ?? null,
-      actorKind:
-        a.actorId === null
-          ? 'system'
-          : a.action.startsWith('platform.')
-            ? 'platform_admin'
-            : 'member',
-    }));
+    const recentActivity = activity.map(toOrgActivity);
 
     return {
       organization: this.toListItem(row),
@@ -349,6 +357,37 @@ export class PlatformAdminService {
   // -------------------------------------------------------------------------------------------
 
   /** Entradas de la bitácora (también las usa Personas para el detalle de una cuenta). */
+  /**
+   * Actividad de la empresa (AuditLog) por página: la más nueva primero, cursor (fecha, id) con
+   * comparación de fila (usa el índice organizationId, createdAt, id). 404 si la empresa no existe.
+   */
+  async orgActivity(
+    orgId: string,
+    query: PlatformOrgActivityQuery,
+  ): Promise<PlatformOrgActivityList> {
+    const db = this.db;
+    const [org] = await db.$queryRaw<{ id: string }[]>`
+      SELECT o."id"::text AS id FROM "Organization" o WHERE o."id" = ${orgId}::uuid`;
+    if (org === undefined) throw notFound();
+    const after =
+      query.cursor === undefined
+        ? Prisma.empty
+        : Prisma.sql`AND (l."createdAt", l."id") < (${query.cursor.at}, ${query.cursor.id}::uuid)`;
+    const rows = await db.$queryRaw<ActivityRow[]>`
+      SELECT l."id"::text AS id, l."createdAt", l."action", l."targetType", l."actorId"::text AS "actorId"
+      FROM "AuditLog" l WHERE l."organizationId" = ${orgId}::uuid ${after}
+      ORDER BY l."createdAt" DESC, l."id" DESC LIMIT ${query.limit + 1}::int`;
+    const items = rows.slice(0, query.limit);
+    const last = items.at(-1);
+    return {
+      items: items.map(toOrgActivity),
+      nextCursor:
+        rows.length > query.limit && last !== undefined
+          ? encodePageCursor({ at: last.createdAt, id: last.id })
+          : null,
+    };
+  }
+
   async auditEntries(
     db: Db,
     query: Pick<PlatformAuditQuery, 'orgId' | 'userId' | 'action' | 'page' | 'pageSize'>,

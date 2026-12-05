@@ -3,6 +3,9 @@ import {
   assertTransition,
   canTransition,
   candidateListQuerySchema,
+  INTERVIEW_LANES,
+  interviewListQuerySchema,
+  laneStatuses,
   DECISION_REASON_MAX,
   decisionAllowed,
   interviewDecisionInputSchema,
@@ -155,12 +158,40 @@ describe('interviewDecisionInputSchema', () => {
 
 describe('candidateListQuerySchema', () => {
   it('por defecto oculta archivados y solo acepta true/false', () => {
-    expect(candidateListQuerySchema.parse({})).toEqual({ includeArchived: false });
+    expect(candidateListQuerySchema.parse({})).toEqual({ includeArchived: false, limit: 25 });
     expect(candidateListQuerySchema.parse({ includeArchived: 'true' })).toEqual({
       includeArchived: true,
+      limit: 25,
     });
     expect(candidateListQuerySchema.safeParse({ includeArchived: '1' }).success).toBe(false);
     expect(candidateListQuerySchema.safeParse({ other: 'x' }).success).toBe(false);
+  });
+
+  it('acepta búsqueda acotada y una vacía no filtra', () => {
+    expect(candidateListQuerySchema.parse({ q: '  ana ' }).q).toBe('ana');
+    expect(candidateListQuerySchema.parse({ q: '   ' }).q).toBeUndefined();
+    expect(candidateListQuerySchema.safeParse({ q: 'x'.repeat(101) }).success).toBe(false);
+    expect(candidateListQuerySchema.safeParse({ q: ['a', 'b'] }).success).toBe(false);
+  });
+});
+
+describe('interviewListQuerySchema', () => {
+  it('acepta filtros en lista blanca y rechaza lo demás', () => {
+    expect(interviewListQuerySchema.parse({ lane: 'inProgress', decision: 'HIRED' })).toEqual({
+      lane: 'inProgress',
+      decision: 'HIRED',
+      limit: 25,
+    });
+    expect(interviewListQuerySchema.safeParse({ lane: 'other' }).success).toBe(false);
+    expect(interviewListQuerySchema.safeParse({ decision: 'hired' }).success).toBe(false);
+    expect(interviewListQuerySchema.safeParse({ candidateId: 'x' }).success).toBe(false);
+    expect(interviewListQuerySchema.safeParse({ status: 'INVITED' }).success).toBe(false);
+  });
+
+  it('cada estado pertenece a un solo carril', () => {
+    const all = INTERVIEW_LANES.flatMap((l) => l.statuses);
+    expect([...all].sort()).toEqual([...interviewStatusSchema.options].sort());
+    expect(laneStatuses('closed')).toEqual(['EXPIRED', 'CANCELLED']);
   });
 });
 

@@ -846,6 +846,57 @@ describe('candidate accounts (e2e)', () => {
       expect(apps).toHaveLength(1);
     });
 
+    it('pages my applications by cursor, only my own, and validates the query', async () => {
+      const { client } = await signIn();
+      await client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      await uploadCv(client);
+      const applied: string[] = [];
+      for (let i = 0; i < 3; i++) {
+        const role = await createJob(owner.client, orgId, { title: `Paged ${String(i)}` });
+        await owner.client.post(`/v1/orgs/${orgId}/jobs/${role.id}/publish`, { published: true });
+        expect((await applyWith(client, role.id)).status).toBe(201);
+        applied.push(role.id);
+      }
+      const titles: string[] = [];
+      let cursor: string | null = null;
+      let pages = 0;
+      do {
+        const res: Response = await client.get(
+          `/v1/candidate-account/applications?limit=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+        );
+        expect(res.status).toBe(200);
+        const page = candidateApplicationListSchema.parse(await res.json());
+        expect(page.items.length).toBeLessThanOrEqual(1);
+        titles.push(...page.items.map((a) => a.jobTitle));
+        cursor = page.nextCursor;
+        pages += 1;
+      } while (cursor !== null && pages < 10);
+      expect(titles).toEqual(['Paged 2', 'Paged 1', 'Paged 0']);
+
+      // Otra cuenta con el cursor de esta: solo ve lo suyo (nada).
+      const first = candidateApplicationListSchema.parse(
+        await (await client.get('/v1/candidate-account/applications?limit=1')).json(),
+      );
+      const stranger = await signIn();
+      const theirs = candidateApplicationListSchema.parse(
+        await (
+          await stranger.client.get(
+            `/v1/candidate-account/applications?cursor=${first.nextCursor ?? ''}`,
+          )
+        ).json(),
+      );
+      expect(theirs).toEqual({ items: [], nextCursor: null });
+
+      for (const bad of ['limit=0', 'limit=101', 'cursor=nope!', 'jobId=x', 'limit=1&limit=2']) {
+        expect((await client.get(`/v1/candidate-account/applications?${bad}`)).status, bad).toBe(
+          400,
+        );
+      }
+      expect(
+        (await new HttpClient(t.baseUrl).get('/v1/candidate-account/applications')).status,
+      ).toBe(401);
+    });
+
     it('does not link a job that is no longer public', async () => {
       const { client } = await signIn();
       await client.put('/v1/candidate-account/profile', PROFILE_INPUT);

@@ -7,11 +7,13 @@ import {
   type CareersSettings,
   type CareersSettingsInput,
   type Job,
+  type Page,
 } from '@hiremind/shared';
 import { audit } from '../audit/audit.js';
 import { isUniqueViolation } from '../auth/auth.service.js';
 import type { AuthContext } from '../auth/guards.js';
 import { conflict, demoFeatureDisabled, notFound } from '../common/api-error.js';
+import { keysetAfter, keysetOrder, keysetTake, toPage } from '../common/pagination.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { InterviewsService, type IssuedInterview } from '../interviews/interviews.service.js';
 import { toJob, withLockCount } from '../jobs/jobs.service.js';
@@ -105,19 +107,29 @@ export class ApplicationsService {
     private readonly policy: OrgPolicyService,
   ) {}
 
-  async list(query: ApplicationListQuery): Promise<{ items: Application[] }> {
+  /**
+   * Página de la bandeja (confirmadas, la confirmación más nueva primero) con los filtros de vacante
+   * y estado. Las de la bandeja siempre tienen confirmedAt (toApplication lo exige).
+   */
+  async list(query: ApplicationListQuery): Promise<Page<Application>> {
     const rows = await this.db.tenant((tx) =>
       tx.application.findMany({
         where: {
-          status: query.status ?? { in: [...INBOX_STATUSES] },
-          ...(query.jobId === undefined ? {} : { jobId: query.jobId }),
+          AND: [
+            {
+              status: query.status ?? { in: [...INBOX_STATUSES] },
+              confirmedAt: { not: null },
+              ...(query.jobId === undefined ? {} : { jobId: query.jobId }),
+            },
+            keysetAfter(query.cursor, 'confirmedAt'),
+          ],
         },
         include: applicationInclude,
-        orderBy: { confirmedAt: 'desc' },
-        take: 500,
+        orderBy: keysetOrder('confirmedAt'),
+        take: keysetTake(query),
       }),
     );
-    return { items: rows.map(toApplication) };
+    return toPage(rows, query, (r) => r.confirmedAt ?? r.createdAt, toApplication);
   }
 
   async summary(): Promise<ApplicationSummary> {

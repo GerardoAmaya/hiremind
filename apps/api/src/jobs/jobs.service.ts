@@ -21,7 +21,10 @@ import {
   type JobDraft,
   type JobDraftRequest,
   type JobInput,
+  type JobListQuery,
   type JobPatch,
+  type JobSummary,
+  type Page,
 } from '@hiremind/shared';
 import {
   AI_REQUESTS,
@@ -33,6 +36,7 @@ import { audit } from '../audit/audit.js';
 import { cancelPendingGeneration } from '../challenge/challenge-gen.processor.js';
 import type { AuthContext } from '../auth/guards.js';
 import { ApiError, badRequest, conflict, notFound } from '../common/api-error.js';
+import { keysetAfter, keysetOrder, keysetTake, toPage } from '../common/pagination.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import type { Job as JobRow, Prisma } from '../generated/prisma/client.js';
 import { z } from 'zod';
@@ -183,11 +187,31 @@ export class JobsService {
     @Inject(AI_REQUESTS) private readonly requests: AiRequestBuilders,
   ) {}
 
-  async list(): Promise<{ items: Job[] }> {
+  /** Página de vacantes (las más nuevas primero), opcionalmente solo de un estado. */
+  async list(query: JobListQuery): Promise<Page<Job>> {
     const rows = await this.db.tenant((tx) =>
-      tx.job.findMany({ orderBy: { createdAt: 'desc' }, take: 200, include: withLockCount }),
+      tx.job.findMany({
+        where: {
+          AND: [
+            query.status === undefined ? {} : { status: query.status },
+            keysetAfter(query.cursor, 'createdAt'),
+          ],
+        },
+        orderBy: keysetOrder('createdAt'),
+        take: keysetTake(query),
+        include: withLockCount,
+      }),
     );
-    return { items: rows.map(toJob) };
+    return toPage(rows, query, (r) => r.createdAt, toJob);
+  }
+
+  /** Conteos del panel: todas las vacantes y las abiertas. */
+  async summary(): Promise<JobSummary> {
+    return this.db.tenant(async (tx) => {
+      const total = await tx.job.count();
+      const open = await tx.job.count({ where: { status: 'OPEN' } });
+      return { total, open };
+    });
   }
 
   async get(jobId: string): Promise<Job> {

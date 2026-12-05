@@ -215,6 +215,8 @@ model AuditLog {
   actor        User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([organizationId, createdAt])
+  // Paginación por cursor (fecha desc, id desc) de la actividad en el panel de admin.
+  @@index([organizationId, createdAt, id])
 }
 
 // ---------- F2: vacantes y candidatos ----------
@@ -369,6 +371,8 @@ model Job {
   // Llave compuesta: una entrevista solo puede apuntar a una vacante de su misma empresa.
   @@unique([organizationId, id])
   @@index([organizationId, createdAt])
+  // Paginación por cursor (fecha desc, id desc).
+  @@index([organizationId, createdAt, id])
 }
 
 // Candidato de una empresa. El CV vive en R2 con una llave aleatoria; aquí solo su referencia.
@@ -398,6 +402,8 @@ model Candidate {
   @@unique([organizationId, email])
   @@unique([organizationId, id])
   @@index([organizationId, createdAt])
+  // Paginación por cursor (fecha desc, id desc).
+  @@index([organizationId, createdAt, id])
 }
 
 // Entrevista: solo se guarda el SHA-256 del magic link. Toda transición pasa por assertTransition.
@@ -441,6 +447,8 @@ model Interview {
   // Llave compuesta: una ronda solo puede apuntar a una entrevista de su misma empresa (F3).
   @@unique([organizationId, id])
   @@index([organizationId, createdAt])
+  // Paginación por cursor (fecha desc, id desc).
+  @@index([organizationId, createdAt, id])
   @@index([organizationId, decision])
   @@index([candidateId])
   @@index([jobId])
@@ -513,6 +521,9 @@ model Application {
   @@index([organizationId, candidateId])
   @@index([status, confirmExpiresAt])
   @@index([candidateAccountId, createdAt])
+  // Paginación por cursor: bandeja (confirmación desc, id desc) y "Mis aplicaciones".
+  @@index([organizationId, confirmedAt, id])
+  @@index([candidateAccountId, createdAt, id])
 }
 
 // ---------- Cuentas de candidato (opcionales) ----------

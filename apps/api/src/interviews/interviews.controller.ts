@@ -1,12 +1,26 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import {
   interviewDecisionInputSchema,
   interviewInputSchema,
+  interviewListQuerySchema,
   type ApiEnv,
   type Interview,
   type InterviewDecision,
   type InterviewDetail,
   type InterviewInput,
+  type InterviewListQuery,
+  type InterviewSummary,
+  type Page,
 } from '@hiremind/shared';
 import {
   AuthGuard,
@@ -39,8 +53,16 @@ export class InterviewsController {
   }
 
   @Get()
-  list(): Promise<{ items: Interview[] }> {
-    return this.interviews.list();
+  list(
+    @Query(new ZodValidationPipe(interviewListQuerySchema)) query: InterviewListQuery,
+  ): Promise<Page<Interview>> {
+    return this.interviews.list(query);
+  }
+
+  // Antes de ':interviewId' para que "summary" no se tome como id.
+  @Get('summary')
+  summary(): Promise<InterviewSummary> {
+    return this.interviews.summary();
   }
 
   /** Cualquier miembro (como la lista); la empresa sale del guard, nunca del cliente. */

@@ -17,7 +17,10 @@ import {
   CV_MAX_BYTES,
   type Candidate,
   type CandidateInput,
+  type CandidateListItem,
   type CandidateListQuery,
+  type CandidateSummary,
+  type Page,
   type SignedUrl,
 } from '@hiremind/shared';
 import {
@@ -64,8 +67,14 @@ export class CandidatesController {
   @Get()
   list(
     @Query(new ZodValidationPipe(candidateListQuerySchema)) query: CandidateListQuery,
-  ): Promise<{ items: Candidate[] }> {
+  ): Promise<Page<CandidateListItem>> {
     return this.candidates.list(query);
+  }
+
+  // Antes de ':candidateId' para que "summary" no se tome como id.
+  @Get('summary')
+  summary(): Promise<CandidateSummary> {
+    return this.candidates.summary();
   }
 
   // Los guards (auth, empresa, límite) corren antes del interceptor: nadie sin sesión sube bytes.

@@ -8,6 +8,7 @@ import {
   ORG_SLUG_PARAM_PATTERN,
 } from './enum-values.js';
 import { localeSchema } from './auth.js';
+import { pageQueryFields, pageSchema } from './pagination.js';
 import {
   candidateProfileSchema,
   interviewSchema,
@@ -53,7 +54,9 @@ import {
  *                                                         -> 200 careersSettings | 413 | 415 | 422
  * - DELETE /v1/orgs/:orgId/careers/logo   (solo OWNER) -> 200 careersSettings
  * - POST /v1/orgs/:orgId/jobs/:jobId/publish  body jobPublishInput -> 200 job (publicar exige OPEN)
- * - GET  /v1/orgs/:orgId/applications?jobId=&status=  -> 200 applicationList (solo confirmadas)
+ * - GET  /v1/orgs/:orgId/applications?jobId=&status=&cursor=&limit=
+ *                                                    -> 200 applicationList (solo confirmadas,
+ *                                                       paginada por confirmación desc, ver pagination.ts)
  * - GET  /v1/orgs/:orgId/applications/summary         -> 200 applicationSummary
  * - GET  /v1/orgs/:orgId/applications/:applicationId  -> 200 application
  * - POST /v1/orgs/:orgId/applications/:applicationId/review  -> 200 application (NEW -> REVIEWED)
@@ -378,6 +381,7 @@ export type InboxStatus = z.infer<typeof inboxStatusSchema>;
 export const applicationListQuerySchema = z.strictObject({
   jobId: z.uuid().optional(),
   status: inboxStatusSchema.optional(),
+  ...pageQueryFields,
 });
 export type ApplicationListQuery = z.infer<typeof applicationListQuerySchema>;
 
@@ -419,7 +423,7 @@ export const applicationSchema = z.object({
 });
 export type Application = z.infer<typeof applicationSchema>;
 
-export const applicationListSchema = z.object({ items: z.array(applicationSchema) });
+export const applicationListSchema = pageSchema(applicationSchema);
 export const applicationSummarySchema = z.object({ newCount: z.number().int().min(0) });
 export type ApplicationSummary = z.infer<typeof applicationSummarySchema>;
 

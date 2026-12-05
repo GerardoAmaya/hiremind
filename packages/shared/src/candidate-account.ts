@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { emailSchema, localeSchema } from './auth.js';
+import { pageQueryFields, pageSchema } from './pagination.js';
 import {
   APPLICATION_LINK_MAX,
   APPLICATION_LINKS_MAX,
@@ -45,7 +46,7 @@ import {
  * - GET    /cv/url                 -> 200 { url, expiresAt } (URL firmada corta) | 404
  * - POST   /import   multipart (cv PDF) -> 200 candidateProfileProposal (NO guarda nada)
  *                                     | 429 rate_limited / quota_exceeded | 503 ai_unavailable
- * - GET    /applications           -> 200 { items: candidateApplication[] } (incluye las hechas
+ * - GET    /applications?cursor&limit -> 200 candidateApplicationList, paginada (incluye las hechas
  *                                     como invitado con el mismo correo verificado, ya confirmadas)
  * - POST   /applications/:id/resend-invitation -> 202 { status: 'sent' } (nuevo link de entrevista
  *                                     al correo verificado de la cuenta) | 404 | 409 sin entrevista
@@ -351,9 +352,10 @@ export const candidateApplicationSchema = z.object({
 });
 export type CandidateApplication = z.infer<typeof candidateApplicationSchema>;
 
-export const candidateApplicationListSchema = z.object({
-  items: z.array(candidateApplicationSchema),
-});
+export const candidateApplicationListSchema = pageSchema(candidateApplicationSchema);
+/** "Mis aplicaciones": solo página (ver pagination.ts), las más nuevas primero. */
+export const candidateApplicationListQuerySchema = z.strictObject({ ...pageQueryFields });
+export type CandidateApplicationListQuery = z.infer<typeof candidateApplicationListQuerySchema>;
 
 export const candidateAccountApplySchema = z.strictObject({
   consent: z.literal(true),
