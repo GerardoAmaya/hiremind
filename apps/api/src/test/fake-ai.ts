@@ -113,11 +113,12 @@ export const fakeAiRequests: AiRequestBuilders = {
     document: { mimeType: 'application/pdf', data: pdf },
     schema: candidateProfileSchema,
   }),
-  candidateProfileImport: ({ pdf }): StructuredRequest<CandidateProfileExtraction> => ({
+  candidateProfileImport: ({ pdf, links }): StructuredRequest<CandidateProfileExtraction> => ({
     task: 'candidate_profile_import',
     promptRef: 'test-candidate-account-profile@1',
     system: 'test',
-    user: 'test',
+    // Los hipervínculos del PDF, uno por línea (los tests verifican que llegan a la petición).
+    user: links.map((link) => `${link.url} ${link.text ?? ''}`.trim()).join('\n'),
     document: { mimeType: 'application/pdf', data: pdf },
     schema: candidateProfileExtractionSchema,
   }),

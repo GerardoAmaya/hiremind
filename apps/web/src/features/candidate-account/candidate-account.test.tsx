@@ -1,5 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { CandidateApplication, CandidateProfileProposal } from '@hiremind/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApplyPanel } from '@/features/careers/apply-panel';
@@ -7,15 +15,18 @@ import { resetCandidateSession } from '@/lib/candidate/session';
 import type { ProfileFormState } from '@/lib/candidate/profile-form';
 import { UUID } from '@/test/challenge-fixtures';
 import { callsTo, mockFetch, renderWithIntl } from '@/test/render';
+import { CandidateAccountShell } from './account-shell';
 import { ApplicationsList } from './applications-list';
 import { CandidateMenu } from './candidate-menu';
+import { CvCard } from './cv-card';
+import { CvImport } from './cv-import';
 import { CandidateSignIn } from './candidate-sign-in';
 import { CandidateVerify } from './candidate-verify';
 import { ImportReview } from './import-review';
 import { LanguageList } from './language-list';
-import { interceptedHref } from './use-unsaved-guard';
+import { interceptedHref, requestCandidateLeave, useUnsavedGuard } from './use-unsaved-guard';
 
-const router = { replace: vi.fn(), push: vi.fn() };
+const router = { replace: vi.fn(), push: vi.fn(), back: vi.fn() };
 let pathname = '/careers/acme-1a2b3c/job';
 vi.mock('next/navigation', () => ({
   useRouter: () => router,
@@ -41,15 +52,18 @@ afterEach(() => {
 beforeEach(() => {
   resetCandidateSession();
   router.replace.mockReset();
+  router.push.mockReset();
+  router.back.mockReset();
   pathname = '/careers/acme-1a2b3c/job';
 });
 
-function renderPanel(accountHint: boolean) {
+function renderPanel(accountHint: boolean, jobLanguage?: 'es' | 'en') {
   return renderWithIntl(
     <ApplyPanel
       slug="acme-1a2b3c"
       jobId={JOB}
       jobTitle="Backend engineer"
+      jobLanguage={jobLanguage}
       orgName="Acme"
       consentVersion="careers-2026-12"
       accountHint={accountHint}
@@ -136,6 +150,82 @@ describe('ApplyPanel with a candidate account', () => {
     expect(await screen.findByText('You already applied to this opening')).toBeTruthy();
   });
 
+  it('sends the CV of the job language and lets the person pick the other one', async () => {
+    const fetchMock = mockFetch([
+      {
+        method: 'GET',
+        path: '/candidate-auth/me',
+        status: 200,
+        body: { account: { ...SESSION.account, cvLanguages: ['es', 'en'] } },
+      },
+      {
+        method: 'POST',
+        path: `/careers/acme-1a2b3c/jobs/${JOB}/applications/account`,
+        status: 201,
+        body: { status: 'submitted', application: application('SUBMITTED'), cvLanguage: 'es' },
+      },
+    ]);
+    renderPanel(true, 'en');
+    const form = await screen.findByTestId('account-apply');
+    const english = within(form).getByRole('radio', { name: 'English' }) as HTMLInputElement;
+    const spanish = within(form).getByRole('radio', { name: 'Spanish' }) as HTMLInputElement;
+    expect(english.checked).toBe(true);
+    expect(within(form).getByText(/The opening is in English/)).toBeTruthy();
+    fireEvent.click(spanish);
+    expect(spanish.checked).toBe(true);
+    fireEvent.click(screen.getByLabelText(/I agree that Acme and HireMind/));
+    fireEvent.click(within(form).getByRole('button', { name: /apply with my profile/i }));
+    expect(await screen.findByText('We sent your CV in Spanish.')).toBeTruthy();
+    const call = fetchMock.mock.calls.find(([input]) => input.includes('/applications/account'));
+    expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({ cvLanguage: 'es' });
+  });
+
+  it('says clearly when only the CV in the other language exists', async () => {
+    const fetchMock = mockFetch([
+      {
+        method: 'GET',
+        path: '/candidate-auth/me',
+        status: 200,
+        body: { account: { ...SESSION.account, cvLanguages: ['es'] } },
+      },
+      {
+        method: 'POST',
+        path: `/careers/acme-1a2b3c/jobs/${JOB}/applications/account`,
+        status: 201,
+        body: { status: 'submitted', application: application('SUBMITTED'), cvLanguage: 'es' },
+      },
+    ]);
+    renderPanel(true, 'en');
+    const form = await screen.findByTestId('account-apply');
+    expect(within(form).queryByRole('radio')).toBeNull();
+    expect(within(form).getByTestId('account-apply-cv').textContent).toBe(
+      'This opening is in English and you only have a CV in Spanish: we will send that one.',
+    );
+    expect(within(form).getByRole('link', { name: 'Add a CV in English' })).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(/I agree that Acme and HireMind/));
+    fireEvent.click(within(form).getByRole('button', { name: /apply with my profile/i }));
+    expect(await screen.findByText('Application sent')).toBeTruthy();
+    const call = fetchMock.mock.calls.find(([input]) => input.includes('/applications/account'));
+    // Sin elección a mano no se manda cvLanguage: la API aplica la regla con los CV al día.
+    expect(JSON.parse(String(call?.[1]?.body))).not.toHaveProperty('cvLanguage');
+  });
+
+  it('shows the matching CV without a selector when only that one exists', async () => {
+    mockFetch([
+      {
+        method: 'GET',
+        path: '/candidate-auth/me',
+        status: 200,
+        body: { account: { ...SESSION.account, cvLanguages: ['en'] } },
+      },
+    ]);
+    renderPanel(true, 'en');
+    const form = await screen.findByTestId('account-apply');
+    expect(within(form).getByTestId('account-apply-cv').textContent).toBe(
+      'We will send your CV in English (the language of the opening).',
+    );
+  });
+
   it('blocks one-click apply until the profile has a CV', async () => {
     mockFetch([
       {
@@ -218,6 +308,149 @@ describe('CandidateMenu', () => {
   });
 });
 
+describe('CandidateAccountShell', () => {
+  const renderShell = (locale: 'en' | 'es' = 'en') =>
+    renderWithIntl(
+      <CandidateAccountShell>
+        <p>content</p>
+      </CandidateAccountShell>,
+      locale,
+    );
+
+  afterEach(() => {
+    delete (window as { navigation?: unknown }).navigation;
+    window.sessionStorage.clear();
+  });
+
+  it('"Go back" only navigates back; signing out is a separate, labelled action', async () => {
+    pathname = '/candidate/profile';
+    const fetchMock = mockFetch([
+      { method: 'GET', path: '/candidate-auth/me', status: 200, body: SESSION },
+      { method: 'POST', path: '/candidate-auth/logout', status: 204 },
+    ]);
+    (window as { navigation?: unknown }).navigation = { canGoBack: true };
+    renderShell();
+    await screen.findByText('ana@example.test');
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    expect(router.back).toHaveBeenCalledTimes(1);
+    expect(callsTo(fetchMock, 'POST', '/candidate-auth/logout')).toBe(0);
+
+    const signOut = screen.getByRole('button', { name: 'Sign out' });
+    expect(signOut).not.toBe(screen.getByRole('button', { name: 'Go back' }));
+    fireEvent.click(signOut);
+    await waitFor(() => {
+      expect(callsTo(fetchMock, 'POST', '/candidate-auth/logout')).toBe(1);
+    });
+  });
+
+  it('without history of this site, goes to the last careers page or the home page', async () => {
+    pathname = '/candidate/profile';
+    mockFetch([{ method: 'GET', path: '/candidate-auth/me', status: 200, body: SESSION }]);
+    (window as { navigation?: unknown }).navigation = { canGoBack: false };
+    renderShell('es');
+    await screen.findByText('ana@example.test');
+    fireEvent.click(screen.getByRole('button', { name: 'Volver atrás' }));
+    expect(router.back).not.toHaveBeenCalled();
+    expect(router.push).toHaveBeenLastCalledWith('/');
+    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeTruthy();
+
+    window.sessionStorage.setItem('hm:last-careers-path', `/careers/acme-1a2b3c/${JOB}`);
+    fireEvent.click(screen.getByRole('button', { name: 'Volver atrás' }));
+    expect(router.push).toHaveBeenLastCalledWith(`/careers/acme-1a2b3c/${JOB}`);
+  });
+
+  it('the careers header remembers the careers page for "Go back"', () => {
+    pathname = `/careers/acme-1a2b3c/${JOB}`;
+    renderWithIntl(<CandidateMenu hint={false} />);
+    expect(window.sessionStorage.getItem('hm:last-careers-path')).toBe(
+      `/careers/acme-1a2b3c/${JOB}`,
+    );
+  });
+});
+
+describe('CvCard', () => {
+  const profile = {
+    id: UUID(9),
+    email: 'ana@example.test',
+    name: 'Ana Pérez',
+    phone: null,
+    location: null,
+    headline: null,
+    summary: null,
+    links: [],
+    languages: [],
+    locale: 'en' as const,
+    cvs: { es: { sizeBytes: 2048, uploadedAt: '2026-12-01T10:00:00.000Z' } },
+    signInMethods: ['email' as const],
+    consentVersion: 'v',
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-01T10:00:00.000Z',
+  };
+
+  it('shows one slot per language with its own actions and removes after confirming', async () => {
+    const fetchMock = mockFetch([
+      {
+        method: 'DELETE',
+        path: '/candidate-account/cv/es',
+        status: 200,
+        body: { ...profile, cvs: {} },
+      },
+    ]);
+    const onChange = vi.fn();
+    renderWithIntl(<CvCard profile={profile} onChange={onChange} />);
+    const es = screen.getByTestId('cv-slot-es');
+    const en = screen.getByTestId('cv-slot-en');
+    expect(within(es).getByRole('heading', { name: 'CV in Spanish' })).toBeTruthy();
+    expect(within(es).getByText(/PDF, uploaded/)).toBeTruthy();
+    expect(within(en).getByText('No CV in English yet.')).toBeTruthy();
+    expect(within(en).getByRole('button', { name: 'Upload CV in English' })).toBeTruthy();
+    expect(within(en).queryByRole('button', { name: /Remove/ })).toBeNull();
+
+    fireEvent.click(within(es).getByRole('button', { name: 'Remove CV in Spanish' }));
+    expect(callsTo(fetchMock, 'DELETE', '/candidate-account/cv/es')).toBe(0);
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove CV' }));
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ cvs: {} }));
+    });
+    expect(callsTo(fetchMock, 'DELETE', '/candidate-account/cv/es')).toBe(1);
+    // El foco no cae en <body>: va al aviso del resultado.
+    await waitFor(() => {
+      expect(document.activeElement?.getAttribute('role')).toBe('status');
+    });
+    expect(document.activeElement?.textContent).toContain('CV in Spanish');
+  });
+
+  it('announces a failed removal as an alert', async () => {
+    mockFetch([{ method: 'DELETE', path: '/candidate-account/cv/es', status: 500, body: {} }]);
+    renderWithIntl(<CvCard profile={profile} onChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove CV in Spanish' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove CV' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+  });
+});
+
+describe('CvImport', () => {
+  it('invites to import when there is no CV yet', () => {
+    renderWithIntl(<CvImport onProposal={vi.fn()} />, 'es');
+    expect(screen.getByRole('heading', { name: 'Importar desde CV (PDF)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Importar desde CV \(PDF\)/ })).toBeTruthy();
+  });
+
+  it('confirms a fresh import and still offers to import again', () => {
+    renderWithIntl(<CvImport onProposal={vi.fn()} status="imported" />, 'es');
+    expect(screen.getByRole('heading', { name: 'Importado con éxito' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Importar de nuevo/ }).hasAttribute('disabled')).toBe(
+      false,
+    );
+  });
+
+  it('says the CV is already on the profile when one is saved', () => {
+    renderWithIntl(<CvImport onProposal={vi.fn()} status="ready" />, 'es');
+    expect(screen.getByRole('heading', { name: 'Tu CV ya está en tu perfil' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Importar de nuevo/ })).toBeTruthy();
+  });
+});
+
 describe('ImportReview', () => {
   const form: ProfileFormState = {
     name: 'Ana Pérez',
@@ -237,8 +470,10 @@ describe('ImportReview', () => {
     phone: null,
     links: ['https://github.com/ana'],
     languages: [],
-    promptRef: 'candidate-account-profile@1',
+    documentLanguage: 'other',
+    promptRef: 'candidate-account-profile@2',
   };
+  const savedEs = { es: { sizeBytes: 10, uploadedAt: '2026-12-01T10:00:00.000Z' } };
 
   it('moves focus to the review heading when it opens', () => {
     renderWithIntl(
@@ -246,7 +481,8 @@ describe('ImportReview', () => {
         fileName="cv.pdf"
         form={form}
         proposal={proposal}
-        hasCv
+        cvs={savedEs}
+        accountLocale="en"
         onApply={vi.fn()}
         onDiscard={vi.fn()}
       />,
@@ -262,7 +498,8 @@ describe('ImportReview', () => {
         fileName="linkedin.pdf"
         form={form}
         proposal={proposal}
-        hasCv={false}
+        cvs={{}}
+        accountLocale="en"
         onApply={onApply}
         onDiscard={vi.fn()}
       />,
@@ -278,15 +515,48 @@ describe('ImportReview', () => {
     });
     fireEvent.click(checkbox('Location'));
     fireEvent.click(screen.getByRole('button', { name: /move to the form/i }));
-    const [drafts, selected, useAsCv] = onApply.mock.calls[0] as [
+    const [drafts, selected, cvLanguage] = onApply.mock.calls[0] as [
       Record<string, unknown>,
       Set<string>,
-      boolean,
+      string | null,
     ];
     expect(drafts.headline).toBe('Backend developer (Node)');
     expect(drafts.links).toEqual(['https://github.com/ana']);
     expect([...selected].sort()).toEqual(['headline', 'links']);
-    expect(useAsCv).toBe(true);
+    // Idioma no reconocido: la casilla del idioma de la cuenta.
+    expect(cvLanguage).toBe('en');
+  });
+
+  it('defaults the CV slot to the detected language and lets the person change it', () => {
+    const onApply = vi.fn();
+    renderWithIntl(
+      <ImportReview
+        fileName="cv.pdf"
+        form={form}
+        proposal={{ ...proposal, documentLanguage: 'es' }}
+        cvs={savedEs}
+        accountLocale="en"
+        onApply={onApply}
+        onDiscard={vi.fn()}
+      />,
+    );
+    const useAsCv = screen.getByRole('checkbox', {
+      name: /Also use this PDF as my CV/,
+    }) as HTMLInputElement;
+    // Ya hay CV en español: no se reemplaza solo y el idioma no se elige hasta marcar la casilla.
+    expect(useAsCv.checked).toBe(false);
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.getByText('Replaces your saved CV in Spanish.')).toBeTruthy();
+    fireEvent.click(useAsCv);
+    const spanish = screen.getByRole('radio', { name: 'Spanish' }) as HTMLInputElement;
+    expect(spanish.checked).toBe(true);
+    expect(screen.getByRole('group', { name: 'Save as' }).getAttribute('aria-describedby')).toBe(
+      screen.getByText('The PDF looks like it is in Spanish.').id,
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'English' }));
+    expect(screen.getByText('It is saved as your CV in English.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /move to the form/i }));
+    expect(onApply.mock.calls[0]?.[2]).toBe('en');
   });
 });
 
@@ -678,6 +948,54 @@ describe('unsaved changes guard', () => {
     anchor.remove();
     return event;
   }
+
+  it('"Go back" asks before leaving unsaved changes and goes on after confirming', () => {
+    const go = vi.fn();
+    // Sin cambios: navega directo.
+    const clean = renderHook(() => useUnsavedGuard(false));
+    requestCandidateLeave(go);
+    expect(go).toHaveBeenCalledTimes(1);
+    clean.unmount();
+
+    const dirty = renderHook(() => useUnsavedGuard(true));
+    act(() => {
+      requestCandidateLeave(go);
+    });
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(dirty.result.current.pending).not.toBeNull();
+    act(() => {
+      dirty.result.current.stay();
+    });
+    expect(dirty.result.current.pending).toBeNull();
+    act(() => {
+      requestCandidateLeave(go);
+    });
+    act(() => {
+      dirty.result.current.leave();
+    });
+    expect(go).toHaveBeenCalledTimes(2);
+    expect(router.push).not.toHaveBeenCalled();
+    dirty.unmount();
+  });
+
+  it('does not ask again with the native prompt once leaving was confirmed', () => {
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const dirty = renderHook(() => useUnsavedGuard(true));
+    expect(unload()).toBe(true);
+    act(() => {
+      requestCandidateLeave(() => undefined);
+    });
+    act(() => {
+      dirty.result.current.leave();
+    });
+    // history.back hacia otro documento: beforeunload ya no frena.
+    expect(unload()).toBe(false);
+    dirty.unmount();
+  });
 
   it('intercepts only plain clicks on internal links to another page', () => {
     window.history.replaceState(null, '', '/candidate/profile');

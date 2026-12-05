@@ -12,17 +12,21 @@ import {
   SIGNED_URL_TTL_SECONDS,
   candidateLinkSchema,
   candidateProfileExtractionSchema,
+  chooseCvLanguage,
   type ApiEnv,
   type ApplicationStatus,
   type CandidateAccountProfile,
   type CandidateApplication,
   type CandidateApplicationStatus,
+  type CandidateCvFile,
+  type CandidateCvs,
   type CandidateCvUrl,
   type CandidateDataExport,
   type CandidateInterviewAccess,
   type CandidateProfileExtraction,
   type CandidateProfileInput,
   type CandidateProfileProposal,
+  type Locale,
 } from '@hiremind/shared';
 import { AI_REQUESTS, AI_SERVICE, type AiRequestBuilders } from '../ai/ai.providers.js';
 import { hashToken } from '../auth/token.service.js';
@@ -39,6 +43,8 @@ import { InterviewsService } from '../interviews/interviews.service.js';
 import { orgOpenForCandidates } from '../platform/org-policy.service.js';
 import { normalizeEmail } from './guest-application-link.service.js';
 import { candidateAccountCvKey, StorageService } from '../storage/storage.service.js';
+import { adoptLegacyCv } from './legacy-cv.js';
+import { extractPdfLinks } from './pdf-links.js';
 
 /** Tarea de IA de la importación (cuenta en AiCall sin empresa, con correlationId de la cuenta). */
 export const CANDIDATE_IMPORT_TASK = 'candidate_profile_import';
@@ -65,9 +71,8 @@ const profileSelect = {
   links: true,
   languages: true,
   locale: true,
-  cvKey: true,
-  cvSizeBytes: true,
-  cvUploadedAt: true,
+  // Nunca la llave de R2: solo idioma, tamaño y fecha (ver cvKeyOf para la llave).
+  cvs: { select: { language: true, sizeBytes: true, uploadedAt: true } },
   googleSubject: true,
   hasEmailSignIn: true,
   consentVersion: true,
@@ -88,9 +93,7 @@ interface ProfileRow {
   links: string[];
   languages: string[];
   locale: CandidateAccountProfile['locale'];
-  cvKey: string | null;
-  cvSizeBytes: number | null;
-  cvUploadedAt: Date | null;
+  cvs: { language: Locale; sizeBytes: number; uploadedAt: Date }[];
   googleSubject: string | null;
   hasEmailSignIn: boolean;
   consentVersion: string;
@@ -100,10 +103,24 @@ interface ProfileRow {
   updatedAt: Date;
 }
 
+/** Los CV de la cuenta por idioma (lo que ve la web: nunca la llave). */
+export function cvsOf(rows: ProfileRow['cvs']): CandidateCvs {
+  const cvs: CandidateCvs = {};
+  for (const cv of rows) {
+    cvs[cv.language] = { sizeBytes: cv.sizeBytes, uploadedAt: cv.uploadedAt.toISOString() };
+  }
+  return cvs;
+}
+
 function toProfile(row: ProfileRow): CandidateAccountProfile {
   const methods: CandidateAccountProfile['signInMethods'] = [];
   if (row.googleSubject !== null) methods.push('google');
   if (row.hasEmailSignIn) methods.push('email');
+  const cvs = cvsOf(row.cvs);
+  const legacy = chooseCvLanguage(
+    row.cvs.map((cv) => cv.language),
+    row.locale,
+  );
   return {
     id: row.id,
     email: row.email,
@@ -115,13 +132,9 @@ function toProfile(row: ProfileRow): CandidateAccountProfile {
     links: row.links,
     languages: row.languages,
     locale: row.locale,
-    cv:
-      row.cvKey !== null && row.cvSizeBytes !== null
-        ? {
-            sizeBytes: row.cvSizeBytes,
-            uploadedAt: (row.cvUploadedAt ?? row.updatedAt).toISOString(),
-          }
-        : null,
+    cvs,
+    // Obsoleto (web anterior durante el despliegue): el CV del idioma de la cuenta o el otro.
+    cv: legacy === null ? null : (cvs[legacy] ?? null),
     signInMethods: methods,
     consentVersion: row.consentVersion,
     createdAt: row.createdAt.toISOString(),
@@ -234,6 +247,7 @@ export function sanitizeProposal(
     phone: phone !== null && CANDIDATE_PHONE_PATTERN.test(phone) ? phone : null,
     links,
     languages,
+    documentLanguage: raw.documentLanguage,
     promptRef,
   };
 }
@@ -271,10 +285,28 @@ export class CandidateAccountService {
     return row;
   }
 
+  /**
+   * Transacción de la cuenta que antes reconcilia el CV único obsoleto (ver adoptLegacyCv). Las
+   * llaves que quedan sin referencia se borran de R2 solo si la transacción se confirmó.
+   */
+  private async withLegacyCv<T>(accountId: string, run: (tx: Tx) => Promise<T>): Promise<T> {
+    const stale: string[] = [];
+    const result = await this.db.candidateAccount(accountId, async (tx) => {
+      const keys = await adoptLegacyCv(tx, accountId);
+      if (keys === null) throw notFound();
+      stale.push(...keys);
+      return run(tx);
+    });
+    for (const key of stale) {
+      await this.storage.delete(key).catch(() => {
+        this.logger.warn('Could not delete a superseded candidate CV');
+      });
+    }
+    return result;
+  }
+
   profile(accountId: string): Promise<CandidateAccountProfile> {
-    return this.db.candidateAccount(accountId, async (tx) =>
-      toProfile(await this.row(tx, accountId)),
-    );
+    return this.withLegacyCv(accountId, async (tx) => toProfile(await this.row(tx, accountId)));
   }
 
   updateProfile(accountId: string, input: CandidateProfileInput): Promise<CandidateAccountProfile> {
@@ -297,14 +329,55 @@ export class CandidateAccountService {
     });
   }
 
+  /** Llave de R2 del CV de ese idioma (solo para uso interno del servidor). */
+  private async cvKeyOf(accountId: string, language: Locale): Promise<string | null> {
+    const row = await this.withLegacyCv(accountId, (tx) =>
+      tx.candidateAccountCv.findUnique({
+        where: { candidateAccountId_language: { candidateAccountId: accountId, language } },
+        select: { key: true },
+      }),
+    );
+    return row?.key ?? null;
+  }
+
   /**
-   * Reemplaza el CV (PDF ya validado por tipo, firma y tamaño). El anterior se borra de R2. El
-   * cambio es condicional a la llave leída: con dos subidas a la vez, la que pierde no pisa a la
-   * otra (su objeto quedaría huérfano en R2 y sobreviviría al borrado de la cuenta); reintenta
-   * sobre la llave nueva y la que reemplazó se borra.
+   * Columnas obsoletas del CV único: si apuntan al objeto que se reemplaza o borra, se vacían para
+   * que nada (ni una versión anterior de la API tras un rollback) firme una llave ya borrada.
    */
-  async replaceCv(accountId: string, bytes: Uint8Array): Promise<CandidateAccountProfile> {
-    const key = candidateAccountCvKey(accountId);
+  private async clearLegacyCv(tx: Tx, accountId: string, key: string): Promise<void> {
+    await tx.candidateAccount.updateMany({
+      where: { id: accountId, cvKey: key },
+      data: { cvKey: null, cvSizeBytes: null, cvUploadedAt: null },
+    });
+  }
+
+  /**
+   * Idioma de las rutas obsoletas sin idioma (web anterior durante el despliegue): el del idioma de
+   * la cuenta para subir; para ver, ese o, si falta, el otro.
+   */
+  async legacyCvLanguage(accountId: string, mode: 'upload' | 'view'): Promise<Locale> {
+    const row = await this.db.candidateAccount(accountId, (tx) => this.row(tx, accountId));
+    if (mode === 'upload') return row.locale;
+    return (
+      chooseCvLanguage(
+        row.cvs.map((cv) => cv.language),
+        row.locale,
+      ) ?? row.locale
+    );
+  }
+
+  /**
+   * Sube o reemplaza el CV de un idioma (PDF ya validado por tipo, firma y tamaño). El anterior de
+   * ese idioma se borra de R2. El cambio es condicional a la llave leída: con dos subidas a la vez,
+   * la que pierde no pisa a la otra (su objeto quedaría huérfano en R2 y sobreviviría al borrado de
+   * la cuenta); reintenta sobre la llave nueva y la que reemplazó se borra.
+   */
+  async replaceCv(
+    accountId: string,
+    language: Locale,
+    bytes: Uint8Array,
+  ): Promise<CandidateAccountProfile> {
+    const key = candidateAccountCvKey(accountId, language);
     await this.storage.put({
       key,
       body: bytes,
@@ -312,15 +385,41 @@ export class CandidateAccountService {
       contentDisposition: 'inline; filename="cv.pdf"',
     });
     try {
-      const { profile, previous } = await this.db.candidateAccount(accountId, async (tx) => {
+      // withLegacyCv ya responde 404 si la cuenta no existe.
+      const { profile, previous } = await this.withLegacyCv(accountId, async (tx) => {
+        const where = { candidateAccountId_language: { candidateAccountId: accountId, language } };
         for (let attempt = 0; attempt < 3; attempt += 1) {
-          const current = await this.row(tx, accountId);
-          const swapped = await tx.candidateAccount.updateMany({
-            where: { id: accountId, cvKey: current.cvKey },
-            data: { cvKey: key, cvSizeBytes: bytes.byteLength, cvUploadedAt: new Date() },
+          const uploadedAt = new Date();
+          const current = await tx.candidateAccountCv.findUnique({
+            where,
+            select: { id: true, key: true },
+          });
+          if (current === null) {
+            // ON CONFLICT DO NOTHING: si otra subida creó el de este idioma, se reintenta encima.
+            const created = await tx.candidateAccountCv.createMany({
+              data: [
+                {
+                  candidateAccountId: accountId,
+                  language,
+                  key,
+                  sizeBytes: bytes.byteLength,
+                  uploadedAt,
+                },
+              ],
+              skipDuplicates: true,
+            });
+            if (created.count === 1) {
+              return { profile: toProfile(await this.row(tx, accountId)), previous: null };
+            }
+            continue;
+          }
+          const swapped = await tx.candidateAccountCv.updateMany({
+            where: { id: current.id, key: current.key },
+            data: { key, sizeBytes: bytes.byteLength, uploadedAt },
           });
           if (swapped.count === 1) {
-            return { profile: toProfile(await this.row(tx, accountId)), previous: current.cvKey };
+            await this.clearLegacyCv(tx, accountId, current.key);
+            return { profile: toProfile(await this.row(tx, accountId)), previous: current.key };
           }
         }
         throw conflict('The CV changed at the same time, try again');
@@ -339,15 +438,27 @@ export class CandidateAccountService {
     }
   }
 
-  /** URL firmada corta del CV propio (la llave nunca sale del servidor). */
-  async cvUrl(accountId: string): Promise<CandidateCvUrl> {
-    const key = await this.db.candidateAccount(accountId, async (tx) => {
-      const row = await tx.candidateAccount.findUnique({
-        where: { id: accountId },
-        select: { cvKey: true },
+  /**
+   * Borra el CV de un idioma. Primero el archivo (si R2 falla, la fila sigue y la persona puede
+   * reintentar: nunca queda un PDF huérfano sin forma de borrarlo); después la fila, condicional a
+   * la llave leída (si otra subida lo reemplazó entretanto, el CV nuevo se queda).
+   */
+  async deleteCv(accountId: string, language: Locale): Promise<CandidateAccountProfile> {
+    const key = await this.cvKeyOf(accountId, language);
+    if (key === null) throw notFound();
+    await this.storage.delete(key);
+    return this.db.candidateAccount(accountId, async (tx) => {
+      await tx.candidateAccountCv.deleteMany({
+        where: { candidateAccountId: accountId, language, key },
       });
-      return row?.cvKey ?? null;
+      await this.clearLegacyCv(tx, accountId, key);
+      return toProfile(await this.row(tx, accountId));
     });
+  }
+
+  /** URL firmada corta del CV propio de ese idioma (la llave nunca sale del servidor). */
+  async cvUrl(accountId: string, language: Locale): Promise<CandidateCvUrl> {
+    const key = await this.cvKeyOf(accountId, language);
     if (key === null) throw notFound();
     const expiresAt = new Date(Date.now() + SIGNED_URL_TTL_SECONDS * 1000);
     const url = await this.storage.signedGetUrl(key, SIGNED_URL_TTL_SECONDS);
@@ -382,7 +493,10 @@ export class CandidateAccountService {
     if (!reserved) throw importLimitReached();
     const correlationId = importCorrelationId(accountId);
 
-    const request = this.requests.candidateProfileImport({ pdf });
+    // Hipervínculos del PDF (texto enlazado tipo "LinkedIn | GitHub"): solo se leen del archivo,
+    // nunca se visitan; un PDF raro solo deja la lista vacía.
+    const links = await extractPdfLinks(pdf);
+    const request = this.requests.candidateProfileImport({ pdf, links });
     let result: unknown;
     try {
       result = await this.ai.run(request, { organizationId: null, correlationId });
@@ -593,33 +707,44 @@ export class CandidateAccountService {
 
   /**
    * Todo lo guardado de la cuenta: perfil, evidencia del consentimiento (versión y fecha), correo
-   * verificado, el PDF del CV (URL firmada corta) y las aplicaciones.
+   * verificado, los PDF de los CV (español e inglés, URL firmada corta) y las aplicaciones.
    */
   async exportData(accountId: string, now = new Date()): Promise<CandidateDataExport> {
-    const [row, applications] = await Promise.all([
-      this.db.candidateAccount(accountId, (tx) => this.row(tx, accountId)),
+    const [{ row, cvKeys }, applications] = await Promise.all([
+      this.withLegacyCv(accountId, async (tx) => ({
+        row: await this.row(tx, accountId),
+        cvKeys: await tx.candidateAccountCv.findMany({
+          where: { candidateAccountId: accountId },
+          orderBy: { language: 'asc' },
+          select: { language: true, key: true, sizeBytes: true, uploadedAt: true },
+        }),
+      })),
       this.applications(accountId),
     ]);
-    const cvFile =
-      row.cvKey === null
-        ? null
-        : {
-            url: await this.storage.signedGetUrl(row.cvKey, SIGNED_URL_TTL_SECONDS),
-            expiresAt: new Date(now.getTime() + SIGNED_URL_TTL_SECONDS * 1000).toISOString(),
-          };
+    const expiresAt = new Date(now.getTime() + SIGNED_URL_TTL_SECONDS * 1000).toISOString();
+    const cvFiles: CandidateCvFile[] = [];
+    for (const cv of cvKeys) {
+      cvFiles.push({
+        language: cv.language,
+        sizeBytes: cv.sizeBytes,
+        uploadedAt: cv.uploadedAt.toISOString(),
+        url: await this.storage.signedGetUrl(cv.key, SIGNED_URL_TTL_SECONDS),
+        expiresAt,
+      });
+    }
     return {
       exportedAt: now.toISOString(),
-      format: 'hiremind-candidate-export@1',
+      format: 'hiremind-candidate-export@2',
       profile: toProfile(row),
       consent: { version: row.consentVersion, acceptedAt: row.consentedAt.toISOString() },
       emailVerifiedAt: row.emailVerifiedAt.toISOString(),
-      cvFile,
+      cvFiles,
       applications,
     };
   }
 
   /**
-   * Borra la cuenta: perfil, CV propio, sesiones, links mágicos y aplicaciones aún pendientes de
+   * Borra la cuenta: perfil, CV propios (español e inglés), sesiones, links mágicos y aplicaciones aún pendientes de
    * confirmar (con su CV). Las aplicaciones ya enviadas siguen en cada empresa bajo sus reglas de
    * borrado y retención (la persona conserva el link de borrado del correo de cada una).
    */
@@ -627,7 +752,8 @@ export class CandidateAccountService {
     const plan = await this.db.candidateAccount(accountId, async (tx) => {
       const account = await tx.candidateAccount.findUnique({
         where: { id: accountId },
-        select: { email: true, cvKey: true },
+        // cvKey (obsoleta): por si quedó un objeto del CV único sin copiar a CandidateAccountCv.
+        select: { email: true, cvKey: true, cvs: { select: { key: true } } },
       });
       if (account === null) throw notFound();
       const pending = await tx.application.findMany({
@@ -649,13 +775,17 @@ export class CandidateAccountService {
         });
       }
     }
-    // Primero el archivo (si R2 falla, la cuenta sigue y la persona puede reintentar).
-    if (plan.account.cvKey !== null) await this.storage.delete(plan.account.cvKey);
+    // Primero los archivos (si R2 falla, la cuenta sigue y la persona puede reintentar).
+    const cvKeys = new Set(plan.account.cvs.map((cv) => cv.key));
+    // Solo una llave propia de la cuenta: nunca se borra un objeto de una empresa por error.
+    const legacy = plan.account.cvKey;
+    if (legacy?.startsWith(`candidate-accounts/${accountId}/`) === true) cvKeys.add(legacy);
+    for (const key of cvKeys) await this.storage.delete(key);
     await this.db.candidateAuthFlow(async (tx, ctx) => {
       await ctx.set({ candidateLookupEmail: plan.account.email });
       await tx.candidateMagicLink.deleteMany({ where: { email: plan.account.email } });
       await ctx.set({ candidateLookupEmail: undefined, candidateAccountId: accountId });
-      // Cascada: refresh tokens. Application.candidateAccountId queda NULL (FK SET NULL).
+      // Cascada: refresh tokens y CV. Application.candidateAccountId queda NULL (FK SET NULL).
       await tx.candidateAccount.delete({ where: { id: accountId } });
     });
   }

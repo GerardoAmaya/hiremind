@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { sanitizeCandidateReturnTo } from '@hiremind/shared';
 import { Icon, Skeleton, cn } from '@hiremind/ui';
 import { setCandidateSession, useCandidateSession } from '@/lib/candidate/session';
+import { rememberCareersPath } from '@/lib/candidate/back-navigation';
 import { initialsOf, signInHref } from '@/lib/candidate/paths';
 
 /**
@@ -29,6 +30,12 @@ export function CandidateMenu({ hint }: { readonly hint: boolean }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
+
+  // Vive en la cabecera de /careers y /candidate: recuerda la última página de empleos de la
+  // pestaña para el "Volver atrás" de la cuenta cuando no hay historial propio.
+  useEffect(() => {
+    rememberCareersPath(pathname);
+  }, [pathname]);
 
   useEffect(() => {
     if (!open) return;
@@ -122,7 +129,7 @@ export function CandidateMenu({ hint }: { readonly hint: boolean }) {
             onClick={() => void signOut()}
             className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-text-2 hover:bg-panel-raised hover:text-foreground disabled:opacity-60"
           >
-            <Icon name="arrowLeft" />
+            <Icon name="logOut" />
             {t('signOut')}
           </button>
         </div>

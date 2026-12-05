@@ -89,7 +89,11 @@ export const AI_CALL_RECORDER = Symbol('AI_CALL_RECORDER');
 export interface AiRequestBuilders {
   cvProfile(input: { pdf: Uint8Array }): StructuredRequest<CandidateProfile>;
   /** Cuentas de candidato: propuesta de perfil propio desde su CV (la persona la revisa). */
-  candidateProfileImport(input: { pdf: Uint8Array }): StructuredRequest<CandidateProfileExtraction>;
+  candidateProfileImport(input: {
+    pdf: Uint8Array;
+    /** Hipervínculos del PDF ya filtrados por la API (nunca se visitan). */
+    links: readonly { url: string; text: string | null }[];
+  }): StructuredRequest<CandidateProfileExtraction>;
   jobDraft(input: JobDraftRequest): StructuredRequest<JobDraft>;
   behavioralEval(input: BehavioralEvalInput): StructuredRequest<BehavioralEvaluation>;
   challengeGen(input: ChallengeGenInput): StructuredRequest<GeneratedChallenge>;

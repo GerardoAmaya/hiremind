@@ -177,6 +177,7 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
             slug={organization.slug}
             jobId={job.id}
             jobTitle={job.title}
+            jobLanguage={job.language}
             orgName={organization.name}
             consentVersion={detail.consentVersion}
             turnstileSiteKey={publicEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
