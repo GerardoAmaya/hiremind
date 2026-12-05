@@ -351,19 +351,43 @@ export function MastheadCta({ count }: { readonly count: number }) {
     };
   }, [segment]);
 
-  // La tarjeta del riel (ApplyRail, escritorio) ya es un llamado a aplicar: mientras está abierta,
-  // la barra no muestra el suyo. Se lee su data-state (lo cambia el propio riel con IO); al montar
+  // La tarjeta del riel (ApplyRail, escritorio) ya es un llamado a aplicar: mientras está abierta y
+  // a la vista, la barra no muestra el suyo. Abierta se lee de su data-state (lo cambia el propio
+  // riel); a la vista, con IO (al terminar la cuadrícula el riel se recorta y deja de verse, y la
+  // barra vuelve a ofrecer "Aplicar" sobre la tarjeta de la empresa y "Más vacantes"). Al montar
   // está cerrada, así que basta con escuchar sus cambios.
   useEffect(() => {
-    if (segment === null || typeof MutationObserver === 'undefined') return;
+    if (
+      segment === null ||
+      typeof MutationObserver === 'undefined' ||
+      typeof IntersectionObserver === 'undefined'
+    ) {
+      return;
+    }
     const card = document.querySelector('[data-apply-rail]');
     if (card === null) return;
-    const observer = new MutationObserver(() => {
-      setRail({ key: segment, on: card.getAttribute('data-state') === 'open' });
+    let open = false;
+    let inView = false;
+    const update = () => {
+      setRail({ key: segment, on: open && inView });
+    };
+    const mutations = new MutationObserver(() => {
+      open = card.getAttribute('data-state') === 'open';
+      update();
     });
-    observer.observe(card, { attributes: true, attributeFilter: ['data-state'] });
+    mutations.observe(card, { attributes: true, attributeFilter: ['data-state'] });
+    const visibility = new IntersectionObserver(
+      ([entry]) => {
+        if (entry === undefined) return;
+        inView = entry.isIntersecting && entry.intersectionRatio >= 0.25;
+        update();
+      },
+      { threshold: [0, 0.25, 0.5] },
+    );
+    visibility.observe(card);
     return () => {
-      observer.disconnect();
+      mutations.disconnect();
+      visibility.disconnect();
     };
   }, [segment]);
 
