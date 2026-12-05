@@ -5871,8 +5871,10 @@
     "rail": {
       "label": "Atajo para aplicar",
       "apply": "Aplicar",
-      "applyWithProfile": "Aplicar con mi perfil",
-      "hint": "Te lleva de vuelta al formulario. Lo que ya escribiste se queda ahí."
+      "goToForm": "Ir al formulario",
+      "formAbove": "El formulario para aplicar está aquí arriba.",
+      "hint": "Te lleva de vuelta al formulario de aplicación, más arriba.",
+      "hintBar": "Te lleva al formulario de aplicación, más abajo."
     },
     "process": {
       "title": "Cómo es el proceso",

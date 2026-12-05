@@ -41,6 +41,23 @@ export function railVisible(geometry: RailGeometry): boolean {
   );
 }
 
+/**
+ * El botón del riel solo se ofrece cuando el panel entero (con su "Enviar") ya quedó arriba.
+ * Antes, la tarjeta muestra el resumen y una indicación sin acción: nunca hay dos llamados a
+ * aplicar a la vez en pantalla.
+ */
+export function railCtaReady(sentinelTop: number): boolean {
+  return sentinelTop <= 0;
+}
+
+/**
+ * El panel sigue pidiendo una aplicación (formulario o cargando la sesión). Tras enviar ("revisa
+ * tu correo" / "ya aplicaste") no hay formulario: el atajo sobra y se esconde.
+ */
+export function panelAwaitsApplication(panel: HTMLElement): boolean {
+  return panel.querySelector('form, [aria-busy="true"]') !== null;
+}
+
 /** El encabezado de la ficha (con su botón "Aplicar") ya quedó por encima de la ventana. */
 export function heroPassed(heroBottom: number): boolean {
   return heroBottom <= 0;
@@ -68,25 +85,24 @@ export function aboveLineMargin(offsetFromBottom: string): string {
   return `${String(ABOVE_MARGIN)}px 0px ${offsetFromBottom} 0px`;
 }
 
-const FIELD =
-  'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled])';
-const CONTROL = 'button:not([disabled]), a[href]';
-
 /**
- * Primer campo del panel (nombre, en el formulario de invitado); si aún no hay campos (cargando o
- * aplicar con perfil), el primer control; si tampoco, el propio panel (tabIndex -1).
+ * Destino del foco al llegar al panel: su primer título (se le da tabIndex -1 si no lo tiene) o el
+ * propio contenedor. Nunca un campo ni un botón: enfocar por script un control del formulario
+ * contaría como "empezó a aplicar" en la métrica del embudo (ApplyPanel escucha el foco), y el
+ * lector de pantalla anuncia dónde quedó. Desde ahí, Tab sigue al primer campo.
  */
-export function firstFocusTarget(panel: HTMLElement): HTMLElement {
-  return (
-    panel.querySelector<HTMLElement>(FIELD) ?? panel.querySelector<HTMLElement>(CONTROL) ?? panel
-  );
+export function focusTarget(panel: HTMLElement): HTMLElement {
+  const heading = panel.querySelector<HTMLElement>('h1, h2, h3');
+  if (heading === null) return panel;
+  if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+  return heading;
 }
 
 /**
- * Lleva al panel y enfoca su primer campo. Con movimiento reducido el salto es instantáneo; el
- * foco va sin desplazar (preventScroll) para no cortar el desplazamiento suave.
+ * Lleva al panel y enfoca su título. Con movimiento reducido el salto es instantáneo; el foco va
+ * sin desplazar (preventScroll) para no cortar el desplazamiento suave.
  */
 export function goToPanel(panel: HTMLElement, reducedMotion: boolean): void {
   panel.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
-  firstFocusTarget(panel).focus({ preventScroll: true });
+  focusTarget(panel).focus({ preventScroll: true });
 }

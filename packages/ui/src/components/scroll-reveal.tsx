@@ -18,7 +18,9 @@ export interface ScrollRevealProps {
  * los bloques que todavía están debajo del borde inferior, así nada visible parpadea ni se mueve
  * y el LCP no espera. Con prefers-reduced-motion o sin IntersectionObserver no hace nada. El
  * estado vive en un atributo que React no controla (data-reveal-state): un re-render no lo borra.
- * Solo anima opacity y transform (sin cambio de layout, CLS 0); el CSS está en base.css.
+ * Solo anima opacity y transform (sin cambio de layout, CLS 0); el CSS está en base.css. Un bloque
+ * enfocado o saltado (Fin) se revela igual, y al volver a la misma página en la pestaña no se
+ * arma nada.
  */
 export function ScrollReveal({ scope }: ScrollRevealProps) {
   useEffect(() => {
@@ -31,6 +33,18 @@ export function ScrollReveal({ scope }: ScrollRevealProps) {
     }
     const root = scope === undefined ? document : document.getElementById(scope);
     if (root === null) return;
+    // Una sola vez por página y pestaña: al volver (atrás del navegador) el efecto corre antes de
+    // que se restaure el scroll y armaría bloques que el usuario ya vio, incluida la tarjeta que
+    // acaba de abrir. Lo ya armado (StrictMode monta dos veces) se sigue observando. Sin
+    // sessionStorage (modo privado estricto) se revela siempre.
+    const seenKey = `hm-reveal:${window.location.pathname}`;
+    let revisit = false;
+    try {
+      revisit = window.sessionStorage.getItem(seenKey) !== null;
+      window.sessionStorage.setItem(seenKey, '1');
+    } catch {
+      // Sin almacenamiento: no se recuerda la visita.
+    }
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -39,22 +53,37 @@ export function ScrollReveal({ scope }: ScrollRevealProps) {
           observer.unobserve(entry.target);
         }
       },
-      // Se revela un poco antes de llegar al borde: el movimiento termina a la vista.
-      { rootMargin: '0px 0px -6% 0px' },
+      // Borde superior "infinito": un salto (Fin, ancla) que pasa por encima de un bloque también
+      // lo revela. Abajo se revela un poco antes de llegar al borde: el movimiento termina a la vista.
+      { rootMargin: '100000px 0px -6% 0px' },
     );
+    // Primero todas las lecturas de layout y después las escrituras: alternarlas forzaría un
+    // recálculo de estilos por bloque durante la hidratación.
     const viewport = window.innerHeight;
-    for (const element of root.querySelectorAll<HTMLElement>(`[${REVEAL_ATTR}]`)) {
+    const toArm = [...root.querySelectorAll<HTMLElement>(`[${REVEAL_ATTR}]`)].filter((element) => {
       const state = element.getAttribute(REVEAL_STATE_ATTR);
-      if (state === 'in') continue;
+      if (state === 'in') return false;
       // Ya armado (StrictMode monta dos veces): se vuelve a observar sin medir.
-      if (state !== 'armed') {
-        if (element.getBoundingClientRect().top < viewport) continue;
-        element.setAttribute(REVEAL_STATE_ATTR, 'armed');
-      }
+      if (state === 'armed') return true;
+      return !revisit && element.getBoundingClientRect().top >= viewport;
+    });
+    for (const element of toArm) {
+      element.setAttribute(REVEAL_STATE_ATTR, 'armed');
       observer.observe(element);
     }
+    // Un control que recibe el foco dentro de un bloque oculto lo revela al instante: nada
+    // enfocado queda invisible aunque el navegador desplace lo justo.
+    const onFocusIn = (event: FocusEvent) => {
+      if (!(event.target instanceof Element)) return;
+      const armed = event.target.closest(`[${REVEAL_ATTR}][${REVEAL_STATE_ATTR}="armed"]`);
+      if (armed === null) return;
+      armed.setAttribute(REVEAL_STATE_ATTR, 'in');
+      observer.unobserve(armed);
+    };
+    document.addEventListener('focusin', onFocusIn);
     return () => {
       observer.disconnect();
+      document.removeEventListener('focusin', onFocusIn);
     };
   }, [scope]);
   return null;

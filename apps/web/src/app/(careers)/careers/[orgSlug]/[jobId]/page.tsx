@@ -226,7 +226,6 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
             logoSrc={logo}
             facts={railFacts}
             level={{ step: LEVEL_STEP[job.level], text: tl(job.level), label: t('level') }}
-            accountHint={accountHint}
           />
         </aside>
       </div>

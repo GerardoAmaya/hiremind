@@ -6,7 +6,10 @@ import { ScrollReveal } from './scroll-reveal';
 class FakeObserver {
   static instances: FakeObserver[] = [];
   readonly targets = new Set<Element>();
-  constructor(readonly callback: IntersectionObserverCallback) {
+  constructor(
+    readonly callback: IntersectionObserverCallback,
+    readonly options: IntersectionObserverInit = {},
+  ) {
     FakeObserver.instances.push(this);
   }
   observe(target: Element) {
@@ -38,6 +41,7 @@ function Page() {
       {Object.keys(TOPS).map((id) => (
         <section key={id} id={id} data-reveal="block">
           {id}
+          <button type="button">{`share-${id}`}</button>
         </section>
       ))}
       <ScrollReveal scope="scope" />
@@ -49,6 +53,7 @@ const state = (id: string) => document.getElementById(id)?.getAttribute('data-re
 
 beforeEach(() => {
   FakeObserver.instances = [];
+  window.sessionStorage.clear();
   vi.stubGlobal('IntersectionObserver', FakeObserver);
   vi.stubGlobal('innerHeight', 900);
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query }));
@@ -106,5 +111,27 @@ describe('ScrollReveal', () => {
     vi.stubGlobal('IntersectionObserver', undefined);
     render(<Page />);
     expect(state('below')).toBeNull();
+  });
+
+  it('reveals blocks jumped over (unbounded top margin) and blocks that receive focus', () => {
+    render(<Page />);
+    const observer = FakeObserver.instances.at(-1) as FakeObserver;
+    expect(observer.options.rootMargin).toBe('100000px 0px -6% 0px');
+    const button = document.querySelector<HTMLButtonElement>('#later button') as HTMLButtonElement;
+    act(() => {
+      button.focus();
+    });
+    expect(state('later')).toBe('in');
+    expect(observer.targets.has(document.getElementById('later') as HTMLElement)).toBe(false);
+    expect(state('below')).toBe('armed');
+  });
+
+  it('arms nothing when coming back to a page already shown in this tab', () => {
+    render(<Page />);
+    expect(state('below')).toBe('armed');
+    cleanup();
+    render(<Page />);
+    expect(state('below')).toBeNull();
+    expect(state('later')).toBeNull();
   });
 });

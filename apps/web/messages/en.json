@@ -5871,8 +5871,10 @@
     "rail": {
       "label": "Apply shortcut",
       "apply": "Apply",
-      "applyWithProfile": "Apply with my profile",
-      "hint": "Takes you back to the form. Anything you typed stays there."
+      "goToForm": "Go to the form",
+      "formAbove": "The application form is right above.",
+      "hint": "Takes you back up to the application form.",
+      "hintBar": "Takes you down to the application form."
     },
     "process": {
       "title": "What the process looks like",

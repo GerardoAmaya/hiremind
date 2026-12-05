@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import {
   ABOVE_MARGIN,
@@ -5,7 +6,10 @@ import {
   BAR_PANEL_MARGIN,
   barVisible,
   heroPassed,
+  focusTarget,
+  panelAwaitsApplication,
   panelNear,
+  railCtaReady,
   railVisible,
   type RailGeometry,
 } from './apply-rail';
@@ -62,5 +66,34 @@ describe('apply rail visibility', () => {
   it('builds a root margin whose top edge is effectively unbounded', () => {
     expect(aboveLineMargin('-192px')).toBe(`${String(ABOVE_MARGIN)}px 0px -192px 0px`);
     expect(aboveLineMargin('-100%')).toBe(`${String(ABOVE_MARGIN)}px 0px -100% 0px`);
+  });
+
+  it('offers the rail button only once the whole panel (and its submit) left the screen', () => {
+    expect(railCtaReady(120)).toBe(false);
+    expect(railCtaReady(0)).toBe(true);
+    expect(railCtaReady(-800)).toBe(true);
+  });
+});
+
+describe('apply rail panel helpers', () => {
+  it('knows whether the panel still asks for an application', () => {
+    const panel = document.createElement('div');
+    panel.innerHTML = '<div aria-busy="true"></div>';
+    expect(panelAwaitsApplication(panel)).toBe(true);
+    panel.innerHTML = '<form><input /></form>';
+    expect(panelAwaitsApplication(panel)).toBe(true);
+    // "Revisa tu correo" / "ya aplicaste": sin formulario.
+    panel.innerHTML = '<h2 tabindex="-1">Check your email</h2><button>Retry</button>';
+    expect(panelAwaitsApplication(panel)).toBe(false);
+  });
+
+  it('focuses the panel heading, never a form control (keeps the apply_start metric honest)', () => {
+    const panel = document.createElement('div');
+    panel.innerHTML = '<form><h2>Apply</h2><input aria-label="Name" /></form>';
+    const target = focusTarget(panel);
+    expect(target.tagName).toBe('H2');
+    expect(target.getAttribute('tabindex')).toBe('-1');
+    const empty = document.createElement('div');
+    expect(focusTarget(empty)).toBe(empty);
   });
 });

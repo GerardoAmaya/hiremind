@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetCandidateSession, setCandidateSession } from '@/lib/candidate/session';
 import { renderWithIntl } from '@/test/render';
 import { ApplyRail, type ApplyRailProps } from './apply-rail';
 
@@ -77,8 +76,11 @@ function renderPage(extra: Partial<ApplyRailProps> = {}) {
     <>
       <section id="job-hero">hero</section>
       <div id="apply" tabIndex={-1}>
-        <a href="/candidate/sign-in">Sign in</a>
-        <input aria-label="Full name" />
+        <form aria-label="Application">
+          <h2>Apply for this role</h2>
+          <a href="/candidate/sign-in">Sign in</a>
+          <input aria-label="Full name" />
+        </form>
       </div>
       <ApplyRail {...props} {...extra} />
     </>,
@@ -111,7 +113,6 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  resetCandidateSession();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   document.documentElement.style.scrollPaddingBottom = '';
@@ -151,6 +152,9 @@ describe('ApplyRail', () => {
     expect(group.textContent).toContain('Fullstack Engineer');
     expect(group.textContent).toContain('Senior');
     expect(group.textContent).toContain('USD 3,000 – 4,000 a month');
+    // Con el "Enviar" del panel aún a la vista, solo indica dónde está: ningún segundo botón.
+    expect(group.textContent).toContain('The application form is right above.');
+    expect(group.querySelector('a')).toBeNull();
 
     moveTo({ heroBottom: 200, panelTop: 525, sentinelTop: 1795 });
     expect(rail()?.dataset.state).toBe('closed');
@@ -176,7 +180,7 @@ describe('ApplyRail', () => {
     expect(bar()?.dataset.state).toBe('closed');
   });
 
-  it('jumps back to the form and focuses its first field (instant with reduced motion)', () => {
+  it('offers "Go to the form" once the whole panel left, and focuses the panel heading', () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
     vi.stubGlobal(
@@ -189,20 +193,54 @@ describe('ApplyRail', () => {
       })),
     );
     renderPage();
-    moveTo({ heroBottom: -900, panelTop: -680, sentinelTop: 591 });
-    const link = screen.getAllByRole('link', { name: 'Apply' })[0] as HTMLAnchorElement;
+    moveTo({ heroBottom: -1900, panelTop: -1500, sentinelTop: -200 });
+    expect(rail()?.dataset.state).toBe('open');
+    const link = screen.getByRole('link', { name: 'Go to the form' });
     expect(link.getAttribute('href')).toBe('#apply');
     expect(link.getAttribute('aria-describedby')).toBeTruthy();
     fireEvent.click(link);
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
-    expect(document.activeElement).toBe(screen.getByLabelText('Full name'));
+    // El título, no el campo: enfocar un control por script contaría como "empezó a aplicar".
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: 'Apply for this role' }),
+    );
   });
 
-  it('says "Apply with my profile" to a signed-in candidate', () => {
-    setCandidateSession({
-      candidate: { id: 'c1', email: 'ana@example.com', name: 'Ana', locale: 'en' },
-    } as unknown as Parameters<typeof setCandidateSession>[0]);
-    renderPage({ accountHint: true });
-    expect(screen.getAllByRole('link', { name: 'Apply with my profile' })).toHaveLength(2);
+  it('uses neutral labels and separate hints for the rail and the mobile bar', () => {
+    renderPage();
+    moveTo({ heroBottom: -10, panelTop: 1600 });
+    const barLink = screen.getByRole('link', { name: 'Apply' });
+    const hint = document.getElementById(barLink.getAttribute('aria-describedby') ?? '');
+    expect(hint?.textContent).toBe('Takes you down to the application form.');
+    expect(screen.queryByRole('link', { name: /my profile/i })).toBeNull();
+  });
+
+  it('keeps the rail open while it holds keyboard focus, then closes when focus leaves', () => {
+    renderPage();
+    moveTo({ heroBottom: -1900, panelTop: -1500, sentinelTop: -200 });
+    const link = screen.getByRole('link', { name: 'Go to the form' });
+    act(() => {
+      link.focus();
+    });
+    moveTo({ heroBottom: 200, panelTop: 525, sentinelTop: 1795 });
+    expect(rail()?.dataset.state).toBe('open');
+    expect(document.activeElement).toBe(link);
+    act(() => {
+      link.blur();
+    });
+    expect(rail()?.dataset.state).toBe('closed');
+  });
+
+  it('hides once the panel no longer has a form (application sent)', () => {
+    renderPage();
+    moveTo({ heroBottom: -10, panelTop: 1600 });
+    expect(bar()?.dataset.state).toBe('open');
+    act(() => {
+      document.querySelector('#apply form')?.remove();
+    });
+    moveTo({ heroBottom: -1900, panelTop: -1500, sentinelTop: -200 });
+    expect(rail()?.dataset.state).toBe('closed');
+    moveTo({ heroBottom: -10, panelTop: 1600 });
+    expect(bar()?.dataset.state).toBe('closed');
   });
 });
