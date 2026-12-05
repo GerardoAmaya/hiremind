@@ -389,6 +389,35 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Aplicaciones como invitado que se pueden vincular a una cuenta: las del correo VERIFICADO
+   * (normalizado), ya confirmadas por correo y sin cuenta, en cualquier empresa. Única consulta que
+   * cruza empresas para esto: fija `app.candidate_link_email` solo en esta transacción (la política
+   * application_candidate_link_scan solo deja ver esas filas, en solo lectura) y devuelve ids, nunca
+   * más columnas. El vínculo va después, empresa por empresa (asOrg).
+   */
+  async guestApplicationsForEmail(
+    verifiedEmail: string,
+    limit = 200,
+  ): Promise<{ id: string; organizationId: string }[]> {
+    const email = verifiedEmail.trim().toLowerCase();
+    if (email.length < 3 || email.length > 254 || !email.includes('@')) return [];
+    return tenantStorage.run({ crossTenant: true }, () =>
+      this.client.$transaction(async (tx) => {
+        await applyContext(tx, {});
+        await tx.$executeRaw`SELECT set_config('app.candidate_link_email', ${email}, true)`;
+        const rows = await tx.$queryRaw<{ id: string; organizationId: string }[]>`
+          SELECT "id"::text AS "id", "organizationId"::text AS "organizationId" FROM "Application"
+          WHERE lower(btrim("email")) = ${email}
+            AND "candidateAccountId" IS NULL
+            AND "confirmedAt" IS NOT NULL
+            AND "status" <> 'PENDING_CONFIRMATION'
+          ORDER BY "createdAt" LIMIT ${limit}::int`;
+        return rows.filter((r) => UUID.test(r.id) && UUID.test(r.organizationId));
+      }),
+    );
+  }
+
+  /**
    * Reserva atómica de un "Importar desde CV" ANTES de llamar a la IA. Bajo un advisory lock de
    * transacción (todas las réplicas comparten la base), cuenta las reservas del día en total y de
    * la persona (hash del correo verificado) y, si hay cupo, inserta la suya. Dos solicitudes a la

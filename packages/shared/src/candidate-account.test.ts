@@ -3,6 +3,9 @@ import { AUTH_COOKIES, GOOGLE_COOKIES } from './auth.js';
 import {
   CANDIDATE_ACCOUNT_CONSENT_VERSION,
   CANDIDATE_ACCOUNT_COOKIES,
+  CANDIDATE_INTERVIEW_PATH,
+  candidateApplicationSchema,
+  candidateInterviewSessionSchema,
   candidateMagicLinkRequestSchema,
   candidateMagicLinkVerifySchema,
   candidateProfileInputSchema,
@@ -122,6 +125,35 @@ describe('candidate account contract', () => {
     const own = Object.values(CANDIDATE_ACCOUNT_COOKIES);
     expect(new Set(own).size).toBe(own.length);
     for (const name of own) expect(others, name).not.toContain(name);
+  });
+
+  it('describes the interview of an application without any link token', () => {
+    const base = {
+      id: '0190f5a8-7b3c-7d4e-8f00-000000000001',
+      status: 'INVITED',
+      jobTitle: 'Backend',
+      organizationName: 'Org',
+      organizationSlug: 'org-slug',
+      jobId: '0190f5a8-7b3c-7d4e-8f00-000000000002',
+      submittedAt: '2026-12-04T10:00:00.000Z',
+    };
+    for (const interview of ['available', 'completed', 'expired', 'closed', null]) {
+      expect(candidateApplicationSchema.safeParse({ ...base, interview }).success).toBe(true);
+    }
+    expect(candidateApplicationSchema.safeParse({ ...base, interview: 'token' }).success).toBe(
+      false,
+    );
+    expect(candidateInterviewSessionSchema.parse({ status: 'ready', url: '/i' }).url).toBe(
+      CANDIDATE_INTERVIEW_PATH,
+    );
+    // Solo la ruta propia del área de entrevista: nunca una URL externa ni con token.
+    expect(
+      candidateInterviewSessionSchema.safeParse({ status: 'ready', url: 'https://evil.test/i' })
+        .success,
+    ).toBe(false);
+    expect(
+      candidateInterviewSessionSchema.safeParse({ status: 'ready', url: '/i/abc' }).success,
+    ).toBe(false);
   });
 
   it('parses only known error codes', () => {

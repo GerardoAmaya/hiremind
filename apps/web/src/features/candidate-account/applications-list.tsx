@@ -1,9 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CandidateApplication, CandidateApplicationStatus } from '@hiremind/shared';
+import type {
+  CandidateApplication,
+  CandidateApplicationStatus,
+  CandidateInterviewAccess,
+} from '@hiremind/shared';
 import { Button, ConfirmDialog, Icon, Notice, Skeleton, StatusChip, cn } from '@hiremind/ui';
 import { candidateAccountApi } from '@/lib/api/candidate-account';
 import { careersPath } from '@/lib/api/careers';
@@ -43,10 +48,28 @@ function resendFailure(error: unknown): ResendState {
   return 'failed';
 }
 
+type OpenState = 'idle' | 'opening' | 'unavailable' | 'rate' | 'failed';
+
+function openFailure(error: unknown): OpenState {
+  if (isApiError(error) && error.status === 429) return 'rate';
+  // 409: ya no es usable (terminó, venció o se cerró); 404: dejó de ser de esta cuenta.
+  if (isApiError(error) && (error.status === 409 || error.status === 404)) return 'unavailable';
+  return 'failed';
+}
+
+/** Mensaje e ícono del bloque de invitación según el estado de la entrevista. */
+const INTERVIEW_COPY = {
+  available: { icon: 'mic', tone: 'text-pass', text: 'interviewReady' },
+  expired: { icon: 'clock', tone: 'text-amber-text', text: 'interviewExpired' },
+  completed: { icon: 'check', tone: 'text-pass', text: 'interviewCompleted' },
+  closed: { icon: 'warning', tone: 'text-text-3', text: 'interviewClosed' },
+} as const satisfies Record<CandidateInterviewAccess, { icon: string; tone: string; text: string }>;
+
 /**
  * "Mis aplicaciones": solo el avance de cada una (enviada, en revisión, invitación o cerrada);
- * nunca notas, puntajes ni motivos de la empresa. Por fila: ir a la vacante, reenviar la
- * invitación a entrevista (si la hay) y borrar los datos en esa empresa.
+ * nunca notas, puntajes ni motivos de la empresa. Incluye las hechas como invitado con el mismo
+ * correo verificado. Por fila: ir a la vacante, entrar a la entrevista (si está lista) o reenviar
+ * la invitación, y borrar los datos en esa empresa.
  */
 export function ApplicationsList() {
   const t = useTranslations('candidateAccount.applications');
@@ -154,6 +177,9 @@ export function ApplicationsList() {
                 setMessage(null);
                 setTarget(item);
               }}
+              onStale={() => {
+                fetchList();
+              }}
             />
           ))}
         </ul>
@@ -186,15 +212,24 @@ function ApplicationRow({
   item,
   submitted,
   onDelete,
+  onStale,
 }: {
   readonly item: CandidateApplication;
   readonly submitted: string;
   readonly onDelete: () => void;
+  /** El estado de la entrevista cambió en el servidor: recargar la lista. */
+  readonly onStale: () => void;
 }) {
   const t = useTranslations('candidateAccount.applications');
+  const router = useRouter();
   const { reached, closed } = trackOf(item.status);
   const titleId = `application-${item.id}`;
   const [resend, setResend] = useState<ResendState>('idle');
+  const [open, setOpen] = useState<OpenState>('idle');
+  const interview = item.status === 'INVITED' ? item.interview : null;
+  // Sin estado conocido (o link vencido) se ofrece reenviar; terminada o cerrada, ya no.
+  const canResend = interview === null || interview === 'available' || interview === 'expired';
+  const copy = interview === null ? null : INTERVIEW_COPY[interview];
 
   const resendInvitation = async () => {
     setResend('sending');
@@ -203,6 +238,19 @@ function ApplicationRow({
       setResend('sent');
     } catch (error) {
       setResend(resendFailure(error));
+    }
+  };
+
+  const openInterview = async () => {
+    setOpen('opening');
+    try {
+      const session = await candidateAccountApi.openInterview(item.id);
+      // La cookie de entrevista ya quedó fijada: el área de entrevista la retoma sola.
+      router.push(session.url);
+    } catch (error) {
+      const failure = openFailure(error);
+      setOpen(failure);
+      if (failure === 'unavailable') onStale();
     }
   };
 
@@ -274,21 +322,53 @@ function ApplicationRow({
         <div className="space-y-3 border-b border-border px-5 py-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="flex min-w-0 flex-1 basis-72 items-start gap-3 text-sm text-text-2">
-              <Icon name="mailCheck" className="mt-0.5 shrink-0 text-pass" />
-              {t('invited')}
+              <Icon
+                name={copy?.icon ?? 'mailCheck'}
+                className={cn('mt-0.5 shrink-0', copy?.tone ?? 'text-pass')}
+              />
+              <span>
+                {interview !== null ? (
+                  <span className="label-mono mr-2 text-text-3">
+                    {t(`interviewState.${interview}`)}
+                  </span>
+                ) : null}
+                {copy ? t(copy.text) : t('invited')}
+              </span>
             </p>
-            <Button
-              size="sm"
-              loading={resend === 'sending'}
-              disabled={resend === 'sent' || resend === 'closed'}
-              onClick={() => void resendInvitation()}
-            >
-              <Icon name="send" />
-              {resend === 'sending' ? t('resending') : t('resend')}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {canResend ? (
+                <Button
+                  size="sm"
+                  variant={interview === 'available' ? 'outline' : 'primary'}
+                  loading={resend === 'sending'}
+                  disabled={resend === 'sent' || resend === 'closed'}
+                  onClick={() => void resendInvitation()}
+                >
+                  <Icon name="send" />
+                  {resend === 'sending' ? t('resending') : t('resend')}
+                </Button>
+              ) : null}
+              {interview === 'available' ? (
+                <Button
+                  size="sm"
+                  loading={open === 'opening'}
+                  disabled={open === 'unavailable'}
+                  onClick={() => void openInterview()}
+                >
+                  {open === 'opening' ? t('openingInterview') : t('goToInterview')}
+                  <Icon name="arrowRight" />
+                </Button>
+              ) : null}
+            </div>
           </div>
           <p role="status" className="empty:hidden">
-            {resend === 'sent' ? (
+            {open === 'unavailable' ? (
+              <span className="text-sm text-text-3">{t('interviewUnavailable')}</span>
+            ) : open === 'rate' ? (
+              <span className="text-sm text-amber-text">{t('interviewRate')}</span>
+            ) : open === 'failed' ? (
+              <span className="text-sm text-fail">{t('interviewFailed')}</span>
+            ) : resend === 'sent' ? (
               <span className="text-sm text-pass">{t('resent')}</span>
             ) : resend === 'rate' ? (
               <span className="text-sm text-amber-text">{t('resendRate')}</span>

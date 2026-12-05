@@ -57,9 +57,13 @@ function renderPanel(accountHint: boolean) {
   );
 }
 
-const application = (status: CandidateApplication['status']): CandidateApplication => ({
+const application = (
+  status: CandidateApplication['status'],
+  interview: CandidateApplication['interview'] = null,
+): CandidateApplication => ({
   id: UUID(20),
   status,
+  interview,
   jobTitle: 'Backend engineer',
   organizationName: 'Acme',
   organizationSlug: 'acme-1a2b3c',
@@ -401,6 +405,88 @@ describe('ApplicationsList invitation resend', () => {
     await waitFor(() => {
       expect(document.activeElement?.textContent).toMatch(/We requested the deletion/);
     });
+  });
+});
+
+describe('ApplicationsList direct interview access', () => {
+  const OPEN_PATH = `/candidate-account/applications/${UUID(20)}/interview-session`;
+
+  beforeEach(() => {
+    router.push.mockReset();
+  });
+
+  it('opens a ready interview from the account without the email link', async () => {
+    const fetchMock = mockFetch([
+      {
+        method: 'GET',
+        path: '/candidate-account/applications',
+        status: 200,
+        body: { items: [application('INVITED', 'available')] },
+      },
+      { method: 'POST', path: OPEN_PATH, status: 200, body: { status: 'ready', url: '/i' } },
+    ]);
+    renderWithIntl(<ApplicationsList />);
+    expect(await screen.findByText(/Your interview is ready/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Go to interview/ }));
+    await waitFor(() => {
+      expect(router.push).toHaveBeenCalledWith('/i');
+    });
+    expect(callsTo(fetchMock, 'POST', OPEN_PATH)).toBe(1);
+    // Reenviar sigue disponible como acción secundaria.
+    expect(screen.getByRole('button', { name: /Resend invitation/ })).toBeTruthy();
+  });
+
+  it('shows a clear status instead of the button when the interview is not usable', async () => {
+    mockFetch([
+      {
+        method: 'GET',
+        path: '/candidate-account/applications',
+        status: 200,
+        body: {
+          items: [
+            application('INVITED', 'completed'),
+            { ...application('INVITED', 'expired'), id: UUID(21) },
+            { ...application('INVITED', 'closed'), id: UUID(22) },
+          ],
+        },
+      },
+    ]);
+    renderWithIntl(<ApplicationsList />);
+    expect(await screen.findByText(/You completed the interview/)).toBeTruthy();
+    expect(screen.getByText(/Your interview link expired/)).toBeTruthy();
+    expect(screen.getByText(/This interview is no longer available/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Go to interview/ })).toBeNull();
+    // Solo el link vencido ofrece pedir uno nuevo.
+    expect(screen.getAllByRole('button', { name: /Resend invitation/ })).toHaveLength(1);
+  });
+
+  it('refreshes the row when the interview stopped being usable', async () => {
+    const fetchMock = mockFetch([
+      {
+        method: 'GET',
+        path: '/candidate-account/applications',
+        status: 200,
+        body: { items: [application('INVITED', 'available')] },
+      },
+      {
+        method: 'GET',
+        path: '/candidate-account/applications',
+        status: 200,
+        body: { items: [application('INVITED', 'completed')] },
+      },
+      {
+        method: 'POST',
+        path: OPEN_PATH,
+        status: 409,
+        body: { error: 'conflict', message: 'The interview is completed' },
+      },
+    ]);
+    renderWithIntl(<ApplicationsList />);
+    fireEvent.click(await screen.findByRole('button', { name: /Go to interview/ }));
+    expect(await screen.findByText(/The interview is no longer available/)).toBeTruthy();
+    expect(await screen.findByText(/You completed the interview/)).toBeTruthy();
+    expect(router.push).not.toHaveBeenCalled();
+    expect(callsTo(fetchMock, 'GET', '/candidate-account/applications')).toBe(2);
   });
 });
 

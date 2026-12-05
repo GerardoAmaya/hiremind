@@ -1260,7 +1260,7 @@
         },
         "orgs": {
           "title": "Lo que queda en cada empresa",
-          "body": "Al aplicar, la empresa recibe una copia de tu nombre, correo, enlaces y CV. Esa copia sigue sus reglas de retención; puedes borrarla desde Mis aplicaciones o desde el link del correo de cada aplicación."
+          "body": "Al aplicar, la empresa recibe una copia de tu nombre, correo, enlaces y CV. Esa copia sigue sus reglas de retención; puedes borrarla desde Mis aplicaciones o desde el link del correo de cada aplicación. Las aplicaciones que enviaste como invitado con este mismo correo, una vez confirmadas, también aparecen en Mis aplicaciones (solo su estado)."
         }
       }
     }
@@ -6373,12 +6373,12 @@
     "applications": {
       "metaTitle": "Mis aplicaciones",
       "title": "Mis aplicaciones",
-      "lead": "El estado de cada vacante a la que aplicaste con tu perfil.",
+      "lead": "El estado de cada vacante a la que aplicaste con este correo, con tu perfil o como invitado.",
       "loading": "Cargando tus aplicaciones",
       "loadFailed": "No pudimos cargar tus aplicaciones.",
       "retry": "Reintentar",
       "emptyTitle": "Aún no hay aplicaciones",
-      "emptyBody": "Cuando apliques con tu perfil desde la página de empleos de una empresa, verás aquí cómo avanza.",
+      "emptyBody": "Cuando apliques con tu perfil desde la página de empleos de una empresa, verás aquí cómo avanza. Las aplicaciones que confirmaste como invitado con este mismo correo también aparecen aquí.",
       "submitted": "enviada el {date}",
       "status": {
         "SUBMITTED": "Enviada",
@@ -6412,7 +6412,22 @@
       "resent": "Te enviamos un link nuevo a tu correo. El anterior ya no sirve.",
       "resendFailed": "No pudimos reenviar la invitación. Inténtalo de nuevo.",
       "resendRate": "Ya pediste varios links hoy. Revisa tu correo (también spam) o vuelve mañana.",
-      "resendClosed": "Esta entrevista ya terminó o la empresa la cerró."
+      "resendClosed": "Esta entrevista ya terminó o la empresa la cerró.",
+      "interviewReady": "Tu entrevista está lista. Entra directo con tu cuenta, sin buscar el correo.",
+      "goToInterview": "Ir a la entrevista",
+      "openingInterview": "Abriendo la entrevista",
+      "interviewExpired": "El link de tu entrevista venció. Pide uno nuevo y te llegará por correo.",
+      "interviewCompleted": "Completaste la entrevista. La empresa revisará tus resultados.",
+      "interviewClosed": "Esta entrevista ya no está disponible.",
+      "interviewUnavailable": "La entrevista ya no está disponible. Actualizamos su estado.",
+      "interviewRate": "Abriste la entrevista muchas veces en poco tiempo. Espera unos minutos e inténtalo de nuevo.",
+      "interviewFailed": "No pudimos abrir la entrevista. Inténtalo de nuevo.",
+      "interviewState": {
+        "available": "Lista",
+        "completed": "Completada",
+        "expired": "Link vencido",
+        "closed": "No disponible"
+      }
     },
     "apply": {
       "title": "Aplicar con mi perfil",

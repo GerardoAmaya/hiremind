@@ -376,6 +376,15 @@ test.describe('candidate accounts', () => {
     expect(await seriousViolations(v), 'applications invited').toEqual([]);
     await shots(v, 'applications-invited');
 
+    // Directo a la entrevista desde la cuenta, sin abrir el correo (misma sesión hm_cs del link).
+    await expect(v.getByText(ca('applications.interviewReady'))).toBeVisible();
+    await v.getByRole('button', { name: ca('applications.goToInterview') }).click();
+    await v.waitForURL(/\/i$/);
+    await expect(
+      v.getByText(t('candidate.welcome.lede', { organization: orgName, job: title })),
+    ).toBeVisible();
+    expect(await seriousViolations(v), 'interview from account').toEqual([]);
+
     // La política de datos cubre la cuenta (la casilla enlaza a esta sección).
     await v.goto('/privacy#candidate-account');
     await expect(v.getByRole('heading', { name: t('privacy.account.title') })).toBeVisible();

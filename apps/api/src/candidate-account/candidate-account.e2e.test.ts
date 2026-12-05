@@ -927,6 +927,350 @@ describe('candidate accounts (e2e)', () => {
     });
   });
 
+  describe('guest applications link to the account', () => {
+    /** Aplica como invitado (formulario público) y, si se pide, confirma con el link del correo. */
+    async function guestApply(
+      email: string,
+      options: { jobId?: string; orgSlug?: string; confirm?: boolean } = {},
+    ): Promise<string> {
+      const jobId = options.jobId ?? job.id;
+      const anon = new HttpClient(t.baseUrl);
+      const res = await anon.upload(
+        `/v1/careers/${options.orgSlug ?? slug}/jobs/${jobId}/applications`,
+        cvForm({
+          name: 'Guest Person',
+          email,
+          consent: 'true',
+          consentVersion: CAREERS_CONSENT_VERSION,
+          turnstileToken: 'valid-token',
+          locale: 'es',
+        }),
+      );
+      expect(res.status).toBe(202);
+      if (options.confirm !== false) {
+        const token = /\/careers\/confirm#([A-Za-z0-9_-]+)/.exec(
+          t.email.lastTo(email)?.text ?? '',
+        )?.[1];
+        expect(token).toBeDefined();
+        const confirmed = await anon.post('/v1/careers/applications/confirm', { token });
+        expect(confirmed.status).toBe(200);
+        await t.queue.drain();
+      }
+      const rows = await sql<{ id: string }>(
+        'SELECT id FROM "Application" WHERE "jobId" = $1 AND email = $2',
+        [jobId, email],
+      );
+      const id = rows[0]?.id;
+      if (id === undefined) throw new Error('guest application not stored');
+      return id;
+    }
+
+    async function publishedJob(client: HttpClient, org: string, title: string): Promise<Job> {
+      const created = await createJob(client, org, { title });
+      expect(
+        (await client.post(`/v1/orgs/${org}/jobs/${created.id}/publish`, { published: true }))
+          .status,
+      ).toBe(200);
+      return created;
+    }
+
+    async function accountOf(email: string): Promise<string> {
+      const rows = await sql<{ id: string }>('SELECT id FROM "CandidateAccount" WHERE email = $1', [
+        email,
+      ]);
+      const id = rows[0]?.id;
+      if (id === undefined) throw new Error('no account');
+      return id;
+    }
+
+    async function linkedAccount(applicationId: string): Promise<string | null> {
+      const rows = await sql<{ candidateAccountId: string | null }>(
+        'SELECT "candidateAccountId" FROM "Application" WHERE id = $1',
+        [applicationId],
+      );
+      return rows[0]?.candidateAccountId ?? null;
+    }
+
+    async function myApplications(client: HttpClient) {
+      return candidateApplicationListSchema.parse(
+        await (await client.get('/v1/candidate-account/applications')).json(),
+      ).items;
+    }
+
+    it('links confirmed guest applications of the same verified email across companies', async () => {
+      const second = await registerOrg(t.baseUrl, 'Second Guest Org');
+      const secondOrg = second.session.organization.id;
+      const secondSlug = (
+        (await (await second.client.get(`/v1/orgs/${secondOrg}/careers`)).json()) as CareersSettings
+      ).slug;
+      const secondJob = await publishedJob(second.client, secondOrg, 'Second Org Role');
+      const pendingJob = await publishedJob(owner.client, orgId, 'Pending Guest Role');
+
+      const email = uniqueEmail('guest-link');
+      const first = await guestApply(email);
+      const other = await guestApply(email, { jobId: secondJob.id, orgSlug: secondSlug });
+      const pending = await guestApply(email, { jobId: pendingJob.id, confirm: false });
+      const strangerApp = await guestApply(uniqueEmail('guest-other'));
+      // Mayúsculas y espacios guardados por otra vía no impiden el vínculo (correo normalizado).
+      await sql('UPDATE "Application" SET email = $1 WHERE id = $2', [
+        `  ${email.toUpperCase()} `,
+        other,
+      ]);
+
+      const { client } = await signIn(email);
+      const accountId = await accountOf(email);
+      expect(await linkedAccount(first)).toBe(accountId);
+      expect(await linkedAccount(other)).toBe(accountId);
+      // Sin confirmar o de otro correo: nunca.
+      expect(await linkedAccount(pending)).toBeNull();
+      expect(await linkedAccount(strangerApp)).toBeNull();
+
+      const items = await myApplications(client);
+      expect(items.map((i) => i.id).sort()).toEqual([first, other].sort());
+      expect(items.find((i) => i.id === other)).toMatchObject({
+        status: 'SUBMITTED',
+        jobTitle: 'Second Org Role',
+        organizationName: 'Second Guest Org',
+        organizationSlug: secondSlug,
+        interview: null,
+      });
+      expect(items.find((i) => i.id === first)).toMatchObject({
+        jobTitle: 'Account Backend',
+        organizationName: 'Accounts Org',
+      });
+
+      // Idempotente: entrar otra vez no duplica nada ni repite el registro de auditoría.
+      await signIn(email);
+      expect((await myApplications(client)).map((i) => i.id).sort()).toEqual([first, other].sort());
+      const audits = await sql<{ targetId: string }>(
+        `SELECT "targetId" FROM "AuditLog" WHERE action = 'application.account_linked'
+         AND "targetId" = ANY($1)`,
+        [[first, other, pending, strangerApp]],
+      );
+      expect(audits.map((a) => a.targetId).sort()).toEqual([first, other].sort());
+    });
+
+    it('links a guest application confirmed after the account already exists', async () => {
+      const email = uniqueEmail('guest-later');
+      const { client } = await signIn(email);
+      const lateJob = await publishedJob(owner.client, orgId, 'Late Guest Role');
+      const appId = await guestApply(email, { jobId: lateJob.id, confirm: false });
+      // Pendiente de confirmar: todavía no aparece.
+      expect(await myApplications(client)).toEqual([]);
+      const token = /\/careers\/confirm#([A-Za-z0-9_-]+)/.exec(
+        t.email.lastTo(email)?.text ?? '',
+      )?.[1];
+      const confirmed = await new HttpClient(t.baseUrl).post('/v1/careers/applications/confirm', {
+        token,
+      });
+      expect(confirmed.status).toBe(200);
+      expect(await linkedAccount(appId)).toBe(await accountOf(email));
+      expect((await myApplications(client)).map((i) => i.id)).toEqual([appId]);
+    });
+
+    it('never steals an application already linked to another account', async () => {
+      const email = uniqueEmail('guest-owned');
+      const appId = await guestApply(email);
+      const owner2 = await signIn(uniqueEmail('guest-owner'));
+      const ownerId = await accountOf(owner2.email);
+      await sql('UPDATE "Application" SET "candidateAccountId" = $1 WHERE id = $2', [
+        ownerId,
+        appId,
+      ]);
+      const { client } = await signIn(email);
+      expect(await linkedAccount(appId)).toBe(ownerId);
+      expect(await myApplications(client)).toEqual([]);
+    });
+
+    it('RLS: the link scan only reads confirmed, unlinked rows of that email and never writes', async () => {
+      const email = uniqueEmail('guest-rls');
+      const confirmed = await guestApply(email);
+      const rlsJob = await publishedJob(owner.client, orgId, 'RLS Guest Role');
+      await guestApply(email, { jobId: rlsJob.id, confirm: false });
+      await withPg(TEST_DB.appUrl, async (pg) => {
+        await pg.query('BEGIN');
+        await pg.query(`SELECT set_config('app.candidate_link_email', $1, true)`, [email]);
+        const rows = await pg.query('SELECT id FROM "Application"');
+        expect(rows.rows.map((r: { id: string }) => r.id)).toEqual([confirmed]);
+        // Solo lectura: escribir sigue exigiendo la empresa del contexto.
+        const updated = await pg.query(
+          `UPDATE "Application" SET "jobTitleSnapshot" = 'x' WHERE id = $1`,
+          [confirmed],
+        );
+        expect(updated.rowCount).toBe(0);
+        await pg.query('ROLLBACK');
+      });
+      // La llave del pedido de link mágico (correo aún sin verificar) no deja ver aplicaciones.
+      await withPg(TEST_DB.appUrl, async (pg) => {
+        await pg.query('BEGIN');
+        await pg.query(`SELECT set_config('app.candidate_lookup_email', $1, true)`, [email]);
+        expect((await pg.query('SELECT 1 FROM "Application"')).rowCount).toBe(0);
+        await pg.query('ROLLBACK');
+      });
+    });
+  });
+
+  describe('interview from my applications', () => {
+    /** Cuenta con CV, aplicación con su perfil e invitación de la empresa a entrevista. */
+    async function invitedApplication(title: string) {
+      const session = await signIn();
+      await session.client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      await uploadCv(session.client);
+      const inviteJob = await createJob(owner.client, orgId, { title });
+      await owner.client.post(`/v1/orgs/${orgId}/jobs/${inviteJob.id}/publish`, {
+        published: true,
+      });
+      const applied = candidateAccountAppliedSchema.parse(
+        await (await applyWith(session.client, inviteJob.id)).json(),
+      );
+      await t.queue.drain();
+      const invited = (await (
+        await owner.client.post(`/v1/orgs/${orgId}/applications/${applied.application.id}/invite`)
+      ).json()) as ApplicationInvited;
+      return {
+        ...session,
+        applicationId: applied.application.id,
+        interviewId: invited.interview.id,
+        magicToken: tokenFromLink(invited.interview.devOnlyMagicLink),
+        path: `/v1/candidate-account/applications/${applied.application.id}/interview-session`,
+      };
+    }
+
+    async function interviewState(client: HttpClient, applicationId: string) {
+      const items = candidateApplicationListSchema.parse(
+        await (await client.get('/v1/candidate-account/applications')).json(),
+      ).items;
+      return items.find((i) => i.id === applicationId)?.interview;
+    }
+
+    it('opens the interview with the same hm_cs session as the invite link, without the token', async () => {
+      const inv = await invitedApplication('Direct Interview Job');
+      const list = await inv.client.get('/v1/candidate-account/applications');
+      const raw = await list.text();
+      expect(raw).not.toContain(inv.magicToken);
+      expect(raw).not.toContain('magicLink');
+      expect(await interviewState(inv.client, inv.applicationId)).toBe('available');
+
+      expect(inv.client.cookies.has(CANDIDATE_SESSION_COOKIE)).toBe(false);
+      const res = await inv.client.post(inv.path);
+      expect(res.status).toBe(200);
+      const body = await res.text();
+      expect(JSON.parse(body)).toEqual({ status: 'ready', url: '/i' });
+      expect(body).not.toContain(inv.magicToken);
+      const cookie = inv.client.cookies.get(CANDIDATE_SESSION_COOKIE);
+      expect(cookie?.attributes).toEqual(
+        expect.arrayContaining(['HttpOnly', 'SameSite=Lax', 'Path=/api/v1/candidate']),
+      );
+      // La cookie de la cuenta sigue intacta (nombres distintos, sin colisión).
+      expect(inv.client.cookies.has(CANDIDATE_ACCOUNT_COOKIES.access)).toBe(true);
+      expect(inv.client.cookies.has(CANDIDATE_ACCOUNT_COOKIES.hint)).toBe(true);
+      const view = await inv.client.get('/v1/candidate/interview');
+      expect(view.status).toBe(200);
+      expect(((await view.json()) as { interviewId: string }).interviewId).toBe(inv.interviewId);
+
+      // Un reenvío del link invalida esa sesión, igual que con el link del correo.
+      const resendPath = inv.path.replace('interview-session', 'resend-invitation');
+      expect((await inv.client.post(resendPath)).status).toBe(202);
+      expect((await inv.client.get('/v1/candidate/interview')).status).toBe(401);
+      expect((await inv.client.post(inv.path)).status).toBe(200);
+      expect((await inv.client.get('/v1/candidate/interview')).status).toBe(200);
+    });
+
+    it('anti-BOLA: another account cannot open someone else interview', async () => {
+      const inv = await invitedApplication('Bola Interview Job');
+      const stranger = await signIn();
+      const res = await stranger.client.post(inv.path);
+      expect(res.status).toBe(404);
+      expect(stranger.client.cookies.has(CANDIDATE_SESSION_COOKIE)).toBe(false);
+      // Sin sesión de cuenta, ni siquiera llega al servicio.
+      expect((await new HttpClient(t.baseUrl).post(inv.path)).status).toBe(401);
+      // CSRF: con la cookie de la dueña pero sin un Origin propio, rechazado antes de todo.
+      const noOrigin = new HttpClient(t.baseUrl, null);
+      for (const [name, cookie] of inv.client.cookies) noOrigin.cookies.set(name, cookie);
+      expect((await noOrigin.post(inv.path)).status).toBe(403);
+      expect(noOrigin.cookies.has(CANDIDATE_SESSION_COOKIE)).toBe(false);
+      // Ids inventados o mal formados: el mismo 404.
+      expect(
+        (
+          await stranger.client.post(
+            `/v1/candidate-account/applications/${randomUUID()}/interview-session`,
+          )
+        ).status,
+      ).toBe(404);
+      expect(
+        (await stranger.client.post('/v1/candidate-account/applications/nope/interview-session'))
+          .status,
+      ).toBe(404);
+    });
+
+    it('requires the interview candidate to have the verified email of the account', async () => {
+      const inv = await invitedApplication('Email Mismatch Job');
+      await sql(
+        `UPDATE "Candidate" SET email = $1
+         WHERE id = (SELECT "candidateId" FROM "Interview" WHERE id = $2)`,
+        [uniqueEmail('someone-else'), inv.interviewId],
+      );
+      expect(await interviewState(inv.client, inv.applicationId)).toBe('closed');
+      expect((await inv.client.post(inv.path)).status).toBe(404);
+      expect(inv.client.cookies.has(CANDIDATE_SESSION_COOKIE)).toBe(false);
+    });
+
+    it('refuses an expired link and marks the interview EXPIRED', async () => {
+      const inv = await invitedApplication('Expired Interview Job');
+      await sql(
+        `UPDATE "Interview" SET "linkExpiresAt" = now() - interval '1 minute' WHERE id = $1`,
+        [inv.interviewId],
+      );
+      expect(await interviewState(inv.client, inv.applicationId)).toBe('expired');
+      const res = await inv.client.post(inv.path);
+      expect(res.status).toBe(409);
+      expect(inv.client.cookies.has(CANDIDATE_SESSION_COOKIE)).toBe(false);
+      const rows = await sql<{ status: string }>('SELECT status FROM "Interview" WHERE id = $1', [
+        inv.interviewId,
+      ]);
+      expect(rows[0]?.status).toBe('EXPIRED');
+      expect(await interviewState(inv.client, inv.applicationId)).toBe('expired');
+    });
+
+    it('refuses completed, cancelled and deletion-requested interviews', async () => {
+      const inv = await invitedApplication('Closed Interview Job');
+      await sql(`UPDATE "Interview" SET status = 'COMPLETED' WHERE id = $1`, [inv.interviewId]);
+      expect(await interviewState(inv.client, inv.applicationId)).toBe('completed');
+      expect((await inv.client.post(inv.path)).status).toBe(409);
+
+      await sql(`UPDATE "Interview" SET status = 'CANCELLED' WHERE id = $1`, [inv.interviewId]);
+      expect(await interviewState(inv.client, inv.applicationId)).toBe('closed');
+      expect((await inv.client.post(inv.path)).status).toBe(409);
+
+      await sql(
+        `UPDATE "Interview" SET status = 'INVITED', "dataDeletionRequestedAt" = now() WHERE id = $1`,
+        [inv.interviewId],
+      );
+      expect(await interviewState(inv.client, inv.applicationId)).toBe('closed');
+      expect((await inv.client.post(inv.path)).status).toBe(409);
+      expect(inv.client.cookies.has(CANDIDATE_SESSION_COOKIE)).toBe(false);
+    });
+
+    it('answers 409 when the application has no interview yet', async () => {
+      const { client } = await signIn();
+      await client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      await uploadCv(client);
+      const noInvite = await createJob(owner.client, orgId, { title: 'No Invite Job' });
+      await owner.client.post(`/v1/orgs/${orgId}/jobs/${noInvite.id}/publish`, { published: true });
+      const applied = candidateAccountAppliedSchema.parse(
+        await (await applyWith(client, noInvite.id)).json(),
+      );
+      expect(applied.application.interview).toBeNull();
+      expect(
+        (
+          await client.post(
+            `/v1/candidate-account/applications/${applied.application.id}/interview-session`,
+          )
+        ).status,
+      ).toBe(409);
+    });
+  });
+
   describe('anti-BOLA', () => {
     it('candidate A cannot read or act on candidate B data', async () => {
       const a = await signIn(uniqueEmail('a'));
@@ -1235,6 +1579,57 @@ describe('candidate accounts (e2e)', () => {
         }),
       ).toBe('/candidate/sign-in?error=google_unverified');
     });
+
+    it('links guest applications only after Google confirms the email', async () => {
+      const email = uniqueEmail('g-guest');
+      const anon = new HttpClient(t.baseUrl);
+      const res = await anon.upload(
+        `/v1/careers/${slug}/jobs/${job.id}/applications`,
+        cvForm({
+          name: 'Guest Person',
+          email,
+          consent: 'true',
+          consentVersion: CAREERS_CONSENT_VERSION,
+          turnstileToken: 'valid-token',
+          locale: 'es',
+        }),
+      );
+      expect(res.status).toBe(202);
+      const token = /\/careers\/confirm#([A-Za-z0-9_-]+)/.exec(
+        t.email.lastTo(email)?.text ?? '',
+      )?.[1];
+      expect((await anon.post('/v1/careers/applications/confirm', { token })).status).toBe(200);
+      const linked = async () =>
+        (
+          await sql<{ candidateAccountId: string | null }>(
+            'SELECT "candidateAccountId" FROM "Application" WHERE "jobId" = $1 AND email = $2',
+            [job.id, email],
+          )
+        )[0]?.candidateAccountId ?? null;
+
+      const sub = googleSubject();
+      const unverified = new HttpClient(t.baseUrl);
+      const url = await start(unverified, `?consent=${CANDIDATE_ACCOUNT_CONSENT_VERSION}`);
+      expect(
+        await callback(unverified, {
+          state: url.searchParams.get('state') ?? '',
+          code: google.issueCode({ sub, email, emailVerified: false }),
+        }),
+      ).toBe('/candidate/sign-in?error=google_unverified');
+      expect(await linked()).toBeNull();
+
+      const client = new HttpClient(t.baseUrl);
+      const url2 = await start(client, `?consent=${CANDIDATE_ACCOUNT_CONSENT_VERSION}`);
+      await callback(client, {
+        state: url2.searchParams.get('state') ?? '',
+        code: google.issueCode({ sub, email }),
+      });
+      expect(await linked()).not.toBeNull();
+      const list = candidateApplicationListSchema.parse(
+        await (await client.get('/v1/candidate-account/applications')).json(),
+      );
+      expect(list.items.map((i) => i.jobTitle)).toEqual(['Account Backend']);
+    });
   });
 
   describe('global import cap', () => {
@@ -1284,6 +1679,24 @@ describe('candidate account rate limits (e2e)', () => {
       expect(res.status).toBe(202);
     }
     expect(t.email.sent.filter((m) => m.to === email)).toHaveLength(3);
+  });
+
+  it('limits opening interviews per account', async () => {
+    const email = uniqueEmail('open-flood');
+    const client = new HttpClient(t.baseUrl);
+    await client.post('/v1/candidate-auth/magic-link', {
+      email,
+      locale: 'es',
+      consent: true,
+      consentVersion: CANDIDATE_ACCOUNT_CONSENT_VERSION,
+    });
+    const token = magicToken(t.email.lastTo(email)?.text);
+    expect((await client.post('/v1/candidate-auth/magic-link/verify', { token })).status).toBe(200);
+    const path = `/v1/candidate-account/applications/${randomUUID()}/interview-session`;
+    const statuses: number[] = [];
+    for (let i = 0; i < 31; i += 1) statuses.push((await client.post(path)).status);
+    expect(statuses.slice(0, 30).every((s) => s === 404)).toBe(true);
+    expect(statuses[30]).toBe(429);
   });
 
   it('limits AI imports per IP', async () => {

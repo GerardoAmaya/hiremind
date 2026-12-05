@@ -4,6 +4,7 @@ import {
   candidateAccountProfileSchema,
   candidateApplicationListSchema,
   candidateCvUrlSchema,
+  candidateInterviewSessionSchema,
   candidateInvitationResentSchema,
   candidateMagicLinkPreviewSchema,
   candidateMagicLinkSentSchema,
@@ -16,6 +17,7 @@ import {
   type CandidateAccountProfile,
   type CandidateApplication,
   type CandidateCvUrl,
+  type CandidateInterviewSession,
   type CandidateMagicLinkPreview,
   type CandidateProfileInput,
   type CandidateProfileProposal,
@@ -155,6 +157,16 @@ export function createCandidateAccountApi(client: ApiClient = candidateClient) {
         method: 'POST',
         schema: candidateInvitationResentSchema,
       });
+    },
+    /**
+     * "Ir a la entrevista": la API fija la cookie de entrevista hm_cs (la misma del link del
+     * correo) y responde la ruta del área de entrevista. El token del link nunca viaja.
+     */
+    openInterview(applicationId: string): Promise<CandidateInterviewSession> {
+      return client.json(
+        `/candidate-account/applications/${seg(applicationId)}/interview-session`,
+        { method: 'POST', schema: candidateInterviewSessionSchema },
+      );
     },
     exportData(): Promise<Blob> {
       return client.blob('/candidate-account/export', { accept: 'application/json' });

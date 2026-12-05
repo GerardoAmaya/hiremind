@@ -19,6 +19,7 @@ import {
   type CandidateApplicationStatus,
   type CandidateCvUrl,
   type CandidateDataExport,
+  type CandidateInterviewAccess,
   type CandidateProfileExtraction,
   type CandidateProfileInput,
   type CandidateProfileProposal,
@@ -30,7 +31,13 @@ import { ApiError, badRequest, conflict, notFound } from '../common/api-error.js
 import { RateLimiter, type RateLimitRule } from '../common/rate-limit/rate-limiter.js';
 import { API_ENV } from '../config.js';
 import { DbService, type Tx } from '../db/db.service.js';
+import {
+  accountInterviewState,
+  CandidatePortalService,
+} from '../candidate-portal/candidate-portal.service.js';
 import { InterviewsService } from '../interviews/interviews.service.js';
+import { orgOpenForCandidates } from '../platform/org-policy.service.js';
+import { normalizeEmail } from './guest-application-link.service.js';
 import { candidateAccountCvKey, StorageService } from '../storage/storage.service.js';
 
 /** Tarea de IA de la importación (cuenta en AiCall sin empresa, con correlationId de la cuenta). */
@@ -142,6 +149,7 @@ export const candidateApplicationSelect = {
   organizationId: true,
   status: true,
   jobId: true,
+  interviewId: true,
   createdAt: true,
   jobTitleSnapshot: true,
   organizationNameSnapshot: true,
@@ -153,6 +161,7 @@ interface CandidateApplicationRow {
   organizationId: string;
   status: ApplicationStatus;
   jobId: string;
+  interviewId: string | null;
   createdAt: Date;
   jobTitleSnapshot: string | null;
   organizationNameSnapshot: string | null;
@@ -166,10 +175,14 @@ interface CandidateApplicationRow {
 export function toCandidateApplication(
   row: CandidateApplicationRow,
   stillPublic = true,
+  interview: CandidateInterviewAccess | null = null,
 ): CandidateApplication {
+  const status = candidateStatus(row.status);
   return {
     id: row.id,
-    status: candidateStatus(row.status),
+    status,
+    // Solo con invitación: una aplicación sin entrevista nunca muestra un estado de entrevista.
+    interview: status === 'INVITED' && row.interviewId !== null ? (interview ?? 'closed') : null,
     jobId: row.jobId,
     jobTitle: row.jobTitleSnapshot ?? '',
     organizationName: row.organizationNameSnapshot ?? '',
@@ -242,6 +255,7 @@ export class CandidateAccountService {
     private readonly storage: StorageService,
     private readonly careers: CareersPublicService,
     private readonly interviews: InterviewsService,
+    private readonly portal: CandidatePortalService,
     private readonly limiter: RateLimiter,
     @Inject(AI_SERVICE) private readonly ai: AiService,
     @Inject(AI_REQUESTS) private readonly requests: AiRequestBuilders,
@@ -386,17 +400,110 @@ export class CandidateAccountService {
     return sanitizeProposal(parsed.data, request.promptRef);
   }
 
-  async applications(accountId: string): Promise<CandidateApplication[]> {
-    const rows = await this.db.candidateAccount(accountId, (tx) =>
-      tx.application.findMany({
+  async applications(accountId: string, now = new Date()): Promise<CandidateApplication[]> {
+    const { rows, email } = await this.db.candidateAccount(accountId, async (tx) => {
+      const account = await tx.candidateAccount.findUnique({
+        where: { id: accountId },
+        select: { email: true },
+      });
+      if (account === null) throw notFound();
+      const found = await tx.application.findMany({
         where: { candidateAccountId: accountId },
         orderBy: { createdAt: 'desc' },
         take: 200,
         select: candidateApplicationSelect,
-      }),
-    );
+      });
+      return { rows: found, email: normalizeEmail(account.email) };
+    });
     const linkable = await this.stillPublic(rows);
-    return rows.map((row) => toCandidateApplication(row, linkable.has(row.id)));
+    const interviews = await this.interviewStates(rows, email, now);
+    return rows.map((row) =>
+      toCandidateApplication(row, linkable.has(row.id), interviews.get(row.id) ?? null),
+    );
+  }
+
+  /**
+   * Estado de la entrevista de cada aplicación invitada (sin tokens ni efectos), por empresa con su
+   * RLS. Una entrevista de otro correo, de una empresa suspendida o que ya no existe se ve como
+   * `closed`: nunca se ofrece entrar. Devuelve el estado por id de aplicación.
+   */
+  private async interviewStates(
+    rows: CandidateApplicationRow[],
+    verifiedEmail: string,
+    now: Date,
+  ): Promise<Map<string, CandidateInterviewAccess>> {
+    const byOrg = new Map<string, CandidateApplicationRow[]>();
+    for (const row of rows) {
+      if (row.status !== 'INVITED' || row.interviewId === null) continue;
+      byOrg.set(row.organizationId, [...(byOrg.get(row.organizationId) ?? []), row]);
+    }
+    const states = new Map<string, CandidateInterviewAccess>();
+    for (const [organizationId, group] of byOrg) {
+      const { open, interviews } = await this.db.asOrg(organizationId, async (tx) => {
+        const org = await tx.organization.findUnique({
+          where: { id: organizationId },
+          select: { suspendedAt: true, isDemo: true, demoExpiresAt: true },
+        });
+        const found = await tx.interview.findMany({
+          where: { id: { in: group.map((r) => r.interviewId ?? '') } },
+          select: {
+            id: true,
+            status: true,
+            linkExpiresAt: true,
+            dataDeletionRequestedAt: true,
+            dataPurgedAt: true,
+            candidate: { select: { email: true } },
+          },
+        });
+        return { open: orgOpenForCandidates(org, now), interviews: found };
+      });
+      const byId = new Map(interviews.map((i) => [i.id, i]));
+      for (const row of group) {
+        const interview = byId.get(row.interviewId ?? '');
+        const own =
+          interview !== undefined && normalizeEmail(interview.candidate.email) === verifiedEmail;
+        states.set(row.id, open && own ? accountInterviewState(interview, now) : 'closed');
+      }
+    }
+    return states;
+  }
+
+  /**
+   * "Ir a la entrevista" desde "Mis aplicaciones": emite la sesión de entrevista (hm_cs) igual que
+   * el link del correo, sin exponer el token. Anti-BOLA: la aplicación se busca con RLS de la cuenta
+   * (una ajena es el mismo 404) y su correo y el del candidato de la entrevista deben ser el correo
+   * verificado de la cuenta. 409 si la entrevista ya no es usable (terminada, vencida o cerrada).
+   */
+  async openInterview(
+    accountId: string,
+    applicationId: string,
+    now = new Date(),
+  ): Promise<{ token: string; expiresAt: Date }> {
+    const found = await this.db.candidateAccount(accountId, async (tx) => {
+      const account = await tx.candidateAccount.findUnique({
+        where: { id: accountId },
+        select: { email: true },
+      });
+      const app = await tx.application.findFirst({
+        where: { id: applicationId, candidateAccountId: accountId },
+        select: { organizationId: true, email: true, status: true, interviewId: true },
+      });
+      return account === null || app === null ? null : { account, app };
+    });
+    const email = found === null ? null : normalizeEmail(found.account.email);
+    if (found === null || normalizeEmail(found.app.email) !== email) throw notFound();
+    if (found.app.status !== 'INVITED' || found.app.interviewId === null) {
+      throw conflict('The application has no open interview');
+    }
+    const session = await this.portal.sessionForAccount(
+      found.app.organizationId,
+      found.app.interviewId,
+      email,
+      now,
+    );
+    if (session.kind === 'not_found') throw notFound();
+    if (session.kind === 'unavailable') throw conflict(`The interview is ${session.state}`);
+    return { token: session.token, expiresAt: session.expiresAt };
   }
 
   /**

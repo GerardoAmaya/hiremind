@@ -32,6 +32,7 @@ import { JobQueue } from '../queue/job-queue.js';
 import { RetentionService } from '../report/retention.service.js';
 import { applicationCvKey, StorageService } from '../storage/storage.service.js';
 import { locationOf, salaryOf } from '../jobs/job-posting.js';
+import { GuestApplicationLinkService } from '../candidate-account/guest-application-link.service.js';
 import { profileOf } from './careers-profile.js';
 
 /** Correos de confirmación por dirección y hora (anti email-bombing). Excedido = respuesta neutra. */
@@ -166,6 +167,7 @@ export class CareersPublicService {
     private readonly limiter: RateLimiter,
     private readonly turnstile: TurnstileVerifier,
     private readonly retention: RetentionService,
+    private readonly guestLinks: GuestApplicationLinkService,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
@@ -444,9 +446,17 @@ export class CareersPublicService {
       });
       if (app?.status !== 'PENDING_CONFIRMATION' || app.confirmExpiresAt <= now) return null;
       await ctx.set({ orgId: app.organizationId, lookupHash: undefined });
-      return this.attachCandidate(tx, app, now);
+      const attached = await this.attachCandidate(tx, app, now);
+      return attached === null ? null : { ...attached, email: app.email };
     });
     if (outcome === null) throw invalidLink();
+    // Correo recién verificado por el link: si ya hay una cuenta de candidato con ese correo, la
+    // aplicación aparece en su "Mis aplicaciones". Nunca rompe la confirmación.
+    await this.guestLinks.linkConfirmedApplicationSafely(
+      outcome.organizationId,
+      outcome.applicationId,
+      outcome.email,
+    );
 
     if (outcome.orphanKey !== null) {
       await this.storage.delete(outcome.orphanKey).catch(() => {

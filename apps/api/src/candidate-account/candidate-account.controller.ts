@@ -30,7 +30,9 @@ import {
   type CandidateApplication,
   type CandidateCvUrl,
   type CandidateDataExport,
+  type CandidateInterviewSession,
   type CandidateInvitationResent,
+  CANDIDATE_INTERVIEW_PATH,
   type CandidateProfileInput,
   type CandidateProfileProposal,
 } from '@hiremind/shared';
@@ -42,6 +44,7 @@ import { RateLimit, RateLimitGuard } from '../common/rate-limit/rate-limit.guard
 import { UuidParamPipe } from '../common/uuid-param.pipe.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { API_ENV } from '../config.js';
+import { setInterviewSessionCookie } from '../candidate-portal/candidate-portal.controller.js';
 import { CandidateAccountGuard, CurrentCandidateAccount } from './candidate-account.guard.js';
 import { CandidateAccountService } from './candidate-account.service.js';
 import { CandidateApplyService } from './candidate-apply.service.js';
@@ -159,6 +162,24 @@ export class CandidateAccountController {
   ): Promise<CandidateInvitationResent> {
     await this.accounts.resendInvitation(accountId, applicationId);
     return { status: 'sent' };
+  }
+
+  /**
+   * "Ir a la entrevista": fija la cookie de entrevista hm_cs (Path=/api/v1/candidate, la misma del
+   * link del correo; no choca con hm_ca ni hm_cah) y responde la ruta del área de entrevista. POST
+   * con el Origin propio (CSRF), solo con la cookie hm_ca y con límite por cuenta.
+   */
+  @Post('applications/:applicationId/interview-session')
+  @HttpCode(200)
+  @RateLimit('candidateInterviewSession')
+  async openInterview(
+    @CurrentCandidateAccount() accountId: string,
+    @Param('applicationId', UuidParamPipe) applicationId: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<CandidateInterviewSession> {
+    const session = await this.accounts.openInterview(accountId, applicationId);
+    setInterviewSessionCookie(res, this.env, session);
+    return { status: 'ready', url: CANDIDATE_INTERVIEW_PATH };
   }
 
   @Get('export')

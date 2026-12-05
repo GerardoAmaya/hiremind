@@ -106,6 +106,9 @@ export const RATE_LIMITS = {
   candidateDelete: { limit: 5, windowSeconds: 60 * 60, by: 'candidate' },
   // Reenviar el link de entrevista (manda correo): por cuenta aquí y por aplicación en el servicio.
   candidateResendInvitation: { limit: 5, windowSeconds: 60 * 60, by: 'candidate' },
+  // "Ir a la entrevista": emite una sesión hm_cs (sin correo). Por cuenta; holgado para volver a
+  // entrar varias veces durante la entrevista, corto para no servir de oráculo.
+  candidateInterviewSession: { limit: 30, windowSeconds: 60 * 60, by: 'candidate' },
   platformAdmin: { limit: 120, windowSeconds: 60, by: 'user' },
   platformAdminWrite: { limit: 20, windowSeconds: 15 * 60, by: 'user' },
 } as const satisfies Record<string, RateLimitPolicyRule>;

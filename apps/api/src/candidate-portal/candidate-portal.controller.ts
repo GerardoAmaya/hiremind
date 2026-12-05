@@ -36,6 +36,24 @@ import { CandidatePortalService, type CandidateInterviewView } from './candidate
 export const CANDIDATE_COOKIE_PATH = '/api/v1/candidate';
 
 /**
+ * Cookie hm_cs de la sesión de entrevista. La fijan el canje del link del correo y "Ir a la
+ * entrevista" de la cuenta de candidato, con exactamente las mismas opciones.
+ */
+export function setInterviewSessionCookie(
+  res: Response,
+  env: ApiEnv,
+  session: { token: string; expiresAt: Date },
+): void {
+  res.cookie(CANDIDATE_SESSION_COOKIE, session.token, {
+    httpOnly: true,
+    secure: env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: CANDIDATE_COOKIE_PATH,
+    expires: session.expiresAt,
+  });
+}
+
+/**
  * Verifica la cookie hm_cs (JWT con audiencia de candidato) y fija el contexto de empresa de esa
  * única entrevista. La validez contra la base (link vigente, estado) la revisa el servicio.
  */
@@ -96,13 +114,7 @@ export class CandidatePortalController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<CandidateInterviewView> {
     const session = await this.portal.exchange(body.token);
-    res.cookie(CANDIDATE_SESSION_COOKIE, session.token, {
-      httpOnly: true,
-      secure: this.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: CANDIDATE_COOKIE_PATH,
-      expires: session.expiresAt,
-    });
+    setInterviewSessionCookie(res, this.env, session);
     return session.view;
   }
 

@@ -151,6 +151,7 @@ import { CandidateApplyService } from './candidate-account/candidate-apply.servi
 import { CandidateAuthController } from './candidate-account/candidate-auth.controller.js';
 import { CandidateAuthService } from './candidate-account/candidate-auth.service.js';
 import { CandidateSessionService } from './candidate-account/candidate-session.service.js';
+import { GuestApplicationLinkService } from './candidate-account/guest-application-link.service.js';
 
 export interface AppModuleOverrides extends AiProviderOverrides {
   /** Permite inyectar otro limitador (Redis en F8, o uno sin límites en tests). */
@@ -378,6 +379,7 @@ export class AppModule {
         CandidateAccountGuard,
         CandidateAccountService,
         CandidateApplyService,
+        GuestApplicationLinkService,
       ],
     };
   }

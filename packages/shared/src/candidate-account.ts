@@ -45,10 +45,14 @@ import {
  * - GET    /cv/url                 -> 200 { url, expiresAt } (URL firmada corta) | 404
  * - POST   /import   multipart (cv PDF) -> 200 candidateProfileProposal (NO guarda nada)
  *                                     | 429 rate_limited / quota_exceeded | 503 ai_unavailable
- * - GET    /applications           -> 200 { items: candidateApplication[] }
+ * - GET    /applications           -> 200 { items: candidateApplication[] } (incluye las hechas
+ *                                     como invitado con el mismo correo verificado, ya confirmadas)
  * - POST   /applications/:id/resend-invitation -> 202 { status: 'sent' } (nuevo link de entrevista
  *                                     al correo verificado de la cuenta) | 404 | 409 sin entrevista
  *                                     abierta | 429
+ * - POST   /applications/:id/interview-session -> 200 candidateInterviewSession (fija hm_cs, como
+ *                                     el link del correo) | 404 (ajena o correo distinto) | 409
+ *                                     entrevista no usable (terminada, vencida, cerrada) | 429
  * - POST   /applications/:id/delete-data -> 202 (borra sus datos en ESA empresa, como el link
  *                                     del correo de la aplicación)
  * - GET    /export                 -> 200 candidateDataExport (descarga JSON)
@@ -338,9 +342,26 @@ export const candidateApplicationStatusSchema = z.enum([
 ]);
 export type CandidateApplicationStatus = z.infer<typeof candidateApplicationStatusSchema>;
 
+/**
+ * Estado de la entrevista de una aplicación invitada, visto desde la cuenta (nunca el token):
+ * - available: se puede entrar ya con "Ir a la entrevista";
+ * - completed: la entrevista terminó;
+ * - expired:   el link venció (se puede pedir uno nuevo mientras la entrevista siga abierta);
+ * - closed:    cancelada, con borrado pedido o la empresa ya no recibe candidatos.
+ */
+export const candidateInterviewAccessSchema = z.enum([
+  'available',
+  'completed',
+  'expired',
+  'closed',
+]);
+export type CandidateInterviewAccess = z.infer<typeof candidateInterviewAccessSchema>;
+
 export const candidateApplicationSchema = z.object({
   id: z.uuid(),
   status: candidateApplicationStatusSchema,
+  /** Solo en aplicaciones con invitación a entrevista (status INVITED); null en las demás. */
+  interview: candidateInterviewAccessSchema.nullable(),
   jobTitle: z.string(),
   organizationName: z.string(),
   /**
@@ -408,3 +429,16 @@ export type CandidateAccountDeleteRequest = z.infer<typeof candidateAccountDelet
 /** Reenvío del link de entrevista desde "Mis aplicaciones" (al correo verificado de la cuenta). */
 export const candidateInvitationResentSchema = z.object({ status: z.literal('sent') });
 export type CandidateInvitationResent = z.infer<typeof candidateInvitationResentSchema>;
+
+/** Área de la entrevista que retoma la sesión hm_cs (la misma ruta limpia tras canjear el link). */
+export const CANDIDATE_INTERVIEW_PATH = '/i';
+
+/**
+ * "Ir a la entrevista" desde "Mis aplicaciones": la API fija la cookie de entrevista hm_cs (la
+ * misma del link del correo) y responde a dónde ir. Nunca devuelve el token del link.
+ */
+export const candidateInterviewSessionSchema = z.object({
+  status: z.literal('ready'),
+  url: z.literal(CANDIDATE_INTERVIEW_PATH),
+});
+export type CandidateInterviewSession = z.infer<typeof candidateInterviewSessionSchema>;

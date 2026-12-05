@@ -1260,7 +1260,7 @@
         },
         "orgs": {
           "title": "What stays with each company",
-          "body": "When you apply, the company receives a copy of your name, email, links and CV. That copy follows its retention rules; you can delete it from My applications or from the link in each application email."
+          "body": "When you apply, the company receives a copy of your name, email, links and CV. That copy follows its retention rules; you can delete it from My applications or from the link in each application email. Applications you sent as a guest with this same email, once confirmed, also show up in My applications (status only)."
         }
       }
     }
@@ -6373,12 +6373,12 @@
     "applications": {
       "metaTitle": "My applications",
       "title": "My applications",
-      "lead": "The status of every opening you applied to with your profile.",
+      "lead": "The status of every opening you applied to with this email, with your profile or as a guest.",
       "loading": "Loading your applications",
       "loadFailed": "We could not load your applications.",
       "retry": "Try again",
       "emptyTitle": "No applications yet",
-      "emptyBody": "When you apply with your profile from a company's careers page, you will see its progress here.",
+      "emptyBody": "When you apply with your profile from a company's careers page, you will see its progress here. Applications you confirmed as a guest with this same email show up here too.",
       "submitted": "sent {date}",
       "status": {
         "SUBMITTED": "Sent",
@@ -6412,7 +6412,22 @@
       "resent": "We sent a new link to your email. The previous one no longer works.",
       "resendFailed": "We could not resend the invitation. Try again.",
       "resendRate": "You already asked for several links today. Check your inbox (and spam) or come back tomorrow.",
-      "resendClosed": "This interview is over or the company closed it."
+      "resendClosed": "This interview is over or the company closed it.",
+      "interviewReady": "Your interview is ready. Go straight in with your account, no need to find the email.",
+      "goToInterview": "Go to interview",
+      "openingInterview": "Opening the interview",
+      "interviewExpired": "Your interview link expired. Ask for a new one and we will email it to you.",
+      "interviewCompleted": "You completed the interview. The company will review your results.",
+      "interviewClosed": "This interview is no longer available.",
+      "interviewUnavailable": "The interview is no longer available. We refreshed its status.",
+      "interviewRate": "You opened the interview many times in a short while. Wait a few minutes and try again.",
+      "interviewFailed": "We could not open the interview. Try again.",
+      "interviewState": {
+        "available": "Ready",
+        "completed": "Completed",
+        "expired": "Link expired",
+        "closed": "Unavailable"
+      }
     },
     "apply": {
       "title": "Apply with my profile",

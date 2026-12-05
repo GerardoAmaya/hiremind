@@ -38,6 +38,7 @@ import {
   CandidateSessionService,
   type IssuedCandidateSession,
 } from './candidate-session.service.js';
+import { GuestApplicationLinkService } from './guest-application-link.service.js';
 
 /** Links mágicos por dirección y hora (anti email-bombing). Excedido = respuesta neutra, sin correo. */
 export const CANDIDATE_MAGIC_LINK_EMAIL_RULE: RateLimitRule = { limit: 3, windowSeconds: 60 * 60 };
@@ -125,6 +126,7 @@ export class CandidateAuthService {
     private readonly email: EmailService,
     private readonly limiter: RateLimiter,
     private readonly oidc: GoogleOidcClient,
+    private readonly guestLinks: GuestApplicationLinkService,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
@@ -222,7 +224,7 @@ export class CandidateAuthService {
     now = new Date(),
   ): Promise<{ issued: IssuedCandidateSession; returnTo: string } | 'consent_required' | null> {
     const tokenHash = hashToken(token);
-    return this.db.candidateAuthFlow(async (tx, ctx) => {
+    const result = await this.db.candidateAuthFlow(async (tx, ctx) => {
       await ctx.set({ candidateLookupHash: tokenHash });
       const link = await tx.candidateMagicLink.findUnique({ where: { tokenHash } });
       if (link === null || link.consumedAt !== null || link.expiresAt <= now) return null;
@@ -280,6 +282,12 @@ export class CandidateAuthService {
         returnTo: sanitizeCandidateReturnTo(link.returnTo) ?? CANDIDATE_RETURN_TO_DEFAULT,
       };
     });
+    // Correo verificado por el link: sus aplicaciones como invitado pasan a la cuenta (tras el
+    // commit de la sesión; si falla, entrar sigue funcionando y el próximo ingreso lo reintenta).
+    if (result !== null && result !== 'consent_required') {
+      await this.guestLinks.linkForAccountSafely(result.issued.session.account.id);
+    }
+    return result;
   }
 
   // ---------- Sesión ----------
@@ -413,6 +421,8 @@ export class CandidateAuthService {
       if (!identity.emailVerified) return { kind: 'error', code: 'google_unverified' };
 
       const issued = await this.resolveGoogle(identity, oauth);
+      // Google confirmó el correo (email_verified): vincula sus aplicaciones como invitado.
+      await this.guestLinks.linkForAccountSafely(issued.session.account.id);
       return {
         kind: 'session',
         issued,
