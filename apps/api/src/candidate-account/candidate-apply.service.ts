@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   APPLICATION_LINKS_MAX,
   CAREERS_CONSENT_VERSION,
+  chooseCvLanguage,
   type ApiEnv,
   type CandidateAccountApplied,
   type CandidateAccountApply,
@@ -32,7 +33,8 @@ const PUBLIC_WHERE = { published: true, status: 'OPEN' } as const;
  * (Application + Candidate en su tenant, perfil con IA según la cuota de la empresa). El correo ya
  * está verificado por la cuenta, así que se salta la confirmación por correo; Turnstile y los
  * límites siguen aplicando. El CV se COPIA a una llave nueva de la empresa: nunca se comparte la
- * llave de la cuenta entre tenants.
+ * llave de la cuenta entre tenants. Va el CV del idioma de la vacante (si falta, el otro) o el que
+ * la persona eligió (`cvLanguage`); la empresa solo recibe el PDF, igual que antes.
  */
 @Injectable()
 export class CandidateApplyService {
@@ -61,7 +63,7 @@ export class CandidateApplyService {
     const job = await this.db.asOrg(org.id, (tx) =>
       tx.job.findFirst({
         where: { id: jobId, ...PUBLIC_WHERE },
-        select: { id: true, title: true },
+        select: { id: true, title: true, language: true },
       }),
     );
     if (job === null) throw notFound();
@@ -75,13 +77,23 @@ export class CandidateApplyService {
     const account = await this.db.candidateAccount(accountId, (tx) =>
       tx.candidateAccount.findUnique({
         where: { id: accountId },
-        select: { name: true, email: true, links: true, cvKey: true, cvSizeBytes: true },
+        select: {
+          name: true,
+          email: true,
+          links: true,
+          cvs: { select: { language: true, key: true, sizeBytes: true } },
+        },
       }),
     );
     if (account === null) throw notFound();
-    if (account.cvKey === null || account.cvSizeBytes === null) {
-      throw badRequest('A CV is required to apply with your profile');
-    }
+    if (account.cvs.length === 0) throw badRequest('A CV is required to apply with your profile');
+    const cvLanguage = chooseCvLanguage(
+      account.cvs.map((cv) => cv.language),
+      job.language,
+      input.cvLanguage,
+    );
+    const cv = account.cvs.find((item) => item.language === cvLanguage);
+    if (cv === undefined) throw badRequest('Your profile has no CV in the selected language');
     if (account.name.trim().length < 2) throw badRequest('Your profile needs a name');
 
     const existing = await this.db.asOrg(org.id, (tx) =>
@@ -117,7 +129,7 @@ export class CandidateApplyService {
     }
 
     // Copia del CV a una llave aleatoria de la empresa (otra llave, otro tenant).
-    const bytes = await this.storage.get(account.cvKey);
+    const bytes = await this.storage.get(cv.key);
     const key = applicationCvKey(org.id);
     await this.storage.put({
       key,
@@ -141,7 +153,7 @@ export class CandidateApplyService {
             motivation: input.motivation ?? null,
             locale: input.locale,
             cvKey: key,
-            cvSizeBytes: account.cvSizeBytes,
+            cvSizeBytes: cv.sizeBytes,
             consentVersion: input.consentVersion,
             consentedAt: now,
             confirmTokenHash: null,
@@ -219,6 +231,10 @@ export class CandidateApplyService {
       }),
     );
     if (row === null) throw notFound();
-    return { status: 'submitted', application: toCandidateApplication(row) };
+    return {
+      status: 'submitted',
+      application: toCandidateApplication(row),
+      cvLanguage: cv.language,
+    };
   }
 }
