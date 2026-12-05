@@ -1232,6 +1232,37 @@
         "title": "Logs without personal data",
         "body": "Technical logs don’t keep your name, email, voice or answers."
       }
+    },
+    "account": {
+      "title": "Candidate account",
+      "version": "Notice version: {version}",
+      "lede": "The account is optional. If you create one on a company’s careers page, this is what HireMind keeps and how we handle it.",
+      "items": {
+        "stores": {
+          "title": "What it keeps",
+          "body": "Your verified email, how you sign in (Google or email link), what you write in your profile (name, headline, location, phone, summary, links and languages), your PDF CV, and the version of this notice with the date you accepted it."
+        },
+        "retention": {
+          "title": "Until when",
+          "body": "Until you delete the account. It does not expire on its own, and no company sees it until you apply to one of its openings."
+        },
+        "ai": {
+          "title": "Import from CV with AI",
+          "body": "Only when you ask: the AI reads your PDF and suggests fields. Nothing is saved on its own, neither the suggestion nor the PDF. Imports are limited per day."
+        },
+        "export": {
+          "title": "Download your data",
+          "body": "From My profile you download a JSON file with your profile, your consent, your applications and a temporary link to your CV."
+        },
+        "delete": {
+          "title": "Delete the account",
+          "body": "Deletes your profile, your CV, your sessions and any application that has not reached a company yet."
+        },
+        "orgs": {
+          "title": "What stays with each company",
+          "body": "When you apply, the company receives a copy of your name, email, links and CV. That copy follows its retention rules; you can delete it from My applications or from the link in each application email."
+        }
+      }
     }
   },
   "behavioral": {
@@ -5724,7 +5755,8 @@
       "skip": "Skip to content",
       "poweredBy": "Hiring process by",
       "footer": "Your data is used only for this process, and you can delete it at any time.",
-      "privacy": "Data policy"
+      "privacy": "Data policy",
+      "footerAccount": "Your account and CV are kept until you delete them. Each company keeps its applications under its own rules."
     },
     "page": {
       "metaTitle": "Jobs at {org}",
@@ -5811,6 +5843,11 @@
           "title": "{org} reviews and decides",
           "detail": "The {org} team reviews a report with the evidence from each step and gets back to you with their decision.",
           "meta": "A person decides"
+        },
+        "applyAccount": {
+          "title": "Apply with your profile",
+          "detail": "Your email is already verified: the application reaches {org} as soon as you send it, nothing to confirm.",
+          "meta": "1 min"
         }
       }
     },
@@ -6157,7 +6194,6 @@
       "deleted": "We deleted your account, your profile and your CV.",
       "errors": {
         "email": "Enter a valid email.",
-        "consent": "Check the box to create your account.",
         "google": {
           "google_state": "The Google sign-in expired. Try again.",
           "google_failed": "Google did not respond. Try again or sign in with your email.",
@@ -6196,7 +6232,13 @@
       "failed": "We could not finish signing you in. Check your connection and try again.",
       "invalidTitle": "This link no longer works",
       "invalidBody": "Links expire after 15 minutes and work only once. Request a new one.",
-      "retry": "Request another link"
+      "retry": "Request another link",
+      "as": "You are signing in as <strong>{email}</strong>.",
+      "asLoading": "Checking the link",
+      "notMe": "Not your email? Don’t sign in: someone may have sent you their link. Request one for your own email.",
+      "notMeAction": "This is not me",
+      "consentNeeded": "This is a new account: accept the data policy to create it.",
+      "consentError": "Check the box to create your account."
     },
     "shell": {
       "nav": "Your account",
@@ -6257,7 +6299,12 @@
         "summary": "The summary is too long.",
         "links": "Check your links: up to {max}, each with https://.",
         "languages": "Check your languages: no duplicates, up to {max}."
-      }
+      },
+      "backToJob": "Back to the opening",
+      "leaveTitle": "Leave without saving?",
+      "leaveBody": "You have profile changes you have not saved. If you leave, they are lost.",
+      "leaveConfirm": "Leave without saving",
+      "leaveCancel": "Keep editing"
     },
     "importer": {
       "title": "Import from CV (PDF)",
@@ -6302,7 +6349,8 @@
       "uploading": "Uploading your CV",
       "uploaded": "CV updated.",
       "failed": "We could not upload the CV. Try again.",
-      "viewFailed": "We could not open the CV. Try again."
+      "viewFailed": "We could not open the CV. Try again.",
+      "uploadOnly": "Or upload just the PDF, without importing data"
     },
     "privacy": {
       "title": "Your data",
@@ -6347,7 +6395,7 @@
       "stepCurrent": "(current step)",
       "stepDone": "(done)",
       "stepPending": "(pending)",
-      "invited": "We emailed you the invitation. Open it from that link to start the interview.",
+      "invited": "We emailed you the invitation. Open it from that link to start the interview. Can’t find it? Ask for a new link.",
       "notSelected": "The company moved forward with other people for this opening.",
       "viewJob": "View opening",
       "jobGone": "The opening is no longer published.",
@@ -6358,7 +6406,13 @@
       "deleteCancel": "Cancel",
       "deleted": "We requested the deletion of your data at {org}.",
       "deleteFailed": "We could not request the deletion. Try again.",
-      "privacyNote": "You only see the status. Each company's notes and evaluations are not shared."
+      "privacyNote": "You only see the status. Each company's notes and evaluations are not shared.",
+      "resend": "Resend invitation",
+      "resending": "Sending",
+      "resent": "We sent a new link to your email. The previous one no longer works.",
+      "resendFailed": "We could not resend the invitation. Try again.",
+      "resendRate": "You already asked for several links today. Check your inbox (and spam) or come back tomorrow.",
+      "resendClosed": "This interview is over or the company closed it."
     },
     "apply": {
       "title": "Apply with my profile",
@@ -6385,7 +6439,8 @@
       "toApplications": "View my applications",
       "useAccount": "Apply with my profile",
       "haveAccount": "Have a candidate account?",
-      "signInToApply": "Sign in and apply with your profile"
+      "signInToApply": "Sign in and apply with your profile",
+      "signInAgain": "Sign in again"
     }
   }
 }

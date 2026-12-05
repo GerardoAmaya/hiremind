@@ -8,8 +8,9 @@ import { APPLICATION_MOTIVATION_MAX, type CandidateSession, type Locale } from '
 import { Button, Checkbox, Icon, Notice, TextArea } from '@hiremind/ui';
 import { candidateAccountApi } from '@/lib/api/candidate-account';
 import { isApiError } from '@/lib/api/errors';
+import { careersPath } from '@/lib/api/careers';
 import { getTurnstileToken } from '@/lib/demo/turnstile';
-import { initialsOf } from '@/lib/candidate/paths';
+import { initialsOf, signInHref } from '@/lib/candidate/paths';
 
 export interface AccountApplyPanelProps {
   readonly session: CandidateSession;
@@ -65,6 +66,9 @@ export function AccountApplyPanel({
   const focusOnMount = (node: HTMLHeadingElement | null) => {
     node?.focus();
   };
+  // Volver a esta vacante después de subir el CV o de entrar otra vez.
+  const jobPath = careersPath(slug, jobId);
+  const profileHref = `/candidate/profile?${new URLSearchParams({ returnTo: jobPath }).toString()}`;
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -185,7 +189,7 @@ export function AccountApplyPanel({
               </>
             )}
             <Link
-              href="/candidate/profile"
+              href={profileHref}
               className="ml-auto shrink-0 text-candidate underline-offset-4 hover:underline"
             >
               {account.hasCv ? t('editProfile') : t('uploadCv')}
@@ -233,6 +237,17 @@ export function AccountApplyPanel({
         {failure ? (
           <Notice tone="fail" role="alert">
             {t(`failures.${failure}`)}
+            {failure === 'session' ? (
+              <>
+                {' '}
+                <Link
+                  href={signInHref(jobPath)}
+                  className="font-medium text-foreground underline underline-offset-4"
+                >
+                  {t('signInAgain')}
+                </Link>
+              </>
+            ) : null}
           </Notice>
         ) : null}
 

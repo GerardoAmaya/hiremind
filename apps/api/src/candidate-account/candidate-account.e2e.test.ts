@@ -11,9 +11,11 @@ import {
   candidateAccountProfileSchema,
   candidateApplicationListSchema,
   candidateDataExportSchema,
+  candidateMagicLinkPreviewSchema,
   candidateProfileProposalSchema,
   candidateVerifiedSchema,
   type Application,
+  type ApplicationInvited,
   type CandidateAccountProfile,
   type CareersSettings,
   type Job,
@@ -26,7 +28,13 @@ import { TurnstileVerifier } from '../demo/turnstile.js';
 import type { MemoryStorageService } from '../storage/storage.service.js';
 import { tinyPdf } from '../test/fake-ai.js';
 import { FakeGoogleOidcClient, googleSubject } from '../test/fake-google.js';
-import { createJob, cvForm } from '../test/hiring-fixtures.js';
+import {
+  createCandidate,
+  createInterview,
+  createJob,
+  cvForm,
+  tokenFromLink,
+} from '../test/hiring-fixtures.js';
 import {
   createTestApp,
   HttpClient,
@@ -64,6 +72,13 @@ function magicToken(text: string | undefined): string {
   const match = /\/candidate\/verify#([A-Za-z0-9_-]+)/.exec(text ?? '');
   if (match?.[1] === undefined) throw new Error('No magic link');
   return match[1];
+}
+
+/** Copia del cliente con las mismas cookies (peticiones simultáneas con la misma sesión). */
+function cloneClient(client: HttpClient, baseUrl: string): HttpClient {
+  const copy = new HttpClient(baseUrl);
+  for (const [name, cookie] of client.cookies) copy.cookies.set(name, cookie);
+  return copy;
 }
 
 async function sql<T = Record<string, unknown>>(query: string, params: unknown[] = []) {
@@ -244,6 +259,99 @@ describe('candidate accounts (e2e)', () => {
       ).toHaveLength(0);
     });
 
+    it('without the consent box: signs in an existing account, asks consent to create one', async () => {
+      const email = uniqueEmail('noconsent');
+      const client = new HttpClient(t.baseUrl);
+      const bare = { email, locale: 'es' };
+      expect((await client.post('/v1/candidate-auth/magic-link', bare)).status).toBe(202);
+      const token = magicToken(t.email.lastTo(email)?.text);
+      // Cuenta nueva sin aviso: la vista previa lo pide y el canje no crea nada ni consume el link.
+      const preview = candidateMagicLinkPreviewSchema.parse(
+        await (await client.post('/v1/candidate-auth/magic-link/preview', { token })).json(),
+      );
+      expect(preview.consentRequired).toBe(true);
+      expect((await client.post('/v1/candidate-auth/magic-link/verify', { token })).status).toBe(
+        400,
+      );
+      expect(await sql('SELECT 1 FROM "CandidateAccount" WHERE email = $1', [email])).toHaveLength(
+        0,
+      );
+      // Acepta el aviso en la pantalla de canje: se crea con la versión vigente.
+      const created = await client.post('/v1/candidate-auth/magic-link/verify', {
+        token,
+        consent: true,
+        consentVersion: CANDIDATE_ACCOUNT_CONSENT_VERSION,
+      });
+      expect(created.status).toBe(200);
+      const [row] = await sql<{ consentVersion: string }>(
+        'SELECT "consentVersion" FROM "CandidateAccount" WHERE email = $1',
+        [email],
+      );
+      expect(row?.consentVersion).toBe(CANDIDATE_ACCOUNT_CONSENT_VERSION);
+
+      // De vuelta, ya con cuenta: entra sin marcar la casilla.
+      const again = new HttpClient(t.baseUrl);
+      expect((await again.post('/v1/candidate-auth/magic-link', bare)).status).toBe(202);
+      const second = magicToken(t.email.lastTo(email)?.text);
+      expect(
+        candidateMagicLinkPreviewSchema.parse(
+          await (
+            await again.post('/v1/candidate-auth/magic-link/preview', { token: second })
+          ).json(),
+        ).consentRequired,
+      ).toBe(false);
+      expect(
+        (await again.post('/v1/candidate-auth/magic-link/verify', { token: second })).status,
+      ).toBe(200);
+    });
+
+    it('previews the masked email without consuming the link', async () => {
+      const email = uniqueEmail('preview');
+      const client = new HttpClient(t.baseUrl);
+      await requestLink(client, email);
+      const token = magicToken(t.email.lastTo(email)?.text);
+      const res = await client.post('/v1/candidate-auth/magic-link/preview', { token });
+      expect(res.status).toBe(200);
+      const preview = candidateMagicLinkPreviewSchema.parse(await res.json());
+      expect(preview).toEqual({ email: 'p***@e***.test', consentRequired: false });
+      expect(JSON.stringify(preview)).not.toContain(email);
+      // Sin sesión ni consumo: el canje sigue funcionando después.
+      expect(client.cookies.has(CANDIDATE_ACCOUNT_COOKIES.access)).toBe(false);
+      expect((await client.post('/v1/candidate-auth/magic-link/verify', { token })).status).toBe(
+        200,
+      );
+      expect((await client.post('/v1/candidate-auth/magic-link/preview', { token })).status).toBe(
+        400,
+      );
+      expect(
+        (await client.post('/v1/candidate-auth/magic-link/preview', { token: 'b'.repeat(43) }))
+          .status,
+      ).toBe(400);
+    });
+
+    it('two concurrent verifies of the same link issue a single session', async () => {
+      const email = uniqueEmail('race-verify');
+      await requestLink(new HttpClient(t.baseUrl), email);
+      const token = magicToken(t.email.lastTo(email)?.text);
+      const statuses = await Promise.all(
+        [0, 1].map(
+          async () =>
+            (
+              await new HttpClient(t.baseUrl).post('/v1/candidate-auth/magic-link/verify', {
+                token,
+              })
+            ).status,
+        ),
+      );
+      expect(statuses.sort()).toEqual([200, 400]);
+      const tokens = await sql(
+        `SELECT 1 FROM "CandidateRefreshToken" r JOIN "CandidateAccount" a ON a.id = r."candidateAccountId"
+         WHERE a.email = $1`,
+        [email],
+      );
+      expect(tokens).toHaveLength(1);
+    });
+
     it('rejects malformed and unknown tokens', async () => {
       const client = new HttpClient(t.baseUrl);
       expect(
@@ -278,6 +386,17 @@ describe('candidate accounts (e2e)', () => {
       expect(((await reuse.json()) as { message: string }).message).toBe('Session revoked');
       // La familia entera quedó revocada: el token legítimo tampoco sirve.
       expect((await client.post('/v1/candidate-auth/refresh')).status).toBe(401);
+    });
+
+    it('two concurrent refreshes: only one rotates', async () => {
+      const { client } = await signIn();
+      const statuses = await Promise.all(
+        [0, 1].map(
+          async () =>
+            (await cloneClient(client, t.baseUrl).post('/v1/candidate-auth/refresh')).status,
+        ),
+      );
+      expect(statuses.sort()).toEqual([200, 401]);
     });
 
     it('logout revokes the session', async () => {
@@ -351,6 +470,35 @@ describe('candidate accounts (e2e)', () => {
         attributes: [],
       });
       expect((await asAccount.get('/v1/candidate-account/profile')).status).toBe(401);
+    });
+
+    it('an interview hm_cs session and a candidate account session coexist', async () => {
+      expect(Object.values(CANDIDATE_ACCOUNT_COOKIES)).not.toContain(CANDIDATE_SESSION_COOKIE);
+      const interviewJob = await createJob(owner.client, orgId, { title: 'Coexist Job' });
+      const candidate = await createCandidate(owner.client, orgId, { name: 'Coexist Person' });
+      const interview = await createInterview(owner.client, orgId, interviewJob.id, candidate.id);
+      const client = new HttpClient(t.baseUrl);
+      // Primero la sesión de entrevista y luego la cuenta, en el mismo navegador.
+      expect(
+        (
+          await client.post('/v1/candidate/sessions', {
+            token: tokenFromLink(interview.devOnlyMagicLink),
+          })
+        ).status,
+      ).toBe(200);
+      const email = uniqueEmail('coexist');
+      await requestLink(client, email);
+      expect(
+        (
+          await client.post('/v1/candidate-auth/magic-link/verify', {
+            token: magicToken(t.email.lastTo(email)?.text),
+          })
+        ).status,
+      ).toBe(200);
+      expect(client.cookies.has(CANDIDATE_SESSION_COOKIE)).toBe(true);
+      expect(client.cookies.get(CANDIDATE_ACCOUNT_COOKIES.hint)?.value).toBe('1');
+      expect((await client.get('/v1/candidate/interview')).status).toBe(200);
+      expect((await client.get('/v1/candidate-account/profile')).status).toBe(200);
     });
 
     it('both cookies at once: each realm only reads its own', async () => {
@@ -437,6 +585,31 @@ describe('candidate accounts (e2e)', () => {
     });
   });
 
+  describe('concurrent CV uploads', () => {
+    it('leave exactly one CV object for the account', async () => {
+      const { client, email } = await signIn();
+      await uploadCv(client);
+      const [account] = await sql<{ id: string }>(
+        'SELECT id FROM "CandidateAccount" WHERE email = $1',
+        [email],
+      );
+      const prefix = `candidate-accounts/${account?.id ?? 'x'}/`;
+      const statuses = await Promise.all(
+        [0, 1, 2].map(
+          async (i) =>
+            (await uploadCv(cloneClient(client, t.baseUrl), tinyPdf(`race ${String(i)}`))).status,
+        ),
+      );
+      expect(statuses.every((status) => status === 200 || status === 409)).toBe(true);
+      const [row] = await sql<{ cvKey: string }>(
+        'SELECT "cvKey" FROM "CandidateAccount" WHERE email = $1',
+        [email],
+      );
+      const keys = [...storage().objects.keys()].filter((key) => key.startsWith(prefix));
+      expect(keys).toEqual([row?.cvKey]);
+    });
+  });
+
   describe('import from CV (AI)', () => {
     it('proposes sanitized fields, saves nothing and records AiCall with the prompt version', async () => {
       const { client, email } = await signIn();
@@ -480,7 +653,17 @@ describe('candidate accounts (e2e)', () => {
     });
 
     it('enforces the per-account daily cap (failed attempts count too)', async () => {
-      const { client } = await signIn();
+      const { client, email } = await signIn();
+      // Filas de AiCall de la cuenta (p. ej. reintentos internos de una sola importación) NO gastan
+      // el cupo por persona: se cuentan solicitudes reservadas, no intentos.
+      await sql(
+        `INSERT INTO "AiCall" (id, "organizationId", task, provider, model, "promptRef", "inputTokens",
+           "outputTokens", "costUsd", "latencyMs", success, "correlationId")
+         SELECT gen_random_uuid(), NULL, 'candidate_profile_import', 'fake', 'm', 'retry@1', 1, 1, 0, 1,
+           false, 'candidate-account:' || (SELECT id::text FROM "CandidateAccount" WHERE email = $1)
+         FROM generate_series(1, 5)`,
+        [email],
+      );
       // Salida inválida: 503 controlado, y cuenta.
       t.ai.respond('candidate_profile_import', () => ({ nope: true }));
       const form = () => cvForm({}, { bytes: tinyPdf() });
@@ -490,6 +673,56 @@ describe('candidate accounts (e2e)', () => {
       expect((await client.upload('/v1/candidate-account/import', form())).status).toBe(200);
       const capped = await client.upload('/v1/candidate-account/import', form());
       expect(capped.status).toBe(429);
+      expect(t.ai.calls).toHaveLength(3);
+      await sql(`DELETE FROM "AiCall" WHERE "promptRef" = 'retry@1'`);
+    });
+
+    it('concurrent imports cannot pass the per-person cap', async () => {
+      const { client } = await signIn();
+      t.ai.respond('candidate_profile_import', () => EXTRACTION);
+      const statuses = await Promise.all(
+        Array.from(
+          { length: 6 },
+          async () =>
+            (
+              await cloneClient(client, t.baseUrl).upload(
+                '/v1/candidate-account/import',
+                cvForm({}, { bytes: tinyPdf() }),
+              )
+            ).status,
+        ),
+      );
+      expect(statuses.filter((status) => status === 200)).toHaveLength(3);
+      expect(statuses.filter((status) => status === 429)).toHaveLength(3);
+      expect(t.ai.calls).toHaveLength(3);
+    });
+
+    it('deleting the account and signing in again does not reset the daily cap', async () => {
+      const email = uniqueEmail('reset-cap');
+      const first = await signIn(email);
+      t.ai.respond('candidate_profile_import', () => EXTRACTION);
+      for (let i = 0; i < 3; i += 1) {
+        expect(
+          (
+            await first.client.upload(
+              '/v1/candidate-account/import',
+              cvForm({}, { bytes: tinyPdf() }),
+            )
+          ).status,
+        ).toBe(200);
+      }
+      expect(
+        (await first.client.post('/v1/candidate-account/delete', { confirmEmail: email })).status,
+      ).toBe(204);
+      const again = await signIn(email);
+      expect(
+        (
+          await again.client.upload(
+            '/v1/candidate-account/import',
+            cvForm({}, { bytes: tinyPdf() }),
+          )
+        ).status,
+      ).toBe(429);
       expect(t.ai.calls).toHaveLength(3);
     });
 
@@ -585,6 +818,94 @@ describe('candidate accounts (e2e)', () => {
 
       // Aplicar otra vez a la misma vacante: 409.
       expect((await applyWith(client)).status).toBe(409);
+    });
+
+    it('two concurrent one-click applies: one 201, one 409 and a single org CV', async () => {
+      const { client, email } = await signIn();
+      await client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      await uploadCv(client);
+      const raceJob = await createJob(owner.client, orgId, { title: 'Race Job' });
+      await owner.client.post(`/v1/orgs/${orgId}/jobs/${raceJob.id}/publish`, { published: true });
+      const orgKeys = () =>
+        [...storage().objects.keys()].filter((key) => key.startsWith(`${orgId}/applications/`));
+      const before = new Set(orgKeys());
+      const statuses = await Promise.all(
+        [0, 1].map(
+          async () => (await applyWith(cloneClient(client, t.baseUrl), raceJob.id)).status,
+        ),
+      );
+      expect(statuses.sort()).toEqual([201, 409]);
+      await t.queue.drain();
+      const added = orgKeys().filter((key) => !before.has(key));
+      expect(added).toHaveLength(1);
+      const apps = await sql<{ cvKey: string }>(
+        `SELECT "cvKey" FROM "Application" WHERE "organizationId" = $1 AND "jobId" = $2 AND email = $3`,
+        [orgId, raceJob.id, email],
+      );
+      expect(apps).toHaveLength(1);
+    });
+
+    it('does not link a job that is no longer public', async () => {
+      const { client } = await signIn();
+      await client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      await uploadCv(client);
+      const gone = await createJob(owner.client, orgId, { title: 'Gone Job' });
+      await owner.client.post(`/v1/orgs/${orgId}/jobs/${gone.id}/publish`, { published: true });
+      expect((await applyWith(client, gone.id)).status).toBe(201);
+      const listed = async () =>
+        candidateApplicationListSchema.parse(
+          await (await client.get('/v1/candidate-account/applications')).json(),
+        ).items[0];
+      expect((await listed())?.organizationSlug).toBe(slug);
+      await owner.client.post(`/v1/orgs/${orgId}/jobs/${gone.id}/publish`, { published: false });
+      expect(await listed()).toMatchObject({ organizationSlug: null, jobTitle: 'Gone Job' });
+    });
+
+    it('resends the interview link to the verified email of an invited application', async () => {
+      const { client, email } = await signIn();
+      await client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      await uploadCv(client);
+      const inviteJob = await createJob(owner.client, orgId, { title: 'Invite Job' });
+      await owner.client.post(`/v1/orgs/${orgId}/jobs/${inviteJob.id}/publish`, {
+        published: true,
+      });
+      const applied = candidateAccountAppliedSchema.parse(
+        await (await applyWith(client, inviteJob.id)).json(),
+      );
+      await t.queue.drain();
+      const resendPath = `/v1/candidate-account/applications/${applied.application.id}/resend-invitation`;
+      // Sin entrevista todavía: 409.
+      expect((await client.post(resendPath)).status).toBe(409);
+      const invited = (await (
+        await owner.client.post(`/v1/orgs/${orgId}/applications/${applied.application.id}/invite`)
+      ).json()) as ApplicationInvited;
+      const original = tokenFromLink(invited.interview.devOnlyMagicLink);
+
+      // Otra cuenta no puede pedirlo (mismo 404 que si no existiera).
+      const stranger = await signIn();
+      expect((await stranger.client.post(resendPath)).status).toBe(404);
+
+      const res = await client.post(resendPath);
+      expect(res.status).toBe(202);
+      expect(await res.json()).toEqual({ status: 'sent' });
+      const mail = t.email.lastTo(email);
+      const fresh = /\/i\/([A-Za-z0-9_-]+)/.exec(mail?.text ?? '')?.[1];
+      expect(fresh).toBeDefined();
+      expect(fresh).not.toBe(original);
+      // El link anterior deja de servir; el nuevo abre la entrevista.
+      expect(
+        (await new HttpClient(t.baseUrl).post('/v1/candidate/sessions', { token: original }))
+          .status,
+      ).not.toBe(200);
+      expect(
+        (await new HttpClient(t.baseUrl).post('/v1/candidate/sessions', { token: fresh })).status,
+      ).toBe(200);
+      const audits = await sql<{ after: { via?: string } }>(
+        `SELECT after FROM "AuditLog" WHERE "organizationId" = $1 AND action = 'interview.link_resent'
+         AND "targetId" = $2`,
+        [orgId, invited.interview.id],
+      );
+      expect(audits.at(-1)?.after.via).toBe('candidate_account');
     });
 
     it('a guest apply keeps working unchanged next to account applies', async () => {
@@ -707,6 +1028,15 @@ describe('candidate accounts (e2e)', () => {
       expect(res.headers.get('content-disposition')).toContain('attachment');
       const data = candidateDataExportSchema.parse(await res.json());
       expect(data.profile.email).toBe(email);
+      expect(data.consent.version).toBe(CANDIDATE_ACCOUNT_CONSENT_VERSION);
+      expect(Date.parse(data.consent.acceptedAt)).not.toBeNaN();
+      expect(Date.parse(data.emailVerifiedAt)).not.toBeNaN();
+      expect(data.cvFile).toBeNull();
+      await uploadCv(client);
+      const withCv = candidateDataExportSchema.parse(
+        await (await client.get('/v1/candidate-account/export')).json(),
+      );
+      expect(withCv.cvFile?.url).toBeTruthy();
     });
 
     it('deletes the account, its CV and sessions; org applications stay under org rules', async () => {

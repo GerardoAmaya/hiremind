@@ -206,12 +206,10 @@ test.describe('candidate accounts', () => {
     await shots(v, 'sign-in');
     await v.unroute('**/api/v1/candidate-auth/providers');
 
-    // Validación: sin la casilla no se pide el link.
+    // La casilla no es obligatoria para pedir el link (quien ya tiene cuenta no la marca): para
+    // una cuenta nueva, la pantalla de canje la pide antes de crear nada.
     const email = uniqueEmail('cand-acct');
     await v.getByLabel(ca('signIn.email'), { exact: true }).fill(email);
-    await v.getByRole('button', { name: ca('signIn.submit') }).click();
-    await expect(v.getByText(ca('signIn.errors.consent'))).toBeVisible();
-    await v.locator('label', { hasText: ca('signIn.consent') }).click();
     await v.getByRole('button', { name: ca('signIn.submit') }).click();
     await expect(v.getByRole('heading', { name: ca('signIn.sentTitle') })).toBeVisible();
     expect(await seriousViolations(v), 'sign-in sent').toEqual([]);
@@ -221,9 +219,21 @@ test.describe('candidate accounts', () => {
     // El token sale de la barra al leerlo y no se canjea sin un clic (escáneres de correo).
     await expect(v.getByRole('button', { name: ca('verify.action') })).toBeVisible();
     expect(new URL(v.url()).hash).toBe('');
+    // Antes del clic se ve a qué cuenta entra (enmascarada; anti login-CSRF).
+    const masked = `${email[0] ?? ''}***@`;
+    await expect(v.getByTestId('verify-as')).toContainText(masked);
+    await expect(v.getByTestId('verify-as')).not.toContainText(email);
+    await expect(v.getByRole('link', { name: ca('verify.notMeAction') })).toBeVisible();
+    await expect(v.getByText(ca('verify.consentNeeded'))).toBeVisible();
     expect(await seriousViolations(v), 'verify').toEqual([]);
+    await shots(v, 'verify');
+    await v.getByRole('button', { name: ca('verify.action') }).click();
+    await expect(v.getByText(ca('verify.consentError'))).toBeVisible();
+    await v.locator('label', { hasText: ca('signIn.consent') }).click();
     await v.getByRole('button', { name: ca('verify.action') }).click();
     await v.waitForURL(`**${jobPath}`);
+    // Con sesión, el primer paso del proceso ya no pide confirmar el correo.
+    await expect(v.getByText(t('careers.process.steps.applyAccount.title'))).toBeVisible();
 
     // Con sesión: "Aplicar con mi perfil", sin CV todavía.
     const panel = v.getByTestId('account-apply');
@@ -231,16 +241,23 @@ test.describe('candidate accounts', () => {
     await expect(panel.getByText(ca('apply.cvMissing'))).toBeVisible();
     await expect(panel.getByRole('button', { name: ca('apply.submit') })).toBeDisabled();
     await expect(v.getByRole('button', { name: /menú de la cuenta/ })).toBeVisible();
-    // Las cookies de sesión de candidato son httpOnly; solo la pista hm_cs es legible.
+    // Las cookies de sesión de candidato son httpOnly; solo la pista hm_cah es legible.
     const cookies = await visitor.cookies(URLS.web);
     expect(cookies.find((c) => c.name === 'hm_ca')?.httpOnly).toBe(true);
-    expect(cookies.find((c) => c.name === 'hm_cs')?.httpOnly).toBe(false);
+    expect(cookies.find((c) => c.name === 'hm_cah')?.httpOnly).toBe(false);
 
     // ---------- Mi perfil: importar desde CV ----------
     await panel.getByRole('link', { name: ca('apply.uploadCv') }).click();
-    await v.waitForURL('**/candidate/profile');
+    await v.waitForURL(/\/candidate\/profile\?returnTo=/);
     await expect(v.getByRole('heading', { level: 1, name: ca('profile.title') })).toBeVisible();
+    await expect(v.getByRole('link', { name: ca('profile.backToJob') })).toHaveAttribute(
+      'href',
+      jobPath,
+    );
     await expect(v.getByText(ca('importer.hint'))).toBeVisible();
+    // El pie del área de la cuenta habla de la cuenta, no de "este proceso".
+    await expect(v.getByText(t('careers.chrome.footerAccount'))).toBeVisible();
+    await expect(v.getByText(t('careers.chrome.footer'))).toHaveCount(0);
     expect(await seriousViolations(v), 'profile').toEqual([]);
     await shots(v, 'profile');
 
@@ -295,6 +312,22 @@ test.describe('candidate accounts', () => {
     await v.unroute('**/api/v1/candidate-account/import');
     expect(await seriousViolations(v), 'profile saved').toEqual([]);
 
+    // Cambios sin guardar: salir por la navegación de la cuenta pide confirmación.
+    const nameField = v.getByLabel(ca('profile.fields.name'), { exact: true });
+    const savedName = await nameField.inputValue();
+    await nameField.fill(`${savedName} X`);
+    await v
+      .getByRole('navigation', { name: ca('shell.nav') })
+      .getByRole('link', { name: ca('shell.applications') })
+      .click();
+    const leave = v.getByRole('dialog');
+    await expect(leave.getByText(ca('profile.leaveBody'))).toBeVisible();
+    await leave.getByRole('button', { name: ca('profile.leaveCancel') }).click();
+    await expect(leave).toHaveCount(0);
+    expect(new URL(v.url()).pathname).toBe('/candidate/profile');
+    await nameField.fill(savedName);
+    await expect(v.getByText(ca('profile.upToDate'))).toBeVisible();
+
     // ---------- Aplicar con un clic ----------
     await v.goto(jobPath);
     await expect(panel.getByText(ca('apply.cvReady'))).toBeVisible();
@@ -328,6 +361,25 @@ test.describe('candidate accounts', () => {
     await expect(v.getByText(ca('applications.status.IN_REVIEW'), { exact: true })).toBeVisible();
     expect(await seriousViolations(v), 'applications').toEqual([]);
     await shots(v, 'applications');
+
+    // Invitada: puede pedir un link nuevo de entrevista a su correo verificado.
+    const invited = await apiCall(
+      page.request,
+      'post',
+      `/v1/orgs/${orgId}/applications/${items[0]?.id ?? ''}/invite`,
+    );
+    expect(invited.status(), await invited.text()).toBe(201);
+    await v.reload();
+    await expect(v.getByText(ca('applications.status.INVITED'), { exact: true })).toBeVisible();
+    await v.getByRole('button', { name: ca('applications.resend') }).click();
+    await expect(v.getByText(ca('applications.resent'))).toBeVisible();
+    expect(await seriousViolations(v), 'applications invited').toEqual([]);
+    await shots(v, 'applications-invited');
+
+    // La política de datos cubre la cuenta (la casilla enlaza a esta sección).
+    await v.goto('/privacy#candidate-account');
+    await expect(v.getByRole('heading', { name: t('privacy.account.title') })).toBeVisible();
+    expect(await seriousViolations(v), 'privacy').toEqual([]);
 
     // ---------- Aislamiento entre reinos ----------
     expect((await v.request.get(`/api/v1/orgs/${orgId}/applications`)).status()).toBe(401);

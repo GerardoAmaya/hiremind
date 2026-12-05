@@ -17,6 +17,7 @@ import {
 } from '@hiremind/ui';
 import { candidateAccountApi, candidateGoogleHref } from '@/lib/api/candidate-account';
 import { isApiError } from '@/lib/api/errors';
+import { CANDIDATE_PRIVACY_PATH } from '@/lib/candidate/paths';
 
 export interface CandidateSignInProps {
   readonly returnTo: string | null;
@@ -41,8 +42,9 @@ function googleAvailable(): Promise<boolean> {
 
 /**
  * Entrada a la cuenta de candidato: Google o link mágico por correo, sin contraseñas. La casilla
- * de la política solo es obligatoria para crear la cuenta: con Google se envía si está marcada y,
- * si la cuenta no existía y falta, la API vuelve con consent_required.
+ * de la política solo es obligatoria para crear la cuenta, igual con Google que con correo: se
+ * envía si está marcada. Si la cuenta no existía y falta, Google vuelve con consent_required y el
+ * link por correo la pide en la pantalla de canje antes de crear nada.
  */
 export function CandidateSignIn({ returnTo, error, deleted }: CandidateSignInProps) {
   const t = useTranslations('candidateAccount.signIn');
@@ -51,7 +53,7 @@ export function CandidateSignIn({ returnTo, error, deleted }: CandidateSignInPro
   const uid = useId();
   const [email, setEmail] = useState('');
   const [consent, setConsent] = useState(false);
-  const [errors, setErrors] = useState<{ email?: string; consent?: string }>({});
+  const [errors, setErrors] = useState<{ email?: string }>({});
   const [failure, setFailure] = useState<'rate' | 'network' | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'form' });
   const [google, setGoogle] = useState<boolean | null>(null);
@@ -73,17 +75,16 @@ export function CandidateSignIn({ returnTo, error, deleted }: CandidateSignInPro
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setFailure(null);
-    const next: { email?: string; consent?: string } = {};
+    const next: { email?: string } = {};
     if (!emailSchema.safeParse(email).success) next.email = t('errors.email');
-    if (!consent) next.consent = t('errors.consent');
     setErrors(next);
-    if (next.email || next.consent) {
-      document.getElementById(next.email ? `${uid}-email` : `${uid}-consent`)?.focus();
+    if (next.email) {
+      document.getElementById(`${uid}-email`)?.focus();
       return;
     }
     setPhase({ kind: 'sending' });
     try {
-      await candidateAccountApi.requestMagicLink({ email, locale, returnTo });
+      await candidateAccountApi.requestMagicLink({ email, locale, consent, returnTo });
       setPhase({ kind: 'sent', email: email.trim().toLowerCase() });
     } catch (cause) {
       setFailure(isApiError(cause) && cause.status === 429 ? 'rate' : 'network');
@@ -163,18 +164,19 @@ export function CandidateSignIn({ returnTo, error, deleted }: CandidateSignInPro
             disabled={sending}
             onChange={(event) => {
               setConsent(event.target.checked);
-              if (event.target.checked) setErrors((prev) => ({ ...prev, consent: undefined }));
             }}
             label={t('consent')}
             detail={
               <>
                 {t('consentDetail')}{' '}
-                <Link href="/privacy" className="text-candidate underline underline-offset-4">
+                <Link
+                  href={CANDIDATE_PRIVACY_PATH}
+                  className="text-candidate underline underline-offset-4"
+                >
                   {t('consentLink')}
                 </Link>
               </>
             }
-            error={errors.consent}
           />
 
           {google === null ? (

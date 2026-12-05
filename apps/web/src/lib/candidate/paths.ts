@@ -1,6 +1,8 @@
 import { CANDIDATE_ACCOUNT_COOKIES, sanitizeCandidateReturnTo } from '@hiremind/shared';
 
 export const CANDIDATE_SIGN_IN_PATH = '/candidate/sign-in';
+/** Sección de la política de datos que cubre la cuenta de candidato (la que se acepta al entrar). */
+export const CANDIDATE_PRIVACY_PATH = '/privacy#candidate-account';
 /** Páginas de la cuenta que exigen sesión (el proxy redirige sin ninguna cookie de candidato). */
 const CANDIDATE_PRIVATE = ['/candidate/profile', '/candidate/applications'] as const;
 

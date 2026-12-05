@@ -1,7 +1,7 @@
 'use client';
 
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { CandidateAccountProfile } from '@hiremind/shared';
 import { Button, FileDrop, Icon, Notice } from '@hiremind/ui';
 import { candidateAccountApi } from '@/lib/api/candidate-account';
@@ -15,7 +15,8 @@ export interface CvCardProps {
 /**
  * CV guardado en la cuenta: tamaño y fecha, verlo (URL firmada de 5 minutos, nunca pública) y
  * reemplazarlo. El PDF se revisa por tipo, tamaño y firma antes de subirlo; la API lo vuelve a
- * revisar.
+ * revisar. Sin CV, la acción principal es "Importar desde CV" (arriba); subir solo el PDF queda
+ * como enlace secundario que abre la zona de carga.
  */
 export function CvCard({ profile, onChange }: CvCardProps) {
   const t = useTranslations('candidateAccount.cv');
@@ -23,7 +24,13 @@ export function CvCard({ profile, onChange }: CvCardProps) {
   const locale = useLocale();
   const format = useFormatter();
   const uid = useId();
-  const [replacing, setReplacing] = useState(profile.cv === null);
+  const [replacing, setReplacing] = useState(false);
+  const uploadedAt = profile.cv?.uploadedAt;
+  // El CV puede llegar por otro camino ("Usar también este PDF como mi CV"): la zona se cierra.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza con el CV recibido.
+    if (uploadedAt !== undefined) setReplacing(false);
+  }, [uploadedAt]);
   const [busy, setBusy] = useState<'upload' | 'view' | null>(null);
   const [message, setMessage] = useState<{ tone: 'pass' | 'fail'; text: string } | null>(null);
   const [fileError, setFileError] = useState<string | undefined>(undefined);
@@ -113,7 +120,20 @@ export function CvCard({ profile, onChange }: CvCardProps) {
           </div>
         </div>
       ) : (
-        <Notice tone="warn">{t('none')}</Notice>
+        <div className="space-y-2">
+          <Notice tone="warn">{t('none')}</Notice>
+          <button
+            type="button"
+            aria-expanded={replacing}
+            aria-controls={`${uid}-drop`}
+            onClick={() => {
+              setReplacing((value) => !value);
+            }}
+            className="text-sm text-text-2 underline underline-offset-4 hover:text-foreground"
+          >
+            {t('uploadOnly')}
+          </button>
+        </div>
       )}
       {replacing ? (
         <div id={`${uid}-drop`}>

@@ -14,11 +14,14 @@ import {
   CANDIDATE_ACCOUNT_COOKIES,
   CANDIDATE_OAUTH_TTL_SECONDS,
   candidateMagicLinkRequestSchema,
+  candidateMagicLinkVerifySchema,
   candidateTokenRequestSchema,
   type ApiEnv,
   type CandidateAuthErrorCode,
+  type CandidateMagicLinkPreview,
   type CandidateMagicLinkRequest,
   type CandidateMagicLinkSent,
+  type CandidateMagicLinkVerify,
   type CandidateProviders,
   type CandidateSession,
   type CandidateTokenRequest,
@@ -73,14 +76,29 @@ export class CandidateAuthController {
     return { status: 'sent' };
   }
 
+  /** A qué correo entra el link (enmascarado), sin consumirlo: se muestra antes de confirmar. */
+  @Post('magic-link/preview')
+  @HttpCode(200)
+  @RateLimit('candidateMagicLinkPreview')
+  async preview(
+    @Body(new ZodValidationPipe(candidateTokenRequestSchema)) body: CandidateTokenRequest,
+  ): Promise<CandidateMagicLinkPreview> {
+    const preview = await this.auth.previewMagicLink(body.token);
+    if (preview === null) throw badRequest('Invalid or expired link');
+    return preview;
+  }
+
   @Post('magic-link/verify')
   @HttpCode(200)
   @RateLimit('candidateMagicLinkVerify')
   async verify(
-    @Body(new ZodValidationPipe(candidateTokenRequestSchema)) body: CandidateTokenRequest,
+    @Body(new ZodValidationPipe(candidateMagicLinkVerifySchema)) body: CandidateMagicLinkVerify,
     @Res({ passthrough: true }) res: Response,
   ): Promise<CandidateVerified> {
-    const outcome = await this.auth.verifyMagicLink(body.token);
+    const outcome = await this.auth.verifyMagicLink(body.token, body.consentVersion);
+    if (outcome === 'consent_required') {
+      throw badRequest('Accept the candidate account policy to create your account');
+    }
     if (outcome === null) throw badRequest('Invalid or expired link');
     setCandidateSessionCookies(res, this.env, outcome.issued);
     return { ...outcome.issued.session, returnTo: outcome.returnTo };

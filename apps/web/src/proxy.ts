@@ -24,7 +24,7 @@ export function proxy(request: NextRequest) {
   if (loginUrl) {
     return NextResponse.redirect(new URL(loginUrl, request.url));
   }
-  // Cuenta de candidato: otro reino, otras cookies (hm_ca / pista hm_cs), otra página de entrada.
+  // Cuenta de candidato: otro reino, otras cookies (hm_ca / pista hm_cah), otra página de entrada.
   const candidateSignIn = candidateSignInRedirectFor(request.nextUrl.pathname, (name) =>
     request.cookies.has(name),
   );

@@ -36,7 +36,7 @@ export interface ApplyPanelProps {
   readonly orgName: string;
   readonly consentVersion: string;
   readonly turnstileSiteKey?: string | undefined;
-  /** El servidor vio la pista de sesión de candidato (hm_cs): vale la pena consultar /me. */
+  /** El servidor vio la pista de sesión de candidato (hm_cah): vale la pena consultar /me. */
   readonly accountHint?: boolean;
 }
 

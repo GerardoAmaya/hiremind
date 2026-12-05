@@ -5,11 +5,12 @@ import { CandidateMenu } from '@/features/candidate-account/candidate-menu';
 import { hasCandidateSessionHint } from '@/lib/candidate/server';
 import { LocaleSwitch } from '@/features/auth/locale-switch';
 import { ThemePreferenceSwitch } from '@/features/theme/theme-preference';
+import { CareersFooter } from './careers-footer';
 
 /**
  * Marco de la página pública de empleos: barra mínima (la empresa es la protagonista, HireMind
  * firma discreto), idioma, tema y la entrada a la cuenta de candidato, y un pie con la política de
- * datos. Sin navegación de consola.
+ * datos (su texto cambia en el área de la cuenta). Sin navegación de consola.
  */
 export async function CareersChrome({ children }: { children: ReactNode }) {
   const t = await getTranslations('careers.chrome');
@@ -46,13 +47,7 @@ export async function CareersChrome({ children }: { children: ReactNode }) {
       </main>
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm text-text-3 sm:px-8">
-          <span>{t('footer')}</span>
-          <Link
-            href="/privacy"
-            className="underline-offset-4 hover:text-foreground hover:underline"
-          >
-            {t('privacy')}
-          </Link>
+          <CareersFooter />
         </div>
       </footer>
     </div>

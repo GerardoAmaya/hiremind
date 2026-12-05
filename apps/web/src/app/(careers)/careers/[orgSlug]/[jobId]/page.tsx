@@ -173,7 +173,7 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
             </section>
           ) : null}
 
-          <HiringProcess mode={job.process} org={organization.name} />
+          <HiringProcess mode={job.process} org={organization.name} account={accountHint} />
 
           <ShareBar url={canonical} title={job.title} org={organization.name} />
         </div>

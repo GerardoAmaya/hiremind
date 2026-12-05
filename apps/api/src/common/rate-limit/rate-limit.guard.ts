@@ -94,6 +94,8 @@ export const RATE_LIMITS = {
   // desde CV gasta IA: por IP aquí, y por cuenta y tope global diario en el servicio.
   candidateMagicLink: { limit: 10, windowSeconds: 60 * 60 },
   candidateMagicLinkVerify: { limit: 20, windowSeconds: 15 * 60 },
+  // Vista previa del link (no lo consume): mismo tope que el canje (fuerza bruta de tokens).
+  candidateMagicLinkPreview: { limit: 20, windowSeconds: 15 * 60 },
   candidateGoogleStart: { limit: 20, windowSeconds: 60 },
   candidateGoogleCallback: { limit: 10, windowSeconds: 60 },
   candidateRefresh: { limit: 30, windowSeconds: 60 },
@@ -102,6 +104,8 @@ export const RATE_LIMITS = {
   candidateImport: { limit: 10, windowSeconds: 24 * 60 * 60 },
   candidateExport: { limit: 10, windowSeconds: 60 * 60, by: 'candidate' },
   candidateDelete: { limit: 5, windowSeconds: 60 * 60, by: 'candidate' },
+  // Reenviar el link de entrevista (manda correo): por cuenta aquí y por aplicación en el servicio.
+  candidateResendInvitation: { limit: 5, windowSeconds: 60 * 60, by: 'candidate' },
   platformAdmin: { limit: 120, windowSeconds: 60, by: 'user' },
   platformAdminWrite: { limit: 20, windowSeconds: 15 * 60, by: 'user' },
 } as const satisfies Record<string, RateLimitPolicyRule>;

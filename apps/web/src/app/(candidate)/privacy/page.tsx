@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { SIGNED_URL_TTL_SECONDS } from '@hiremind/shared';
+import { CANDIDATE_ACCOUNT_CONSENT_VERSION, SIGNED_URL_TTL_SECONDS } from '@hiremind/shared';
 import { MonoLabel } from '@hiremind/ui';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -10,8 +10,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const DATA = ['voice', 'transcript', 'cv', 'code', 'evaluation', 'technical'] as const;
 const PRINCIPLES = ['purpose', 'minimal', 'retention', 'access', 'delete', 'logs'] as const;
+/** Cuenta de candidato (opcional): lo que se acepta en /candidate/sign-in con esta versión. */
+const ACCOUNT = ['stores', 'retention', 'ai', 'export', 'delete', 'orgs'] as const;
 
-/** Página pública "Qué datos guardamos" (plan: Privacidad del candidato). Sin JS propio. */
+/**
+ * Página pública "Qué datos guardamos" (plan: Privacidad del candidato). Sin JS propio. La sección
+ * #candidate-account es la política que acepta la casilla de las cuentas de candidato.
+ */
 export default async function PrivacyPage() {
   const t = await getTranslations('privacy');
   const minutes = SIGNED_URL_TTL_SECONDS / 60;
@@ -91,6 +96,33 @@ export default async function PrivacyPage() {
             </li>
           ))}
         </ol>
+      </section>
+
+      <section
+        id="candidate-account"
+        aria-labelledby="privacy-account"
+        className="scroll-mt-8 space-y-3"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="privacy-account" className="label-mono text-text-3">
+            {t('account.title')}
+          </h2>
+          <span className="font-mono text-xs text-text-3">
+            {t('account.version', { version: CANDIDATE_ACCOUNT_CONSENT_VERSION })}
+          </span>
+        </div>
+        <p className="text-text-2">{t('account.lede')}</p>
+        <dl className="divide-y divide-border border border-border border-l-candidate/60 bg-panel">
+          {ACCOUNT.map((key) => (
+            <div
+              key={key}
+              className="grid gap-1 px-5 py-4 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-6"
+            >
+              <dt className="font-medium">{t(`account.items.${key}.title`)}</dt>
+              <dd className="text-sm leading-6 text-text-2">{t(`account.items.${key}.body`)}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
       <p className="border-t border-border pt-6 text-sm text-text-3">{t('contact')}</p>

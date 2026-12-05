@@ -19,7 +19,13 @@ describe('candidate paths', () => {
     expect(candidateSignInRedirectFor('/candidate/applications', none)).not.toBeNull();
     expect(candidateSignInRedirectFor('/candidate/sign-in', none)).toBeNull();
     expect(candidateSignInRedirectFor('/careers/acme', none)).toBeNull();
-    expect(candidateSignInRedirectFor('/candidate/profile', (name) => name === 'hm_cs')).toBeNull();
+    expect(
+      candidateSignInRedirectFor('/candidate/profile', (name) => name === 'hm_cah'),
+    ).toBeNull();
+    // La sesión de entrevista (hm_cs) es otro reino: no cuenta como pista de la cuenta.
+    expect(
+      candidateSignInRedirectFor('/candidate/profile', (name) => name === 'hm_cs'),
+    ).not.toBeNull();
     // Una sesión de empresa no abre la cuenta de candidato.
     expect(
       candidateSignInRedirectFor('/candidate/profile', (name) => name === 'hm_at'),

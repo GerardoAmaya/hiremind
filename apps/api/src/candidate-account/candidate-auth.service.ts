@@ -5,9 +5,11 @@ import {
   CANDIDATE_MAGIC_LINK_TTL_SECONDS,
   CANDIDATE_OAUTH_TTL_SECONDS,
   CANDIDATE_RETURN_TO_DEFAULT,
+  maskEmail,
   sanitizeCandidateReturnTo,
   type ApiEnv,
   type CandidateAuthErrorCode,
+  type CandidateMagicLinkPreview,
   type CandidateMagicLinkRequest,
   type CandidateSession,
   type Locale,
@@ -159,7 +161,8 @@ export class CandidateAuthService {
           tokenHash: hashToken(token),
           email: input.email,
           locale: input.locale,
-          consentVersion: input.consentVersion,
+          // Sin la casilla queda null: solo sirve para una cuenta que ya existe (ver el canje).
+          consentVersion: input.consentVersion ?? null,
           returnTo: sanitizeCandidateReturnTo(input.returnTo),
           expiresAt,
         },
@@ -178,29 +181,66 @@ export class CandidateAuthService {
   }
 
   /**
+   * Vista previa SIN consumir el link: el correo enmascarado al que entra y si falta aceptar el
+   * aviso (cuenta nueva pedida sin la casilla). Así la persona ve a qué cuenta entra antes de
+   * confirmar: un link ajeno (login CSRF) no la mete en silencio en la cuenta de otro.
+   */
+  async previewMagicLink(
+    token: string,
+    now = new Date(),
+  ): Promise<CandidateMagicLinkPreview | null> {
+    const tokenHash = hashToken(token);
+    return this.db.candidateAuthFlow(async (tx, ctx) => {
+      await ctx.set({ candidateLookupHash: tokenHash });
+      const link = await tx.candidateMagicLink.findUnique({
+        where: { tokenHash },
+        select: { email: true, consentVersion: true, consumedAt: true, expiresAt: true },
+      });
+      if (link === null || link.consumedAt !== null || link.expiresAt <= now) return null;
+      let consentRequired = false;
+      if (link.consentVersion === null) {
+        await ctx.set({ candidateLookupHash: undefined, candidateLookupEmail: link.email });
+        const existing = await tx.candidateAccount.findUnique({
+          where: { email: link.email },
+          select: { id: true },
+        });
+        consentRequired = existing === null;
+      }
+      return { email: maskEmail(link.email), consentRequired };
+    });
+  }
+
+  /**
    * Canjea el link (un solo uso: reclamo atómico). Crea la cuenta si no existe (el correo queda
-   * verificado por haber abierto el link) con la versión del aviso aceptada al pedirlo.
+   * verificado por haber abierto el link) con la versión del aviso aceptada al pedirlo o, si el
+   * link no la traía, al confirmar en la pantalla de canje. Sin aviso y sin cuenta: no se consume
+   * el link y se devuelve 'consent_required'.
    */
   async verifyMagicLink(
     token: string,
+    consentAtVerify?: typeof CANDIDATE_ACCOUNT_CONSENT_VERSION,
     now = new Date(),
-  ): Promise<{ issued: IssuedCandidateSession; returnTo: string } | null> {
+  ): Promise<{ issued: IssuedCandidateSession; returnTo: string } | 'consent_required' | null> {
     const tokenHash = hashToken(token);
     return this.db.candidateAuthFlow(async (tx, ctx) => {
       await ctx.set({ candidateLookupHash: tokenHash });
       const link = await tx.candidateMagicLink.findUnique({ where: { tokenHash } });
       if (link === null || link.consumedAt !== null || link.expiresAt <= now) return null;
+      const consentVersion = link.consentVersion ?? consentAtVerify ?? null;
+      await ctx.set({ candidateLookupEmail: link.email });
+      const existing = await tx.candidateAccount.findUnique({
+        where: { email: link.email },
+        select: { id: true, consentVersion: true },
+      });
+      if (existing === null && consentVersion === null) return 'consent_required';
+
       const claimed = await tx.candidateMagicLink.updateMany({
         where: { id: link.id, consumedAt: null },
         data: { consumedAt: now },
       });
       if (claimed.count !== 1) return null;
-      await ctx.set({ candidateLookupHash: undefined, candidateLookupEmail: link.email });
+      await ctx.set({ candidateLookupHash: undefined });
 
-      const existing = await tx.candidateAccount.findUnique({
-        where: { email: link.email },
-        select: { id: true, consentVersion: true },
-      });
       let accountId: string;
       if (existing === null) {
         accountId = randomUUID();
@@ -213,7 +253,8 @@ export class CandidateAuthService {
             hasEmailSignIn: true,
             name: initialName(link.email),
             locale: link.locale,
-            consentVersion: link.consentVersion,
+            // existing === null implica aviso presente (comprobado arriba).
+            consentVersion: consentVersion ?? CANDIDATE_ACCOUNT_CONSENT_VERSION,
             consentedAt: now,
           },
         });
@@ -225,10 +266,10 @@ export class CandidateAuthService {
           data: {
             hasEmailSignIn: true,
             emailVerifiedAt: now,
-            // Aceptó el aviso vigente al pedir el link: queda registrado.
-            ...(existing.consentVersion === link.consentVersion
+            // Si aceptó un aviso distinto al guardado (la casilla marcada), queda registrado.
+            ...(consentVersion === null || existing.consentVersion === consentVersion
               ? {}
-              : { consentVersion: link.consentVersion, consentedAt: now }),
+              : { consentVersion, consentedAt: now }),
           },
         });
       }

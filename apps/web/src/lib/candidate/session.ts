@@ -7,7 +7,7 @@ import { candidateAccountApi } from '@/lib/api/candidate-account';
 /**
  * Sesión del candidato compartida por la cabecera y el panel de aplicación: una sola consulta a
  * /candidate-auth/me por carga de página (el cliente rota el refresh si el access venció). Solo se
- * consulta si el servidor vio la pista hm_cs: una visita anónima no hace ninguna petición.
+ * consulta si el servidor vio la pista hm_cah: una visita anónima no hace ninguna petición.
  */
 export type CandidateSessionState =
   | { readonly status: 'idle' }

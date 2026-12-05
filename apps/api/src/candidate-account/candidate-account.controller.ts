@@ -30,6 +30,7 @@ import {
   type CandidateApplication,
   type CandidateCvUrl,
   type CandidateDataExport,
+  type CandidateInvitationResent,
   type CandidateProfileInput,
   type CandidateProfileProposal,
 } from '@hiremind/shared';
@@ -147,6 +148,17 @@ export class CandidateAccountController {
   ): Promise<{ status: 'deletion_scheduled' }> {
     await this.accounts.deleteDataAt(accountId, applicationId);
     return { status: 'deletion_scheduled' };
+  }
+
+  @Post('applications/:applicationId/resend-invitation')
+  @HttpCode(202)
+  @RateLimit('candidateResendInvitation')
+  async resendInvitation(
+    @CurrentCandidateAccount() accountId: string,
+    @Param('applicationId', UuidParamPipe) applicationId: string,
+  ): Promise<CandidateInvitationResent> {
+    await this.accounts.resendInvitation(accountId, applicationId);
+    return { status: 'sent' };
   }
 
   @Get('export')

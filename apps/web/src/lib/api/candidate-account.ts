@@ -4,6 +4,8 @@ import {
   candidateAccountProfileSchema,
   candidateApplicationListSchema,
   candidateCvUrlSchema,
+  candidateInvitationResentSchema,
+  candidateMagicLinkPreviewSchema,
   candidateMagicLinkSentSchema,
   candidateProfileProposalSchema,
   candidateProvidersSchema,
@@ -14,6 +16,7 @@ import {
   type CandidateAccountProfile,
   type CandidateApplication,
   type CandidateCvUrl,
+  type CandidateMagicLinkPreview,
   type CandidateProfileInput,
   type CandidateProfileProposal,
   type CandidateSession,
@@ -54,9 +57,11 @@ export function createCandidateAccountApi(client: ApiClient = candidateClient) {
         refreshOnUnauthorized: false,
       });
     },
+    /** La casilla solo viaja si está marcada: quien ya tiene cuenta entra sin ella. */
     async requestMagicLink(input: {
       email: string;
       locale: Locale;
+      consent: boolean;
       returnTo?: string | null | undefined;
     }): Promise<void> {
       const returnTo = sanitizeCandidateReturnTo(input.returnTo);
@@ -64,17 +69,29 @@ export function createCandidateAccountApi(client: ApiClient = candidateClient) {
         body: {
           email: input.email,
           locale: input.locale,
-          consent: true,
-          consentVersion: CANDIDATE_ACCOUNT_CONSENT_VERSION,
+          ...(input.consent
+            ? { consent: true, consentVersion: CANDIDATE_ACCOUNT_CONSENT_VERSION }
+            : {}),
           ...(returnTo !== null ? { returnTo } : {}),
         },
         schema: candidateMagicLinkSentSchema,
         refreshOnUnauthorized: false,
       });
     },
-    verifyMagicLink(token: string): Promise<CandidateVerified> {
-      return client.json('/candidate-auth/magic-link/verify', {
+    /** A qué correo (enmascarado) entra el link, sin consumirlo. */
+    previewMagicLink(token: string): Promise<CandidateMagicLinkPreview> {
+      return client.json('/candidate-auth/magic-link/preview', {
         body: { token },
+        schema: candidateMagicLinkPreviewSchema,
+        refreshOnUnauthorized: false,
+      });
+    },
+    verifyMagicLink(token: string, consent = false): Promise<CandidateVerified> {
+      return client.json('/candidate-auth/magic-link/verify', {
+        body: {
+          token,
+          ...(consent ? { consent: true, consentVersion: CANDIDATE_ACCOUNT_CONSENT_VERSION } : {}),
+        },
         schema: candidateVerifiedSchema,
         refreshOnUnauthorized: false,
       });
@@ -131,6 +148,12 @@ export function createCandidateAccountApi(client: ApiClient = candidateClient) {
     deleteDataAt(applicationId: string): Promise<void> {
       return client.send(`/candidate-account/applications/${seg(applicationId)}/delete-data`, {
         method: 'POST',
+      });
+    },
+    async resendInvitation(applicationId: string): Promise<void> {
+      await client.json(`/candidate-account/applications/${seg(applicationId)}/resend-invitation`, {
+        method: 'POST',
+        schema: candidateInvitationResentSchema,
       });
     },
     exportData(): Promise<Blob> {

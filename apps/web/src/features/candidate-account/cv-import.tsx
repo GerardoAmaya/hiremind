@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { CandidateProfileProposal } from '@hiremind/shared';
 import { Button, Icon, Notice } from '@hiremind/ui';
 import { candidateAccountApi } from '@/lib/api/candidate-account';
@@ -12,6 +12,8 @@ type Failure = 'quota' | 'rate' | 'unavailable' | 'file' | 'network';
 
 export interface CvImportProps {
   readonly onProposal: (proposal: CandidateProfileProposal, file: File) => void;
+  /** Al volver de "Descartar propuesta": el foco regresa al botón de importar. */
+  readonly focusOnMount?: boolean;
 }
 
 function failureOf(error: unknown): Failure {
@@ -27,13 +29,18 @@ function failureOf(error: unknown): Failure {
  * "Importar desde CV (PDF)": la IA lee el PDF y propone campos; nada se guarda solo (la revisión
  * vive en ImportReview). Incluye el atajo para quien no tiene CV: el PDF del perfil de LinkedIn.
  */
-export function CvImport({ onProposal }: CvImportProps) {
+export function CvImport({ onProposal, focusOnMount = false }: CvImportProps) {
   const t = useTranslations('candidateAccount.importer');
   const tc = useTranslations('careers.apply.cvErrors');
   const uid = useId();
   const input = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState<string | null>(null);
   const [failure, setFailure] = useState<{ kind: Failure; detail?: string } | null>(null);
+
+  useEffect(() => {
+    if (focusOnMount) document.getElementById(`${uid}-choose`)?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al montar.
+  }, []);
 
   const read = async (file: File | undefined) => {
     if (input.current) input.current.value = '';
@@ -83,6 +90,7 @@ export function CvImport({ onProposal }: CvImportProps) {
             onChange={(event) => void read(event.target.files?.[0])}
           />
           <Button
+            id={`${uid}-choose`}
             variant="outline"
             loading={reading !== null}
             aria-describedby={`${uid}-hint`}

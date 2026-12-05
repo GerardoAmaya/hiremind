@@ -574,7 +574,8 @@ model CandidateMagicLink {
   tokenHash      String    @unique
   email          String
   locale         Locale    @default(es)
-  consentVersion String
+  // null = se pidió sin la casilla del aviso (cuenta existente); el canje lo exige si es nueva.
+  consentVersion String?
   returnTo       String?
   expiresAt      DateTime  @db.Timestamptz(3)
   consumedAt     DateTime? @db.Timestamptz(3)
@@ -632,6 +633,18 @@ model CareersProfile {
   updatedAt       DateTime     @updatedAt @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+// Reserva atómica de "Importar desde CV" (IA): una fila por importación, ANTES de llamar a la IA,
+// bajo un advisory lock. Cuenta solicitudes (no intentos ni filas de AiCall) y va por el hash del
+// correo verificado, así borrar la cuenta y volver a entrar no reinicia la cuota del día.
+model CandidateImportReservation {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  emailHash String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@index([emailHash, createdAt])
 }
 
 // ---------- F3: rondas, voz y evaluaciones ----------

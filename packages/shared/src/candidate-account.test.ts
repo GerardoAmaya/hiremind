@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { AUTH_COOKIES, GOOGLE_COOKIES } from './auth.js';
 import {
   CANDIDATE_ACCOUNT_CONSENT_VERSION,
+  CANDIDATE_ACCOUNT_COOKIES,
   candidateMagicLinkRequestSchema,
+  candidateMagicLinkVerifySchema,
   candidateProfileInputSchema,
+  maskEmail,
   parseCandidateAuthErrorCode,
   sanitizeCandidateReturnTo,
 } from './candidate-account.js';
+import { CANDIDATE_SESSION_COOKIE } from './hiring.js';
 
 const base = {
   name: 'Ana Aspirante',
@@ -68,19 +73,55 @@ describe('candidate account contract', () => {
     );
   });
 
-  it('requires the current consent for magic links', () => {
+  it('accepts magic links with the current consent or without the box (returning accounts)', () => {
     const ok = {
       email: ' Ana@Example.test ',
       consent: true,
       consentVersion: CANDIDATE_ACCOUNT_CONSENT_VERSION,
     };
     expect(candidateMagicLinkRequestSchema.parse(ok).email).toBe('ana@example.test');
+    expect(candidateMagicLinkRequestSchema.safeParse({ email: 'ana@example.test' }).success).toBe(
+      true,
+    );
     expect(candidateMagicLinkRequestSchema.safeParse({ ...ok, consent: false }).success).toBe(
       false,
     );
     expect(candidateMagicLinkRequestSchema.safeParse({ ...ok, consentVersion: 'v0' }).success).toBe(
       false,
     );
+    // La casilla y la versión van juntas.
+    expect(
+      candidateMagicLinkRequestSchema.safeParse({ email: 'ana@example.test', consent: true })
+        .success,
+    ).toBe(false);
+    expect(
+      candidateMagicLinkRequestSchema.safeParse({
+        email: 'ana@example.test',
+        consentVersion: CANDIDATE_ACCOUNT_CONSENT_VERSION,
+      }).success,
+    ).toBe(false);
+    const token = 'a'.repeat(43);
+    expect(candidateMagicLinkVerifySchema.safeParse({ token }).success).toBe(true);
+    expect(candidateMagicLinkVerifySchema.safeParse({ token, consent: true }).success).toBe(false);
+    expect(candidateMagicLinkVerifySchema.safeParse({ token, extra: 1 }).success).toBe(false);
+  });
+
+  it('masks the email of a magic link preview', () => {
+    expect(maskEmail('ana.perez@example.com')).toBe('a***@e***.com');
+    expect(maskEmail('j@mail.co.uk')).toBe('j***@m***.uk');
+    expect(maskEmail('broken')).toBe('***');
+    expect(maskEmail('ana.perez@example.com')).not.toContain('perez');
+  });
+
+  it('never reuses a cookie name of another auth realm', () => {
+    const others = [
+      ...Object.values(AUTH_COOKIES),
+      ...Object.values(GOOGLE_COOKIES),
+      CANDIDATE_SESSION_COOKIE,
+    ];
+    const own = Object.values(CANDIDATE_ACCOUNT_COOKIES);
+    expect(new Set(own).size).toBe(own.length);
+    for (const name of own) expect(others, name).not.toContain(name);
   });
 
   it('parses only known error codes', () => {

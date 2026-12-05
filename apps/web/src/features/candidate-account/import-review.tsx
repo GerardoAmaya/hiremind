@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CandidateProfileProposal } from '@hiremind/shared';
 import { Button, Checkbox, Icon, cn } from '@hiremind/ui';
 import {
@@ -25,6 +25,13 @@ export interface ImportReviewProps {
   ) => void;
   readonly onDiscard: () => void;
 }
+
+/**
+ * Mismo borde y foco que TextField/TextArea del sistema de diseño (borde de control ≥ 3:1 y barra
+ * interior de 2 px al enfocar); el cian del candidato queda solo en el fondo de la fila.
+ */
+const DRAFT_CONTROL =
+  'min-w-0 flex-1 border border-control bg-inset px-2.5 text-inset-foreground transition-[border-color,box-shadow] duration-150 ease-hm-out focus:border-ring focus:shadow-[inset_2px_0_0_var(--ring)] focus:outline-none disabled:opacity-50';
 
 const toLines = (value: string) =>
   value
@@ -63,6 +70,12 @@ export function ImportReview({
       ) as Record<ProfileField, string>,
   );
   const [useAsCv, setUseAsCv] = useState(!hasCv);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Al abrir la revisión, el botón "Importar" desaparece: el foco pasa al título de la revisión
+  // para que el teclado y el lector de pantalla lleguen a lo que hay que decidir.
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
   const found = rows.filter((row) => !emptyValue(row.proposed)).length;
 
   const toggle = (field: ProfileField, on: boolean) => {
@@ -89,7 +102,12 @@ export function ImportReview({
       data-testid="import-review"
     >
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-inset px-5 py-3">
-        <h2 id={`${uid}-title`} className="flex min-w-0 items-center gap-3">
+        <h2
+          ref={heading}
+          id={`${uid}-title`}
+          tabIndex={-1}
+          className="flex min-w-0 items-center gap-3 focus:outline-none"
+        >
           <Icon name="file" className="shrink-0 text-candidate" />
           <span className="font-condensed text-xl font-medium">{t('reviewTitle')}</span>
           <span className="truncate font-mono text-xs text-text-3">{fileName}</span>
@@ -153,7 +171,7 @@ export function ImportReview({
                         onChange={(event) => {
                           setDrafts((prev) => ({ ...prev, [row.field]: event.target.value }));
                         }}
-                        className="min-w-0 flex-1 resize-y border border-candidate/30 bg-inset px-2.5 py-2 text-inset-foreground focus:border-ring focus:outline-none disabled:opacity-50"
+                        className={cn(DRAFT_CONTROL, 'resize-y py-2')}
                       />
                     ) : (
                       <input
@@ -163,7 +181,7 @@ export function ImportReview({
                         onChange={(event) => {
                           setDrafts((prev) => ({ ...prev, [row.field]: event.target.value }));
                         }}
-                        className="h-10 min-w-0 flex-1 border border-candidate/30 bg-inset px-2.5 text-inset-foreground focus:border-ring focus:outline-none disabled:opacity-50"
+                        className={cn(DRAFT_CONTROL, 'h-10')}
                       />
                     )}
                   </div>

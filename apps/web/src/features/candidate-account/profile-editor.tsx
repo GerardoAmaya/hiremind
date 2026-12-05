@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import {
@@ -15,6 +16,7 @@ import {
 } from '@hiremind/shared';
 import {
   Button,
+  ConfirmDialog,
   Icon,
   Notice,
   SegmentedControl,
@@ -43,6 +45,7 @@ import { CvImport } from './cv-import';
 import { ImportReview } from './import-review';
 import { LanguageList } from './language-list';
 import { PrivacyPanel } from './privacy-panel';
+import { useUnsavedGuard } from './use-unsaved-guard';
 
 type Load = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready' };
 type Review = { proposal: CandidateProfileProposal; file: File } | null;
@@ -50,9 +53,11 @@ type Banner = { tone: 'pass' | 'fail' | 'info'; text: string } | null;
 
 /**
  * "Mi perfil": importar desde CV (propuesta revisable), el CV guardado, el formulario validado con
- * el mismo esquema que la API y la privacidad. Nada se guarda sin el clic en "Guardar perfil".
+ * el mismo esquema que la API y la privacidad. Nada se guarda sin el clic en "Guardar perfil", y
+ * salir con cambios sin guardar pide confirmación. `returnTo` (ya saneado): la vacante desde la
+ * que llegó, para volver tras subir el CV.
  */
-export function ProfileEditor() {
+export function ProfileEditor({ returnTo = null }: { readonly returnTo?: string | null }) {
   const t = useTranslations('candidateAccount.profile');
   const ti = useTranslations('candidateAccount.importer');
   const uid = useId();
@@ -64,7 +69,11 @@ export function ProfileEditor() {
   const [saving, setSaving] = useState(false);
   const [banner, setBanner] = useState<Banner>(null);
   const [review, setReview] = useState<Review>(null);
+  // Tras "Descartar propuesta" el foco vuelve al botón de importar (CvImport se monta de nuevo).
+  const [discarded, setDiscarded] = useState(false);
   const bannerRef = useRef<HTMLDivElement>(null);
+  const dirty = form !== null && saved !== null && !sameProfile(form, saved);
+  const guard = useUnsavedGuard(dirty);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -103,7 +112,6 @@ export function ProfileEditor() {
     );
   }
 
-  const dirty = !sameProfile(form, saved);
   const set = <K extends keyof ProfileFormState>(key: K, value: ProfileFormState[K]) => {
     setForm((prev) => (prev ? { ...prev, [key]: value } : prev));
     if (key in errors) setErrors((prev) => ({ ...prev, [key]: undefined }));
@@ -187,6 +195,15 @@ export function ProfileEditor() {
   return (
     <div className="space-y-10">
       <header className="space-y-2">
+        {returnTo ? (
+          <Link
+            href={returnTo}
+            className="inline-flex items-center gap-2 text-sm text-text-2 underline-offset-4 hover:text-foreground hover:underline"
+          >
+            <Icon name="arrowLeft" />
+            {t('backToJob')}
+          </Link>
+        ) : null}
         <h1 className="font-condensed text-4xl font-semibold tracking-tight sm:text-5xl">
           {t('title')}
         </h1>
@@ -201,13 +218,16 @@ export function ProfileEditor() {
           hasCv={profile.cv !== null}
           onApply={(drafts, selected, useAsCv) => void onApplyProposal(drafts, selected, useAsCv)}
           onDiscard={() => {
+            setDiscarded(true);
             setReview(null);
           }}
         />
       ) : (
         <CvImport
+          focusOnMount={discarded}
           onProposal={(proposal, file) => {
             setBanner(null);
+            setDiscarded(false);
             setReview({ proposal, file });
           }}
         />
@@ -384,6 +404,18 @@ export function ProfileEditor() {
       </form>
 
       <PrivacyPanel profile={profile} />
+
+      <ConfirmDialog
+        open={guard.pending !== null}
+        title={t('leaveTitle')}
+        confirmLabel={t('leaveConfirm')}
+        cancelLabel={t('leaveCancel')}
+        tone="danger"
+        onConfirm={guard.leave}
+        onCancel={guard.stay}
+      >
+        {t('leaveBody')}
+      </ConfirmDialog>
     </div>
   );
 }

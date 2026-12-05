@@ -98,11 +98,18 @@ export class CandidateApplyService {
       throw conflict('You already applied to this job');
     }
     if (existing !== null) {
-      // Una aplicación como invitado sin confirmar con el mismo correo: la reemplaza esta.
-      if (existing.cvKey !== null) await this.storage.delete(existing.cvKey);
-      await this.db.asOrg(org.id, (tx) =>
+      // Una aplicación como invitado sin confirmar con el mismo correo: la reemplaza esta. Primero
+      // la fila (condicional): si el link de confirmación ganó entretanto, su CV ya es del
+      // candidato de la empresa y no se toca; solo se borra el objeto si la fila se borró.
+      const removed = await this.db.asOrg(org.id, (tx) =>
         tx.application.deleteMany({ where: { id: existing.id, status: 'PENDING_CONFIRMATION' } }),
       );
+      if (removed.count !== 1) throw conflict('You already applied to this job');
+      if (existing.cvKey !== null) {
+        await this.storage.delete(existing.cvKey).catch(() => {
+          this.logger.warn('Could not delete a replaced pending application CV');
+        });
+      }
     }
 
     // Copia del CV a una llave aleatoria de la empresa (otra llave, otro tenant).

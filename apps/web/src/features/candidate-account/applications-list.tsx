@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CandidateApplication, CandidateApplicationStatus } from '@hiremind/shared';
 import { Button, ConfirmDialog, Icon, Notice, Skeleton, StatusChip, cn } from '@hiremind/ui';
 import { candidateAccountApi } from '@/lib/api/candidate-account';
 import { careersPath } from '@/lib/api/careers';
+import { isApiError } from '@/lib/api/errors';
 
 type Load =
   { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; items: CandidateApplication[] };
@@ -34,10 +35,18 @@ const CHIP_TONE = {
   NOT_SELECTED: 'neutral',
 } as const;
 
+type ResendState = 'idle' | 'sending' | 'sent' | 'rate' | 'closed' | 'failed';
+
+function resendFailure(error: unknown): ResendState {
+  if (isApiError(error) && error.status === 429) return 'rate';
+  if (isApiError(error) && error.status === 409) return 'closed';
+  return 'failed';
+}
+
 /**
  * "Mis aplicaciones": solo el avance de cada una (enviada, en revisión, invitación o cerrada);
- * nunca notas, puntajes ni motivos de la empresa. Por fila: ir a la vacante y borrar los datos en
- * esa empresa.
+ * nunca notas, puntajes ni motivos de la empresa. Por fila: ir a la vacante, reenviar la
+ * invitación a entrevista (si la hay) y borrar los datos en esa empresa.
  */
 export function ApplicationsList() {
   const t = useTranslations('candidateAccount.applications');
@@ -46,6 +55,12 @@ export function ApplicationsList() {
   const [target, setTarget] = useState<CandidateApplication | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [message, setMessage] = useState<{ tone: 'pass' | 'fail'; text: string } | null>(null);
+  const messageRef = useRef<HTMLDivElement>(null);
+
+  // Tras borrar, la fila del botón desaparece: el foco va al resultado (si no, cae a <body>).
+  useEffect(() => {
+    if (message) messageRef.current?.focus();
+  }, [message]);
 
   const fetchList = useCallback((signal?: AbortSignal) => {
     candidateAccountApi
@@ -96,7 +111,11 @@ export function ApplicationsList() {
         <p className="max-w-[60ch] text-text-2">{t('lead')}</p>
       </header>
 
-      {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
+      {message ? (
+        <Notice ref={messageRef} tone={message.tone}>
+          {message.text}
+        </Notice>
+      ) : null}
 
       {load.kind === 'loading' ? (
         <div className="space-y-3" aria-busy>
@@ -175,6 +194,17 @@ function ApplicationRow({
   const t = useTranslations('candidateAccount.applications');
   const { reached, closed } = trackOf(item.status);
   const titleId = `application-${item.id}`;
+  const [resend, setResend] = useState<ResendState>('idle');
+
+  const resendInvitation = async () => {
+    setResend('sending');
+    try {
+      await candidateAccountApi.resendInvitation(item.id);
+      setResend('sent');
+    } catch (error) {
+      setResend(resendFailure(error));
+    }
+  };
 
   return (
     <li
@@ -241,10 +271,34 @@ function ApplicationRow({
       </ol>
 
       {item.status === 'INVITED' ? (
-        <p className="flex items-start gap-3 border-b border-border px-5 py-3 text-sm text-text-2">
-          <Icon name="mailCheck" className="mt-0.5 shrink-0 text-pass" />
-          {t('invited')}
-        </p>
+        <div className="space-y-3 border-b border-border px-5 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="flex min-w-0 flex-1 basis-72 items-start gap-3 text-sm text-text-2">
+              <Icon name="mailCheck" className="mt-0.5 shrink-0 text-pass" />
+              {t('invited')}
+            </p>
+            <Button
+              size="sm"
+              loading={resend === 'sending'}
+              disabled={resend === 'sent' || resend === 'closed'}
+              onClick={() => void resendInvitation()}
+            >
+              <Icon name="send" />
+              {resend === 'sending' ? t('resending') : t('resend')}
+            </Button>
+          </div>
+          <p role="status" className="empty:hidden">
+            {resend === 'sent' ? (
+              <span className="text-sm text-pass">{t('resent')}</span>
+            ) : resend === 'rate' ? (
+              <span className="text-sm text-amber-text">{t('resendRate')}</span>
+            ) : resend === 'closed' ? (
+              <span className="text-sm text-text-3">{t('resendClosed')}</span>
+            ) : resend === 'failed' ? (
+              <span className="text-sm text-fail">{t('resendFailed')}</span>
+            ) : null}
+          </p>
+        </div>
       ) : null}
       {item.status === 'NOT_SELECTED' ? (
         <p className="border-b border-border px-5 py-3 text-sm text-text-3">{t('notSelected')}</p>

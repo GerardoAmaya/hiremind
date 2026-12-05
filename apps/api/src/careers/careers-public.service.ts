@@ -343,13 +343,19 @@ export class CareersPublicService {
       mailLocale = existing.locale;
     } else {
       if (existing !== null) {
-        // Pendiente vencida que la purga aún no tomó: se reemplaza por la nueva.
-        if (existing.cvKey !== null) await this.storage.delete(existing.cvKey);
-        await this.db.asOrg(org.id, (tx) =>
+        // Pendiente vencida que la purga aún no tomó: se reemplaza por la nueva. Primero la fila
+        // (condicional) y solo después su CV: si otra petición la tocó, el objeto no se borra.
+        const removed = await this.db.asOrg(org.id, (tx) =>
           tx.application.deleteMany({
             where: { id: existing.id, status: 'PENDING_CONFIRMATION' },
           }),
         );
+        if (removed.count !== 1) return;
+        if (existing.cvKey !== null) {
+          await this.storage.delete(existing.cvKey).catch(() => {
+            this.logger.warn('Could not delete a replaced pending application CV');
+          });
+        }
       }
       const key = applicationCvKey(org.id);
       await this.storage.put({

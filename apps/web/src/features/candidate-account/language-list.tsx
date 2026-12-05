@@ -16,7 +16,8 @@ interface LanguageListProps {
 
 /**
  * Idiomas como chips. A diferencia de los enlaces, un idioma lleva espacios ("Inglés (C1)"), así
- * que solo Enter o el botón confirman. Sin duplicados (sin distinguir mayúsculas).
+ * que no se corta por espacios: Enter, el botón o salir del campo (como TokenInput) lo confirman,
+ * para que un idioma escrito no se pierda al guardar. Sin duplicados (sin distinguir mayúsculas).
  */
 export function LanguageList({ id, values, onChange, error, disabled = false }: LanguageListProps) {
   const t = useTranslations('candidateAccount.profile');
@@ -55,6 +56,9 @@ export function LanguageList({ id, values, onChange, error, disabled = false }: 
           setDraft(event.target.value);
         }}
         onKeyDown={onKeyDown}
+        onBlur={() => {
+          if (draft.trim() !== '') add();
+        }}
         {...(error ? { error } : {})}
         trailing={
           <button

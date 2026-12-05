@@ -9,7 +9,11 @@ import { UUID } from '@/test/challenge-fixtures';
 import { callsTo, mockFetch, renderWithIntl } from '@/test/render';
 import { ApplicationsList } from './applications-list';
 import { CandidateMenu } from './candidate-menu';
+import { CandidateSignIn } from './candidate-sign-in';
+import { CandidateVerify } from './candidate-verify';
 import { ImportReview } from './import-review';
+import { LanguageList } from './language-list';
+import { interceptedHref } from './use-unsaved-guard';
 
 const router = { replace: vi.fn(), push: vi.fn() };
 let pathname = '/careers/acme-1a2b3c/job';
@@ -144,6 +148,23 @@ describe('ApplyPanel with a candidate account', () => {
     expect((submit as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('links "Upload CV" back to this job', async () => {
+    mockFetch([
+      {
+        method: 'GET',
+        path: '/candidate-auth/me',
+        status: 200,
+        body: { account: { ...SESSION.account, hasCv: false } },
+      },
+    ]);
+    renderPanel(true);
+    const form = await screen.findByTestId('account-apply');
+    const link = within(form).getByRole('link', { name: 'Upload CV' });
+    expect(link.getAttribute('href')).toBe(
+      `/candidate/profile?returnTo=${encodeURIComponent(`/careers/acme-1a2b3c/${JOB}`)}`,
+    );
+  });
+
   it('falls back to the guest form when the session is gone', async () => {
     mockFetch([
       {
@@ -214,6 +235,21 @@ describe('ImportReview', () => {
     languages: [],
     promptRef: 'candidate-account-profile@1',
   };
+
+  it('moves focus to the review heading when it opens', () => {
+    renderWithIntl(
+      <ImportReview
+        fileName="cv.pdf"
+        form={form}
+        proposal={proposal}
+        hasCv
+        onApply={vi.fn()}
+        onDiscard={vi.fn()}
+      />,
+    );
+    expect(document.activeElement?.tagName).toBe('H2');
+    expect(document.activeElement?.textContent).toContain('Review the proposal');
+  });
 
   it('preselects only changed fields and hands back the edited values', () => {
     const onApply = vi.fn();
@@ -295,5 +331,205 @@ describe('ApplicationsList', () => {
       callsTo(fetchMock, 'POST', `/candidate-account/applications/${UUID(20)}/delete-data`),
     ).toBe(1);
     expect(screen.queryByText('Backend engineer')).toBeNull();
+  });
+});
+
+describe('ApplicationsList invitation resend', () => {
+  it('resends the interview link from an invited row', async () => {
+    const fetchMock = mockFetch([
+      {
+        method: 'GET',
+        path: '/candidate-account/applications',
+        status: 200,
+        body: { items: [application('INVITED')] },
+      },
+      {
+        method: 'POST',
+        path: `/candidate-account/applications/${UUID(20)}/resend-invitation`,
+        status: 202,
+        body: { status: 'sent' },
+      },
+    ]);
+    renderWithIntl(<ApplicationsList />);
+    fireEvent.click(await screen.findByRole('button', { name: /Resend invitation/ }));
+    expect(await screen.findByText(/We sent a new link to your email/)).toBeTruthy();
+    expect(
+      callsTo(fetchMock, 'POST', `/candidate-account/applications/${UUID(20)}/resend-invitation`),
+    ).toBe(1);
+  });
+
+  it('explains the daily resend limit', async () => {
+    mockFetch([
+      {
+        method: 'GET',
+        path: '/candidate-account/applications',
+        status: 200,
+        body: { items: [application('INVITED')] },
+      },
+      {
+        method: 'POST',
+        path: `/candidate-account/applications/${UUID(20)}/resend-invitation`,
+        status: 429,
+        body: { error: 'rate_limited', message: 'x' },
+      },
+    ]);
+    renderWithIntl(<ApplicationsList />);
+    fireEvent.click(await screen.findByRole('button', { name: /Resend invitation/ }));
+    expect(await screen.findByText(/You already asked for several links today/)).toBeTruthy();
+  });
+
+  it('focuses the result after deleting the data at a company', async () => {
+    mockFetch([
+      {
+        method: 'GET',
+        path: '/candidate-account/applications',
+        status: 200,
+        body: { items: [application('IN_REVIEW')] },
+      },
+      {
+        method: 'POST',
+        path: `/candidate-account/applications/${UUID(20)}/delete-data`,
+        status: 202,
+        body: { status: 'deletion_scheduled' },
+      },
+    ]);
+    renderWithIntl(<ApplicationsList />);
+    fireEvent.click(await screen.findByRole('button', { name: /Delete my data at this company/ }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete data' }),
+    );
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toMatch(/We requested the deletion/);
+    });
+  });
+});
+
+describe('CandidateSignIn', () => {
+  it('sends the magic link without the consent box (returning accounts)', async () => {
+    const fetchMock = mockFetch([
+      { method: 'GET', path: '/candidate-auth/providers', status: 200, body: { google: false } },
+      { method: 'POST', path: '/candidate-auth/magic-link', status: 202, body: { status: 'sent' } },
+    ]);
+    renderWithIntl(<CandidateSignIn returnTo={null} error={null} deleted={false} />);
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'ana@example.test' } });
+    fireEvent.click(screen.getByRole('button', { name: /email me the link/i }));
+    expect(await screen.findByText('Check your email')).toBeTruthy();
+    const call = fetchMock.mock.calls.find(
+      ([input]) => input === '/api/v1/candidate-auth/magic-link',
+    );
+    const body = JSON.parse(String(call?.[1]?.body)) as Record<string, unknown>;
+    expect(body).toEqual({ email: 'ana@example.test', locale: 'en' });
+  });
+
+  it('links the consent box to the candidate account section of the policy', () => {
+    mockFetch([
+      { method: 'GET', path: '/candidate-auth/providers', status: 200, body: { google: false } },
+    ]);
+    renderWithIntl(<CandidateSignIn returnTo={null} error={null} deleted={false} />);
+    expect(screen.getByRole('link', { name: 'Read the data policy' }).getAttribute('href')).toBe(
+      '/privacy#candidate-account',
+    );
+  });
+});
+
+describe('CandidateVerify', () => {
+  const TOKEN = 'a'.repeat(43);
+
+  beforeEach(() => {
+    window.history.replaceState(null, '', `/candidate/verify#${TOKEN}`);
+  });
+
+  it('shows the masked email of the link before signing in', async () => {
+    const fetchMock = mockFetch([
+      {
+        method: 'POST',
+        path: '/candidate-auth/magic-link/preview',
+        status: 200,
+        body: { email: 'a***@e***.test', consentRequired: false },
+      },
+      {
+        method: 'POST',
+        path: '/candidate-auth/magic-link/verify',
+        status: 200,
+        body: { ...SESSION, returnTo: '/candidate/profile' },
+      },
+    ]);
+    renderWithIntl(<CandidateVerify />);
+    expect((await screen.findByTestId('verify-as')).textContent).toContain('a***@e***.test');
+    expect(screen.getByRole('link', { name: 'This is not me' }).getAttribute('href')).toBe(
+      '/candidate/sign-in',
+    );
+    expect(callsTo(fetchMock, 'POST', '/candidate-auth/magic-link/verify')).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: /sign in to my account/i }));
+    await waitFor(() => {
+      expect(router.replace).toHaveBeenCalledWith('/candidate/profile');
+    });
+  });
+
+  it('asks for the policy before creating a new account from a link without consent', async () => {
+    const fetchMock = mockFetch([
+      {
+        method: 'POST',
+        path: '/candidate-auth/magic-link/preview',
+        status: 200,
+        body: { email: 'n***@e***.test', consentRequired: true },
+      },
+      {
+        method: 'POST',
+        path: '/candidate-auth/magic-link/verify',
+        status: 200,
+        body: { ...SESSION, returnTo: '/candidate/profile' },
+      },
+    ]);
+    renderWithIntl(<CandidateVerify />);
+    await screen.findByTestId('verify-as');
+    const action = screen.getByRole('button', { name: /sign in to my account/i });
+    fireEvent.click(action);
+    expect(await screen.findByText('Check the box to create your account.')).toBeTruthy();
+    expect(callsTo(fetchMock, 'POST', '/candidate-auth/magic-link/verify')).toBe(0);
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(action);
+    await waitFor(() => {
+      expect(callsTo(fetchMock, 'POST', '/candidate-auth/magic-link/verify')).toBe(1);
+    });
+    const call = fetchMock.mock.calls.find(
+      ([input]) => input === '/api/v1/candidate-auth/magic-link/verify',
+    );
+    expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({ token: TOKEN, consent: true });
+  });
+});
+
+describe('LanguageList', () => {
+  it('keeps a typed language when the field loses focus', () => {
+    const onChange = vi.fn();
+    renderWithIntl(<LanguageList id="langs" values={[]} onChange={onChange} />);
+    const input = screen.getByLabelText('Languages');
+    fireEvent.change(input, { target: { value: 'English (C1)' } });
+    fireEvent.blur(input);
+    expect(onChange).toHaveBeenCalledWith(['English (C1)']);
+  });
+});
+
+describe('unsaved changes guard', () => {
+  function clickOn(href: string, init: MouseEventInit = {}): MouseEvent {
+    const anchor = document.createElement('a');
+    anchor.href = href;
+    document.body.append(anchor);
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init });
+    Object.defineProperty(event, 'target', { value: anchor });
+    anchor.remove();
+    return event;
+  }
+
+  it('intercepts only plain clicks on internal links to another page', () => {
+    window.history.replaceState(null, '', '/candidate/profile');
+    expect(interceptedHref(clickOn('/candidate/applications'), window.location)).toBe(
+      '/candidate/applications',
+    );
+    expect(interceptedHref(clickOn('/candidate/profile#x'), window.location)).toBeNull();
+    expect(interceptedHref(clickOn('https://evil.test/'), window.location)).toBeNull();
+    expect(
+      interceptedHref(clickOn('/candidate/applications', { metaKey: true }), window.location),
+    ).toBeNull();
   });
 });

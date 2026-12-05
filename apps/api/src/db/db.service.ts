@@ -44,6 +44,8 @@ const REPO_FULL_NAME = /^[a-z0-9-]{1,39}\/[a-z0-9._-]{1,100}$/;
 const INSTALLATION_ID = /^[1-9]\d{0,15}$/;
 // Mismo patrón que orgSlugParamSchema del contrato (careers.ts).
 const CAREERS_SLUG = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
+/** Llave del advisory lock que serializa las reservas de importación con IA de candidatos. */
+const CANDIDATE_IMPORT_LOCK = 'hiremind:candidate-import-reservation';
 
 export function createPrismaClient(url: string) {
   // Transacciones con sus consultas en fila (ver serialized-adapter.ts).
@@ -387,23 +389,39 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Llamadas de IA de "Importar desde CV" desde `since`: en total (tope global diario) y de una
-   * cuenta (correlationId propio). Activa `app.ai_budget_scan` solo en esta transacción y devuelve
-   * conteos, nunca filas. Cuenta intentos fallidos también: reintentar no evade la cuota.
+   * Reserva atómica de un "Importar desde CV" ANTES de llamar a la IA. Bajo un advisory lock de
+   * transacción (todas las réplicas comparten la base), cuenta las reservas del día en total y de
+   * la persona (hash del correo verificado) y, si hay cupo, inserta la suya. Dos solicitudes a la
+   * vez se serializan: no pueden pasar juntas el mismo tope. Segunda defensa: las filas de AiCall
+   * del día (intentos, incluidos los fallidos) tampoco pueden pasar el tope global.
+   * Activa `app.candidate_import_scan` y `app.ai_budget_scan` solo en esta transacción.
    */
-  async candidateImportCalls(
-    since: Date,
-    task: string,
-    correlationId: string,
-  ): Promise<{ total: number; account: number }> {
+  async reserveCandidateImport(input: {
+    emailHash: string;
+    since: Date;
+    task: string;
+    perDay: number;
+    perPerson: number;
+  }): Promise<boolean> {
     return tenantStorage.run({ crossTenant: true }, () =>
       this.client.$transaction(async (tx) => {
         await applyContext(tx, {});
+        await tx.$executeRaw`SELECT set_config('app.candidate_import_scan', 'on', true)`;
         await tx.$executeRaw`SELECT set_config('app.ai_budget_scan', 'on', true)`;
-        const base = { organizationId: null, task, createdAt: { gte: since } };
-        const total = await tx.aiCall.count({ where: base });
-        const account = await tx.aiCall.count({ where: { ...base, correlationId } });
-        return { total, account };
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${CANDIDATE_IMPORT_LOCK}))`;
+        const since = { gte: input.since };
+        const total = await tx.candidateImportReservation.count({ where: { createdAt: since } });
+        if (total >= input.perDay) return false;
+        const mine = await tx.candidateImportReservation.count({
+          where: { emailHash: input.emailHash, createdAt: since },
+        });
+        if (mine >= input.perPerson) return false;
+        const attempts = await tx.aiCall.count({
+          where: { organizationId: null, task: input.task, createdAt: since },
+        });
+        if (attempts >= input.perDay) return false;
+        await tx.candidateImportReservation.create({ data: { emailHash: input.emailHash } });
+        return true;
       }),
     );
   }
@@ -421,6 +439,10 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
         const links = await tx.candidateMagicLink.deleteMany({ where: { expiresAt: { lt: now } } });
         const tokens = await tx.candidateRefreshToken.deleteMany({
           where: { expiresAt: { lt: now } },
+        });
+        // Reservas de importación de hace más de dos días (la política no deja ver las recientes).
+        await tx.candidateImportReservation.deleteMany({
+          where: { createdAt: { lt: new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000) } },
         });
         return { links: links.count, tokens: tokens.count };
       }),

@@ -24,15 +24,23 @@ import {
   type CandidateProfileProposal,
 } from '@hiremind/shared';
 import { AI_REQUESTS, AI_SERVICE, type AiRequestBuilders } from '../ai/ai.providers.js';
+import { hashToken } from '../auth/token.service.js';
 import { CareersPublicService } from '../careers/careers-public.service.js';
-import { ApiError, badRequest, notFound } from '../common/api-error.js';
+import { ApiError, badRequest, conflict, notFound } from '../common/api-error.js';
+import { RateLimiter, type RateLimitRule } from '../common/rate-limit/rate-limiter.js';
 import { API_ENV } from '../config.js';
 import { DbService, type Tx } from '../db/db.service.js';
+import { InterviewsService } from '../interviews/interviews.service.js';
 import { candidateAccountCvKey, StorageService } from '../storage/storage.service.js';
 
 /** Tarea de IA de la importación (cuenta en AiCall sin empresa, con correlationId de la cuenta). */
 export const CANDIDATE_IMPORT_TASK = 'candidate_profile_import';
 export const importCorrelationId = (accountId: string) => `candidate-account:${accountId}`;
+
+/** Reenvíos del link de entrevista por aplicación y día (además del límite por cuenta del guard). */
+export const RESEND_INVITATION_RULE: RateLimitRule = { limit: 3, windowSeconds: 24 * 60 * 60 };
+
+const PUBLIC_JOB_WHERE = { published: true, status: 'OPEN' } as const;
 
 const errorName = (error: unknown) => (error instanceof Error ? error.name : 'UnknownError');
 
@@ -56,6 +64,8 @@ const profileSelect = {
   googleSubject: true,
   hasEmailSignIn: true,
   consentVersion: true,
+  consentedAt: true,
+  emailVerifiedAt: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -77,6 +87,8 @@ interface ProfileRow {
   googleSubject: string | null;
   hasEmailSignIn: boolean;
   consentVersion: string;
+  consentedAt: Date;
+  emailVerifiedAt: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -127,6 +139,7 @@ export function candidateStatus(status: ApplicationStatus): CandidateApplication
 
 export const candidateApplicationSelect = {
   id: true,
+  organizationId: true,
   status: true,
   jobId: true,
   createdAt: true,
@@ -135,22 +148,32 @@ export const candidateApplicationSelect = {
   organizationSlugSnapshot: true,
 } as const;
 
-export function toCandidateApplication(row: {
+interface CandidateApplicationRow {
   id: string;
+  organizationId: string;
   status: ApplicationStatus;
   jobId: string;
   createdAt: Date;
   jobTitleSnapshot: string | null;
   organizationNameSnapshot: string | null;
   organizationSlugSnapshot: string | null;
-}): CandidateApplication {
+}
+
+/**
+ * `stillPublic`: la empresa conserva ese slug y la vacante sigue publicada. Si no, el slug va null
+ * para que la UI no enlace a una página que da 404.
+ */
+export function toCandidateApplication(
+  row: CandidateApplicationRow,
+  stillPublic = true,
+): CandidateApplication {
   return {
     id: row.id,
     status: candidateStatus(row.status),
     jobId: row.jobId,
     jobTitle: row.jobTitleSnapshot ?? '',
     organizationName: row.organizationNameSnapshot ?? '',
-    organizationSlug: row.organizationSlugSnapshot,
+    organizationSlug: stillPublic ? row.organizationSlugSnapshot : null,
     submittedAt: row.createdAt.toISOString(),
   };
 }
@@ -218,6 +241,8 @@ export class CandidateAccountService {
     private readonly db: DbService,
     private readonly storage: StorageService,
     private readonly careers: CareersPublicService,
+    private readonly interviews: InterviewsService,
+    private readonly limiter: RateLimiter,
     @Inject(AI_SERVICE) private readonly ai: AiService,
     @Inject(AI_REQUESTS) private readonly requests: AiRequestBuilders,
     @Inject(API_ENV) private readonly env: ApiEnv,
@@ -258,7 +283,12 @@ export class CandidateAccountService {
     });
   }
 
-  /** Reemplaza el CV (PDF ya validado por tipo, firma y tamaño). El anterior se borra de R2. */
+  /**
+   * Reemplaza el CV (PDF ya validado por tipo, firma y tamaño). El anterior se borra de R2. El
+   * cambio es condicional a la llave leída: con dos subidas a la vez, la que pierde no pisa a la
+   * otra (su objeto quedaría huérfano en R2 y sobreviviría al borrado de la cuenta); reintenta
+   * sobre la llave nueva y la que reemplazó se borra.
+   */
   async replaceCv(accountId: string, bytes: Uint8Array): Promise<CandidateAccountProfile> {
     const key = candidateAccountCvKey(accountId);
     await this.storage.put({
@@ -269,13 +299,17 @@ export class CandidateAccountService {
     });
     try {
       const { profile, previous } = await this.db.candidateAccount(accountId, async (tx) => {
-        const current = await this.row(tx, accountId);
-        const row = await tx.candidateAccount.update({
-          where: { id: accountId },
-          data: { cvKey: key, cvSizeBytes: bytes.byteLength, cvUploadedAt: new Date() },
-          select: profileSelect,
-        });
-        return { profile: toProfile(row), previous: current.cvKey };
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          const current = await this.row(tx, accountId);
+          const swapped = await tx.candidateAccount.updateMany({
+            where: { id: accountId, cvKey: current.cvKey },
+            data: { cvKey: key, cvSizeBytes: bytes.byteLength, cvUploadedAt: new Date() },
+          });
+          if (swapped.count === 1) {
+            return { profile: toProfile(await this.row(tx, accountId)), previous: current.cvKey };
+          }
+        }
+        throw conflict('The CV changed at the same time, try again');
       });
       if (previous !== null) {
         await this.storage.delete(previous).catch(() => {
@@ -307,9 +341,10 @@ export class CandidateAccountService {
   }
 
   /**
-   * "Importar desde CV": propone campos con IA y NO guarda nada (ni el PDF). Antes de gastar IA:
-   * tope global diario y tope por cuenta, contados en AiCall (intentos fallidos incluidos). El límite
-   * por IP lo aplica el guard. La salida se valida con Zod; inválida o caída = 503 controlado.
+   * "Importar desde CV": propone campos con IA y NO guarda nada (ni el PDF). Antes de gastar IA
+   * reserva el cupo de forma atómica (tope global diario y tope por persona, por el hash del correo
+   * verificado): cuenta solicitudes, no intentos, y una solicitud fallida también gasta su cupo.
+   * El límite por IP lo aplica el guard. La salida se valida con Zod; inválida o caída = 503.
    */
   async importFromCv(
     accountId: string,
@@ -319,13 +354,19 @@ export class CandidateAccountService {
     const perDay = this.env.CANDIDATE_AI_IMPORTS_PER_DAY;
     const perAccount = this.env.CANDIDATE_AI_IMPORTS_PER_ACCOUNT_PER_DAY;
     if (perDay <= 0 || perAccount <= 0) throw importLimitReached();
-    const correlationId = importCorrelationId(accountId);
-    const usage = await this.db.candidateImportCalls(
-      startOfUtcDay(now),
-      CANDIDATE_IMPORT_TASK,
-      correlationId,
+    const account = await this.db.candidateAccount(accountId, (tx) =>
+      tx.candidateAccount.findUnique({ where: { id: accountId }, select: { email: true } }),
     );
-    if (usage.total >= perDay || usage.account >= perAccount) throw importLimitReached();
+    if (account === null) throw notFound();
+    const reserved = await this.db.reserveCandidateImport({
+      emailHash: hashToken(account.email),
+      since: startOfUtcDay(now),
+      task: CANDIDATE_IMPORT_TASK,
+      perDay,
+      perPerson: perAccount,
+    });
+    if (!reserved) throw importLimitReached();
+    const correlationId = importCorrelationId(accountId);
 
     const request = this.requests.candidateProfileImport({ pdf });
     let result: unknown;
@@ -345,16 +386,84 @@ export class CandidateAccountService {
     return sanitizeProposal(parsed.data, request.promptRef);
   }
 
-  applications(accountId: string): Promise<CandidateApplication[]> {
-    return this.db.candidateAccount(accountId, async (tx) => {
-      const rows = await tx.application.findMany({
+  async applications(accountId: string): Promise<CandidateApplication[]> {
+    const rows = await this.db.candidateAccount(accountId, (tx) =>
+      tx.application.findMany({
         where: { candidateAccountId: accountId },
         orderBy: { createdAt: 'desc' },
         take: 200,
         select: candidateApplicationSelect,
+      }),
+    );
+    const linkable = await this.stillPublic(rows);
+    return rows.map((row) => toCandidateApplication(row, linkable.has(row.id)));
+  }
+
+  /**
+   * Aplicaciones cuya vacante aún se puede enlazar: el slug del snapshot sigue siendo de esa empresa
+   * (no cambió ni está suspendida) y la vacante sigue publicada y abierta. Devuelve ids de
+   * aplicación. Una consulta por par empresa-slug distinto.
+   */
+  private async stillPublic(rows: CandidateApplicationRow[]): Promise<Set<string>> {
+    const groups = new Map<string, { organizationId: string; slug: string; rows: typeof rows }>();
+    for (const row of rows) {
+      if (row.organizationSlugSnapshot === null) continue;
+      const id = `${row.organizationId}|${row.organizationSlugSnapshot}`;
+      const group = groups.get(id) ?? {
+        organizationId: row.organizationId,
+        slug: row.organizationSlugSnapshot,
+        rows: [],
+      };
+      group.rows.push(row);
+      groups.set(id, group);
+    }
+    const linkable = new Set<string>();
+    for (const group of groups.values()) {
+      const org = await this.db.careersOrgBySlug(group.slug);
+      if (org?.id !== group.organizationId) continue;
+      const jobs = await this.db.asOrg(group.organizationId, (tx) =>
+        tx.job.findMany({
+          where: { id: { in: group.rows.map((r) => r.jobId) }, ...PUBLIC_JOB_WHERE },
+          select: { id: true },
+        }),
+      );
+      const open = new Set(jobs.map((job) => job.id));
+      for (const row of group.rows) if (open.has(row.jobId)) linkable.add(row.id);
+    }
+    return linkable;
+  }
+
+  /**
+   * "Reenviar invitación" desde "Mis aplicaciones": un link de entrevista nuevo (el anterior deja
+   * de servir) al correo verificado de la cuenta, con el mismo correo que manda la empresa.
+   * Anti-BOLA: la aplicación se busca con RLS de la cuenta (una ajena es el mismo 404).
+   */
+  async resendInvitation(accountId: string, applicationId: string): Promise<void> {
+    const found = await this.db.candidateAccount(accountId, async (tx) => {
+      const account = await tx.candidateAccount.findUnique({
+        where: { id: accountId },
+        select: { email: true },
       });
-      return rows.map(toCandidateApplication);
+      const app = await tx.application.findFirst({
+        where: { id: applicationId, candidateAccountId: accountId },
+        select: { organizationId: true, email: true, status: true, interviewId: true },
+      });
+      return account === null || app === null ? null : { account, app };
     });
+    if (found === null || found.app.email !== found.account.email) throw notFound();
+    if (found.app.status !== 'INVITED' || found.app.interviewId === null) {
+      throw conflict('The application has no open interview');
+    }
+    const limit = await this.limiter.hit(
+      `candidateResendInvitation:${applicationId}`,
+      RESEND_INVITATION_RULE,
+    );
+    if (!limit.allowed) throw new ApiError(429, 'rate_limited', 'Too many requests');
+    await this.interviews.resendForCandidate(
+      found.app.organizationId,
+      found.app.interviewId,
+      found.account.email,
+    );
   }
 
   /**
@@ -373,15 +482,29 @@ export class CandidateAccountService {
     await this.careers.deleteDataFor(found.organizationId, found.email);
   }
 
+  /**
+   * Todo lo guardado de la cuenta: perfil, evidencia del consentimiento (versión y fecha), correo
+   * verificado, el PDF del CV (URL firmada corta) y las aplicaciones.
+   */
   async exportData(accountId: string, now = new Date()): Promise<CandidateDataExport> {
-    const [profile, applications] = await Promise.all([
-      this.profile(accountId),
+    const [row, applications] = await Promise.all([
+      this.db.candidateAccount(accountId, (tx) => this.row(tx, accountId)),
       this.applications(accountId),
     ]);
+    const cvFile =
+      row.cvKey === null
+        ? null
+        : {
+            url: await this.storage.signedGetUrl(row.cvKey, SIGNED_URL_TTL_SECONDS),
+            expiresAt: new Date(now.getTime() + SIGNED_URL_TTL_SECONDS * 1000).toISOString(),
+          };
     return {
       exportedAt: now.toISOString(),
       format: 'hiremind-candidate-export@1',
-      profile,
+      profile: toProfile(row),
+      consent: { version: row.consentVersion, acceptedAt: row.consentedAt.toISOString() },
+      emailVerifiedAt: row.emailVerifiedAt.toISOString(),
+      cvFile,
       applications,
     };
   }

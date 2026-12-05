@@ -6,6 +6,7 @@ import { useId, useState } from 'react';
 import { emailSchema, type CandidateAccountProfile } from '@hiremind/shared';
 import { Button, ConfirmDialog, Icon, Notice, TextField } from '@hiremind/ui';
 import { candidateAccountApi } from '@/lib/api/candidate-account';
+import { CANDIDATE_PRIVACY_PATH } from '@/lib/candidate/paths';
 import { setCandidateSession } from '@/lib/candidate/session';
 
 /**
@@ -68,7 +69,10 @@ export function PrivacyPanel({ profile }: { readonly profile: CandidateAccountPr
         <p className="max-w-[60ch] text-sm text-text-2">{t('lead')}</p>
         <p className="font-mono text-xs text-text-3">
           {t('consent', { version: profile.consentVersion })}{' '}
-          <Link href="/privacy" className="text-candidate underline underline-offset-4">
+          <Link
+            href={CANDIDATE_PRIVACY_PATH}
+            className="text-candidate underline underline-offset-4"
+          >
             {t('policy')}
           </Link>
         </p>

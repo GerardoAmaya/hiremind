@@ -1232,6 +1232,37 @@
         "title": "Registros sin datos personales",
         "body": "Los registros técnicos no guardan tu nombre, correo, voz ni respuestas."
       }
+    },
+    "account": {
+      "title": "Cuenta de candidato",
+      "version": "Versión del aviso: {version}",
+      "lede": "La cuenta es opcional. Si la creas en la página de empleos de una empresa, esto es lo que guarda HireMind y cómo lo tratamos.",
+      "items": {
+        "stores": {
+          "title": "Qué guarda",
+          "body": "Tu correo verificado, cómo entras (Google o link por correo), los datos que escribes en tu perfil (nombre, titular, ubicación, teléfono, resumen, enlaces e idiomas), tu CV en PDF y la versión de este aviso con la fecha en que lo aceptaste."
+        },
+        "retention": {
+          "title": "Hasta cuándo",
+          "body": "Hasta que borres la cuenta. No vence sola ni la ve ninguna empresa hasta que aplicas a una de sus vacantes."
+        },
+        "ai": {
+          "title": "Importar desde CV con IA",
+          "body": "Solo si lo pides: la IA lee tu PDF y te propone campos. Nada se guarda solo, ni la propuesta ni el PDF. Hay un número limitado de importaciones por día."
+        },
+        "export": {
+          "title": "Descargar tus datos",
+          "body": "Desde Mi perfil descargas un JSON con tu perfil, el consentimiento, tus aplicaciones y un link temporal a tu CV."
+        },
+        "delete": {
+          "title": "Borrar la cuenta",
+          "body": "Borra tu perfil, tu CV, tus sesiones y las aplicaciones que aún no llegaron a ninguna empresa."
+        },
+        "orgs": {
+          "title": "Lo que queda en cada empresa",
+          "body": "Al aplicar, la empresa recibe una copia de tu nombre, correo, enlaces y CV. Esa copia sigue sus reglas de retención; puedes borrarla desde Mis aplicaciones o desde el link del correo de cada aplicación."
+        }
+      }
     }
   },
   "behavioral": {
@@ -5724,7 +5755,8 @@
       "skip": "Saltar al contenido",
       "poweredBy": "Proceso de selección con",
       "footer": "Tus datos se usan solo para este proceso y puedes borrarlos cuando quieras.",
-      "privacy": "Política de datos"
+      "privacy": "Política de datos",
+      "footerAccount": "Tu cuenta y tu CV se guardan hasta que la borres. Cada empresa conserva sus aplicaciones según sus reglas."
     },
     "page": {
       "metaTitle": "Empleos en {org}",
@@ -5811,6 +5843,11 @@
           "title": "{org} revisa y decide",
           "detail": "El equipo de {org} revisa un informe con la evidencia de cada paso y te contacta con su decisión.",
           "meta": "Lo decide una persona"
+        },
+        "applyAccount": {
+          "title": "Aplica con tu perfil",
+          "detail": "Tu correo ya está verificado: la aplicación llega a {org} en cuanto la envías, sin confirmar nada.",
+          "meta": "1 min"
         }
       }
     },
@@ -6157,7 +6194,6 @@
       "deleted": "Borramos tu cuenta, tu perfil y tu CV.",
       "errors": {
         "email": "Escribe un correo válido.",
-        "consent": "Marca la casilla para crear tu cuenta.",
         "google": {
           "google_state": "La entrada con Google venció. Vuelve a intentarlo.",
           "google_failed": "Google no respondió. Inténtalo de nuevo o entra con tu correo.",
@@ -6196,7 +6232,13 @@
       "failed": "No pudimos completar la entrada. Revisa tu conexión e inténtalo de nuevo.",
       "invalidTitle": "Este link ya no sirve",
       "invalidBody": "Los links vencen a los 15 minutos y solo funcionan una vez. Pide uno nuevo.",
-      "retry": "Pedir otro link"
+      "retry": "Pedir otro link",
+      "as": "Vas a entrar como <strong>{email}</strong>.",
+      "asLoading": "Comprobando el link",
+      "notMe": "¿No es tu correo? No entres: alguien pudo enviarte su link. Pide uno para tu correo.",
+      "notMeAction": "No soy yo",
+      "consentNeeded": "Es una cuenta nueva: acepta la política de datos para crearla.",
+      "consentError": "Marca la casilla para crear tu cuenta."
     },
     "shell": {
       "nav": "Tu cuenta",
@@ -6257,7 +6299,12 @@
         "summary": "El resumen es demasiado largo.",
         "links": "Revisa los enlaces: hasta {max}, cada uno con https://.",
         "languages": "Revisa los idiomas: sin repetidos, hasta {max}."
-      }
+      },
+      "backToJob": "Volver a la vacante",
+      "leaveTitle": "¿Salir sin guardar?",
+      "leaveBody": "Tienes cambios en tu perfil que aún no guardaste. Si sales, se pierden.",
+      "leaveConfirm": "Salir sin guardar",
+      "leaveCancel": "Seguir editando"
     },
     "importer": {
       "title": "Importar desde CV (PDF)",
@@ -6302,7 +6349,8 @@
       "uploading": "Subiendo tu CV",
       "uploaded": "CV actualizado.",
       "failed": "No pudimos subir el CV. Inténtalo de nuevo.",
-      "viewFailed": "No pudimos abrir el CV. Inténtalo de nuevo."
+      "viewFailed": "No pudimos abrir el CV. Inténtalo de nuevo.",
+      "uploadOnly": "O sube solo el PDF, sin importar datos"
     },
     "privacy": {
       "title": "Tus datos",
@@ -6347,7 +6395,7 @@
       "stepCurrent": "(paso actual)",
       "stepDone": "(completado)",
       "stepPending": "(pendiente)",
-      "invited": "Te enviamos la invitación por correo. Ábrela desde ese link para empezar la entrevista.",
+      "invited": "Te enviamos la invitación por correo. Ábrela desde ese link para empezar la entrevista. ¿No la encuentras? Pide un link nuevo.",
       "notSelected": "La empresa siguió con otras personas para esta vacante.",
       "viewJob": "Ver vacante",
       "jobGone": "La vacante ya no está publicada.",
@@ -6358,7 +6406,13 @@
       "deleteCancel": "Cancelar",
       "deleted": "Pedimos el borrado de tus datos en {org}.",
       "deleteFailed": "No pudimos pedir el borrado. Inténtalo de nuevo.",
-      "privacyNote": "Solo ves el estado. Las notas y evaluaciones de cada empresa no se comparten."
+      "privacyNote": "Solo ves el estado. Las notas y evaluaciones de cada empresa no se comparten.",
+      "resend": "Reenviar invitación",
+      "resending": "Enviando",
+      "resent": "Te enviamos un link nuevo a tu correo. El anterior ya no sirve.",
+      "resendFailed": "No pudimos reenviar la invitación. Inténtalo de nuevo.",
+      "resendRate": "Ya pediste varios links hoy. Revisa tu correo (también spam) o vuelve mañana.",
+      "resendClosed": "Esta entrevista ya terminó o la empresa la cerró."
     },
     "apply": {
       "title": "Aplicar con mi perfil",
@@ -6385,7 +6439,8 @@
       "toApplications": "Ver mis aplicaciones",
       "useAccount": "Aplicar con mi perfil",
       "haveAccount": "¿Tienes cuenta de candidato?",
-      "signInToApply": "Entra y aplica con tu perfil"
+      "signInToApply": "Entra y aplica con tu perfil",
+      "signInAgain": "Volver a entrar"
     }
   }
 }

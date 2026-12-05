@@ -18,12 +18,19 @@ import {
  * - `hm_cr`:  refresh token opaco (rotación con detección de reuso), Path=/api/v1/candidate-auth.
  * - `hm_coa`: transacción OIDC de Google del candidato (state, nonce, PKCE), 10 min,
  *             Path=/api/v1/candidate-auth/google.
+ * - `hm_cah`: pista sin secreto (no httpOnly). Su nombre no coincide con NINGUNA cookie de otro
+ *             reino (en especial `hm_cs`, la sesión de entrevista): dos cookies con el mismo nombre
+ *             harían que el guard de entrevista leyera la equivocada según el orden del header.
  *
  * Autenticación (prefijo /v1/candidate-auth):
  * - GET  /providers                -> 200 { google }
- * - POST /magic-link   body candidateMagicLinkRequest -> 202 { status: 'sent' } SIEMPRE (neutro)
- * - POST /magic-link/verify body candidateTokenRequest -> 200 candidateSession | 400 (inválido,
- *                                     usado o vencido; un solo uso)
+ * - POST /magic-link   body candidateMagicLinkRequest -> 202 { status: 'sent' } SIEMPRE (neutro).
+ *                                     La casilla del aviso es opcional: solo pesa al crear la cuenta.
+ * - POST /magic-link/preview body candidateTokenRequest -> 200 candidateMagicLinkPreview | 400. NO
+ *                                     consume el link: muestra a qué correo (enmascarado) entra
+ *                                     antes de confirmar (anti login-CSRF / sustitución de cuenta).
+ * - POST /magic-link/verify body candidateMagicLinkVerify -> 200 candidateVerified | 400 (inválido,
+ *                                     usado o vencido; un solo uso; o cuenta nueva sin el aviso)
  * - GET  /google/start?returnTo=&consent= -> 302 a Google (cookie hm_coa)
  * - GET  /google/callback          -> 302 a returnTo (/careers/... o /candidate/...) o
  *                                     /candidate/sign-in?error=<candidateAuthErrorCode>
@@ -39,6 +46,9 @@ import {
  * - POST   /import   multipart (cv PDF) -> 200 candidateProfileProposal (NO guarda nada)
  *                                     | 429 rate_limited / quota_exceeded | 503 ai_unavailable
  * - GET    /applications           -> 200 { items: candidateApplication[] }
+ * - POST   /applications/:id/resend-invitation -> 202 { status: 'sent' } (nuevo link de entrevista
+ *                                     al correo verificado de la cuenta) | 404 | 409 sin entrevista
+ *                                     abierta | 429
  * - POST   /applications/:id/delete-data -> 202 (borra sus datos en ESA empresa, como el link
  *                                     del correo de la aplicación)
  * - GET    /export                 -> 200 candidateDataExport (descarga JSON)
@@ -57,7 +67,7 @@ export const CANDIDATE_ACCOUNT_COOKIES = {
    * Pista sin secreto (valor "1", legible por la web): "probablemente hay sesión". Evita que cada
    * visita anónima a /careers pida /me y un refresh; no autoriza nada (eso lo hace hm_ca).
    */
-  hint: 'hm_cs',
+  hint: 'hm_cah',
 } as const;
 
 export const CANDIDATE_ACCESS_TTL_SECONDS = 15 * 60;
@@ -214,14 +224,23 @@ export type CandidateProviders = z.infer<typeof candidateProvidersSchema>;
 
 // ---------- Entrada por link mágico ----------
 
-export const candidateMagicLinkRequestSchema = z.strictObject({
-  email: emailSchema,
-  locale: localeSchema.default('es'),
-  /** Solo pesa al crear la cuenta: la casilla del aviso de privacidad, con la versión vigente. */
-  consent: z.literal(true),
-  consentVersion: z.literal(CANDIDATE_ACCOUNT_CONSENT_VERSION),
-  returnTo: z.string().max(512).optional(),
-});
+/**
+ * La casilla del aviso (consent + versión vigente) va junta o no va: quien ya tiene cuenta pide su
+ * link sin marcarla. Si la cuenta no existe y el link no trae el aviso, el canje lo pide.
+ */
+const consentPair = (value: { consent?: true | undefined; consentVersion?: string | undefined }) =>
+  (value.consent === true) === (value.consentVersion !== undefined);
+
+export const candidateMagicLinkRequestSchema = z
+  .strictObject({
+    email: emailSchema,
+    locale: localeSchema.default('es'),
+    /** Solo pesa al crear la cuenta: la casilla del aviso de privacidad, con la versión vigente. */
+    consent: z.literal(true).optional(),
+    consentVersion: z.literal(CANDIDATE_ACCOUNT_CONSENT_VERSION).optional(),
+    returnTo: z.string().max(512).optional(),
+  })
+  .refine(consentPair, { error: 'consent and consentVersion go together' });
 export type CandidateMagicLinkRequest = z.infer<typeof candidateMagicLinkRequestSchema>;
 
 export const candidateMagicLinkSentSchema = z.object({ status: z.literal('sent') });
@@ -235,6 +254,42 @@ export const candidateTokenRequestSchema = z.strictObject({
     .regex(/^[A-Za-z0-9_-]+$/),
 });
 export type CandidateTokenRequest = z.infer<typeof candidateTokenRequestSchema>;
+
+/** Canje del link; el aviso puede aceptarse aquí si la cuenta es nueva y el link no lo traía. */
+export const candidateMagicLinkVerifySchema = z
+  .strictObject({
+    token: candidateTokenRequestSchema.shape.token,
+    consent: z.literal(true).optional(),
+    consentVersion: z.literal(CANDIDATE_ACCOUNT_CONSENT_VERSION).optional(),
+  })
+  .refine(consentPair, { error: 'consent and consentVersion go together' });
+export type CandidateMagicLinkVerify = z.infer<typeof candidateMagicLinkVerifySchema>;
+
+/**
+ * Vista previa del link (sin consumirlo): el correo enmascarado al que entra y si hace falta
+ * aceptar el aviso (cuenta nueva sin la casilla marcada al pedirlo).
+ */
+export const candidateMagicLinkPreviewSchema = z.object({
+  email: z.string(),
+  consentRequired: z.boolean(),
+});
+export type CandidateMagicLinkPreview = z.infer<typeof candidateMagicLinkPreviewSchema>;
+
+/**
+ * Correo enmascarado para la vista previa: primera letra del usuario y del dominio, y el TLD.
+ * `ana.perez@example.com` -> `a***@e***.com`. Nunca devuelve el correo completo.
+ */
+export function maskEmail(email: string): string {
+  const at = email.lastIndexOf('@');
+  if (at <= 0) return '***';
+  const local = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  const dot = domain.lastIndexOf('.');
+  const host = dot > 0 ? domain.slice(0, dot) : domain;
+  const tld = dot > 0 ? domain.slice(dot) : '';
+  const first = (text: string) => Array.from(text)[0] ?? '';
+  return `${first(local)}***@${first(host)}***${tld}`;
+}
 
 /** Respuesta del canje: la sesión y a dónde seguir (ya saneado por la API). */
 export const candidateVerifiedSchema = candidateSessionSchema.extend({ returnTo: z.string() });
@@ -288,7 +343,10 @@ export const candidateApplicationSchema = z.object({
   status: candidateApplicationStatusSchema,
   jobTitle: z.string(),
   organizationName: z.string(),
-  /** Slug de la página pública (para enlazar la vacante); null si ya no es pública. */
+  /**
+   * Slug de la página pública (para enlazar la vacante); null si la empresa cambió de slug, ya no
+   * es pública o la vacante dejó de estar publicada (el link daría 404).
+   */
   organizationSlug: z.string().nullable(),
   jobId: z.uuid(),
   submittedAt: isoDate,
@@ -324,10 +382,21 @@ export type CandidateAccountApplied = z.infer<typeof candidateAccountAppliedSche
 
 // ---------- Privacidad ----------
 
+export const candidateCvUrlSchema = z.object({ url: z.url(), expiresAt: isoDate });
+export type CandidateCvUrl = z.infer<typeof candidateCvUrlSchema>;
+
 export const candidateDataExportSchema = z.object({
   exportedAt: isoDate,
   format: z.literal('hiremind-candidate-export@1'),
   profile: candidateAccountProfileSchema,
+  /** Evidencia del consentimiento (versión del aviso y cuándo se aceptó) y del correo verificado. */
+  consent: z.object({ version: z.string(), acceptedAt: isoDate }),
+  emailVerifiedAt: isoDate,
+  /**
+   * El PDF del CV: URL firmada corta (vence en minutos; después se descarga desde "Mi perfil").
+   * null si la cuenta no tiene CV.
+   */
+  cvFile: candidateCvUrlSchema.nullable(),
   applications: z.array(candidateApplicationSchema),
 });
 export type CandidateDataExport = z.infer<typeof candidateDataExportSchema>;
@@ -336,5 +405,6 @@ export type CandidateDataExport = z.infer<typeof candidateDataExportSchema>;
 export const candidateAccountDeleteRequestSchema = z.strictObject({ confirmEmail: emailSchema });
 export type CandidateAccountDeleteRequest = z.infer<typeof candidateAccountDeleteRequestSchema>;
 
-export const candidateCvUrlSchema = z.object({ url: z.url(), expiresAt: isoDate });
-export type CandidateCvUrl = z.infer<typeof candidateCvUrlSchema>;
+/** Reenvío del link de entrevista desde "Mis aplicaciones" (al correo verificado de la cuenta). */
+export const candidateInvitationResentSchema = z.object({ status: z.literal('sent') });
+export type CandidateInvitationResent = z.infer<typeof candidateInvitationResentSchema>;
