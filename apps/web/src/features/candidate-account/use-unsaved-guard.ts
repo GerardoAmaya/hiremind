@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /**
  * Navegación que no es un enlace (p. ej. "Volver atrás"): se anuncia con este evento cancelable
@@ -48,10 +48,15 @@ export function useUnsavedGuard(dirty: boolean) {
   // Acción de "Volver atrás" frenada (se guarda en un objeto: un setState con una función la
   // ejecutaría como actualizador).
   const [pendingAction, setPendingAction] = useState<{ run: () => void } | null>(null);
+  // La persona ya confirmó salir: si el destino es otro documento (p. ej. history.back tras una
+  // recarga), beforeunload no debe pedir una segunda confirmación nativa.
+  const leavingRef = useRef(false);
 
   useEffect(() => {
     if (!dirty) return;
+    leavingRef.current = false;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (leavingRef.current) return;
       event.preventDefault();
     };
     // Captura en document: corre antes que el onClick de next/link y lo detiene.
@@ -89,6 +94,7 @@ export function useUnsavedGuard(dirty: boolean) {
       const action = pendingAction;
       setPending(null);
       setPendingAction(null);
+      leavingRef.current = true;
       if (href !== null) router.push(href);
       else action?.run();
     },

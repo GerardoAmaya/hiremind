@@ -220,26 +220,29 @@ export function ImportReview({
                 : t('useAsCvReplace', { slot: slotName })
             }
           />
-          <div className="space-y-1.5 pl-8">
-            <SegmentedControl
-              name={`${uid}-cv-slot`}
-              legend={t('useAsCvSlot')}
-              size="sm"
-              value={cvSlot}
-              disabled={!useAsCv}
-              onChange={(value: Locale) => {
-                setCvSlot(value);
-              }}
-              options={CV_SLOTS.map((language) => ({
-                value: language,
-                label: tcv('slotName', { language }),
-              }))}
-              className="max-w-sm"
-            />
-            <p className="text-xs text-text-3">
-              {t('detectedLanguage', { language: proposal.documentLanguage })}
-            </p>
-          </div>
+          {/* El idioma solo se elige si el PDF se va a guardar como CV. */}
+          {useAsCv ? (
+            <div className="space-y-1.5 pl-8">
+              <SegmentedControl
+                name={`${uid}-cv-slot`}
+                legend={t('useAsCvSlot')}
+                size="sm"
+                value={cvSlot}
+                describedBy={`${uid}-cv-detected`}
+                onChange={(value: Locale) => {
+                  setCvSlot(value);
+                }}
+                options={CV_SLOTS.map((language) => ({
+                  value: language,
+                  label: tcv('languageName', { language }),
+                }))}
+                className="max-w-sm"
+              />
+              <p id={`${uid}-cv-detected`} className="text-xs text-text-3">
+                {t('detectedLanguage', { language: proposal.documentLanguage })}
+              </p>
+            </div>
+          ) : null}
         </div>
         <p className="text-xs text-text-3">{t('aiNote')}</p>
         <div className="flex flex-wrap gap-3">

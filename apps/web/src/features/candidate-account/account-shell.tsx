@@ -60,7 +60,7 @@ export function CandidateAccountShell({ children }: { readonly children: ReactNo
         <button
           type="button"
           onClick={goBack}
-          className="-ml-1 inline-flex items-center gap-2 px-1 py-1 text-sm text-text-2 underline-offset-4 transition-colors duration-150 ease-hm-out hover:text-foreground hover:underline"
+          className="-ml-1 inline-flex min-h-10 items-center gap-2 px-1 text-sm text-text-2 underline-offset-4 transition-colors duration-150 ease-hm-out hover:text-foreground hover:underline"
         >
           <Icon name="arrowLeft" />
           {t('back')}

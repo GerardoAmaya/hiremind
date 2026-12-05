@@ -16,6 +16,8 @@ export interface SegmentedControlProps<V extends string> {
   readonly value: V;
   readonly onChange: (value: V) => void;
   readonly disabled?: boolean;
+  /** id de un texto de ayuda del grupo (aria-describedby del fieldset). */
+  readonly describedBy?: string;
   readonly size?: 'sm' | 'md';
   /**
    * `vertical` apila las opciones: para columnas angostas donde las etiquetas no caben en fila.
@@ -38,6 +40,7 @@ export function SegmentedControl<V extends string>({
   value,
   onChange,
   disabled,
+  describedBy,
   size = 'md',
   orientation = 'horizontal',
   className,
@@ -48,7 +51,11 @@ export function SegmentedControl<V extends string>({
   // opciones es impar, la última ocupa la fila completa.
   const lastRowStart = options.length - (options.length % 2 === 0 ? 2 : 1);
   return (
-    <fieldset className={cn('min-w-0 space-y-1.5', className)} disabled={disabled}>
+    <fieldset
+      className={cn('group/segmented min-w-0 space-y-1.5', className)}
+      disabled={disabled}
+      aria-describedby={describedBy}
+    >
       <legend className={cn('label-mono mb-1.5 text-text-2', hideLegend && 'sr-only')}>
         {legend}
       </legend>
@@ -79,10 +86,12 @@ export function SegmentedControl<V extends string>({
                     ? 'border-b last:border-b-0'
                     : 'border-r last:border-r-0',
                 'transition-colors duration-150 ease-hm-out',
+                // Deshabilitado: se ve inactivo y sin hover (antes parecía un control roto).
+                'group-disabled/segmented:cursor-not-allowed group-disabled/segmented:opacity-60',
                 size === 'sm' ? 'min-h-8 px-2.5' : 'min-h-11 px-3',
                 checked
                   ? 'bg-amber text-on-amber'
-                  : 'text-text-2 hover:bg-amber/10 hover:text-inset-foreground',
+                  : 'text-text-2 group-enabled/segmented:hover:bg-amber/10 group-enabled/segmented:hover:text-inset-foreground',
                 'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
               )}
             >

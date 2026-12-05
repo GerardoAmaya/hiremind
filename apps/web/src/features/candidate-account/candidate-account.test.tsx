@@ -166,8 +166,8 @@ describe('ApplyPanel with a candidate account', () => {
     ]);
     renderPanel(true, 'en');
     const form = await screen.findByTestId('account-apply');
-    const english = within(form).getByRole('radio', { name: 'CV in English' }) as HTMLInputElement;
-    const spanish = within(form).getByRole('radio', { name: 'CV in Spanish' }) as HTMLInputElement;
+    const english = within(form).getByRole('radio', { name: 'English' }) as HTMLInputElement;
+    const spanish = within(form).getByRole('radio', { name: 'Spanish' }) as HTMLInputElement;
     expect(english.checked).toBe(true);
     expect(within(form).getByText(/The opening is in English/)).toBeTruthy();
     fireEvent.click(spanish);
@@ -205,7 +205,8 @@ describe('ApplyPanel with a candidate account', () => {
     fireEvent.click(within(form).getByRole('button', { name: /apply with my profile/i }));
     expect(await screen.findByText('Application sent')).toBeTruthy();
     const call = fetchMock.mock.calls.find(([input]) => input.includes('/applications/account'));
-    expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({ cvLanguage: 'es' });
+    // Sin elección a mano no se manda cvLanguage: la API aplica la regla con los CV al día.
+    expect(JSON.parse(String(call?.[1]?.body))).not.toHaveProperty('cvLanguage');
   });
 
   it('shows the matching CV without a selector when only that one exists', async () => {
@@ -411,6 +412,19 @@ describe('CvCard', () => {
       expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ cvs: {} }));
     });
     expect(callsTo(fetchMock, 'DELETE', '/candidate-account/cv/es')).toBe(1);
+    // El foco no cae en <body>: va al aviso del resultado.
+    await waitFor(() => {
+      expect(document.activeElement?.getAttribute('role')).toBe('status');
+    });
+    expect(document.activeElement?.textContent).toContain('CV in Spanish');
+  });
+
+  it('announces a failed removal as an alert', async () => {
+    mockFetch([{ method: 'DELETE', path: '/candidate-account/cv/es', status: 500, body: {} }]);
+    renderWithIntl(<CvCard profile={profile} onChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove CV in Spanish' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove CV' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
   });
 });
 
@@ -506,14 +520,17 @@ describe('ImportReview', () => {
     const useAsCv = screen.getByRole('checkbox', {
       name: /Also use this PDF as my CV/,
     }) as HTMLInputElement;
-    const spanish = screen.getByRole('radio', { name: 'CV in Spanish' }) as HTMLInputElement;
-    // Ya hay CV en español: no se reemplaza solo.
-    expect(spanish.checked).toBe(true);
+    // Ya hay CV en español: no se reemplaza solo y el idioma no se elige hasta marcar la casilla.
     expect(useAsCv.checked).toBe(false);
+    expect(screen.queryByRole('radio')).toBeNull();
     expect(screen.getByText('Replaces your saved CV in Spanish.')).toBeTruthy();
-    expect(screen.getByText('The PDF looks like it is in Spanish.')).toBeTruthy();
     fireEvent.click(useAsCv);
-    fireEvent.click(screen.getByRole('radio', { name: 'CV in English' }));
+    const spanish = screen.getByRole('radio', { name: 'Spanish' }) as HTMLInputElement;
+    expect(spanish.checked).toBe(true);
+    expect(screen.getByRole('group', { name: 'Save as' }).getAttribute('aria-describedby')).toBe(
+      screen.getByText('The PDF looks like it is in Spanish.').id,
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'English' }));
     expect(screen.getByText('It is saved as your CV in English.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /move to the form/i }));
     expect(onApply.mock.calls[0]?.[2]).toBe('en');
@@ -935,6 +952,25 @@ describe('unsaved changes guard', () => {
     });
     expect(go).toHaveBeenCalledTimes(2);
     expect(router.push).not.toHaveBeenCalled();
+    dirty.unmount();
+  });
+
+  it('does not ask again with the native prompt once leaving was confirmed', () => {
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const dirty = renderHook(() => useUnsavedGuard(true));
+    expect(unload()).toBe(true);
+    act(() => {
+      requestCandidateLeave(() => undefined);
+    });
+    act(() => {
+      dirty.result.current.leave();
+    });
+    // history.back hacia otro documento: beforeunload ya no frena.
+    expect(unload()).toBe(false);
     dirty.unmount();
   });
 

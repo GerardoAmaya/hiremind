@@ -1,7 +1,7 @@
 'use client';
 
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { CandidateAccountProfile, CandidateCvInfo, Locale } from '@hiremind/shared';
 import { Button, ConfirmDialog, FileDrop, Icon, Notice, cn } from '@hiremind/ui';
 import { candidateAccountApi } from '@/lib/api/candidate-account';
@@ -23,6 +23,9 @@ export function CvCard({ profile, onChange }: CvCardProps) {
   const t = useTranslations('candidateAccount.cv');
   const uid = useId();
   const none = CV_SLOTS.every((language) => profile.cvs[language] === undefined);
+  // Un cambio de CV a la vez: cada respuesta trae el perfil completo y, con dos en vuelo, la que
+  // llega última pisaría a la otra con una foto vieja.
+  const [busySlot, setBusySlot] = useState<Locale | null>(null);
   return (
     <section aria-labelledby={`${uid}-title`} className="space-y-4">
       <div className="space-y-1">
@@ -35,7 +38,15 @@ export function CvCard({ profile, onChange }: CvCardProps) {
       <ul className="grid gap-3 md:grid-cols-2">
         {CV_SLOTS.map((language) => (
           <li key={language}>
-            <CvSlot language={language} cv={profile.cvs[language]} onChange={onChange} />
+            <CvSlot
+              language={language}
+              cv={profile.cvs[language]}
+              onChange={onChange}
+              locked={busySlot !== null && busySlot !== language}
+              onBusy={(busy) => {
+                setBusySlot(busy ? language : null);
+              }}
+            />
           </li>
         ))}
       </ul>
@@ -47,9 +58,12 @@ interface CvSlotProps {
   readonly language: Locale;
   readonly cv: CandidateCvInfo | undefined;
   readonly onChange: (profile: CandidateAccountProfile) => void;
+  /** Otra casilla está subiendo o quitando su CV: esta espera. */
+  readonly locked: boolean;
+  readonly onBusy: (busy: boolean) => void;
 }
 
-function CvSlot({ language, cv, onChange }: CvSlotProps) {
+function CvSlot({ language, cv, onChange, locked, onBusy }: CvSlotProps) {
   const t = useTranslations('candidateAccount.cv');
   const tc = useTranslations('careers.apply.cvErrors');
   const locale = useLocale();
@@ -60,6 +74,15 @@ function CvSlot({ language, cv, onChange }: CvSlotProps) {
   const [busy, setBusy] = useState<'upload' | 'view' | 'remove' | null>(null);
   const [message, setMessage] = useState<{ tone: 'pass' | 'fail'; text: string } | null>(null);
   const [fileError, setFileError] = useState<string | undefined>(undefined);
+  // Tras quitar el CV el botón que abrió el diálogo desaparece: el foco va al aviso (no a <body>).
+  const noticeRef = useRef<HTMLDivElement>(null);
+  const [focusNotice, setFocusNotice] = useState(false);
+  useEffect(() => {
+    if (!focusNotice || message === null) return;
+    noticeRef.current?.focus();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- el foco se pide una sola vez.
+    setFocusNotice(false);
+  }, [focusNotice, message]);
   const uploadedAt = cv?.uploadedAt;
   // El CV puede llegar por otro camino ("Usar también este PDF como mi CV"): la zona se cierra.
   useEffect(() => {
@@ -78,6 +101,7 @@ function CvSlot({ language, cv, onChange }: CvSlotProps) {
     }
     setFileError(undefined);
     setBusy('upload');
+    onBusy(true);
     try {
       onChange(await candidateAccountApi.replaceCv(language, file));
       setReplacing(false);
@@ -86,6 +110,7 @@ function CvSlot({ language, cv, onChange }: CvSlotProps) {
       setMessage({ tone: 'fail', text: t('failed') });
     } finally {
       setBusy(null);
+      onBusy(false);
     }
   };
 
@@ -113,15 +138,18 @@ function CvSlot({ language, cv, onChange }: CvSlotProps) {
   const remove = async () => {
     setMessage(null);
     setBusy('remove');
+    onBusy(true);
     try {
       onChange(await candidateAccountApi.deleteCv(language));
       setConfirmRemove(false);
       setMessage({ tone: 'pass', text: t('removed', { slot }) });
+      setFocusNotice(true);
     } catch {
       setConfirmRemove(false);
       setMessage({ tone: 'fail', text: t('removeFailed') });
     } finally {
       setBusy(null);
+      onBusy(false);
     }
   };
 
@@ -177,6 +205,7 @@ function CvSlot({ language, cv, onChange }: CvSlotProps) {
               aria-expanded={replacing}
               aria-controls={`${uid}-drop`}
               aria-label={t('replaceSlot', { slot })}
+              disabled={locked}
               onClick={() => {
                 setReplacing((value) => !value);
               }}
@@ -188,7 +217,7 @@ function CvSlot({ language, cv, onChange }: CvSlotProps) {
               variant="ghost"
               size="sm"
               aria-label={t('removeSlot', { slot })}
-              disabled={busy !== null}
+              disabled={busy !== null || locked}
               onClick={() => {
                 setConfirmRemove(true);
               }}
@@ -204,6 +233,7 @@ function CvSlot({ language, cv, onChange }: CvSlotProps) {
             aria-expanded={replacing}
             aria-controls={`${uid}-drop`}
             aria-label={t('uploadSlot', { slot })}
+            disabled={locked}
             onClick={() => {
               setReplacing((value) => !value);
             }}
@@ -219,7 +249,7 @@ function CvSlot({ language, cv, onChange }: CvSlotProps) {
             id={`${uid}-file`}
             label={cv ? t('replaceSlot', { slot }) : t('uploadSlot', { slot })}
             accept="application/pdf,.pdf"
-            disabled={busy === 'upload'}
+            disabled={busy === 'upload' || locked}
             prompt={
               <span className="flex flex-col items-center gap-2">
                 <Icon
@@ -238,7 +268,7 @@ function CvSlot({ language, cv, onChange }: CvSlotProps) {
         </div>
       ) : null}
       {message ? (
-        <Notice tone={message.tone} role="status">
+        <Notice ref={noticeRef} tone={message.tone}>
           {message.text}
         </Notice>
       ) : null}

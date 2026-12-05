@@ -101,7 +101,9 @@ export function AccountApplyPanel({
         motivation,
         locale,
         turnstileToken,
-        cvLanguage: plan.kind === 'none' ? undefined : plan.language,
+        // Solo si la persona eligió uno: si no, la API aplica la misma regla con los CV al día
+        // (la sesión puede estar vieja si el CV cambió en otra pestaña).
+        cvLanguage: plan.kind === 'choice' && picked !== null ? plan.language : undefined,
       });
       setSentCv(applied.cvLanguage ?? null);
       setPhase('sent');
@@ -203,7 +205,7 @@ export function AccountApplyPanel({
                   }}
                   options={CV_SLOTS.map((language) => ({
                     value: language,
-                    label: tcv('slotName', { language }),
+                    label: tcv('languageName', { language }),
                   }))}
                 />
                 <p className="text-xs text-text-3">{t('cvChoiceHint', { job: jobLanguage })}</p>
