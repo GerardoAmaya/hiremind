@@ -576,6 +576,11 @@ export const candidateDataExportSchema = z.object({
   cvFiles: z.array(candidateCvFileSchema).max(2),
   /** La foto de perfil (WebP), URL firmada corta; null si no hay. */
   photoFile: candidatePhotoSchema.nullable().default(null),
+  /**
+   * Dirección de la foto de Google que se guarda al entrar con Google (no la imagen); null si no
+   * hay. Campo agregado sin romper el formato @2 (default null para exportaciones anteriores).
+   */
+  googlePhotoUrl: z.url().nullable().default(null),
   applications: z.array(candidateApplicationSchema),
 });
 export type CandidateDataExport = z.infer<typeof candidateDataExportSchema>;

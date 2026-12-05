@@ -380,6 +380,11 @@ describe('candidate profile photo (e2e)', () => {
       const before = await profileOf(client);
       expect(before.googlePhotoAvailable).toBe(true);
       expect(before.photo).toBeNull();
+      // La exportación incluye la dirección guardada (el aviso dice que se guarda).
+      const exported = candidateDataExportSchema.parse(
+        await (await client.get('/v1/candidate-account/export')).json(),
+      );
+      expect(exported.googlePhotoUrl).toBe(GOOGLE_PICTURE_512);
       // Entrar no descarga nada.
       expect(photoFetch.calls).toHaveLength(0);
 
@@ -543,6 +548,8 @@ describe('candidate profile photo (e2e)', () => {
       );
       expect(exported.photoFile?.url).toContain(encodeURIComponent(key ?? ''));
       expect(exported.photoFile?.updatedAt).toBeDefined();
+      // Sin Google vinculado no hay dirección de foto de Google.
+      expect(exported.googlePhotoUrl).toBeNull();
 
       // Un resto sin fila que lo apunte (p. ej. un borrado de R2 que falló al reemplazar la foto).
       const [account] = await sql<{ id: string }>(

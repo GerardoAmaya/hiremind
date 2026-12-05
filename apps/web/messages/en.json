@@ -1272,7 +1272,7 @@
         },
         "photo": {
           "title": "Profile photo (optional)",
-          "body": "Only if you add one. You can upload a JPEG, PNG or WebP image up to {maxMb} MB: we crop it to a square, scale it down to {size} px and save a new WebP image, without the metadata of the original file (EXIF, GPS location, camera details). If you sign in with Google, we keep the address of your Google photo, not the image, and copy it to your account only when you press “Use my Google photo”. The photo is only for you: it is shown through signed links that expire after {photoMinutes} minutes, and no company ever receives it, not when you apply and not in their reports. We keep it until you remove or replace it (the previous one is deleted) or until you delete the account."
+          "body": "Only if you add one. You can upload a JPEG, PNG or WebP image up to {maxMb} MB: we crop it to a square, resize it to {size} × {size} px and save a new WebP image, without the metadata of the original file (EXIF, GPS location, camera details). If you sign in with Google, we keep the address of your Google photo, not the image, and copy it to your account only when you press “Use my Google photo”. The photo is only for you: it is shown through signed links that expire after {photoMinutes} minutes, and no company ever receives it, not when you apply and not in their reports. We keep it until you remove or replace it (the previous one is deleted) or until you delete the account."
         },
         "retention": {
           "title": "Until when",
@@ -1284,7 +1284,7 @@
         },
         "export": {
           "title": "Download your data",
-          "body": "From My profile you download a JSON file with your profile, your consent, your applications and temporary links to your CV and your profile photo."
+          "body": "From My profile you download a JSON file with your profile, your consent, your applications and temporary links to your CV and your profile photo and, if you sign in with Google, the address of your Google photo."
         },
         "delete": {
           "title": "Delete the account",

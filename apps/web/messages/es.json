@@ -1272,7 +1272,7 @@
         },
         "photo": {
           "title": "Foto de perfil (opcional)",
-          "body": "Solo si la agregas. Puedes subir una imagen JPEG, PNG o WebP de hasta {maxMb} MB: la recortamos en cuadrado, la reducimos a {size} px y guardamos una imagen WebP nueva, sin los metadatos del archivo original (EXIF, ubicación GPS, datos de la cámara). Si entras con Google, guardamos la dirección de tu foto de Google, no la imagen, y solo la copiamos a tu cuenta cuando pulsas «Usar mi foto de Google». La foto es solo para ti: se muestra con links firmados que vencen en {photoMinutes} minutos y ninguna empresa la recibe, ni al aplicar ni en sus informes. La guardamos hasta que la quitas o la cambias (la anterior se borra) o hasta que borras la cuenta."
+          "body": "Solo si la agregas. Puedes subir una imagen JPEG, PNG o WebP de hasta {maxMb} MB: la recortamos en cuadrado, la dejamos en {size} × {size} px y guardamos una imagen WebP nueva, sin los metadatos del archivo original (EXIF, ubicación GPS, datos de la cámara). Si entras con Google, guardamos la dirección de tu foto de Google, no la imagen, y solo la copiamos a tu cuenta cuando pulsas «Usar mi foto de Google». La foto es solo para ti: se muestra con links firmados que vencen en {photoMinutes} minutos y ninguna empresa la recibe, ni al aplicar ni en sus informes. La guardamos hasta que la quitas o la cambias (la anterior se borra) o hasta que borras la cuenta."
         },
         "retention": {
           "title": "Hasta cuándo",
@@ -1284,7 +1284,7 @@
         },
         "export": {
           "title": "Descargar tus datos",
-          "body": "Desde Mi perfil descargas un JSON con tu perfil, el consentimiento, tus aplicaciones y links temporales a tu CV y a tu foto de perfil."
+          "body": "Desde Mi perfil descargas un JSON con tu perfil, el consentimiento, tus aplicaciones y links temporales a tu CV y a tu foto de perfil y, si entras con Google, la dirección de tu foto de Google."
         },
         "delete": {
           "title": "Borrar la cuenta",

@@ -908,7 +908,7 @@ export class CandidateAccountService {
   /**
    * Todo lo guardado de la cuenta: perfil, evidencia del consentimiento (versión y fecha), correo
    * verificado, los PDF de los CV (español e inglés, URL firmada corta), la foto de perfil (URL
-   * firmada corta) y las aplicaciones.
+   * firmada corta), la dirección guardada de la foto de Google y las aplicaciones.
    */
   async exportData(accountId: string, now = new Date()): Promise<CandidateDataExport> {
     const [{ row, cvKeys }, applications] = await Promise.all([
@@ -941,6 +941,8 @@ export class CandidateAccountService {
       emailVerifiedAt: row.emailVerifiedAt.toISOString(),
       cvFiles,
       photoFile: await this.photoOf(row),
+      // Lo que se guarda tal cual (el aviso lo menciona): solo con Google vinculado.
+      googlePhotoUrl: row.googleSubject === null ? null : row.googlePictureUrl,
       applications,
     };
   }
