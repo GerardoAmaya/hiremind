@@ -339,12 +339,16 @@ export async function snapshot(page: Page, name: string): Promise<void> {
 export async function seriousViolations(page: Page): Promise<string[]> {
   await page.waitForLoadState('networkidle');
   // Las entradas animadas (terminal que se "imprime") se miden en su estado final: se esperan las
-  // animaciones finitas; las infinitas (cursor que parpadea) no cambian el contraste.
+  // animaciones finitas; las infinitas (cursor que parpadea) no cambian el contraste. Solo las del
+  // reloj del documento: las ligadas al scroll (animation-timeline: view()) nunca "terminan" si no
+  // se recorre la página y esperarlas colgaría la prueba.
   await page.evaluate(() =>
     Promise.all(
       document
         .getAnimations()
-        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .filter(
+          (a) => a.timeline === document.timeline && a.effect?.getTiming().iterations !== Infinity,
+        )
         .map((a) => a.finished.catch(() => undefined)),
     ),
   );
