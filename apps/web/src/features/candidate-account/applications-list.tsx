@@ -3,19 +3,27 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type {
   CandidateApplication,
   CandidateApplicationStatus,
   CandidateInterviewAccess,
 } from '@hiremind/shared';
-import { Button, ConfirmDialog, Icon, Notice, Skeleton, StatusChip, cn } from '@hiremind/ui';
+import {
+  Button,
+  ConfirmDialog,
+  Icon,
+  Notice,
+  Skeleton,
+  SkeletonRows,
+  StatusChip,
+  cn,
+} from '@hiremind/ui';
+import { ListLoadMore } from '@/features/shell/list-load-more';
+import { useCursorList } from '@/features/shell/use-cursor-list';
 import { candidateAccountApi } from '@/lib/api/candidate-account';
 import { careersPath } from '@/lib/api/careers';
 import { isApiError } from '@/lib/api/errors';
-
-type Load =
-  { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; items: CandidateApplication[] };
 
 const STEPS = ['sent', 'review', 'invite'] as const;
 
@@ -87,7 +95,13 @@ function rowBorder(status: CandidateApplicationStatus, interview: CandidateInter
 export function ApplicationsList() {
   const t = useTranslations('candidateAccount.applications');
   const format = useFormatter();
-  const [load, setLoad] = useState<Load>({ kind: 'loading' });
+  // Paginada por cursor ("Cargar más"); un 401 se ve como error (el área tiene su propio acceso).
+  const list = useCursorList(
+    'candidate-applications',
+    (cursor, signal) => candidateAccountApi.applications(signal, { cursor }),
+    { unauthorized: 'error' },
+  );
+  const load = list.resource;
   const [target, setTarget] = useState<CandidateApplication | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [message, setMessage] = useState<{ tone: 'pass' | 'fail'; text: string } | null>(null);
@@ -98,37 +112,13 @@ export function ApplicationsList() {
     if (message) messageRef.current?.focus();
   }, [message]);
 
-  const fetchList = useCallback((signal?: AbortSignal) => {
-    candidateAccountApi
-      .applications(signal)
-      .then((items) => {
-        setLoad({ kind: 'ready', items });
-      })
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === 'AbortError') return;
-        setLoad({ kind: 'failed' });
-      });
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchList(controller.signal);
-    return () => {
-      controller.abort();
-    };
-  }, [fetchList]);
-
   const confirmDelete = async () => {
     if (!target) return;
     setDeleting(true);
     try {
       await candidateAccountApi.deleteDataAt(target.id);
       setMessage({ tone: 'pass', text: t('deleted', { org: target.organizationName }) });
-      setLoad((prev) =>
-        prev.kind === 'ready'
-          ? { kind: 'ready', items: prev.items.filter((item) => item.id !== target.id) }
-          : prev,
-      );
+      list.remove(target.id);
       setTarget(null);
     } catch {
       setMessage({ tone: 'fail', text: t('deleteFailed') });
@@ -153,49 +143,46 @@ export function ApplicationsList() {
         </Notice>
       ) : null}
 
-      {load.kind === 'loading' ? (
+      {load.status === 'loading' ? (
         <div className="space-y-3" aria-busy>
           <span className="sr-only">{t('loading')}</span>
           <Skeleton className="h-36 w-full" />
           <Skeleton className="h-36 w-full" />
         </div>
-      ) : load.kind === 'failed' ? (
+      ) : load.status === 'error' ? (
         <div className="space-y-3">
           <Notice tone="fail">{t('loadFailed')}</Notice>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setLoad({ kind: 'loading' });
-              fetchList();
-            }}
-          >
+          <Button variant="outline" size="sm" onClick={list.reload}>
             {t('retry')}
           </Button>
         </div>
-      ) : load.items.length === 0 ? (
+      ) : load.data.length === 0 ? (
         <div className="border border-dashed border-border px-6 py-12">
           <Icon name="inbox" size={22} className="text-text-3" />
           <h2 className="mt-4 font-condensed text-2xl font-medium">{t('emptyTitle')}</h2>
           <p className="mt-2 max-w-[52ch] text-text-2">{t('emptyBody')}</p>
         </div>
       ) : (
-        <ul className="space-y-4">
-          {load.items.map((item) => (
-            <ApplicationRow
-              key={item.id}
-              item={item}
-              submitted={format.dateTime(new Date(item.submittedAt), { dateStyle: 'medium' })}
-              onDelete={() => {
-                setMessage(null);
-                setTarget(item);
-              }}
-              onStale={() => {
-                fetchList();
-              }}
-            />
-          ))}
-        </ul>
+        <div className="space-y-4">
+          <ul className="space-y-4">
+            {load.data.map((item) => (
+              <ApplicationRow
+                key={item.id}
+                item={item}
+                submitted={format.dateTime(new Date(item.submittedAt), { dateStyle: 'medium' })}
+                onDelete={() => {
+                  setMessage(null);
+                  setTarget(item);
+                }}
+                onStale={list.refresh}
+              />
+            ))}
+          </ul>
+          {list.loadingMore ? (
+            <SkeletonRows rows={1} className="border-x-0 bg-transparent" />
+          ) : null}
+          <ListLoadMore list={list} />
+        </div>
       )}
 
       <p className="flex items-start gap-2 text-sm text-text-3">
@@ -288,7 +275,12 @@ function ApplicationRow({
   return (
     <li
       aria-labelledby={titleId}
-      className={cn('relative border bg-panel', rowBorder(item.status, interview))}
+      data-row-key={item.id}
+      tabIndex={-1}
+      className={cn(
+        'relative border bg-panel outline-none focus-visible:outline-2 focus-visible:outline-ring',
+        rowBorder(item.status, interview),
+      )}
     >
       <div className="flex flex-wrap items-start justify-between gap-4 px-5 pb-4 pt-5">
         <div className="min-w-0 space-y-1">

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from '../cn';
+import { Skeleton } from './skeleton';
 
 export interface DataColumn<Row> {
   readonly id: string;
@@ -19,12 +20,16 @@ export interface DataTableProps<Row> {
   readonly caption: string;
   readonly empty?: ReactNode;
   readonly className?: string | undefined;
+  /** Filas de carga al final (p. ej. mientras llega la página siguiente). */
+  readonly loadingRows?: number | undefined;
 }
 
 /**
  * Tabla densa de Mission Control: cabeceras mono en mayúsculas, filas con línea ámbar al pasar o
  * enfocar dentro, números tabulares. Tabla real (th/scope) para lectores de pantalla.
  * En pantallas estrechas la región se desplaza en horizontal y es enfocable con teclado.
+ * Cada fila lleva `data-row-key` y tabIndex -1: una lista paginada puede mover el foco a la
+ * primera fila nueva tras "Cargar más" sin sumar paradas de tabulación.
  */
 export function DataTable<Row>({
   columns,
@@ -33,6 +38,7 @@ export function DataTable<Row>({
   caption,
   empty,
   className,
+  loadingRows = 0,
 }: DataTableProps<Row>) {
   return (
     <div
@@ -60,7 +66,7 @@ export function DataTable<Row>({
           </tr>
         </thead>
         <tbody>
-          {rows.length === 0 ? (
+          {rows.length === 0 && loadingRows === 0 ? (
             <tr>
               <td colSpan={columns.length} className="px-4 py-10 text-center text-text-3">
                 {empty}
@@ -70,9 +76,12 @@ export function DataTable<Row>({
             rows.map((row) => (
               <tr
                 key={rowKey(row)}
+                data-row-key={rowKey(row)}
+                tabIndex={-1}
                 className={cn(
                   'group relative border-b border-border last:border-b-0',
                   'transition-colors duration-150 hover:bg-panel-raised focus-within:bg-panel-raised',
+                  'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                 )}
               >
                 {columns.map((column, index) => {
@@ -95,6 +104,19 @@ export function DataTable<Row>({
               </tr>
             ))
           )}
+          {Array.from({ length: loadingRows }, (_, i) => (
+            <tr
+              key={`loading-${String(i)}`}
+              aria-hidden
+              className="border-b border-border last:border-b-0"
+            >
+              {columns.map((column) => (
+                <td key={column.id} className={cn('px-4 py-3', column.className)}>
+                  <Skeleton className="h-4 w-full max-w-[12rem]" />
+                </td>
+              ))}
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

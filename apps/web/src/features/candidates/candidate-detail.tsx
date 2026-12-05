@@ -16,6 +16,7 @@ import {
   PageHeader,
   SegmentedMeter,
   Skeleton,
+  SkeletonRows,
   StatusChip,
   Tag,
 } from '@hiremind/ui';
@@ -24,6 +25,8 @@ import { DecisionChip } from '@/features/interviews/decision-controls';
 import { useDateFormat } from '@/features/shell/format';
 import { LoadState } from '@/features/shell/load-state';
 import { useSession } from '@/features/shell/session-context';
+import { ListLoadMore } from '@/features/shell/list-load-more';
+import { useCursorList } from '@/features/shell/use-cursor-list';
 import { useResource } from '@/features/shell/use-resource';
 import { hiringApi } from '@/lib/api/hiring';
 import { ApiError, isApiError, type ApiErrorCode } from '@/lib/api/errors';
@@ -436,10 +439,12 @@ function CandidateInterviews({ candidateId }: { candidateId: string }) {
   const t = useTranslations('candidateDetail');
   const ts = useTranslations('interviews.statuses');
   const { organization } = useSession();
-  const { state } = useResource(
+  // Filtradas en la API (no se baja la lista de la empresa); paginadas por si son muchas.
+  const list = useCursorList(
     `candidate-interviews:${organization.id}:${candidateId}`,
-    (signal) => hiringApi.listInterviews(organization.id, signal),
+    (cursor, signal) => hiringApi.listInterviews(organization.id, signal, { candidateId, cursor }),
   );
+  const state = list.resource;
   return (
     <section
       aria-labelledby="candidate-interviews-title"
@@ -452,30 +457,34 @@ function CandidateInterviews({ candidateId }: { candidateId: string }) {
         <Skeleton className="h-12" />
       ) : state.status === 'error' ? (
         <p className="text-sm text-text-3">{t('interviewsError')}</p>
+      ) : state.data.length === 0 ? (
+        <p className="text-sm text-text-3">{t('noInterviews')}</p>
       ) : (
-        (() => {
-          const mine = state.data.filter((i) => i.candidateId === candidateId);
-          return mine.length === 0 ? (
-            <p className="text-sm text-text-3">{t('noInterviews')}</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {mine.map((i) => (
-                <li key={i.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
-                  <Link
-                    href={`/app/interviews/${i.id}`}
-                    className="block font-medium hover:text-amber-text"
-                  >
-                    {i.jobTitle}
-                  </Link>
-                  <span className="flex flex-wrap gap-2">
-                    <StatusChip tone={interviewTone(i.status)} label={ts(i.status)} />
-                    <DecisionChip decision={i.decision} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          );
-        })()
+        <>
+          <ul className="divide-y divide-border">
+            {state.data.map((i) => (
+              <li
+                key={i.id}
+                data-row-key={i.id}
+                tabIndex={-1}
+                className="space-y-2 py-3 outline-none first:pt-0 last:pb-0 focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <Link
+                  href={`/app/interviews/${i.id}`}
+                  className="block font-medium hover:text-amber-text"
+                >
+                  {i.jobTitle}
+                </Link>
+                <span className="flex flex-wrap gap-2">
+                  <StatusChip tone={interviewTone(i.status)} label={ts(i.status)} />
+                  <DecisionChip decision={i.decision} />
+                </span>
+              </li>
+            ))}
+          </ul>
+          {list.loadingMore ? <SkeletonRows rows={1} className="border-x-0" /> : null}
+          <ListLoadMore list={list} className="-mx-5 -mb-5 border-x-0" />
+        </>
       )}
     </section>
   );

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import type { Interview } from '@hiremind/shared';
+import type { Interview, InterviewSummary } from '@hiremind/shared';
 import {
   Button,
   buttonVariants,
@@ -17,8 +17,10 @@ import {
 } from '@hiremind/ui';
 import { useApiErrorText } from '@/features/auth/use-form';
 import { useDateFormat } from '@/features/shell/format';
+import { ListLoadMore } from '@/features/shell/list-load-more';
 import { LoadState } from '@/features/shell/load-state';
 import { useSession } from '@/features/shell/session-context';
+import { useCursorList } from '@/features/shell/use-cursor-list';
 import { useResource } from '@/features/shell/use-resource';
 import { hiringApi } from '@/lib/api/hiring';
 import { isApiError, type ApiErrorCode } from '@/lib/api/errors';
@@ -41,13 +43,50 @@ type Outcome =
   | { kind: 'ok'; action: 'cancel' | 'resend' | DecisionAction; interview: Interview }
   | { kind: 'error'; code: ApiErrorCode };
 
-/** `initialDecision` sale de `?decision=` (ya validado en lista blanca por la página). */
+/** Conteo de entrevistas que cumplen carril y decisión según el resumen de la API. */
+function countOf(
+  summary: InterviewSummary | null,
+  match: { lane?: LaneId | null; decision?: DecisionFilter },
+): number | null {
+  if (summary === null) return null;
+  return summary.counts
+    .filter(
+      (c) =>
+        (match.lane == null || laneOf(c.status) === match.lane) &&
+        (match.decision === undefined || match.decision === 'all' || c.decision === match.decision),
+    )
+    .reduce((sum, c) => sum + c.count, 0);
+}
+
+/**
+ * `initialDecision` sale de `?decision=` (ya validado en lista blanca por la página). La lista va
+ * paginada por cursor con los filtros en la API (carril y decisión); los conteos de la franja y de
+ * los filtros salen del resumen agrupado, así no dependen de cuántas filas se cargaron.
+ */
 export function InterviewsBoard({ initialDecision = 'all' }: { initialDecision?: DecisionFilter }) {
   const t = useTranslations('interviews');
   const { organization } = useSession();
-  const { state, reload, replace } = useResource(`interviews:${organization.id}`, (signal) =>
-    hiringApi.listInterviews(organization.id, signal),
+  const orgId = organization.id;
+  const [lane, setLane] = useState<LaneId | null>(null);
+  const [decision, setDecision] = useState<DecisionFilter>(initialDecision);
+  const summary = useResource(`interviews-summary:${orgId}`, (signal) =>
+    hiringApi.interviewSummary(orgId, signal),
   );
+  const list = useCursorList(`interviews:${orgId}:${lane ?? 'all'}:${decision}`, (cursor, signal) =>
+    hiringApi.listInterviews(orgId, signal, {
+      lane: lane ?? undefined,
+      decision: decision === 'all' ? undefined : decision,
+      cursor,
+    }),
+  );
+
+  // Tras una mutación los conteos se refrescan sin parpadeo (la lista se actualiza en su sitio).
+  const refreshSummary = () => {
+    hiringApi
+      .interviewSummary(orgId)
+      .then(summary.replace)
+      .catch(() => undefined);
+  };
 
   return (
     <div className="space-y-8">
@@ -61,28 +100,37 @@ export function InterviewsBoard({ initialDecision = 'all' }: { initialDecision?:
           </Link>
         }
       />
-      <LoadState resource={state} onRetry={reload} loadingLabel={t('loading')}>
-        {(items) => (
-          <Board
-            items={items}
-            initialDecision={initialDecision}
-            onChange={(updated) => {
-              replace(items.map((i) => (i.id === updated.id ? updated : i)));
-            }}
-          />
-        )}
-      </LoadState>
+      <Board
+        list={list}
+        summary={summary.state.status === 'ready' ? summary.state.data : null}
+        lane={lane}
+        onLane={setLane}
+        decision={decision}
+        onDecision={setDecision}
+        onChange={(updated) => {
+          list.update(updated);
+          refreshSummary();
+        }}
+      />
     </div>
   );
 }
 
 function Board({
-  items,
-  initialDecision,
+  list,
+  summary,
+  lane,
+  onLane,
+  decision,
+  onDecision,
   onChange,
 }: {
-  items: Interview[];
-  initialDecision: DecisionFilter;
+  list: ReturnType<typeof useCursorList<Interview>>;
+  summary: InterviewSummary | null;
+  lane: LaneId | null;
+  onLane: (lane: LaneId | null) => void;
+  decision: DecisionFilter;
+  onDecision: (decision: DecisionFilter) => void;
   onChange: (interview: Interview) => void;
 }) {
   const t = useTranslations('interviews');
@@ -91,17 +139,15 @@ function Board({
   const apiErrorText = useApiErrorText();
   const dates = useDateFormat();
   const { organization } = useSession();
-  const [lane, setLane] = useState<LaneId | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const [decision, setDecision] = useState<DecisionFilter>(initialDecision);
 
-  const byDecision = decision === 'all' ? items : items.filter((i) => i.decision === decision);
-  const rows = lane ? byDecision.filter((i) => laneOf(i.status) === lane) : byDecision;
+  const orgTotal = countOf(summary, {});
+  const matching = countOf(summary, { lane, decision });
 
   const changeDecision = (next: DecisionFilter) => {
-    setDecision(next);
+    onDecision(next);
     // La URL refleja el filtro (compartible y usado por la paleta) sin recargar la página.
     const url = new URL(window.location.href);
     if (next === 'all') url.searchParams.delete('decision');
@@ -134,14 +180,14 @@ function Board({
           label={t('pipelineLabel')}
           selected={lane}
           onSelect={(id) => {
-            setLane(id as LaneId | null);
+            onLane(id as LaneId | null);
           }}
           shareLabel={(l, total) => t('share', { n: l.count, total })}
           lanes={INTERVIEW_LANES.map((l) => ({
             id: l.id,
             label: t(`lanes.${l.id}`),
             tone: l.tone,
-            count: items.filter((i) => laneOf(i.status) === l.id).length,
+            count: countOf(summary, { lane: l.id }) ?? 0,
             detail: l.statuses.map((s) => ts(s)).join(' · '),
           }))}
         />
@@ -173,9 +219,7 @@ function Board({
           options={DECISION_FILTERS.map((value) => ({
             value,
             label: value === 'all' ? td('filterAll') : td(`labels.${value}`),
-            detail: td('count', {
-              n: value === 'all' ? items.length : items.filter((i) => i.decision === value).length,
-            }),
+            detail: td('count', { n: countOf(summary, { decision: value }) ?? 0 }),
           }))}
         />
       </div>
@@ -183,15 +227,15 @@ function Board({
       <div className="flex items-center justify-between gap-3">
         <p className="font-mono text-xs text-text-3">
           {lane
-            ? t('filtered', { lane: t(`lanes.${lane}`), n: rows.length })
-            : t('all', { n: rows.length })}
+            ? t('filtered', { lane: t(`lanes.${lane}`), n: matching ?? list.items.length })
+            : t('all', { n: matching ?? list.items.length })}
         </p>
         {lane ? (
           <Button
             variant="ghost"
             size="sm"
             onClick={() => {
-              setLane(null);
+              onLane(null);
             }}
           >
             {t('clearFilter')}
@@ -200,134 +244,143 @@ function Board({
       </div>
 
       <div data-tour="interviews-table">
-        <DataTable<Interview>
-          caption={t('tableCaption')}
-          rows={rows}
-          rowKey={(i) => i.id}
-          empty={
-            items.length === 0 ? (
-              <span className="space-y-3">
-                <span className="block">{t('empty')}</span>
-                <Link
-                  href="/app/interviews/new"
-                  className="font-mono text-xs text-amber-text underline"
-                >
-                  {t('emptyCta')}
-                </Link>
-              </span>
-            ) : lane ? (
-              t('emptyLane')
-            ) : (
-              td('emptyFilter')
-            )
-          }
-          columns={[
-            {
-              id: 'candidate',
-              header: t('columns.candidate'),
-              rowHeader: true,
-              cell: (i) => (
-                <Link
-                  href={`/app/interviews/${i.id}`}
-                  className="font-medium hover:text-amber-text"
-                >
-                  {i.candidateName}
-                </Link>
-              ),
-            },
-            {
-              id: 'job',
-              header: t('columns.job'),
-              cell: (i) => (
-                <Link href={`/app/jobs/${i.jobId}`} className="text-text-2 hover:text-amber-text">
-                  {i.jobTitle}
-                </Link>
-              ),
-            },
-            {
-              id: 'status',
-              header: t('columns.status'),
-              cell: (i) => (
-                <StatusChip
-                  tone={interviewTone(i.status)}
-                  label={ts(i.status)}
-                  live={isLiveStatus(i.status)}
-                />
-              ),
-            },
-            {
-              id: 'decision',
-              header: td('column'),
-              className: 'hidden sm:table-cell',
-              cell: (i) => <DecisionChip decision={i.decision} />,
-            },
-            {
-              id: 'expires',
-              header: t('columns.expires'),
-              className: 'hidden md:table-cell whitespace-nowrap font-mono text-xs text-text-3',
-              cell: (i) => (i.status === 'INVITED' ? dates.dateTime(i.linkExpiresAt) : '—'),
-            },
-            {
-              id: 'created',
-              header: t('columns.created'),
-              className: 'hidden lg:table-cell whitespace-nowrap font-mono text-xs text-text-3',
-              cell: (i) => dates.date(i.createdAt),
-            },
-            {
-              id: 'actions',
-              header: t('columns.actions'),
-              className: 'text-right whitespace-nowrap',
-              cell: (i) => (
-                <span className="inline-flex gap-2">
-                  <Link
-                    href={`/app/interviews/${i.id}`}
-                    aria-label={t('openFor', { name: i.candidateName })}
-                    className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-                  >
-                    {t('open')}
-                  </Link>
-                  {canResend(i.status) ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      aria-label={t('resendFor', { name: i.candidateName })}
-                      onClick={() => {
-                        setOutcome(null);
-                        setPending({ kind: 'resend', interview: i });
-                      }}
+        <LoadState resource={list.resource} onRetry={list.reload} loadingLabel={t('loading')}>
+          {(rows) => (
+            <DataTable<Interview>
+              caption={t('tableCaption')}
+              rows={rows}
+              rowKey={(i) => i.id}
+              loadingRows={list.loadingMore ? 3 : 0}
+              empty={
+                orgTotal === 0 || (orgTotal === null && lane === null && decision === 'all') ? (
+                  <span className="space-y-3">
+                    <span className="block">{t('empty')}</span>
+                    <Link
+                      href="/app/interviews/new"
+                      className="font-mono text-xs text-amber-text underline"
                     >
-                      {t('resend')}
-                    </Button>
-                  ) : null}
-                  <DecisionActions
-                    interview={i}
-                    density="compact"
-                    onChange={(updated, action) => {
-                      onChange(updated);
-                      setOutcome({ kind: 'ok', action, interview: updated });
-                    }}
-                    onError={(code) => {
-                      setOutcome({ kind: 'error', code });
-                    }}
-                  />
-                  {canCancel(i.status) ? (
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      aria-label={t('cancelFor', { name: i.candidateName })}
-                      onClick={() => {
-                        setOutcome(null);
-                        setPending({ kind: 'cancel', interview: i });
-                      }}
+                      {t('emptyCta')}
+                    </Link>
+                  </span>
+                ) : lane ? (
+                  t('emptyLane')
+                ) : (
+                  td('emptyFilter')
+                )
+              }
+              columns={[
+                {
+                  id: 'candidate',
+                  header: t('columns.candidate'),
+                  rowHeader: true,
+                  cell: (i) => (
+                    <Link
+                      href={`/app/interviews/${i.id}`}
+                      className="font-medium hover:text-amber-text"
                     >
-                      {t('cancel')}
-                    </Button>
-                  ) : null}
-                </span>
-              ),
-            },
-          ]}
-        />
+                      {i.candidateName}
+                    </Link>
+                  ),
+                },
+                {
+                  id: 'job',
+                  header: t('columns.job'),
+                  cell: (i) => (
+                    <Link
+                      href={`/app/jobs/${i.jobId}`}
+                      className="text-text-2 hover:text-amber-text"
+                    >
+                      {i.jobTitle}
+                    </Link>
+                  ),
+                },
+                {
+                  id: 'status',
+                  header: t('columns.status'),
+                  cell: (i) => (
+                    <StatusChip
+                      tone={interviewTone(i.status)}
+                      label={ts(i.status)}
+                      live={isLiveStatus(i.status)}
+                    />
+                  ),
+                },
+                {
+                  id: 'decision',
+                  header: td('column'),
+                  className: 'hidden sm:table-cell',
+                  cell: (i) => <DecisionChip decision={i.decision} />,
+                },
+                {
+                  id: 'expires',
+                  header: t('columns.expires'),
+                  className: 'hidden md:table-cell whitespace-nowrap font-mono text-xs text-text-3',
+                  cell: (i) => (i.status === 'INVITED' ? dates.dateTime(i.linkExpiresAt) : '—'),
+                },
+                {
+                  id: 'created',
+                  header: t('columns.created'),
+                  className: 'hidden lg:table-cell whitespace-nowrap font-mono text-xs text-text-3',
+                  cell: (i) => dates.date(i.createdAt),
+                },
+                {
+                  id: 'actions',
+                  header: t('columns.actions'),
+                  className: 'text-right whitespace-nowrap',
+                  cell: (i) => (
+                    <span className="inline-flex gap-2">
+                      <Link
+                        href={`/app/interviews/${i.id}`}
+                        aria-label={t('openFor', { name: i.candidateName })}
+                        className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                      >
+                        {t('open')}
+                      </Link>
+                      {canResend(i.status) ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          aria-label={t('resendFor', { name: i.candidateName })}
+                          onClick={() => {
+                            setOutcome(null);
+                            setPending({ kind: 'resend', interview: i });
+                          }}
+                        >
+                          {t('resend')}
+                        </Button>
+                      ) : null}
+                      <DecisionActions
+                        interview={i}
+                        density="compact"
+                        onChange={(updated, action) => {
+                          onChange(updated);
+                          setOutcome({ kind: 'ok', action, interview: updated });
+                        }}
+                        onError={(code) => {
+                          setOutcome({ kind: 'error', code });
+                        }}
+                      />
+                      {canCancel(i.status) ? (
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          aria-label={t('cancelFor', { name: i.candidateName })}
+                          onClick={() => {
+                            setOutcome(null);
+                            setPending({ kind: 'cancel', interview: i });
+                          }}
+                        >
+                          {t('cancel')}
+                        </Button>
+                      ) : null}
+                    </span>
+                  ),
+                },
+              ]}
+            />
+          )}
+        </LoadState>
+        <ListLoadMore list={list} total={matching ?? undefined} />
       </div>
 
       <ConfirmDialog

@@ -1,19 +1,27 @@
 import {
   candidateListSchema,
   candidateSchema,
+  candidateSummarySchema,
   interviewDetailSchema,
   interviewListSchema,
   interviewSchema,
+  interviewSummarySchema,
   jobDraftSchema,
   jobListSchema,
   jobSchema,
+  jobSummarySchema,
   personaListSchema,
   signedUrlSchema,
   technicalQuestionRegenerateResponseSchema,
   technicalQuestionsGenerateResponseSchema,
   type Candidate,
   type CandidateInput,
+  type CandidateListItem,
+  type CandidateSummary,
+  type HiringDecision,
   type Interview,
+  type InterviewLane,
+  type InterviewSummary,
   type InterviewDecisionInput,
   type InterviewDetail,
   type InterviewInput,
@@ -22,6 +30,8 @@ import {
   type JobDraftRequest,
   type JobInput,
   type JobPatch,
+  type JobSummary,
+  type Page,
   type Persona,
   type SignedUrl,
   type TechnicalQuestionRegenerateRequest,
@@ -30,13 +40,31 @@ import {
   type TechnicalQuestionsGenerateResponse,
 } from '@hiremind/shared';
 import { apiClient, type ApiClient } from './client';
+import { collectPages, toQuery, type PageParams } from './page-query';
+
+/** Filtros de la lista de entrevistas (ver interviewListQuerySchema). */
+export interface InterviewListParams extends PageParams {
+  readonly lane?: InterviewLane | undefined;
+  readonly decision?: HiringDecision | undefined;
+  readonly candidateId?: string | undefined;
+  readonly jobId?: string | undefined;
+}
+
+export interface CandidateListParams extends PageParams {
+  readonly includeArchived?: boolean | undefined;
+  readonly q?: string | undefined;
+}
+
+export interface JobListParams extends PageParams {
+  readonly status?: Job['status'] | undefined;
+}
 
 const seg = encodeURIComponent;
 
 /** Endpoints de empresa del contrato F2 (vacantes, personas, candidatos, entrevistas). */
 export function createHiringApi(client: ApiClient = apiClient) {
   const org = (orgId: string) => `/orgs/${seg(orgId)}`;
-  return {
+  const api = {
     async listPersonas(orgId: string, signal?: AbortSignal): Promise<Persona[]> {
       const list = await client.json(`${org(orgId)}/personas`, {
         schema: personaListSchema,
@@ -72,9 +100,21 @@ export function createHiringApi(client: ApiClient = apiClient) {
         signal,
       });
     },
-    async listJobs(orgId: string, signal?: AbortSignal): Promise<Job[]> {
-      const list = await client.json(`${org(orgId)}/jobs`, { schema: jobListSchema, signal });
-      return list.items;
+    /** Una página de vacantes (las más nuevas primero). */
+    listJobs(orgId: string, signal?: AbortSignal, params: JobListParams = {}): Promise<Page<Job>> {
+      const qs = toQuery({ status: params.status, cursor: params.cursor, limit: params.limit });
+      return client.json(`${org(orgId)}/jobs${qs}`, { schema: jobListSchema, signal });
+    },
+    /** Todas las vacantes (acotado) para selectores y filtros; `status` filtra en la API. */
+    listAllJobs(
+      orgId: string,
+      signal?: AbortSignal,
+      params: Pick<JobListParams, 'status'> = {},
+    ): Promise<Job[]> {
+      return collectPages((page) => api.listJobs(orgId, signal, { ...params, ...page }));
+    },
+    jobSummary(orgId: string, signal?: AbortSignal): Promise<JobSummary> {
+      return client.json(`${org(orgId)}/jobs/summary`, { schema: jobSummarySchema, signal });
     },
     createJob(orgId: string, body: JobInput): Promise<Job> {
       return client.json(`${org(orgId)}/jobs`, { body, schema: jobSchema });
@@ -90,18 +130,29 @@ export function createHiringApi(client: ApiClient = apiClient) {
       });
     },
 
-    /** Por defecto sin archivados; `includeArchived` los suma. */
-    async listCandidates(
+    /** Una página de candidatos. Por defecto sin archivados; `includeArchived` los suma. */
+    listCandidates(
       orgId: string,
       signal?: AbortSignal,
-      options: { includeArchived?: boolean } = {},
-    ): Promise<Candidate[]> {
-      const query = options.includeArchived ? '?includeArchived=true' : '';
-      const list = await client.json(`${org(orgId)}/candidates${query}`, {
-        schema: candidateListSchema,
+      params: CandidateListParams = {},
+    ): Promise<Page<CandidateListItem>> {
+      const qs = toQuery({
+        includeArchived: params.includeArchived === true ? 'true' : undefined,
+        q: params.q?.trim(),
+        cursor: params.cursor,
+        limit: params.limit,
+      });
+      return client.json(`${org(orgId)}/candidates${qs}`, { schema: candidateListSchema, signal });
+    },
+    /** Todos los candidatos activos (acotado) para el selector de invitar. */
+    listAllCandidates(orgId: string, signal?: AbortSignal): Promise<CandidateListItem[]> {
+      return collectPages((page) => api.listCandidates(orgId, signal, page));
+    },
+    candidateSummary(orgId: string, signal?: AbortSignal): Promise<CandidateSummary> {
+      return client.json(`${org(orgId)}/candidates/summary`, {
+        schema: candidateSummarySchema,
         signal,
       });
-      return list.items;
     },
     archiveCandidate(orgId: string, candidateId: string): Promise<Candidate> {
       return client.json(`${org(orgId)}/candidates/${seg(candidateId)}/archive`, {
@@ -135,12 +186,28 @@ export function createHiringApi(client: ApiClient = apiClient) {
       });
     },
 
-    async listInterviews(orgId: string, signal?: AbortSignal): Promise<Interview[]> {
-      const list = await client.json(`${org(orgId)}/interviews`, {
-        schema: interviewListSchema,
+    /** Una página de entrevistas con filtros combinables (carril, decisión, candidato, vacante). */
+    listInterviews(
+      orgId: string,
+      signal?: AbortSignal,
+      params: InterviewListParams = {},
+    ): Promise<Page<Interview>> {
+      const qs = toQuery({
+        lane: params.lane,
+        decision: params.decision,
+        candidateId: params.candidateId,
+        jobId: params.jobId,
+        cursor: params.cursor,
+        limit: params.limit,
+      });
+      return client.json(`${org(orgId)}/interviews${qs}`, { schema: interviewListSchema, signal });
+    },
+    /** Conteos por estado y decisión (carriles, filtros y panel). */
+    interviewSummary(orgId: string, signal?: AbortSignal): Promise<InterviewSummary> {
+      return client.json(`${org(orgId)}/interviews/summary`, {
+        schema: interviewSummarySchema,
         signal,
       });
-      return list.items;
     },
     getInterview(
       orgId: string,
@@ -179,6 +246,7 @@ export function createHiringApi(client: ApiClient = apiClient) {
       });
     },
   };
+  return api;
 }
 
 export type HiringApi = ReturnType<typeof createHiringApi>;

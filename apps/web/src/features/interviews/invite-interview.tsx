@@ -35,11 +35,12 @@ export function InviteInterview({
   const t = useTranslations('inviteInterview');
   const { organization } = useSession();
   const { state, reload } = useResource(`invite-options:${organization.id}`, async (signal) => {
+    // Selectores: todas las vacantes abiertas y los candidatos activos (recorrido acotado de páginas).
     const [jobs, candidates] = await Promise.all([
-      hiringApi.listJobs(organization.id, signal),
-      hiringApi.listCandidates(organization.id, signal),
+      hiringApi.listAllJobs(organization.id, signal, { status: 'OPEN' }),
+      hiringApi.listAllCandidates(organization.id, signal),
     ]);
-    return { jobs: jobs.filter((j) => j.status === 'OPEN'), candidates };
+    return { jobs, candidates };
   });
 
   return (

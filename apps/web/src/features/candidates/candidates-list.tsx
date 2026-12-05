@@ -2,55 +2,82 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
-import type { Candidate, HiringDecision } from '@hiremind/shared';
-import { buttonVariants, Checkbox, DataTable, PageHeader, StatusChip, Tag } from '@hiremind/ui';
+import { useEffect, useId, useState } from 'react';
+import { CANDIDATE_SEARCH_MAX, type CandidateListItem } from '@hiremind/shared';
+import {
+  buttonVariants,
+  Checkbox,
+  DataTable,
+  PageHeader,
+  SearchInput,
+  StatusChip,
+  Tag,
+} from '@hiremind/ui';
 import { DecisionChip } from '@/features/interviews/decision-controls';
 import { useDateFormat } from '@/features/shell/format';
+import { ListLoadMore } from '@/features/shell/list-load-more';
 import { LoadState } from '@/features/shell/load-state';
 import { useSession } from '@/features/shell/session-context';
-import { useResource } from '@/features/shell/use-resource';
+import { useCursorList } from '@/features/shell/use-cursor-list';
 import { hiringApi } from '@/lib/api/hiring';
 import { profileTone } from '@/lib/hiring/status';
 
-type Row = Candidate & { latestDecision: HiringDecision | null };
+type Row = CandidateListItem;
 
-/** Decisión de la entrevista más reciente de cada candidato (la lista llega de la más nueva). */
-function withLatestDecision(
-  candidates: Candidate[],
-  interviews: { candidateId: string; decision: HiringDecision }[],
-): Row[] {
-  const latest = new Map<string, HiringDecision>();
-  for (const interview of interviews) {
-    if (!latest.has(interview.candidateId)) latest.set(interview.candidateId, interview.decision);
-  }
-  return candidates.map((c) => ({ ...c, latestDecision: latest.get(c.id) ?? null }));
+/** Espera tras la última tecla antes de buscar en la API (sin una petición por letra). */
+const SEARCH_DEBOUNCE_MS = 250;
+
+/** Refleja un filtro en la URL (compartible) sin recargar la página. */
+function setSearchParam(name: string, value: string | null) {
+  const url = new URL(window.location.href);
+  if (value) url.searchParams.set(name, value);
+  else url.searchParams.delete(name);
+  window.history.replaceState(window.history.state, '', url);
 }
 
-/** `initialShowArchived` sale de `?archived=1` (la paleta de comandos lo usa). */
-export function CandidatesList({ initialShowArchived = false }: { initialShowArchived?: boolean }) {
+/**
+ * `initialShowArchived` sale de `?archived=1` (la paleta de comandos lo usa) e `initialQuery` de
+ * `?q=`. Lista paginada por cursor: cambiar un filtro vuelve a la primera página.
+ */
+export function CandidatesList({
+  initialShowArchived = false,
+  initialQuery = '',
+}: {
+  initialShowArchived?: boolean;
+  initialQuery?: string;
+}) {
   const t = useTranslations('candidates');
   const tl = useTranslations('jobs.levels');
   const { organization } = useSession();
   const dates = useDateFormat();
+  const uid = useId();
   const [showArchived, setShowArchived] = useState(initialShowArchived);
-  const { state, reload } = useResource(
-    `candidates:${organization.id}:${showArchived ? 'all' : 'active'}`,
-    async (signal) => {
-      const [candidates, interviews] = await Promise.all([
-        hiringApi.listCandidates(organization.id, signal, { includeArchived: showArchived }),
-        hiringApi.listInterviews(organization.id, signal),
-      ]);
-      return withLatestDecision(candidates, interviews);
-    },
+  const [query, setQuery] = useState(initialQuery.slice(0, CANDIDATE_SEARCH_MAX));
+  const [search, setSearch] = useState(query.trim());
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearch(query.trim());
+      setSearchParam('q', query.trim() || null);
+    }, SEARCH_DEBOUNCE_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [query]);
+
+  const list = useCursorList(
+    `candidates:${organization.id}:${showArchived ? 'all' : 'active'}:${search}`,
+    (cursor, signal) =>
+      hiringApi.listCandidates(organization.id, signal, {
+        includeArchived: showArchived,
+        q: search || undefined,
+        cursor,
+      }),
   );
 
   const toggleArchived = (next: boolean) => {
     setShowArchived(next);
-    const url = new URL(window.location.href);
-    if (next) url.searchParams.set('archived', '1');
-    else url.searchParams.delete('archived');
-    window.history.replaceState(window.history.state, '', url);
+    setSearchParam('archived', next ? '1' : null);
   };
 
   return (
@@ -65,32 +92,52 @@ export function CandidatesList({ initialShowArchived = false }: { initialShowArc
           </Link>
         }
       />
-      <Checkbox
-        id="candidates-show-archived"
-        label={t('showArchived')}
-        detail={t('showArchivedDetail')}
-        checked={showArchived}
-        onChange={(event) => {
-          toggleArchived(event.target.checked);
-        }}
-      />
-      <LoadState resource={state} onRetry={reload} loadingLabel={t('loading')}>
+      <search aria-label={t('search.label')} className="space-y-4">
+        <div className="flex items-stretch border border-control bg-panel sm:max-w-md">
+          <SearchInput
+            id={`${uid}-q`}
+            label={t('search.label')}
+            placeholder={t('search.placeholder')}
+            clearLabel={t('search.clear')}
+            shortcut="/"
+            maxLength={CANDIDATE_SEARCH_MAX}
+            value={query}
+            onValueChange={setQuery}
+            className="min-w-0 flex-1"
+          />
+        </div>
+        <Checkbox
+          id="candidates-show-archived"
+          label={t('showArchived')}
+          detail={t('showArchivedDetail')}
+          checked={showArchived}
+          onChange={(event) => {
+            toggleArchived(event.target.checked);
+          }}
+        />
+      </search>
+      <LoadState resource={list.resource} onRetry={list.reload} loadingLabel={t('loading')}>
         {(candidates) => (
           <div data-tour="candidates-table">
             <DataTable<Row>
               caption={t('tableCaption')}
               rows={candidates}
               rowKey={(c) => c.id}
+              loadingRows={list.loadingMore ? 3 : 0}
               empty={
-                <span className="space-y-3">
-                  <span className="block">{t('empty')}</span>
-                  <Link
-                    href="/app/candidates/new"
-                    className="font-mono text-xs text-amber-text underline"
-                  >
-                    {t('emptyCta')}
-                  </Link>
-                </span>
+                search ? (
+                  t('search.empty', { q: search })
+                ) : (
+                  <span className="space-y-3">
+                    <span className="block">{t('empty')}</span>
+                    <Link
+                      href="/app/candidates/new"
+                      className="font-mono text-xs text-amber-text underline"
+                    >
+                      {t('emptyCta')}
+                    </Link>
+                  </span>
+                )
               }
               columns={[
                 {
@@ -166,6 +213,7 @@ export function CandidatesList({ initialShowArchived = false }: { initialShowArc
                 },
               ]}
             />
+            <ListLoadMore list={list} />
           </div>
         )}
       </LoadState>
