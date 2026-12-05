@@ -114,17 +114,6 @@ html:has([data-careers-masthead]) {
       linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat;
   }
 
-  /* Tira horizontal desplazable (pastillas del héroe y tira de datos en móvil): el borde derecho
-     se desvanece con una máscara (no con un color), así vale en ambos temas. */
-  .hm-fade-x {
-    mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
-  }
-  @media (min-width: 64rem) {
-    .hm-fade-x-none-lg {
-      mask-image: none;
-    }
-  }
-
   /* Riel de filtros fijo bajo el masthead: al quedar pegado gana una línea de sombra. */
   [data-careers-rail][data-stuck] {
     box-shadow: 0 1px 0 var(--hm-border);
