@@ -1,6 +1,8 @@
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   ArrowUpRight,
   Banknote,
   Briefcase,
@@ -53,8 +55,10 @@ import { cn } from '../cn';
  * lucide-react directo, así el set queda curado, con trazo y tamaño coherentes, y sin emojis.
  */
 const ICONS = {
+  arrowDown: ArrowDown,
   arrowLeft: ArrowLeft,
   arrowRight: ArrowRight,
+  arrowUp: ArrowUp,
   arrowUpRight: ArrowUpRight,
   salary: Banknote,
   briefcase: Briefcase,

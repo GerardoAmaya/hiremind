@@ -5989,6 +5989,14 @@
       "stack": "Technologies",
       "applyRegion": "Apply for this role"
     },
+    "rail": {
+      "label": "Apply shortcut",
+      "apply": "Apply",
+      "goToForm": "Go to the form",
+      "formAbove": "The application form is right above.",
+      "hint": "Takes you back up to the application form.",
+      "hintBar": "Takes you down to the application form."
+    },
     "process": {
       "title": "What the process looks like",
       "lede": "No surprises: these are the steps, in order. You do each one from your browser, whenever it suits you within the deadline.",

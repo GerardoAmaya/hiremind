@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { ScrollReveal } from '@hiremind/ui';
 import { CareersBeacon } from '@/features/careers/careers-beacon';
 import { CompanyHero } from '@/features/careers/company-hero';
 import { RoleManifest } from '@/features/careers/role-manifest';
@@ -71,6 +72,7 @@ export default async function CareersPage({
           totalJobs={page.totalJobs}
         />
       </section>
+      <ScrollReveal />
     </>
   );
 }

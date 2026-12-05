@@ -5989,6 +5989,14 @@
       "stack": "Tecnologías",
       "applyRegion": "Aplicar a esta vacante"
     },
+    "rail": {
+      "label": "Atajo para aplicar",
+      "apply": "Aplicar",
+      "goToForm": "Ir al formulario",
+      "formAbove": "El formulario para aplicar está aquí arriba.",
+      "hint": "Te lleva de vuelta al formulario de aplicación, más arriba.",
+      "hintBar": "Te lleva al formulario de aplicación, más abajo."
+    },
     "process": {
       "title": "Cómo es el proceso",
       "lede": "Sin sorpresas: estos son los pasos, en orden. Cada uno lo haces desde tu navegador, cuando te quede bien dentro del plazo.",

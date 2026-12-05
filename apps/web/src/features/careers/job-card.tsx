@@ -61,13 +61,17 @@ export function JobCard({
     <article
       className={cn(
         'hm-job-card group relative flex h-full min-h-[17rem] flex-col border border-border bg-background/70 p-5',
-        'transition-colors duration-150 hover:border-control hover:bg-panel',
+        // La transición (color y elevación) vive en .hm-job-card (base.css).
+        'hover:border-control hover:bg-panel',
         'has-[:focus-visible]:border-ring has-[:focus-visible]:bg-panel',
       )}
     >
       <div className="flex min-h-6 items-center justify-between gap-3">
         {showCategory ? (
-          <CategoryMark code={CATEGORY_CODE[job.category]} label={tc(job.category)} />
+          // Mismo nombre que en la ficha: el área "viaja" con el título al abrir la vacante.
+          <ViewTransition name={`careers-cat-${job.id}`}>
+            <CategoryMark code={CATEGORY_CODE[job.category]} label={tc(job.category)} />
+          </ViewTransition>
         ) : (
           <span />
         )}
