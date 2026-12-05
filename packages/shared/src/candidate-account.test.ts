@@ -3,8 +3,13 @@ import { AUTH_COOKIES, GOOGLE_COOKIES } from './auth.js';
 import {
   CANDIDATE_ACCOUNT_CONSENT_VERSION,
   CANDIDATE_INTERVIEW_PATH,
+  candidateAccountApplySchema,
+  candidateAccountProfileSchema,
   candidateApplicationSchema,
   candidateInterviewSessionSchema,
+  candidateProfileProposalSchema,
+  chooseCvLanguage,
+  cvLanguagesOf,
   candidateMagicLinkRequestSchema,
   candidateMagicLinkVerifySchema,
   candidateProfileInputSchema,
@@ -166,5 +171,75 @@ describe('candidate account contract', () => {
   it('parses only known error codes', () => {
     expect(parseCandidateAuthErrorCode('consent_required')).toBe('consent_required');
     expect(parseCandidateAuthErrorCode('<script>')).toBeNull();
+  });
+
+  it('chooses the CV of the job language, falls back to the other and honours an explicit pick', () => {
+    expect(chooseCvLanguage(['es', 'en'], 'en')).toBe('en');
+    expect(chooseCvLanguage(['es', 'en'], 'es')).toBe('es');
+    expect(chooseCvLanguage(['es'], 'en')).toBe('es');
+    expect(chooseCvLanguage(['en'], 'es')).toBe('en');
+    expect(chooseCvLanguage([], 'es')).toBeNull();
+    expect(chooseCvLanguage(['es', 'en'], 'en', 'es')).toBe('es');
+    // Un CV pedido que no existe nunca cae en el otro: la API responde 400.
+    expect(chooseCvLanguage(['es'], 'es', 'en')).toBeNull();
+    expect(cvLanguagesOf({ en: { sizeBytes: 1, uploadedAt: '2026-12-01T00:00:00.000Z' } })).toEqual(
+      ['en'],
+    );
+  });
+
+  it('whitelists the CV language of a one-click apply', () => {
+    const apply = { consent: true, consentVersion: 'careers-2026-12', locale: 'es' };
+    expect(candidateAccountApplySchema.parse({ ...apply, cvLanguage: 'en' }).cvLanguage).toBe('en');
+    expect(candidateAccountApplySchema.parse(apply).cvLanguage).toBeUndefined();
+    for (const cvLanguage of ['fr', 'EN', '', 'es,en', 1, null]) {
+      expect(candidateAccountApplySchema.safeParse({ ...apply, cvLanguage }).success).toBe(false);
+    }
+  });
+
+  it('builds the per-language CVs from the legacy CV of an older API profile', () => {
+    const cv = { sizeBytes: 10, uploadedAt: '2026-12-01T00:00:00.000Z' };
+    const profile = {
+      id: '00000000-0000-4000-8000-000000000001',
+      email: 'ana@example.com',
+      name: 'Ana',
+      phone: null,
+      location: null,
+      headline: null,
+      summary: null,
+      links: [],
+      languages: [],
+      locale: 'en',
+      signInMethods: ['email'],
+      consentVersion: 'careers-2026-12',
+      createdAt: cv.uploadedAt,
+      updatedAt: cv.uploadedAt,
+    };
+    expect(candidateAccountProfileSchema.parse({ ...profile, cv }).cvs).toEqual({ en: cv });
+    expect(candidateAccountProfileSchema.parse({ ...profile, cv: null }).cvs).toEqual({});
+    expect(candidateAccountProfileSchema.parse(profile).cvs).toEqual({});
+    // Si la API ya manda cvs, manda cvs.
+    expect(candidateAccountProfileSchema.parse({ ...profile, cv, cvs: { es: cv } }).cvs).toEqual({
+      es: cv,
+    });
+    expect(
+      candidateAccountProfileSchema.safeParse({ ...profile, cvs: { fr: cv, es: 1 } }).success,
+    ).toBe(false);
+  });
+
+  it('tolerates a proposal without the document language (older API)', () => {
+    const proposal = {
+      name: null,
+      headline: null,
+      summary: null,
+      location: null,
+      phone: null,
+      links: [],
+      languages: [],
+      promptRef: 'candidate-account-profile@1',
+    };
+    expect(candidateProfileProposalSchema.parse(proposal).documentLanguage).toBe('other');
+    expect(
+      candidateProfileProposalSchema.safeParse({ ...proposal, documentLanguage: 'fr' }).success,
+    ).toBe(false);
   });
 });

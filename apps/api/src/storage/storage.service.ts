@@ -9,7 +9,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import type { ApiEnv } from '@hiremind/shared';
+import { CANDIDATE_CV_LANGUAGES, type ApiEnv, type Locale } from '@hiremind/shared';
 import { API_ENV } from '../config.js';
 
 export interface PutObjectInput {
@@ -53,12 +53,17 @@ export function brandingLogoKey(orgId: string, extension: 'png' | 'jpg' | 'webp'
 }
 
 /**
- * Cuentas de candidato: CV propio de la cuenta `candidate-accounts/<accountId>/<uuid>.pdf`. Fuera
- * de toda empresa; al aplicar se COPIA a una llave de la empresa (nunca se comparte la llave).
+ * Cuentas de candidato: CV propio de la cuenta por idioma
+ * `candidate-accounts/<accountId>/<es|en>-<uuid>.pdf`. Fuera de toda empresa; al aplicar se COPIA a
+ * una llave de la empresa (nunca se comparte la llave). El idioma sale de una lista blanca.
  */
-export function candidateAccountCvKey(accountId: string): string {
+export function candidateAccountCvKey(accountId: string, language: Locale): string {
   if (!UUID.test(accountId)) throw new Error('Invalid account id for storage key');
-  return `candidate-accounts/${accountId}/${randomUUID()}.pdf`;
+  // Defensa en profundidad: el tipo ya lo garantiza, pero el valor llega de una ruta HTTP.
+  if (!(CANDIDATE_CV_LANGUAGES as readonly string[]).includes(language)) {
+    throw new Error('Invalid CV language for storage key');
+  }
+  return `candidate-accounts/${accountId}/${language}-${randomUUID()}.pdf`;
 }
 
 @Injectable()

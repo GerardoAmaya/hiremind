@@ -158,7 +158,8 @@ const PROPOSAL = {
   phone: '+503 7000 0000',
   links: ['https://github.com/ana-aspirante', 'https://www.linkedin.com/in/ana-aspirante'],
   languages: ['Español (nativo)', 'Inglés (C1)'],
-  promptRef: 'candidate-account-profile@1',
+  documentLanguage: 'es',
+  promptRef: 'candidate-account-profile@2',
 };
 
 test.describe('candidate accounts', () => {
@@ -330,7 +331,8 @@ test.describe('candidate accounts', () => {
 
     // ---------- Aplicar con un clic ----------
     await v.goto(jobPath);
-    await expect(panel.getByText(ca('apply.cvReady'))).toBeVisible();
+    // Vacante en español y CV en español: se dice qué CV sale.
+    await expect(panel.getByText(ca('apply.cvSends', { slot: 'CV en español' }))).toBeVisible();
     expect(await seriousViolations(v), 'one-click apply').toEqual([]);
     await shots(v, 'one-click-apply');
     await panel.getByRole('button', { name: ca('apply.submit') }).click();

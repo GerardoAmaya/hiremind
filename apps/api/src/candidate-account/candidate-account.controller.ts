@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   HttpCode,
@@ -22,6 +23,7 @@ import {
   candidateAccountApplySchema,
   candidateAccountDeleteRequestSchema,
   candidateApplicationListQuerySchema,
+  candidateCvLanguageSchema,
   candidateProfileInputSchema,
   orgSlugParamSchema,
   type ApiEnv,
@@ -38,6 +40,7 @@ import {
   CANDIDATE_INTERVIEW_PATH,
   type CandidateProfileInput,
   type CandidateProfileProposal,
+  type Locale,
   type Page,
 } from '@hiremind/shared';
 import type { Request, Response } from 'express';
@@ -77,6 +80,15 @@ function requirePdf(file: UploadedCv | undefined): Uint8Array {
   return file.buffer;
 }
 
+/** Idioma del CV en la ruta: lista blanca es | en (cualquier otro valor es 400). */
+class CvLanguagePipe implements PipeTransform<unknown, Locale> {
+  transform(value: unknown): Locale {
+    const parsed = candidateCvLanguageSchema.safeParse(value);
+    if (!parsed.success) throw badRequest('Invalid CV language');
+    return parsed.data;
+  }
+}
+
 class OrgSlugPipe implements PipeTransform<unknown, string> {
   transform(value: unknown): string {
     const parsed = orgSlugParamSchema.safeParse(value);
@@ -113,21 +125,59 @@ export class CandidateAccountController {
   }
 
   // El guard y el límite corren antes del interceptor: nadie sin sesión o excedido sube bytes.
-  @Post('cv')
+  // Un idioma fuera de la lista blanca responde 400 antes de tocar R2 (el pipe corre después del
+  // interceptor, que solo deja el archivo en memoria con el tope de 5 MB).
+  @Post('cv/:language')
   @HttpCode(200)
   @RateLimit('candidateCvUpload')
   @UseInterceptors(cvUpload)
   replaceCv(
     @CurrentCandidateAccount() accountId: string,
+    @Param('language', CvLanguagePipe) language: Locale,
     @UploadedFile() file: UploadedCv | undefined,
   ): Promise<CandidateAccountProfile> {
-    return this.accounts.replaceCv(accountId, requirePdf(file));
+    return this.accounts.replaceCv(accountId, language, requirePdf(file));
   }
 
+  @Delete('cv/:language')
+  @HttpCode(200)
+  @RateLimit('candidateCvUpload')
+  deleteCv(
+    @CurrentCandidateAccount() accountId: string,
+    @Param('language', CvLanguagePipe) language: Locale,
+  ): Promise<CandidateAccountProfile> {
+    return this.accounts.deleteCv(accountId, language);
+  }
+
+  @Get('cv/:language/url')
+  @RateLimit('candidateAccount')
+  cvUrl(
+    @CurrentCandidateAccount() accountId: string,
+    @Param('language', CvLanguagePipe) language: Locale,
+  ): Promise<CandidateCvUrl> {
+    return this.accounts.cvUrl(accountId, language);
+  }
+
+  /** Obsoleta (web anterior durante el despliegue): sube el CV del idioma de la cuenta. */
+  @Post('cv')
+  @HttpCode(200)
+  @RateLimit('candidateCvUpload')
+  @UseInterceptors(cvUpload)
+  async replaceCvLegacy(
+    @CurrentCandidateAccount() accountId: string,
+    @UploadedFile() file: UploadedCv | undefined,
+  ): Promise<CandidateAccountProfile> {
+    const bytes = requirePdf(file);
+    const language = await this.accounts.legacyCvLanguage(accountId, 'upload');
+    return this.accounts.replaceCv(accountId, language, bytes);
+  }
+
+  /** Obsoleta (web anterior durante el despliegue): el CV del idioma de la cuenta o el otro. */
   @Get('cv/url')
   @RateLimit('candidateAccount')
-  cvUrl(@CurrentCandidateAccount() accountId: string): Promise<CandidateCvUrl> {
-    return this.accounts.cvUrl(accountId);
+  async cvUrlLegacy(@CurrentCandidateAccount() accountId: string): Promise<CandidateCvUrl> {
+    const language = await this.accounts.legacyCvLanguage(accountId, 'view');
+    return this.accounts.cvUrl(accountId, language);
   }
 
   @Post('import')

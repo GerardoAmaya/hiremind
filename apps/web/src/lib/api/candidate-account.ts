@@ -123,16 +123,25 @@ export function createCandidateAccountApi(client: ApiClient = candidateClient) {
         schema: candidateAccountProfileSchema,
       });
     },
-    replaceCv(file: File): Promise<CandidateAccountProfile> {
+    /** Sube o reemplaza el CV de un idioma (español o inglés). */
+    replaceCv(language: Locale, file: File): Promise<CandidateAccountProfile> {
       const form = new FormData();
       form.append('cv', file);
-      return client.json('/candidate-account/cv', {
+      return client.json(`/candidate-account/cv/${seg(language)}`, {
         body: form,
         schema: candidateAccountProfileSchema,
       });
     },
-    cvUrl(): Promise<CandidateCvUrl> {
-      return client.json('/candidate-account/cv/url', { schema: candidateCvUrlSchema });
+    deleteCv(language: Locale): Promise<CandidateAccountProfile> {
+      return client.json(`/candidate-account/cv/${seg(language)}`, {
+        method: 'DELETE',
+        schema: candidateAccountProfileSchema,
+      });
+    },
+    cvUrl(language: Locale): Promise<CandidateCvUrl> {
+      return client.json(`/candidate-account/cv/${seg(language)}/url`, {
+        schema: candidateCvUrlSchema,
+      });
     },
     importFromCv(file: File): Promise<CandidateProfileProposal> {
       const form = new FormData();
@@ -186,6 +195,8 @@ export function createCandidateAccountApi(client: ApiClient = candidateClient) {
         motivation: string;
         locale: Locale;
         turnstileToken?: string | undefined;
+        /** CV a enviar; sin él, la API elige el del idioma de la vacante (o el otro). */
+        cvLanguage?: Locale | undefined;
       },
     ): Promise<CandidateAccountApplied> {
       return client.json(`/careers/${seg(slug)}/jobs/${seg(jobId)}/applications/account`, {
@@ -195,6 +206,7 @@ export function createCandidateAccountApi(client: ApiClient = candidateClient) {
           locale: input.locale,
           ...(input.motivation.trim() ? { motivation: input.motivation.trim() } : {}),
           ...(input.turnstileToken ? { turnstileToken: input.turnstileToken } : {}),
+          ...(input.cvLanguage ? { cvLanguage: input.cvLanguage } : {}),
         },
         schema: candidateAccountAppliedSchema,
       });

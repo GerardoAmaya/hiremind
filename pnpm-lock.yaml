@@ -74,6 +74,9 @@ importers:
       nodemailer:
         specifier: ^10.6.3
         version: 10.6.3
+      pdf-lib:
+        specifier: 1.17.1
+        version: 1.17.1
       pdfkit:
         specifier: ^0.21.0
         version: 0.21.0
@@ -135,9 +138,6 @@ importers:
       eslint:
         specifier: ^10.16.0
         version: 10.16.0(jiti@2.7.0)
-      pdf-lib:
-        specifier: 1.17.1
-        version: 1.17.1
       pdfjs-dist:
         specifier: ^6.5.438
         version: 6.5.438

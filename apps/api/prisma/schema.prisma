@@ -530,7 +530,7 @@ model Application {
 
 // Cuenta propia del aspirante, SIN empresa: un reino de autenticación aparte del de User. Se entra
 // con Google (sub verificado) o con un link mágico (correo verificado); sin contraseñas.
-// El CV vive en R2 con llave aleatoria propia; al aplicar se COPIA a una llave de la empresa.
+// Los CV (uno por idioma) viven en CandidateAccountCv; al aplicar se COPIA a una llave de la empresa.
 model CandidateAccount {
   id              String    @id @default(uuid(7)) @db.Uuid
   // En minúsculas; verificado siempre (Google con email_verified o link mágico).
@@ -547,6 +547,8 @@ model CandidateAccount {
   links           String[]  @default([])
   languages       String[]  @default([])
   locale          Locale    @default(es)
+  // OBSOLETOS: el CV único de antes. Se copiaron a CandidateAccountCv (idioma = locale) y el código
+  // ya no los lee; se vacían al borrar ese objeto y se quitarán en una migración posterior.
   cvKey           String?
   cvSizeBytes     Int?
   cvUploadedAt    DateTime? @db.Timestamptz(3)
@@ -557,6 +559,22 @@ model CandidateAccount {
 
   refreshTokens CandidateRefreshToken[]
   applications  Application[]
+  cvs           CandidateAccountCv[]
+}
+
+// CV de la cuenta por idioma (uno en español y otro en inglés, ambos opcionales). La llave de R2 es
+// aleatoria y propia de la cuenta; nunca sale del servidor. RLS por la cuenta autenticada.
+model CandidateAccountCv {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  candidateAccountId String   @db.Uuid
+  language           Locale
+  key                String
+  sizeBytes          Int
+  uploadedAt         DateTime @db.Timestamptz(3)
+
+  candidateAccount CandidateAccount @relation(fields: [candidateAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([candidateAccountId, language])
 }
 
 // Refresh token del candidato: solo el SHA-256; una familia agrupa las rotaciones de una sesión.

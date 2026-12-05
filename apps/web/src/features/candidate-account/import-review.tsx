@@ -2,8 +2,9 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { CandidateProfileProposal } from '@hiremind/shared';
-import { Button, Checkbox, Icon, cn } from '@hiremind/ui';
+import type { CandidateCvs, CandidateProfileProposal, Locale } from '@hiremind/shared';
+import { Button, Checkbox, Icon, SegmentedControl, cn } from '@hiremind/ui';
+import { CV_SLOTS, importCvSlot } from '@/lib/candidate/cv-slots';
 import {
   isListField,
   proposalRows,
@@ -16,12 +17,14 @@ export interface ImportReviewProps {
   readonly fileName: string;
   readonly form: ProfileFormState;
   readonly proposal: CandidateProfileProposal;
-  /** Si el perfil aún no tiene CV, "usar este PDF como CV" viene marcado. */
-  readonly hasCv: boolean;
+  /** CV guardados por idioma: si la casilla propuesta está vacía, "usar este PDF" viene marcado. */
+  readonly cvs: CandidateCvs;
+  /** Idioma de la cuenta: casilla propuesta cuando el PDF no está en español ni en inglés. */
+  readonly accountLocale: Locale;
   readonly onApply: (
     drafts: Partial<Record<ProfileField, ProposalValue>>,
     selected: ReadonlySet<ProfileField>,
-    useAsCv: boolean,
+    cvLanguage: Locale | null,
   ) => void;
   readonly onDiscard: () => void;
 }
@@ -48,11 +51,13 @@ export function ImportReview({
   fileName,
   form,
   proposal,
-  hasCv,
+  cvs,
+  accountLocale,
   onApply,
   onDiscard,
 }: ImportReviewProps) {
   const t = useTranslations('candidateAccount.importer');
+  const tcv = useTranslations('candidateAccount.cv');
   const tf = useTranslations('candidateAccount.profile.fields');
   const uid = useId();
   const rows = useMemo(() => proposalRows(form, proposal), [form, proposal]);
@@ -69,7 +74,12 @@ export function ImportReview({
         ]),
       ) as Record<ProfileField, string>,
   );
-  const [useAsCv, setUseAsCv] = useState(!hasCv);
+  // Casilla de CV: la del idioma que detectó la IA (u otro -> el de la cuenta); se puede cambiar.
+  const [cvSlot, setCvSlot] = useState<Locale>(() =>
+    importCvSlot(proposal.documentLanguage, accountLocale),
+  );
+  const [useAsCv, setUseAsCv] = useState(() => cvs[cvSlot] === undefined);
+  const slotName = tcv('slotName', { language: cvSlot });
   const heading = useRef<HTMLHeadingElement>(null);
   // Al abrir la revisión, el botón "Importar" desaparece: el foco pasa al título de la revisión
   // para que el teclado y el lector de pantalla lleguen a lo que hay que decidir.
@@ -92,7 +102,7 @@ export function ImportReview({
     for (const row of rows) {
       values[row.field] = isListField(row.field) ? toLines(drafts[row.field]) : drafts[row.field];
     }
-    onApply(values, selected, useAsCv);
+    onApply(values, selected, useAsCv ? cvSlot : null);
   };
 
   return (
@@ -196,15 +206,44 @@ export function ImportReview({
       </ol>
 
       <div className="space-y-5 border-t border-border px-5 py-5">
-        <Checkbox
-          id={`${uid}-cv`}
-          checked={useAsCv}
-          onChange={(event) => {
-            setUseAsCv(event.target.checked);
-          }}
-          label={t('useAsCv')}
-          detail={t('useAsCvDetail')}
-        />
+        <div className="space-y-3">
+          <Checkbox
+            id={`${uid}-cv`}
+            checked={useAsCv}
+            onChange={(event) => {
+              setUseAsCv(event.target.checked);
+            }}
+            label={t('useAsCv')}
+            detail={
+              cvs[cvSlot] === undefined
+                ? t('useAsCvNew', { slot: slotName })
+                : t('useAsCvReplace', { slot: slotName })
+            }
+          />
+          {/* El idioma solo se elige si el PDF se va a guardar como CV. */}
+          {useAsCv ? (
+            <div className="space-y-1.5 pl-8">
+              <SegmentedControl
+                name={`${uid}-cv-slot`}
+                legend={t('useAsCvSlot')}
+                size="sm"
+                value={cvSlot}
+                describedBy={`${uid}-cv-detected`}
+                onChange={(value: Locale) => {
+                  setCvSlot(value);
+                }}
+                options={CV_SLOTS.map((language) => ({
+                  value: language,
+                  label: tcv('languageName', { language }),
+                }))}
+                className="max-w-sm"
+              />
+              <p id={`${uid}-cv-detected`} className="text-xs text-text-3">
+                {t('detectedLanguage', { language: proposal.documentLanguage })}
+              </p>
+            </div>
+          ) : null}
+        </div>
         <p className="text-xs text-text-3">{t('aiNote')}</p>
         <div className="flex flex-wrap gap-3">
           <Button onClick={apply} disabled={selected.size === 0 && !useAsCv}>
