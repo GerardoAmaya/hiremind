@@ -1,14 +1,22 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getLocale, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { ScrollReveal } from '@hiremind/ui';
 import { CareersBeacon } from '@/features/careers/careers-beacon';
+import { candidateProfileHref } from '@/features/careers/careers-colophon';
+import { CareersProcessSection } from '@/features/careers/careers-process-section';
 import { CompanyHero } from '@/features/careers/company-hero';
+import { CompanySection } from '@/features/careers/company-section';
 import { RoleManifest } from '@/features/careers/role-manifest';
+import { SpecStrip } from '@/features/careers/spec-strip';
 import { careersPath } from '@/lib/api/careers';
+import { hasCandidateSessionHint } from '@/lib/candidate/server';
 import { parseManifestFilters, reconcileManifestFilters } from '@/lib/careers/filters';
 import { ogImages } from '@/lib/careers/og-routes';
+import { safeWebsite, websiteHost } from '@/lib/careers/posting';
 import { fetchCareersPage } from '@/lib/careers/server';
+import { deriveCareersStats } from '@/lib/careers/stats';
+import { CAREERS_SECTION_IDS } from '@/lib/careers/anchors';
 
 export async function generateMetadata({
   params,
@@ -36,9 +44,11 @@ export async function generateMetadata({
 }
 
 /**
- * Página pública de empleos de una empresa (SSR, sin sesión). La empresa y su conteo son el héroe;
- * debajo, las vacantes con la barra de filtros (estado inicial desde la URL). Desconocida o no
- * pública: la página 404 de careers (not-found.tsx).
+ * Página pública de empleos de una empresa (SSR, sin sesión). La empresa es el héroe (con lo que
+ * el candidato necesita saber del proceso), una tira de cifras derivadas de sus vacantes y tres
+ * secciones numeradas: vacantes (con filtros y estado inicial desde la URL), cómo contratamos y la
+ * empresa. El masthead y el cierre los pone el layout. Desconocida o no pública: la página 404 de
+ * careers (not-found.tsx).
  */
 export default async function CareersPage({
   params,
@@ -47,31 +57,46 @@ export default async function CareersPage({
   const { orgSlug } = await params;
   const page = await fetchCareersPage(orgSlug);
   if (page === null) notFound();
-  const t = await getTranslations('careers.page');
+  const { organization, jobs } = page;
+  const ti = await getTranslations('careers.index');
+  const format = await getFormatter();
   // Filtros de la URL, sin los que no existen en esta lista (link viejo o compartido).
-  const initial = reconcileManifestFilters(parseManifestFilters(await searchParams), page.jobs);
-  // Total real (la lista trae las más recientes, con tope); una API anterior no lo manda.
-  const count = page.totalJobs ?? page.jobs.length;
+  const initial = reconcileManifestFilters(parseManifestFilters(await searchParams), jobs);
+  const stats = deriveCareersStats(jobs);
+  const capped = page.totalJobs !== undefined && page.totalJobs > jobs.length;
+  const website = safeWebsite(organization.website);
+  const hint = await hasCandidateSessionHint();
+  const updatedLabel =
+    stats.sameDay && stats.newestPostedAt !== null
+      ? ti('updated', {
+          date: format.dateTime(new Date(stats.newestPostedAt), { day: '2-digit', month: 'short' }),
+        })
+      : null;
 
   return (
     <>
-      <CareersBeacon slug={page.organization.slug} />
-      <CompanyHero organization={page.organization} count={count} />
+      <CareersBeacon slug={organization.slug} />
+      <CompanyHero organization={organization} stats={stats} />
+      <SpecStrip stats={stats} capped={capped} />
       <section
-        aria-labelledby="careers-roles"
-        className="mx-auto max-w-6xl px-4 py-10 sm:px-8 lg:py-14"
+        id={CAREERS_SECTION_IDS.roles}
+        aria-labelledby="vacantes-title"
+        className="mx-auto max-w-6xl px-4 pb-14 pt-5 sm:px-8 sm:pt-8 lg:pb-20 lg:pt-12 lg-short:pt-6"
       >
-        <h2 id="careers-roles" className="mb-6 font-condensed text-3xl font-medium">
-          {t('rolesTitle')}
-        </h2>
         <RoleManifest
-          slug={page.organization.slug}
-          jobs={page.jobs}
+          slug={organization.slug}
+          jobs={jobs}
           initial={initial.filters}
           staleQuery={initial.stale}
           totalJobs={page.totalJobs}
+          orgName={organization.name}
+          profileHref={candidateProfileHref(hint)}
+          website={website === null ? null : { href: website, host: websiteHost(website) }}
+          updatedLabel={updatedLabel}
         />
       </section>
+      <CareersProcessSection org={organization.name} />
+      <CompanySection organization={organization} jobs={jobs} stats={stats} />
       <ScrollReveal />
     </>
   );

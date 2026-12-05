@@ -4,7 +4,7 @@ export interface SegmentedMeterProps {
   /** Valor entre 0 y 1. */
   readonly value: number;
   readonly segments?: number;
-  readonly tone?: 'amber' | 'candidate' | 'pass' | 'fail' | 'muted';
+  readonly tone?: 'amber' | 'brand' | 'candidate' | 'pass' | 'fail' | 'muted';
   readonly label: string;
   readonly className?: string;
   /** Los segmentos llenos se encienden en cascada al montar (se apaga con movimiento reducido).
@@ -14,6 +14,8 @@ export interface SegmentedMeterProps {
 
 const tones = {
   amber: 'bg-amber-mark',
+  // Acento de la empresa (solo careers, dentro de [data-careers-brand]).
+  brand: 'bg-brand-mark',
   candidate: 'bg-candidate',
   pass: 'bg-pass',
   fail: 'bg-fail',

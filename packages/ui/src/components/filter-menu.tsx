@@ -20,6 +20,11 @@ export interface FilterMenuProps<T extends string = string> {
   /** Texto accesible del número de opciones marcadas ("2 seleccionadas"). */
   readonly selectedLabel: (count: number) => string;
   readonly className?: string | undefined;
+  /**
+   * bar (por defecto): etiqueta mono de la barra de filtros. tab: mismo texto que las pestañas de
+   * área de la página de empleos ("Más áreas"), para que el menú se lea como una pestaña más.
+   */
+  readonly variant?: 'bar' | 'tab';
 }
 
 /**
@@ -37,6 +42,7 @@ export function FilterMenu<T extends string>({
   clearLabel,
   selectedLabel,
   className,
+  variant = 'bar',
 }: FilterMenuProps<T>) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -113,12 +119,13 @@ export function FilterMenu<T extends string>({
           }
         }}
         className={cn(
-          'group inline-flex h-full min-h-11 w-full items-center justify-between gap-2 px-3.5 text-sm transition-colors duration-150',
+          'group inline-flex h-full min-h-11 w-full items-center justify-between gap-2 text-sm transition-colors duration-150',
+          variant === 'tab' ? 'px-3' : 'px-3.5',
           count > 0 ? 'text-foreground' : 'text-text-2 hover:text-foreground',
           open && 'bg-inset text-foreground',
         )}
       >
-        <span className="label-mono">{label}</span>
+        <span className={cn('whitespace-nowrap', variant === 'bar' && 'label-mono')}>{label}</span>
         {count > 0 ? (
           // El dígito visible no entra al nombre accesible (se leería dos veces): una sola frase
           // para lectores de pantalla, separada de la etiqueta ("Modalidad (1 seleccionada)").

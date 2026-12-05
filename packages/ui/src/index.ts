@@ -142,7 +142,7 @@ export {
   type FilterMenuProps,
   type FilterTokenProps,
 } from './components/filter-menu';
-export { SearchInput, type SearchInputProps } from './components/search-input';
+export { isEditable, SearchInput, type SearchInputProps } from './components/search-input';
 export { FunnelBars, type FunnelBarsProps, type FunnelStage } from './components/funnel-bars';
 export { ProcessTrack, type ProcessStep, type ProcessTrackProps } from './components/process-track';
 export {
@@ -154,7 +154,7 @@ export {
 export { SignalLock, type SignalLockProps } from './components/signal-lock';
 export { FitSignal, type FitSignalProps } from './components/fit-signal';
 export { CopyButton, type CopyButtonProps } from './components/copy-button';
-export { BrandMark, type BrandMarkProps } from './components/brand-mark';
+export { BrandMark, monogramOf, type BrandMarkProps } from './components/brand-mark';
 export { MetaChip, type MetaChipProps } from './components/meta-chip';
 export { ListInput, type ListInputProps } from './components/list-input';
 export { QuoteChip, type QuoteChipProps } from './components/quote-chip';

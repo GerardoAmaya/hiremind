@@ -457,36 +457,6 @@
     overflow: hidden;
   }
 
-  /* Tarjeta de vacante: el riel ámbar sube por el borde izquierdo y la flecha avanza al pasar o
-     enfocar (misma gramática que la fila del manifiesto). */
-  .hm-job-card {
-    position: relative;
-  }
-  .hm-job-card::before {
-    content: '';
-    position: absolute;
-    inset: -1px auto -1px -1px;
-    width: 2px;
-    background: var(--hm-amber);
-    transform: scaleY(0);
-    transform-origin: bottom;
-    transition: transform var(--hm-duration-base) var(--hm-ease-out);
-  }
-  .hm-job-card:hover::before,
-  .hm-job-card:has(:focus-visible)::before {
-    transform: scaleY(1);
-  }
-  .hm-job-card .hm-job-card-arrow {
-    transition:
-      transform var(--hm-duration-base) var(--hm-ease-out),
-      color var(--hm-duration-fast) linear;
-  }
-  .hm-job-card:hover .hm-job-card-arrow,
-  .hm-job-card:has(:focus-visible) .hm-job-card-arrow {
-    transform: translate(3px, -3px);
-    color: var(--hm-amber-text);
-  }
-
   /* Capas que aparecen (menú de filtro, ficha de filtro activo) y hoja inferior de móvil. */
   .hm-pop-in {
     animation: hm-pop-in var(--hm-duration-fast) var(--hm-ease-out) both;
@@ -525,19 +495,6 @@
     width: 1px;
     background: var(--hm-control-border);
     transform-origin: top;
-  }
-
-  /* Tarjeta de vacante: se eleva 2px al pasar o enfocar (solo transform: sin cambio de layout,
-     tampoco en el iframe insertable, que mide el alto del contenido). */
-  .hm-job-card {
-    transition:
-      transform var(--hm-duration-base) var(--hm-ease-out),
-      background-color var(--hm-duration-fast) linear,
-      border-color var(--hm-duration-fast) linear;
-  }
-  .hm-job-card:hover,
-  .hm-job-card:has(:focus-visible) {
-    transform: translateY(-2px);
   }
 
   /* El ícono de un botón o enlace avanza un poco al pasar o enfocar (compartir, aplicar).
@@ -613,12 +570,6 @@
       opacity 360ms var(--hm-ease-out),
       transform 420ms var(--hm-ease-out);
     transition-delay: calc(var(--hm-reveal-index, 0) * 45ms);
-  }
-  /* Tarjetas en dos columnas: la de la derecha llega un instante después. */
-  @media (min-width: 48rem) {
-    [data-reveal='card']:nth-child(even) {
-      --hm-reveal-index: 1;
-    }
   }
   [data-reveal='card'][data-reveal-state='armed'] {
     opacity: 0;
@@ -722,12 +673,9 @@
 @media (prefers-reduced-motion: reduce) {
   .hm-signal-lock > span,
   .hm-signal-check,
-  .hm-job-card::before,
-  .hm-job-card .hm-job-card-arrow,
   .hm-pop-in,
   .hm-sheet-in,
   .hm-rise-in,
-  .hm-job-card,
   .hm-nudge svg,
   .hm-apply-rail,
   .hm-apply-bar,
@@ -735,8 +683,6 @@
     animation: none !important;
     transition: none !important;
   }
-  .hm-job-card:hover,
-  .hm-job-card:has(:focus-visible),
   .hm-nudge:hover svg,
   .hm-nudge:focus-visible svg,
   .hm-apply-rail[data-state='closed'],

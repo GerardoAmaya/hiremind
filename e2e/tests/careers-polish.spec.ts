@@ -205,10 +205,15 @@ test.describe('careers polish', () => {
     const problems = await watchProblems(v);
     await v.goto(`/careers/${slug}`);
     await expect(v.getByRole('heading', { level: 1, name: orgName })).toBeVisible();
-    await expect(v.getByText(/procesa pagos para comercios/)).toBeVisible();
-    const site = v.getByRole('link', { name: /lumen\.example/ });
-    await expect(site).toHaveAttribute('rel', 'noopener noreferrer nofollow');
-    await expect(site).toHaveAttribute('href', 'https://lumen.example/');
+    // La frase del héroe sale del "sobre nosotros" (y el texto completo vuelve en "La empresa").
+    await expect(v.getByText(/procesa pagos para comercios/).first()).toBeVisible();
+    // El sitio aparece en el héroe, la ficha de la empresa y el cierre: todos sin seguimiento.
+    const sites = v.getByRole('link', { name: /lumen\.example/ });
+    expect(await sites.count()).toBeGreaterThan(0);
+    for (const site of await sites.all()) {
+      await expect(site).toHaveAttribute('rel', 'noopener noreferrer nofollow');
+      await expect(site).toHaveAttribute('href', 'https://lumen.example/');
+    }
     const logoImg = v.locator(`img[src^="/api/v1/careers/${slug}/logo?v="]`).first();
     await expect(logoImg).toBeVisible();
     expect(await logoImg.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
@@ -258,26 +263,23 @@ test.describe('careers polish', () => {
     expect(overflow, 'horizontal overflow at 320px').toBe(false);
     await v.keyboard.press('Escape');
     await expect(filterSheet).toHaveCount(0);
-    // Tarjetas a 320 px: ninguna etiqueta de stack queda recortada fuera de su fila (cada una se
-    // trunca y "+N" queda siempre visible).
+    // Filas a 320 px: los datos de cada vacante se acomodan en líneas dentro de su fila (el stack
+    // solo aparece desde lg) y nada se sale por la derecha.
     const clipped = await v.evaluate(() =>
-      [...document.querySelectorAll('article ul')].flatMap((list) => {
-        const box = list.getBoundingClientRect();
-        return [...list.querySelectorAll('li')]
-          .filter((li) => li.getClientRects().length > 0)
-          .filter((li) => {
-            const r = li.getBoundingClientRect();
-            return r.bottom > box.bottom + 0.5 || r.right > box.right + 0.5;
-          })
-          .map((li) => li.textContent);
+      [...document.querySelectorAll('article')].flatMap((row) => {
+        const box = row.getBoundingClientRect();
+        return [...row.querySelectorAll('p > span')]
+          .filter((item) => item.getClientRects().length > 0)
+          .filter((item) => item.getBoundingClientRect().right > box.right + 0.5)
+          .map((item) => item.textContent);
       }),
     );
-    expect(clipped, 'stack tags clipped at 320px').toEqual([]);
+    expect(clipped, 'row meta clipped at 320px').toEqual([]);
     await v.setViewportSize({ width: 1440, height: 900 });
     await v.goto(`/careers/${slug}`);
     expect(await seriousViolations(v), 'branded careers page').toEqual([]);
-    // Página insertable enmarcada por otro documento con el script del snippet: el iframe crece
-    // hasta el alto del contenido (no se queda en los 480 px iniciales). 360 px: una columna.
+    // Página insertable enmarcada por otro documento con el script del snippet: el iframe toma el
+    // alto del contenido (no se queda en los 480 px iniciales). 360 px: una columna.
     const host = await visitor.newPage();
     const webOrigin = new URL(v.url()).origin;
     // Sitio "de la empresa" en OTRO origen: un servidor HTTP local de la prueba (un documento
@@ -303,12 +305,17 @@ test.describe('careers polish', () => {
     await host.goto(`http://127.0.0.1:${String(port)}/`);
     const frameHeight = () =>
       host.evaluate(() => document.getElementById('hm')?.getBoundingClientRect().height ?? 0);
-    await expect.poll(frameHeight).toBeGreaterThan(480);
-    const content = await host
-      .frameLocator('#hm')
-      .locator('#hm-embed-content')
-      .evaluate((el) => Math.ceil(el.getBoundingClientRect().height));
-    expect(Math.abs((await frameHeight()) - content)).toBeLessThanOrEqual(2);
+    // Las filas compactas pueden medir menos que los 480 px iniciales: el iframe sigue al
+    // contenido hacia arriba o hacia abajo, nunca se queda en el alto inicial.
+    const content = () =>
+      host
+        .frameLocator('#hm')
+        .locator('#hm-embed-content')
+        .evaluate((el) => Math.ceil(el.getBoundingClientRect().height));
+    await expect.poll(frameHeight).not.toBe(480);
+    await expect
+      .poll(async () => Math.abs((await frameHeight()) - (await content())))
+      .toBeLessThanOrEqual(2);
     await host.close();
     hostServer.close();
     await shot(v, 'company-dark-1440');

@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { BrandMark, Icon } from '@hiremind/ui';
 import { EmbedHeight } from '@/features/careers/embed-height';
 import { EMBED_CONTENT_ID } from '@/lib/careers/embed-protocol';
-import { JobCard } from '@/features/careers/job-card';
+import { JobRow } from '@/features/careers/job-row';
 import { careersPath } from '@/lib/api/careers';
 import { byNewest } from '@/lib/careers/filters';
 import { parseEmbedOptions } from '@/lib/careers/embed';
@@ -27,7 +27,7 @@ export async function generateMetadata({
 }
 
 /**
- * Vacantes de la empresa para insertar en su propio sitio (iframe). Solo lectura: cada tarjeta
+ * Vacantes de la empresa para insertar en su propio sitio (iframe). Solo lectura: cada fila
  * abre la vacante completa en otra pestaña (target=_blank rel=noopener); aquí no hay formularios,
  * sesión ni cookies. Tema e idioma por ?theme=dark|light y ?lang=es|en (lista blanca).
  */
@@ -83,10 +83,11 @@ export default async function CareersEmbedPage({
             {t('empty')}
           </p>
         ) : (
-          <ul className="grid auto-rows-fr gap-3 md:grid-cols-2">
+          // Filas como en la página de la empresa, sin capas fijas ni atajos de teclado.
+          <ul className="border-t border-border [&>li:last-child_article]:border-b-0">
             {jobs.map((job) => (
               <li key={job.id} className="min-w-0">
-                <JobCard slug={organization.slug} job={job} external headingLevel={2} />
+                <JobRow slug={organization.slug} job={job} external headingLevel={2} />
               </li>
             ))}
           </ul>

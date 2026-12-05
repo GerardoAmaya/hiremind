@@ -115,7 +115,7 @@ export function ApplyRail({
             inert={!rail}
             onFocus={railFocus.onFocus}
             onBlur={railFocus.onBlur}
-            className="hm-apply-rail sticky top-6 mt-4 border border-candidate/45 bg-panel"
+            className="hm-apply-rail sticky top-[calc(var(--hm-careers-nav-h)+1.5rem)] mt-4 border border-candidate/45 bg-panel"
           >
             <span
               aria-hidden
@@ -193,7 +193,7 @@ export function ApplyRail({
         inert={!bar}
         onFocus={barFocus.onFocus}
         onBlur={barFocus.onBlur}
-        className="hm-apply-bar fixed inset-x-0 bottom-0 z-30 border-t border-candidate/45 bg-panel shadow-hm-pop lg:hidden"
+        className="hm-apply-bar fixed inset-x-0 bottom-0 z-40 border-t border-candidate/45 bg-panel shadow-hm-pop lg:hidden"
       >
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-8">
           <div className="min-w-0 flex-1">
@@ -205,7 +205,7 @@ export function ApplyRail({
             onClick={onJump}
             aria-describedby={barHintId}
             className={cn(
-              buttonVariants({ size: 'md' }),
+              buttonVariants({ variant: 'brand', size: 'md' }),
               'hm-nudge shrink-0 [--hm-nudge-x:0px] [--hm-nudge-y:2px]',
             )}
           >

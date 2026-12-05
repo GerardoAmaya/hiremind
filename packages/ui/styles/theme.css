@@ -28,6 +28,12 @@
   --color-amber-text: var(--hm-amber-text);
   --color-amber-mark: var(--hm-amber-mark);
   --color-on-amber: var(--hm-on-amber);
+  /* Marca de la empresa (solo careers, dentro de [data-careers-brand]; ver careers.css). Sin
+     marca propia, el ámbar del sistema. */
+  --color-brand: var(--hm-brand, var(--hm-amber));
+  --color-brand-text: var(--hm-brand-text, var(--hm-amber-text));
+  --color-brand-mark: var(--hm-brand-mark, var(--hm-amber-mark));
+  --color-on-brand: var(--hm-on-brand, var(--hm-on-amber));
   --color-candidate: var(--hm-cyan);
   --color-pass: var(--hm-pass);
   --color-fail: var(--hm-fail);
@@ -65,6 +71,31 @@
   --animate-hm-ping: hm-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
   --animate-hm-scan: hm-scan 1.1s cubic-bezier(0.65, 0, 0.35, 1) infinite;
   --animate-hm-rise: hm-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* Trazo que se dibuja de izquierda a derecha (riel del proceso, reglas de careers). */
+  --animate-hm-draw: hm-draw 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  /* Escala editorial de careers (titulares en Plex Sans Condensed). */
+  --text-display: clamp(2.75rem, 5.5vw, 4.75rem);
+  --text-display--line-height: 0.95;
+  --text-display--letter-spacing: -0.02em;
+  --text-display-sm: clamp(2.25rem, 4.5vw, 3.75rem);
+  --text-display-sm--line-height: 1.02;
+  --text-display-sm--letter-spacing: -0.015em;
+  --text-section: clamp(1.875rem, 3.5vw, 2.75rem);
+  --text-section--line-height: 1;
+  --text-statement: clamp(1.25rem, 2vw, 1.625rem);
+  --text-statement--line-height: 1.35;
+  --text-folio: 0.75rem;
+  --text-folio--letter-spacing: 0.08em;
+
+  @keyframes hm-draw {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
 
   @keyframes hm-blink {
     50% {
@@ -87,3 +118,12 @@
     }
   }
 }
+
+/* Lavado de marca (fondo de fila al pasar o enfocar): 5 % del color de marca. */
+@utility bg-brand-wash {
+  background-color: color-mix(in oklch, var(--hm-brand, var(--hm-amber)) 5%, transparent);
+}
+
+/* Escritorio con poca altura (1280x720, portátiles con zoom): las páginas de empleos compactan el
+   aire vertical para que la primera vacante asome sin desplazarse. */
+@custom-variant lg-short (@media (min-width: 64rem) and (max-height: 50rem));

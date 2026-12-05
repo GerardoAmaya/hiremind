@@ -5987,7 +5987,15 @@
       "jumpToApply": "Apply",
       "about": "About the role",
       "stack": "Technologies",
-      "applyRegion": "Apply for this role"
+      "applyRegion": "Apply for this role",
+      "ledger": "Role at a glance",
+      "salaryHidden": "Not published",
+      "process": "Process",
+      "processValue": "{mode, select, CHALLENGE {Voice + exercise · ≈ {duration}} other {Voice + technical · ≈ {duration}}}",
+      "moreRoles": "More roles at {org}",
+      "allRoles": "{count, plural, one {See {org}'s role} other {See all # roles at {org}}}",
+      "applyCta": "Apply",
+      "companyTitle": "The company"
     },
     "rail": {
       "label": "Apply shortcut",
@@ -6036,8 +6044,16 @@
           "title": "Apply with your profile",
           "detail": "Your email is already verified: the application reaches {org} as soon as you send it, nothing to confirm.",
           "meta": "1 min"
+        },
+        "either": {
+          "title": "Practical exercise or technical interview",
+          "detail": "Depending on the role: you solve an exercise in your own repository or talk through technical topics by voice.",
+          "meta": "30–60 min"
         }
-      }
+      },
+      "sectionTitle": "How we hire",
+      "totalRange": "≈ {min} to {max} in total depending on the role, at your own pace within the deadline",
+      "total": "≈ {duration} in total, at your own pace within the deadline"
     },
     "apply": {
       "title": "Apply for this role",
@@ -6152,7 +6168,8 @@
       "copied": "Link copied",
       "copyFailed": "Couldn't copy the link",
       "newTab": "(opens in a new tab)",
-      "message": "{title} at {org}"
+      "message": "{title} at {org}",
+      "titlePage": "Share these roles"
     },
     "company": {
       "about": "About {org}",
@@ -6193,6 +6210,131 @@
       "jobTitle": "This role is no longer available",
       "jobBody": "It was closed, unpublished or the link is incomplete. The company may have other open roles.",
       "backToJobs": "See the company's open roles"
+    },
+    "masthead": {
+      "home": "{org}: careers",
+      "sections": "Sections",
+      "roles": "Roles",
+      "process": "Process",
+      "company": "Company",
+      "cta": "{count, plural, =0 {No open roles} one {See the role} other {See roles (#)}}",
+      "ctaShort": "Roles {count}",
+      "apply": "Apply",
+      "back": "Back to {org}",
+      "prefs": "Preferences",
+      "prefsTitle": "Page preferences",
+      "account": "Your account",
+      "close": "Close"
+    },
+    "hero": {
+      "kicker": "Careers",
+      "kickerUpdated": "Careers · updated {date}",
+      "statementAreas": "We're hiring for {areas}.",
+      "statementMore": "{count, plural, one {# more area} other {# more areas}}",
+      "readMore": "Read more"
+    },
+    "ledger": {
+      "label": "What you need to know",
+      "applyKey": "Apply",
+      "applyValue": "2 min, no account needed",
+      "interviewKey": "Interview",
+      "interviewValue": "Voice, at your own pace · 20 min",
+      "interviewWhat": "What is it?",
+      "decidesKey": "Decides",
+      "decidesValue": "A person at {org}, with evidence",
+      "responseKey": "Response",
+      "responseFallback": "We email you at every step",
+      "pillApply": "2 min to apply",
+      "pillVoice": "Voice · 20 min",
+      "pillHuman": "A person decides"
+    },
+    "spec": {
+      "label": "The company in numbers",
+      "areas": "Areas",
+      "locations": "Locations",
+      "flexible": "Remote or hybrid",
+      "flexibleOf": "of {total}",
+      "languages": "Interview languages"
+    },
+    "index": {
+      "title": "Roles",
+      "countAll": "{total, plural, one {# role} other {# roles}}",
+      "count": "{shown} of {total, plural, one {# role} other {# roles}}",
+      "updated": "Updated {date}",
+      "all": "All",
+      "areas": "Areas",
+      "moreAreas": "More areas",
+      "new": "New",
+      "noMatch": "No roles match “{query}”.",
+      "noMatchFilters": "No roles match these filters.",
+      "talent": "Create a profile and we'll let you know",
+      "emptyTitle": "{org} has no open roles today.",
+      "emptyBody": "Create a profile and apply in one click when something opens.",
+      "emptyCta": "Create my profile",
+      "visit": "Visit {host}",
+      "flatNewest": "Newest first",
+      "paletteKey": "Quick search"
+    },
+    "palette": {
+      "label": "Search roles and actions",
+      "placeholder": "Type a role, an area or an action",
+      "empty": "Nothing matches that search.",
+      "roles": "Roles",
+      "actions": "Actions",
+      "remote": "Filter: remote",
+      "copy": "Copy link to this page",
+      "copied": "Link copied",
+      "locale": "Switch language to Español",
+      "footerMove": "to move",
+      "footerOpen": "to open",
+      "footerClose": "to close"
+    },
+    "aiInterview": {
+      "title": "What the AI voice interview is",
+      "b1": "It talks with you about your experience and how you reason.",
+      "b2": "It doesn't decide: the {org} team reviews the evidence and decides.",
+      "b3": "You can ask for clarification and think out loud.",
+      "b4": "We ask for your permission before recording.",
+      "b5": "You can delete your data from the link in any email.",
+      "example": "Example",
+      "exampleLabel": "Example conversation",
+      "interviewer": "Interviewer",
+      "you": "You",
+      "line1": "Tell me about an urgent production problem you solved.",
+      "line2": "One Friday payments went down; first I isolated the service…",
+      "line3": "What would you change if it happened again?"
+    },
+    "faq": {
+      "title": "FAQ",
+      "q1": "How long does it take?",
+      "a1": "Applying takes 2 minutes. You do the rest at your own pace within each step's deadline; in total it's usually between 50 minutes and 1 h 40.",
+      "q2": "Who sees my answers?",
+      "a2": "Only the {org} team handling the role. HireMind processes the data on their behalf.",
+      "q3": "Can I ask for accessibility or language adjustments?",
+      "a3": "Yes. Each role states its interview language; write to {org} from the confirmation email if you need an adjustment.",
+      "q4": "How do I delete my data?",
+      "a4": "From the link in any process email, or at <link>Delete my data</link>. Recordings, transcripts and CV are deleted."
+    },
+    "companySection": {
+      "titleAbout": "About {org}",
+      "titleWhere": "Where and how we work",
+      "factSheet": "{org} at a glance",
+      "where": "Where we hire",
+      "modality": "Work mode",
+      "languages": "Interview languages",
+      "rolesIn": "{count, plural, one {# role} other {# roles}}",
+      "modeMeter": "{mode}: {count} of {total}"
+    },
+    "closing": {
+      "folio": "End",
+      "title": "Don't see your role? We'd still like to meet you.",
+      "profile": "Create your profile and apply in one click",
+      "website": "Visit {host}"
+    },
+    "colophon": {
+      "label": "Careers page footer",
+      "signature": "Built with HireMind AI",
+      "delete": "Delete my data"
     }
   },
   "applications": {

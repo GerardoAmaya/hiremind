@@ -1,27 +1,27 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { ViewTransition } from 'react';
-import { BrandMark, CategoryMark, Icon, LevelTicks, ScrollReveal, Tag } from '@hiremind/ui';
+import { ScrollReveal, Tag } from '@hiremind/ui';
 import { publicEnv } from '@/env';
 import { ApplyPanel } from '@/features/careers/apply-panel';
 import { ApplyRail, type ApplyRailFact } from '@/features/careers/apply-rail';
 import { CareersBeacon } from '@/features/careers/careers-beacon';
 import { HiringProcess } from '@/features/careers/hiring-process';
-import {
-  PostingChips,
-  PostingSections,
-  SalaryReadout,
-} from '@/features/careers/job-posting-details';
+import { PostingChips, PostingSections } from '@/features/careers/job-posting-details';
+import { MastheadTitle } from '@/features/careers/masthead-state';
+import { CompanyAndMoreRoles } from '@/features/careers/more-roles';
+import { RoleLedger } from '@/features/careers/role-ledger';
 import { ShareBar } from '@/features/careers/share-bar';
 import { careersPath } from '@/lib/api/careers';
-import { CATEGORY_CODE, LEVEL_STEP, WORKPLACE_ICON } from '@/lib/careers/filters';
-import { fetchPublicJob } from '@/lib/careers/server';
+import { LEVEL_STEP, WORKPLACE_ICON } from '@/lib/careers/filters';
+import { fetchCareersPage, fetchPublicJob } from '@/lib/careers/server';
+import { firstSentence } from '@/lib/careers/statement';
 import { hasCandidateSessionHint } from '@/lib/candidate/server';
 import { ogImages } from '@/lib/careers/og-routes';
 import { formatLocation, formatSalaryRange, logoPath } from '@/lib/careers/posting';
 import { siteUrl } from '@/lib/site';
+import { APPLY_ANCHOR, JOB_TITLE_ID } from '@/lib/careers/anchors';
 
 export async function generateMetadata({
   params,
@@ -50,15 +50,16 @@ export async function generateMetadata({
   };
 }
 
-const PANEL_ID = 'apply';
+const PANEL_ID = APPLY_ANCHOR;
 const HERO_ID = 'job-hero';
 
 /**
- * Detalle público de una vacante (SSR). Dos columnas en escritorio: la descripción y el proceso a
- * la izquierda, el panel de aplicación a la derecha y, cuando el panel queda arriba, un atajo
- * compacto fijo (ApplyRail) para que la columna nunca quede vacía; una sola columna en móvil, con
- * una barra inferior para aplicar. Las secciones de abajo se revelan al llegar (ScrollReveal); el
- * encabezado y el título se pintan de inmediato (LCP). Desconocida, cerrada o no publicada: el
+ * Detalle público de una vacante (SSR). Héroe en dos columnas desde lg: a la izquierda el área, el
+ * nivel, la modalidad y el idioma, el título (h1, sin animación: LCP), los chips y una entradilla; a
+ * la derecha la ficha de la vacante con "Aplicar" arriba del pliegue. Debajo, la descripción y el
+ * proceso a la izquierda y el panel de aplicación a la derecha, con su atajo compacto fijo bajo el
+ * masthead (ApplyRail) y la barra inferior en móvil. Al final, la empresa y más vacantes suyas. Las
+ * secciones de abajo se revelan al llegar (ScrollReveal). Desconocida, cerrada o no publicada: el
  * mismo 404.
  */
 export default async function CareersJobPage({ params }: PageProps<'/careers/[orgSlug]/[jobId]'>) {
@@ -66,21 +67,28 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
   const detail = await fetchPublicJob(orgSlug, jobId);
   if (detail === null) notFound();
   const { organization, job } = detail;
+  // Ya la pidió el layout (cache() de React): "más vacantes" sin otra petición. Si falla, se omite.
+  const page = await fetchCareersPage(orgSlug).catch(() => null);
   const t = await getTranslations('careers.job');
   const tc = await getTranslations('careers.categories');
   const tl = await getTranslations('careers.levels');
-  const tlang = await getTranslations('careers.languages');
   const tp = await getTranslations('careers.posting');
-  const format = await getFormatter();
   const locale = await getLocale();
   const accountHint = await hasCandidateSessionHint();
   const paragraphs = job.description
     .split(/\n\s*\n/)
     .map((block) => block.trim())
     .filter(Boolean);
+  const deck = firstSentence(job.description, 200);
   const canonical = new URL(careersPath(organization.slug, job.id), siteUrl()).toString();
   const logo = logoPath(organization.slug, organization.logoVersion);
   const location = formatLocation(job.location, locale);
+  const kicker = [
+    tc(job.category),
+    tl(job.level),
+    job.workplaceType !== null ? tp(`workplace.${job.workplaceType}`) : null,
+    job.language.toUpperCase(),
+  ].filter((item) => item !== null);
   // Datos clave del atajo, ya traducidos y formateados aquí (el cliente no carga formateadores).
   const railFacts: ApplyRailFact[] = [];
   if (job.workplaceType !== null) {
@@ -112,65 +120,48 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
   return (
     <>
       <CareersBeacon slug={organization.slug} jobId={job.id} />
+      <MastheadTitle
+        title={job.title}
+        level={{ step: LEVEL_STEP[job.level], text: tl(job.level) }}
+      />
       <section id={HERO_ID} className="border-b border-border">
-        <div className="mx-auto max-w-6xl space-y-6 px-4 pb-10 pt-8 sm:px-8 lg:pb-12 lg:pt-10">
-          <Link
-            href={careersPath(organization.slug)}
-            className="group inline-flex items-center gap-3 text-sm text-text-2 underline-offset-4 hover:text-foreground"
-          >
-            <Icon name="arrowLeft" />
-            <BrandMark name={organization.name} src={logo} size="sm" decorative />
-            <span className="group-hover:underline">{t('back', { org: organization.name })}</span>
-          </Link>
-          <div className="space-y-5">
-            {/* Los mismos nombres que la tarjeta de la lista: área y título viajan al abrirla. */}
-            <ViewTransition name={`careers-cat-${job.id}`}>
-              <CategoryMark code={CATEGORY_CODE[job.category]} label={tc(job.category)} />
-            </ViewTransition>
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 pb-10 pt-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12 lg:pb-14 lg:pt-12">
+          <div className="min-w-0 space-y-6">
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-folio uppercase text-text-2">
+              {kicker.map((item, index) => (
+                <span key={item} className="inline-flex items-center gap-3">
+                  {index > 0 ? <span aria-hidden className="h-3 w-px bg-border" /> : null}
+                  {item}
+                </span>
+              ))}
+            </p>
+            {/* El mismo nombre que la fila de la lista: el título viaja al abrirla. */}
             <ViewTransition name={`careers-job-${job.id}`}>
-              <h1 className="max-w-[22ch] text-balance font-condensed text-4xl font-semibold leading-[1.02] tracking-tight sm:text-6xl">
+              <h1
+                id={JOB_TITLE_ID}
+                className="max-w-[22ch] text-balance break-words font-condensed text-display-sm font-semibold"
+              >
                 {job.title}
               </h1>
             </ViewTransition>
             <PostingChips job={job} />
-            {/* El atajo al formulario va fuera de la lista de definiciones (solo dt/dd adentro). */}
-            <div className="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm">
-              <dl className="flex flex-wrap items-center gap-x-8 gap-y-3">
-                <div className="flex items-center gap-3">
-                  <dt className="sr-only">{t('level')}</dt>
-                  <dd>
-                    <LevelTicks level={LEVEL_STEP[job.level]} text={tl(job.level)} />
-                  </dd>
-                </div>
-                <div className="flex items-center gap-2">
-                  <dt className="text-text-3">{t('language')}</dt>
-                  <dd className="text-text-2">{tlang(job.language)}</dd>
-                </div>
-                <div className="flex items-center gap-2">
-                  <dt className="text-text-3">{t('posted')}</dt>
-                  <dd className="font-mono text-xs tabular-nums text-text-2">
-                    <time dateTime={job.postedAt}>
-                      {format.dateTime(new Date(job.postedAt), { dateStyle: 'medium' })}
-                    </time>
-                  </dd>
-                </div>
-              </dl>
-              <a
-                href={`#${PANEL_ID}`}
-                className="hm-nudge inline-flex h-9 items-center gap-2 border border-candidate/60 px-3 text-sm text-candidate transition-colors hover:bg-candidate/10 lg:hidden [--hm-nudge-x:0px] [--hm-nudge-y:2px]"
-              >
-                {t('jumpToApply')}
-                <Icon name="arrowDown" />
-              </a>
-            </div>
-            <SalaryReadout job={job} org={organization.name} />
+            {deck !== '' ? (
+              <p className="max-w-[52ch] border-l-2 border-brand-mark pl-5 text-pretty text-xl leading-snug text-text-2">
+                {deck}
+              </p>
+            ) : null}
           </div>
+          <RoleLedger job={job} />
         </div>
       </section>
 
-      <div className="mx-auto grid max-w-6xl gap-12 px-4 py-10 sm:px-8 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-14 lg:py-14">
+      <div className="mx-auto grid max-w-6xl gap-12 px-4 py-10 max-lg:pb-24 sm:px-8 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-14 lg:py-14">
         <div className="min-w-0 space-y-12">
-          <section aria-labelledby="job-about" data-reveal="block" className="space-y-4">
+          <section
+            aria-labelledby="job-about"
+            data-reveal="block"
+            className="space-y-4 border-t border-border pt-4"
+          >
             <h2 id="job-about" className="font-condensed text-2xl font-medium">
               {t('about')}
             </h2>
@@ -186,7 +177,11 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
           <PostingSections job={job} />
 
           {job.stack.length > 0 ? (
-            <section aria-labelledby="job-stack" data-reveal="block" className="space-y-4">
+            <section
+              aria-labelledby="job-stack"
+              data-reveal="block"
+              className="space-y-4 border-t border-border pt-4"
+            >
               <h2 id="job-stack" className="font-condensed text-2xl font-medium">
                 {t('stack')}
               </h2>
@@ -207,7 +202,7 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
 
         {/* El aside ocupa todo el alto de la fila: debajo del panel, el atajo fijo tiene su carril. */}
         <aside aria-label={t('applyRegion')} className="lg:flex lg:flex-col">
-          <div id={PANEL_ID} tabIndex={-1} className="scroll-mt-6 focus:outline-none">
+          <div id={PANEL_ID} tabIndex={-1} className="focus:outline-none">
             <ApplyPanel
               slug={organization.slug}
               jobId={job.id}
@@ -230,6 +225,14 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
           />
         </aside>
       </div>
+      {page !== null ? (
+        <CompanyAndMoreRoles
+          organization={organization}
+          jobs={page.jobs}
+          total={page.totalJobs ?? page.jobs.length}
+          current={job}
+        />
+      ) : null}
       <ScrollReveal />
     </>
   );

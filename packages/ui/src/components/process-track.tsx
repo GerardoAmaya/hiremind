@@ -14,26 +14,64 @@ export interface ProcessTrackProps {
   readonly steps: readonly ProcessStep[];
   /** Nombre accesible de la lista. */
   readonly label: string;
+  /**
+   * 'vertical' (por defecto): riel a la izquierda, compacto como una hoja de ruta. 'horizontal':
+   * desde lg, los nodos van sobre una línea fina de izquierda a derecha (número arriba, título y
+   * duración debajo); por debajo de lg vuelve al riel vertical.
+   */
+  readonly orientation?: 'vertical' | 'horizontal' | undefined;
+  /**
+   * Horizontal: la línea se dibuja y los nodos se encienden en orden al llegar a la vista
+   * (data-reveal="track", lo arma ScrollReveal; con movimiento reducido queda dibujada).
+   */
+  readonly reveal?: boolean | undefined;
   readonly className?: string | undefined;
 }
 
 /**
  * Riel de un proceso en orden (lista ordenada real: la numeración es información). Sin JS ni
  * estado: se pinta en el servidor y no pesa en el LCP. Cada paso marca su número sobre el riel; el
- * primero queda encendido en ámbar (es lo siguiente que pasa). Compacto como una hoja de ruta: la
- * duración va alineada a la derecha del título desde sm. El tramo entre pasos se dibuja al
- * desplazarse donde hay animaciones ligadas al scroll (CSS, base.css); si no, queda fijo.
+ * primero queda encendido en ámbar (es lo siguiente que pasa). En vertical, la duración va alineada
+ * a la derecha del título desde sm y el tramo entre pasos se dibuja al desplazarse donde hay
+ * animaciones ligadas al scroll (CSS, base.css); si no, queda fijo.
  */
-export function ProcessTrack({ steps, label, className }: ProcessTrackProps) {
+export function ProcessTrack({
+  steps,
+  label,
+  orientation = 'vertical',
+  reveal = false,
+  className,
+}: ProcessTrackProps) {
+  const horizontal = orientation === 'horizontal';
   return (
-    <ol aria-label={label} className={cn('hm-process-track relative space-y-0', className)}>
+    <ol
+      aria-label={label}
+      data-reveal={horizontal && reveal ? 'track' : undefined}
+      className={cn(
+        'hm-process-track relative space-y-0',
+        horizontal && 'hm-process-track-h lg:grid lg:auto-cols-fr lg:grid-flow-col lg:gap-x-8',
+        className,
+      )}
+    >
       {steps.map((step, index) => (
         <li
           key={step.id}
-          className="relative grid grid-cols-[2rem_minmax(0,1fr)] gap-x-4 pb-5 last:pb-0"
+          className={cn(
+            'relative grid grid-cols-[2rem_minmax(0,1fr)] gap-x-4 pb-5 last:pb-0',
+            horizontal && 'lg:grid-cols-1 lg:content-start lg:gap-y-0 lg:pb-0',
+          )}
         >
+          {horizontal ? (
+            <span
+              aria-hidden
+              className="hidden font-mono text-xs leading-4 tabular-nums text-text-3 lg:mb-3 lg:block"
+            >
+              {String(index + 1).padStart(2, '0')}
+            </span>
+          ) : null}
           <span
             aria-hidden
+            data-node
             className={cn(
               'relative z-10 flex size-8 items-center justify-center border font-mono text-xs tabular-nums',
               index === 0
@@ -43,8 +81,18 @@ export function ProcessTrack({ steps, label, className }: ProcessTrackProps) {
           >
             {step.icon ?? String(index + 1).padStart(2, '0')}
           </span>
-          <div className="min-w-0 max-w-[68ch] space-y-0.5 pt-1">
-            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 sm:flex-nowrap sm:justify-between">
+          <div
+            className={cn(
+              'min-w-0 max-w-[68ch] space-y-0.5 pt-1',
+              horizontal && 'lg:max-w-none lg:space-y-1.5 lg:pt-4',
+            )}
+          >
+            <p
+              className={cn(
+                'flex flex-wrap items-baseline gap-x-3 gap-y-0.5 sm:flex-nowrap sm:justify-between',
+                horizontal && 'lg:flex-col lg:flex-wrap lg:items-start lg:gap-y-1',
+              )}
+            >
               <span className="sr-only">{index + 1}. </span>
               <span className="font-condensed text-lg font-medium leading-tight">{step.title}</span>
               <span className="shrink-0 font-mono text-xs text-text-3">{step.meta}</span>

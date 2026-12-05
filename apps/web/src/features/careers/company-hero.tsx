@@ -1,108 +1,129 @@
-import { getTranslations } from 'next-intl/server';
+import { getFormatter, getTranslations } from 'next-intl/server';
 import type { PublicOrganization } from '@hiremind/shared';
-import { BrandMark, CountUp, HudFrame, Icon } from '@hiremind/ui';
+import { BrandMark } from '@hiremind/ui';
 import { logoPath, safeWebsite, websiteHost } from '@/lib/careers/posting';
+import type { CareersStats } from '@/lib/careers/stats';
+import { aboutRest, pickStatement } from '@/lib/careers/statement';
+import { TrustLedger, TrustPills } from './trust-ledger';
+import { CAREERS_SECTION_IDS } from '@/lib/careers/anchors';
 
 /**
- * Héroe de la página de empleos: la marca de la empresa (logo o monograma) junto a su nombre,
- * su "sobre nosotros" como texto plano y una tira de datos (industria, tamaño, sitio). El conteo
- * de puestos abiertos queda a la derecha. El logo nunca cambia los colores del sistema.
+ * Héroe de la página de empleos. La empresa es la protagonista: su marca (logo o monograma con su
+ * acento) junto a su nombre como h1 (sin animación: es el LCP), una frase principal tomada de la
+ * primera fuente que exista (lema, primera oración del "sobre nosotros" o sus áreas) con la regla de
+ * la marca, el resto del "sobre nosotros" y sus datos. A la derecha (lg+), lo que el candidato
+ * necesita saber del proceso; en móvil, tres pastillas. Al final, un centinela: cuando sube, el
+ * masthead ofrece "Ver vacantes".
  */
 export async function CompanyHero({
   organization,
-  count,
+  stats,
 }: {
   organization: PublicOrganization;
-  count: number;
+  stats: CareersStats;
 }) {
-  const t = await getTranslations('careers.page');
+  const t = await getTranslations('careers.hero');
   const tc = await getTranslations('careers.company');
+  const tcat = await getTranslations('careers.categories');
+  const format = await getFormatter();
   const website = safeWebsite(organization.website);
+  const statement = pickStatement({
+    about: organization.about,
+    areas: stats.categories.map((category) => tcat(category)),
+    areasSentence: (list) => t('statementAreas', { areas: list }),
+    joinList: (items) => format.list(items, { type: 'conjunction' }),
+    moreAreas: (count) => t('statementMore', { count }),
+  });
+  const rest = aboutRest(organization.about, statement);
+  const kicker =
+    stats.newestPostedAt !== null
+      ? t('kickerUpdated', {
+          date: format.dateTime(new Date(stats.newestPostedAt), { dateStyle: 'medium' }),
+        })
+      : t('kicker');
   const facts = [
     organization.industry !== null
-      ? {
-          key: 'industry',
-          icon: 'layers' as const,
-          label: tc('industry'),
-          value: organization.industry,
-        }
+      ? { key: 'industry', label: tc('industry'), value: organization.industry }
       : null,
     organization.size !== null
-      ? {
-          key: 'size',
-          icon: 'users' as const,
-          label: tc('size'),
-          value: tc(`sizes.${organization.size}`),
-        }
+      ? { key: 'size', label: tc('size'), value: tc(`sizes.${organization.size}`) }
       : null,
   ].filter((fact) => fact !== null);
 
   return (
-    <section className="border-b border-border">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 pb-12 pt-14 sm:px-8 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-end lg:pb-16 lg:pt-24">
-        <div className="space-y-6">
-          <p className="text-sm text-text-3">{t('kicker')}</p>
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:gap-6">
+    <section aria-labelledby="careers-org" className="border-b border-border">
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 pb-6 pt-6 sm:px-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12 lg:pb-12 lg:pt-12 lg-short:pb-6 lg-short:pt-6">
+        <div className="min-w-0">
+          <p className="font-mono text-folio uppercase text-text-2">{kicker}</p>
+          <div className="mt-4 flex items-center gap-4 sm:gap-6 lg:mt-6 lg-short:mt-4">
             <BrandMark
               name={organization.name}
               src={logoPath(organization.slug, organization.logoVersion)}
               size="lg"
+              tone="brand"
               decorative
+              className="max-sm:size-14"
             />
-            <h1 className="max-w-[16ch] text-balance font-condensed text-5xl font-semibold leading-[0.95] tracking-tight sm:text-7xl">
+            <h1
+              id="careers-org"
+              className="min-w-0 max-w-[16ch] text-balance break-words font-condensed text-display font-semibold"
+            >
               {organization.name}
             </h1>
           </div>
-          {organization.about !== null ? (
-            <div className="max-w-[60ch] space-y-3">
-              <h2 className="sr-only">{tc('about', { org: organization.name })}</h2>
-              <p className="whitespace-pre-line text-pretty text-lg text-text-2">
-                {organization.about}
+          {statement.text !== '' ? (
+            <p className="mt-6 max-w-[44ch] border-l-2 border-brand-mark pl-5 text-pretty text-statement text-foreground max-lg:line-clamp-3 lg:mt-8 lg-short:mt-5">
+              {statement.text}
+            </p>
+          ) : null}
+          {rest !== '' ? (
+            <div className="mt-4 hidden max-w-[60ch] pl-[1.375rem] lg:block">
+              <p className="line-clamp-3 whitespace-pre-line text-pretty text-lg text-text-2">
+                {rest}
               </p>
-              <p className="text-sm text-text-3">{t('lede')}</p>
+              <a
+                href={`#${CAREERS_SECTION_IDS.company}`}
+                className="mt-2 inline-block text-sm text-brand-text underline decoration-brand-mark/60 underline-offset-4 hover:decoration-brand-mark"
+              >
+                {t('readMore')}
+              </a>
             </div>
-          ) : (
-            <p className="max-w-[56ch] text-lg text-text-2">{t('lede')}</p>
-          )}
+          ) : null}
           {facts.length > 0 || website !== null ? (
             <dl
               aria-label={tc('facts')}
-              className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border pt-4 text-sm"
+              className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-4 font-mono text-[0.8125rem] text-text-2"
             >
-              {facts.map((fact) => (
-                <div key={fact.key} className="flex items-center gap-2">
-                  <Icon name={fact.icon} size={14} className="text-text-3" />
+              {facts.map((fact, index) => (
+                <div key={fact.key} className="flex items-center gap-4">
+                  {index > 0 ? <span aria-hidden className="h-3 w-px bg-border" /> : null}
                   <dt className="sr-only">{fact.label}</dt>
-                  <dd className="text-text-2">{fact.value}</dd>
+                  <dd>{fact.value}</dd>
                 </div>
               ))}
               {website !== null ? (
-                <div className="flex items-center gap-2">
-                  <Icon name="globe" size={14} className="text-text-3" />
+                <div className="flex items-center gap-4">
+                  {facts.length > 0 ? <span aria-hidden className="h-3 w-px bg-border" /> : null}
                   <dt className="sr-only">{tc('website')}</dt>
                   <dd>
                     <a
                       href={website}
                       target="_blank"
                       rel="noopener noreferrer nofollow"
-                      className="text-foreground underline decoration-border underline-offset-4 hover:decoration-amber"
+                      className="text-foreground underline decoration-border underline-offset-4 hover:decoration-brand-mark"
                     >
-                      {websiteHost(website)}
-                      <span className="sr-only"> {tc('newTab')}</span>
+                      {websiteHost(website)} ↗<span className="sr-only"> {tc('newTab')}</span>
                     </a>
                   </dd>
                 </div>
               ) : null}
             </dl>
           ) : null}
+          <TrustPills className="mt-4 lg:hidden" />
         </div>
-        <HudFrame lockOn className="px-6 py-5">
-          <p className="font-mono text-6xl tabular-nums leading-none text-amber-text">
-            <CountUp value={count} durationMs={900} delayMs={200} />
-          </p>
-          <p className="mt-3 text-sm text-text-2">{t('openRoles', { count })}</p>
-        </HudFrame>
+        <TrustLedger org={organization.name} className="hidden lg:block" />
       </div>
+      <span aria-hidden data-hero-end className="block h-px" />
     </section>
   );
 }

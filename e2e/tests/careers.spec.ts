@@ -155,14 +155,22 @@ test.describe('public careers page', () => {
     expect(await seriousViolations(v), 'careers page').toEqual([]);
     await shot(v, 'company-dark-1440');
 
-    // Filtros en el cliente, sincronizados con la URL: la faceta Área abre su menú de casillas.
-    await v
-      .getByRole('button', { name: new RegExp(`^${t('careers.manifest.facetCategory')}`) })
-      .click();
-    await v
+    // Barra fija: 56 px arriba y sigue ahí al desplazarse (no en el insertable).
+    const masthead = v.locator('[data-careers-masthead]');
+    expect((await masthead.boundingBox())?.height).toBe(56);
+    await v.mouse.wheel(0, 1600);
+    await expect(masthead).toHaveAttribute('data-scrolled', '');
+    expect((await masthead.boundingBox())?.y).toBe(0);
+    await v.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
+
+    // Filtros en el cliente, sincronizados con la URL: desde lg el área va en pestañas.
+    const product = v
       .getByRole('group', { name: t('careers.manifest.facetCategory') })
-      .getByText(t('careers.categories.PRODUCT'))
-      .click();
+      .getByRole('button', { name: new RegExp(`^${t('careers.categories.PRODUCT')}`) });
+    await product.click();
+    await expect(product).toHaveAttribute('aria-pressed', 'true');
     await expect(v).toHaveURL(/category=PRODUCT/);
     await expect(v.getByRole('link', { name: new RegExp(title) })).toHaveCount(0);
     await v.keyboard.press('Escape');
@@ -291,8 +299,9 @@ test.describe('public careers page', () => {
   test('unknown org, unpublished job and malformed ids all answer the same 404', async ({
     page,
   }) => {
+    const hiddenName = `Hidden ${Date.now().toString(36)}`;
     const session = await registerIsolated(page.context(), {
-      organizationName: `Hidden ${Date.now().toString(36)}`,
+      organizationName: hiddenName,
       name: 'Hugo Hidden',
       email: uniqueEmail('careers-hidden'),
     });
@@ -314,7 +323,7 @@ test.describe('public careers page', () => {
     }
     // La empresa existe pero sin vacantes publicadas: la página existe y está vacía.
     await p.goto(`/careers/${session.organization.slug}`);
-    await expect(p.getByText(t('careers.manifest.emptyTitle'))).toBeVisible();
+    await expect(p.getByText(t('careers.index.emptyTitle', { org: hiddenName }))).toBeVisible();
     expect(await seriousViolations(p), 'empty careers page').toEqual([]);
     await shot(p, 'company-empty-dark-1440');
     await anon?.close();

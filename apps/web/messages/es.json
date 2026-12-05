@@ -5987,7 +5987,15 @@
       "jumpToApply": "Aplicar",
       "about": "Sobre el puesto",
       "stack": "Tecnologías",
-      "applyRegion": "Aplicar a esta vacante"
+      "applyRegion": "Aplicar a esta vacante",
+      "ledger": "Ficha de la vacante",
+      "salaryHidden": "No publicado",
+      "process": "Proceso",
+      "processValue": "{mode, select, CHALLENGE {Voz + reto · ≈ {duration}} other {Voz + técnica · ≈ {duration}}}",
+      "moreRoles": "Más vacantes en {org}",
+      "allRoles": "{count, plural, one {Ver la vacante de {org}} other {Ver las # vacantes de {org}}}",
+      "applyCta": "Aplicar",
+      "companyTitle": "La empresa"
     },
     "rail": {
       "label": "Atajo para aplicar",
@@ -6036,8 +6044,16 @@
           "title": "Aplica con tu perfil",
           "detail": "Tu correo ya está verificado: la aplicación llega a {org} en cuanto la envías, sin confirmar nada.",
           "meta": "1 min"
+        },
+        "either": {
+          "title": "Ejercicio práctico o entrevista técnica",
+          "detail": "Según la vacante: resuelves un ejercicio en tu repositorio o conversas por voz sobre temas técnicos del puesto.",
+          "meta": "30–60 min"
         }
-      }
+      },
+      "sectionTitle": "Cómo contratamos",
+      "totalRange": "≈ {min} a {max} en total según la vacante, a tu ritmo dentro del plazo",
+      "total": "≈ {duration} en total, a tu ritmo dentro del plazo"
     },
     "apply": {
       "title": "Aplica a esta vacante",
@@ -6152,7 +6168,8 @@
       "copied": "Link copiado",
       "copyFailed": "No se pudo copiar el link",
       "newTab": "(se abre en otra pestaña)",
-      "message": "{title} en {org}"
+      "message": "{title} en {org}",
+      "titlePage": "Comparte estas vacantes"
     },
     "company": {
       "about": "Sobre {org}",
@@ -6193,6 +6210,131 @@
       "jobTitle": "Esta vacante ya no está disponible",
       "jobBody": "Se cerró, dejó de publicarse o el enlace está incompleto. La empresa puede tener otras vacantes abiertas.",
       "backToJobs": "Ver las vacantes de la empresa"
+    },
+    "masthead": {
+      "home": "{org}: empleos",
+      "sections": "Secciones",
+      "roles": "Vacantes",
+      "process": "Proceso",
+      "company": "Empresa",
+      "cta": "{count, plural, =0 {Sin vacantes} one {Ver la vacante} other {Ver vacantes (#)}}",
+      "ctaShort": "Vacantes {count}",
+      "apply": "Aplicar",
+      "back": "Volver a {org}",
+      "prefs": "Preferencias",
+      "prefsTitle": "Preferencias de la página",
+      "account": "Tu cuenta",
+      "close": "Cerrar"
+    },
+    "hero": {
+      "kicker": "Empleos",
+      "kickerUpdated": "Empleos · actualizado {date}",
+      "statementAreas": "Buscamos personas para {areas}.",
+      "statementMore": "{count, plural, one {# área más} other {# áreas más}}",
+      "readMore": "Leer más"
+    },
+    "ledger": {
+      "label": "Lo que necesitas saber",
+      "applyKey": "Aplicar",
+      "applyValue": "2 min, sin crear cuenta",
+      "interviewKey": "Entrevista",
+      "interviewValue": "Por voz, a tu ritmo · 20 min",
+      "interviewWhat": "¿Qué es?",
+      "decidesKey": "Decide",
+      "decidesValue": "Una persona de {org}, con evidencia",
+      "responseKey": "Respuesta",
+      "responseFallback": "Te avisamos por correo en cada paso",
+      "pillApply": "2 min para aplicar",
+      "pillVoice": "Voz · 20 min",
+      "pillHuman": "Decide una persona"
+    },
+    "spec": {
+      "label": "La empresa en cifras",
+      "areas": "Áreas",
+      "locations": "Ubicaciones",
+      "flexible": "Remoto o híbrido",
+      "flexibleOf": "de {total}",
+      "languages": "Idiomas de entrevista"
+    },
+    "index": {
+      "title": "Vacantes",
+      "countAll": "{total, plural, one {# vacante} other {# vacantes}}",
+      "count": "{shown} de {total, plural, one {# vacante} other {# vacantes}}",
+      "updated": "Actualizado {date}",
+      "all": "Todas",
+      "areas": "Áreas",
+      "moreAreas": "Más áreas",
+      "new": "Nuevo",
+      "noMatch": "Ninguna vacante coincide con «{query}».",
+      "noMatchFilters": "Ninguna vacante coincide con estos filtros.",
+      "talent": "Crea tu perfil y te avisamos",
+      "emptyTitle": "Hoy no hay vacantes abiertas en {org}.",
+      "emptyBody": "Crea tu perfil y aplica en un clic cuando abran algo.",
+      "emptyCta": "Crear mi perfil",
+      "visit": "Visitar {host}",
+      "flatNewest": "Más recientes primero",
+      "paletteKey": "Búsqueda rápida"
+    },
+    "palette": {
+      "label": "Buscar vacantes y acciones",
+      "placeholder": "Escribe un puesto, un área o una acción",
+      "empty": "Nada coincide con esa búsqueda.",
+      "roles": "Vacantes",
+      "actions": "Acciones",
+      "remote": "Filtrar: remoto",
+      "copy": "Copiar enlace de esta página",
+      "copied": "Enlace copiado",
+      "locale": "Cambiar idioma a English",
+      "footerMove": "para moverte",
+      "footerOpen": "para abrir",
+      "footerClose": "para cerrar"
+    },
+    "aiInterview": {
+      "title": "Qué es la entrevista por voz con IA",
+      "b1": "Conversa contigo sobre tu experiencia y cómo razonas.",
+      "b2": "No decide: el equipo de {org} revisa la evidencia y decide.",
+      "b3": "Puedes pedir aclaraciones y pensar en voz alta.",
+      "b4": "Te pedimos permiso antes de grabar.",
+      "b5": "Puedes borrar tus datos desde el enlace de cualquier correo.",
+      "example": "Ejemplo",
+      "exampleLabel": "Ejemplo de conversación",
+      "interviewer": "Entrevistadora",
+      "you": "Tú",
+      "line1": "Cuéntame de un problema urgente que resolviste en producción.",
+      "line2": "Un viernes se cayó el cobro; primero aislé el servicio…",
+      "line3": "¿Qué cambiarías si volviera a pasar?"
+    },
+    "faq": {
+      "title": "Preguntas frecuentes",
+      "q1": "¿Cuánto tarda todo?",
+      "a1": "Aplicar toma 2 minutos. El resto lo haces a tu ritmo dentro del plazo de cada paso; en total suelen ser entre 50 minutos y 1 h 40.",
+      "q2": "¿Quién ve mis respuestas?",
+      "a2": "Solo el equipo de {org} que lleva la vacante. HireMind procesa los datos para ellos.",
+      "q3": "¿Puedo pedir ajustes de accesibilidad o de idioma?",
+      "a3": "Sí. Cada vacante indica su idioma de entrevista; escríbele a {org} desde el correo de confirmación si necesitas un ajuste.",
+      "q4": "¿Cómo borro mis datos?",
+      "a4": "Desde el enlace de cualquier correo del proceso, o en <link>Borrar mis datos</link>. Se borran grabaciones, transcripciones y CV."
+    },
+    "companySection": {
+      "titleAbout": "Sobre {org}",
+      "titleWhere": "Dónde y cómo trabajamos",
+      "factSheet": "Ficha de {org}",
+      "where": "Dónde contratamos",
+      "modality": "Modalidad",
+      "languages": "Idiomas de entrevista",
+      "rolesIn": "{count, plural, one {# vacante} other {# vacantes}}",
+      "modeMeter": "{mode}: {count} de {total}"
+    },
+    "closing": {
+      "folio": "Fin",
+      "title": "¿No ves tu puesto? Queremos conocerte igual.",
+      "profile": "Crea tu perfil y aplica en un clic",
+      "website": "Visitar {host}"
+    },
+    "colophon": {
+      "label": "Pie de la página de empleos",
+      "signature": "Hecho con HireMind AI",
+      "delete": "Borrar mis datos"
     }
   },
   "applications": {
