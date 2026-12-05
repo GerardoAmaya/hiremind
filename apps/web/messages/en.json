@@ -5745,7 +5745,9 @@
       "noMatchTitle": "No roles match those filters",
       "clearFilters": "Clear filters",
       "groupCount": "{count, plural, one {# role} other {# roles}}",
-      "posted": "Posted on"
+      "posted": "Posted on",
+      "workplaceFilter": "Filter by work mode",
+      "allWorkplaces": "Any mode"
     },
     "categories": {
       "ENGINEERING": "Engineering",
@@ -5890,6 +5892,63 @@
       "invalidTitle": "This link no longer works",
       "invalidBody": "It may have expired or already been used. If you need a new one, apply again with the same email.",
       "failed": "We couldn't complete the action. Wait a moment and try again."
+    },
+    "posting": {
+      "workplace": {
+        "REMOTE": "Remote",
+        "HYBRID": "Hybrid",
+        "ONSITE": "On-site"
+      },
+      "employment": {
+        "FULL_TIME": "Full-time",
+        "PART_TIME": "Part-time",
+        "CONTRACT": "Contract",
+        "INTERNSHIP": "Internship"
+      },
+      "workplaceLabel": "Work mode",
+      "employmentLabel": "Contract type",
+      "locationLabel": "Location",
+      "salaryLabel": "Salary",
+      "remoteFrom": "From {country}",
+      "period": {
+        "MONTH": "per month",
+        "YEAR": "per year"
+      },
+      "salaryNote": "Gross range published by {org}.",
+      "responsibilities": "What you'll do",
+      "requirements": "What we're looking for",
+      "benefits": "What we offer"
+    },
+    "share": {
+      "title": "Share this role",
+      "linkedin": "LinkedIn",
+      "whatsapp": "WhatsApp",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "copyFailed": "Couldn't copy the link",
+      "newTab": "(opens in a new tab)",
+      "message": "{title} at {org}"
+    },
+    "company": {
+      "about": "About {org}",
+      "facts": "Company facts",
+      "website": "Website",
+      "size": "Size",
+      "industry": "Industry",
+      "newTab": "(opens in a new tab)",
+      "sizes": {
+        "SIZE_1_10": "1–10 people",
+        "SIZE_11_50": "11–50 people",
+        "SIZE_51_200": "51–200 people",
+        "SIZE_201_1000": "201–1,000 people",
+        "SIZE_1001_5000": "1,001–5,000 people",
+        "SIZE_5000_PLUS": "More than 5,000 people"
+      }
+    },
+    "og": {
+      "openRoles": "{count, plural, =0 {No open roles} one {# open role} other {# open roles}}",
+      "apply": "Apply in minutes",
+      "poweredBy": "Jobs by HireMind AI"
     }
   },
   "applications": {
@@ -5960,12 +6019,103 @@
       "saveSlug": "Save",
       "cancel": "Cancel",
       "noneHint": "Publish an open role from its page so it shows up here.",
-      "unavailable": "Demo accounts don't have a public jobs page."
+      "unavailable": "Demo accounts don't have a public jobs page.",
+      "editBranding": "Edit jobs page"
     },
     "archived": "Archived",
     "archivedNotice": "This person was already in your pool and you archived them. Restore them first to invite them.",
     "restoreAndInvite": "Restore and invite",
     "restoreTitle": "Restore {name} and invite them?",
     "restoreBody": "They return to your candidate list and get the email with their interview. Both actions are recorded in the audit log."
+  },
+  "jobPosting": {
+    "title": "Posting details",
+    "lede": "Shown on your public jobs page and in search results. All optional.",
+    "workplace": "Work mode",
+    "employment": "Contract type",
+    "notSpecified": "Not specified",
+    "country": "Country",
+    "noCountry": "No location",
+    "remoteCountryHint": "For remote roles: the country where candidates must live.",
+    "city": "City",
+    "cityHint": "Optional.",
+    "cityInvalid": "Use 2 to 80 letters (spaces, hyphens and periods are fine).",
+    "cityNeedsCountry": "Pick a country first.",
+    "salary": "Salary range",
+    "salaryAdd": "Add salary range",
+    "salaryRemove": "Remove salary",
+    "salaryMin": "Minimum",
+    "salaryMax": "Maximum",
+    "currency": "Currency",
+    "period": "Period",
+    "periods": {
+      "MONTH": "Monthly",
+      "YEAR": "Yearly"
+    },
+    "salaryInvalid": "Use whole numbers; the minimum can’t be higher than the maximum.",
+    "showSalary": "Show the salary on the jobs page",
+    "showSalaryDetail": "When off, only your team sees it.",
+    "responsibilities": "Responsibilities",
+    "requirements": "Requirements",
+    "benefits": "Benefits",
+    "listPlaceholder": "Type an item and press Enter",
+    "listAdd": "Add",
+    "listRemove": "Remove “{item}”",
+    "listInvalid": "Each item takes 2 to 200 characters on one line.",
+    "listFull": "You reached the limit of {max} items.",
+    "edit": "Edit posting",
+    "save": "Save posting",
+    "saved": "Posting saved",
+    "cancel": "Cancel",
+    "empty": "No posting details yet. Add work mode, location, salary and lists so candidates know what to expect.",
+    "salaryHidden": "hidden from the jobs page",
+    "salaryShown": "shown on the jobs page",
+    "items": "{count, plural, =0 {none} one {# item} other {# items}}"
+  },
+  "careersBranding": {
+    "metaTitle": "Jobs page",
+    "eyebrow": "Settings",
+    "title": "Jobs page",
+    "lede": "How your company appears on its public jobs page and when someone shares a role.",
+    "back": "Applications",
+    "preview": "Open jobs page",
+    "newTab": "(opens in a new tab)",
+    "ownerOnly": "Only the account owner can edit the jobs page. You can see how it looks.",
+    "logo": "Logo",
+    "logoHint": "PNG, JPEG or WebP, up to 1 MB and between 32 and 2048 px. Square logos look best. SVG isn’t accepted.",
+    "logoUpload": "Upload logo",
+    "logoReplace": "Replace logo",
+    "logoRemove": "Remove logo",
+    "logoUploaded": "Logo updated",
+    "logoRemoved": "Logo removed",
+    "logoTooLarge": "The file is larger than 1 MB.",
+    "logoType": "Use a PNG, JPEG or WebP image.",
+    "logoInvalid": "The image couldn’t be read, is animated or its size is outside 32–2048 px.",
+    "logoNone": "No logo yet: your initial is shown instead.",
+    "about": "About us",
+    "aboutHint": "Plain text, up to 600 characters.",
+    "website": "Website",
+    "websiteHint": "A full address that starts with https://",
+    "websiteInvalid": "Use a full https:// address, without a port or credentials.",
+    "size": "Company size",
+    "sizeNone": "Not specified",
+    "industry": "Industry",
+    "industryHint": "For example: Fintech, Health, Retail. Up to 60 characters.",
+    "save": "Save profile",
+    "saved": "Profile saved",
+    "unavailable": "Demo accounts don’t have a public jobs page.",
+    "previewTitle": "Preview",
+    "sizes": {
+      "SIZE_1_10": "1–10 people",
+      "SIZE_11_50": "11–50 people",
+      "SIZE_51_200": "51–200 people",
+      "SIZE_201_1000": "201–1,000 people",
+      "SIZE_1001_5000": "1,001–5,000 people",
+      "SIZE_5000_PLUS": "More than 5,000 people"
+    },
+    "loading": "Loading the jobs page settings…",
+    "logoPrompt": "Drop an image here or choose a file",
+    "logoUploading": "Uploading logo…",
+    "aboutPlaceholder": "What your company does and why people like working there."
   }
 }

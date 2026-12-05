@@ -50,11 +50,13 @@ import {
   type JobField,
   type JobForm,
 } from '@/lib/hiring/job-form';
+import { postingFieldOf, type PostingForm } from '@/lib/hiring/posting-form';
 import { technicalContextOf } from '@/lib/hiring/technical-questions';
 import { checkWeights, type RoundKey } from '@/lib/hiring/weights';
 import { isLocale } from '@/i18n/locale';
 import { CategoryPicker } from './category-picker';
 import { JobAssistant } from './job-assistant';
+import { JobPostingFields } from './job-posting-fields';
 import { PersonaPicker } from './persona-picker';
 import { TechnicalQuestionEditor } from './technical-question-editor';
 import { TechnicalQuestionsPicker } from './technical-questions-picker';
@@ -129,6 +131,16 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
       for (const key of Object.keys(next)) {
         delete copy[(key === 'stackText' ? 'stack' : key) as JobField];
       }
+      return copy;
+    });
+  };
+
+  // Datos de publicación: cada cambio borra el error del campo del contrato que lo contiene.
+  const patchPosting = (next: Partial<PostingForm>) => {
+    setForm((current) => ({ ...current, posting: { ...current.posting, ...next } }));
+    setErrors((current) => {
+      const copy = { ...current };
+      for (const key of Object.keys(next)) delete copy[postingFieldOf(key)];
       return copy;
     });
   };
@@ -336,6 +348,18 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
                 }))}
               />
             </div>
+            <JobPostingFields
+              idPrefix="job-posting"
+              value={form.posting}
+              onChange={patchPosting}
+              errors={{
+                location: errors.location !== undefined,
+                salary: errors.salary !== undefined || errors.showSalary !== undefined,
+                responsibilities: errors.responsibilities !== undefined,
+                requirements: errors.requirements !== undefined,
+                benefits: errors.benefits !== undefined,
+              }}
+            />
           </div>
           <JobAssistant
             orgId={orgId}

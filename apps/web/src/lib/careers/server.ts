@@ -2,8 +2,10 @@
 import { headers } from 'next/headers';
 import { cache } from 'react';
 import {
+  careersSitemapPageSchema,
   orgSlugParamSchema,
   publicCareersPageSchema,
+  type CareersSitemapPage,
   publicJobDetailSchema,
   type PublicCareersPage,
   type PublicJobDetail,
@@ -72,3 +74,12 @@ export const fetchPublicJob = cache(
     return getPublic(`/careers/${slug}/jobs/${jobId}`, publicJobDetailSchema);
   },
 );
+
+/** Hoja del sitemap de careers (solo lo público). Página fuera de rango: hoja vacía. */
+export async function fetchCareersSitemap(page: number): Promise<CareersSitemapPage> {
+  if (!Number.isInteger(page) || page < 0 || page > 10_000) {
+    return { page: 0, pageCount: 0, orgs: [], jobs: [] };
+  }
+  const result = await getPublic(`/careers-sitemap?page=${String(page)}`, careersSitemapPageSchema);
+  return result ?? { page, pageCount: 0, orgs: [], jobs: [] };
+}

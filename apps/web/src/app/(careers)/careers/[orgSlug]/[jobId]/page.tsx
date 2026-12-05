@@ -4,14 +4,22 @@ import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { ViewTransition } from 'react';
-import { CategoryMark, Icon, LevelTicks, Tag } from '@hiremind/ui';
+import { BrandMark, CategoryMark, Icon, LevelTicks, Tag } from '@hiremind/ui';
 import { publicEnv } from '@/env';
 import { ApplyPanel } from '@/features/careers/apply-panel';
 import { HiringProcess } from '@/features/careers/hiring-process';
+import {
+  PostingChips,
+  PostingSections,
+  SalaryReadout,
+} from '@/features/careers/job-posting-details';
+import { ShareBar } from '@/features/careers/share-bar';
 import { careersPath } from '@/lib/api/careers';
 import { CATEGORY_CODE, LEVEL_STEP } from '@/lib/careers/filters';
 import { fetchPublicJob } from '@/lib/careers/server';
 import { jobPostingJsonLd } from '@/lib/careers/json-ld';
+import { logoPath } from '@/lib/careers/posting';
+import { siteUrl } from '@/lib/site';
 
 export async function generateMetadata({
   params,
@@ -27,8 +35,9 @@ export async function generateMetadata({
     title,
     description,
     alternates: { canonical: url },
+    // La imagen la pone opengraph-image.tsx de este segmento (y twitter-image.tsx).
     openGraph: { title, description, type: 'website', url },
-    twitter: { card: 'summary', title, description },
+    twitter: { card: 'summary_large_image', title, description },
   };
 }
 
@@ -52,6 +61,7 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
     .split(/\n\s*\n/)
     .map((block) => block.trim())
     .filter(Boolean);
+  const canonical = new URL(careersPath(organization.slug, job.id), siteUrl()).toString();
 
   return (
     <>
@@ -65,10 +75,16 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
         <div className="mx-auto max-w-6xl space-y-6 px-4 pb-10 pt-8 sm:px-8 lg:pb-12 lg:pt-10">
           <Link
             href={careersPath(organization.slug)}
-            className="inline-flex items-center gap-2 text-sm text-text-2 underline-offset-4 hover:text-foreground hover:underline"
+            className="group inline-flex items-center gap-3 text-sm text-text-2 underline-offset-4 hover:text-foreground"
           >
             <Icon name="arrowLeft" />
-            {t('back', { org: organization.name })}
+            <BrandMark
+              name={organization.name}
+              src={logoPath(organization.slug, organization.logoVersion)}
+              size="sm"
+              decorative
+            />
+            <span className="group-hover:underline">{t('back', { org: organization.name })}</span>
           </Link>
           <div className="space-y-5">
             <CategoryMark code={CATEGORY_CODE[job.category]} label={tc(job.category)} />
@@ -77,6 +93,7 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
                 {job.title}
               </h1>
             </ViewTransition>
+            <PostingChips job={job} />
             <dl className="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm">
               <div className="flex items-center gap-3">
                 <dt className="sr-only">{t('level')}</dt>
@@ -105,6 +122,7 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
                 </a>
               </div>
             </dl>
+            <SalaryReadout job={job} org={organization.name} />
           </div>
         </div>
       </section>
@@ -124,6 +142,8 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
             </div>
           </section>
 
+          <PostingSections job={job} />
+
           {job.stack.length > 0 ? (
             <section aria-labelledby="job-stack" className="space-y-4">
               <h2 id="job-stack" className="font-condensed text-2xl font-medium">
@@ -140,6 +160,8 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
           ) : null}
 
           <HiringProcess mode={job.process} org={organization.name} />
+
+          <ShareBar url={canonical} title={job.title} org={organization.name} />
         </div>
 
         <aside

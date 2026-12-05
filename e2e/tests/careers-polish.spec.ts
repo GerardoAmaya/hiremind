@@ -1,0 +1,375 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { apiClient } from '../security/support.js';
+import { URLS } from '../support/env.js';
+import { logoPng } from '../support/images.js';
+import {
+  apiCall,
+  cspViolations,
+  msg,
+  muteTours,
+  PASSWORD,
+  seriousViolations,
+  uniqueEmail,
+  watchProblems,
+} from '../support/helpers.js';
+
+/**
+ * Página de empleos, segunda vuelta: datos de la vacante (modalidad, ubicación, contrato, salario
+ * y listas), marca de la empresa (logo saneado, sobre nosotros, sitio, tamaño, industria),
+ * compartir, sitemap e imágenes OG. En el stack compilado con la CSP estricta y axe.
+ *
+ * CAREERS_SHOTS=<carpeta> guarda capturas (oscuro/claro, 1440 y 375) y las imágenes OG en PNG.
+ */
+const t = (key: string, values?: Record<string, string>) => msg('es', key, values);
+const SHOTS = process.env.CAREERS_SHOTS;
+
+async function shot(page: Page, name: string): Promise<void> {
+  if (!SHOTS) return;
+  mkdirSync(SHOTS, { recursive: true });
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+  );
+  await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
+}
+
+interface Session {
+  organization: { id: string; name: string; slug: string };
+}
+
+interface Persona {
+  id: string;
+  role: 'BEHAVIORAL' | 'DEFENSE';
+  language: 'es' | 'en';
+}
+
+/** Vacante abierta y publicada, con los datos de publicación dados. */
+async function createPostedJob(
+  request: APIRequestContext,
+  orgId: string,
+  input: Record<string, unknown> & { title: string },
+): Promise<string> {
+  const personas = await request.get(`/api/v1/orgs/${orgId}/personas`);
+  const { items } = (await personas.json()) as { items: Persona[] };
+  const pick = (role: Persona['role']) =>
+    items.find((p) => p.role === role && p.language === 'es')?.id ?? '';
+  const res = await apiCall(request, 'post', `/v1/orgs/${orgId}/jobs`, {
+    description:
+      'Construirás la plataforma de pagos con NestJS y PostgreSQL junto a producto y diseño.\n\nNos importan las revisiones de código cuidadosas, la observabilidad y entregar cada semana.',
+    level: 'MID',
+    stack: ['TypeScript', 'NestJS', 'PostgreSQL'],
+    language: 'es',
+    category: 'ENGINEERING',
+    template: 'API',
+    behavioralPersonaId: pick('BEHAVIORAL'),
+    defensePersonaId: pick('DEFENSE'),
+    status: 'OPEN',
+    ...input,
+  });
+  expect(res.status(), await res.text()).toBe(201);
+  const id = ((await res.json()) as { id: string }).id;
+  const pub = await apiCall(request, 'post', `/v1/orgs/${orgId}/jobs/${id}/publish`, {
+    published: true,
+  });
+  expect(pub.status()).toBe(200);
+  return id;
+}
+
+test.describe('careers polish', () => {
+  test('branding, posting details, share, sitemap and OG images', async ({ page, browser }) => {
+    test.setTimeout(180_000);
+    await muteTours(page.context());
+    const orgName = `Lumen Pagos ${Date.now().toString(36)}`;
+    const api = await apiClient();
+    const reg = await api.post('/v1/auth/register', {
+      data: {
+        organizationName: orgName,
+        name: 'Olga Owner',
+        email: uniqueEmail('polish-owner'),
+        password: PASSWORD,
+        locale: 'es',
+      },
+    });
+    expect(reg.status(), await reg.text()).toBe(201);
+    const session = (await reg.json()) as Session;
+    await page.context().addCookies((await api.storageState()).cookies);
+    await api.dispose();
+    const orgId = session.organization.id;
+    const slug = session.organization.slug;
+
+    // --- Marca de la empresa desde Ajustes (OWNER) -------------------------------------------
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/app/settings/careers');
+    await expect(
+      page.getByRole('heading', { level: 1, name: t('careersBranding.title') }),
+    ).toBeVisible();
+    // Un SVG nunca se acepta (ni siquiera llega a la API).
+    await page.getByLabel(t('careersBranding.logoUpload')).setInputFiles({
+      name: 'logo.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+      ),
+    });
+    await expect(page.getByText(t('careersBranding.logoType'))).toBeVisible();
+    await page.getByLabel(t('careersBranding.logoUpload')).setInputFiles({
+      name: 'logo.png',
+      mimeType: 'image/png',
+      buffer: logoPng(),
+    });
+    await expect(page.getByText(t('careersBranding.logoUploaded'))).toBeVisible();
+    await expect(page.getByRole('button', { name: t('careersBranding.logoRemove') })).toBeVisible();
+
+    await page
+      .getByLabel(t('careersBranding.about'))
+      .fill(
+        'Lumen Pagos procesa pagos para comercios de Centroamérica. Somos un equipo pequeño, remoto y obsesionado con la confiabilidad.',
+      );
+    await page.getByLabel(t('careersBranding.website')).fill('http://lumen.example');
+    await page.getByLabel(t('careersBranding.size')).selectOption('SIZE_11_50');
+    await page.getByLabel(t('careersBranding.industry')).fill('Fintech');
+    await page.getByRole('button', { name: t('careersBranding.save') }).click();
+    await expect(page.getByText(t('careersBranding.websiteInvalid'))).toBeVisible();
+    await page.getByLabel(t('careersBranding.website')).fill('https://lumen.example');
+    await page.getByRole('button', { name: t('careersBranding.save') }).click();
+    await expect(page.getByText(t('careersBranding.saved'))).toBeVisible();
+    expect(await seriousViolations(page), 'branding settings').toEqual([]);
+    await shot(page, 'branding-settings-dark-1440');
+
+    // El logo se sirve por el proxy de mismo origen, sin los metadatos del archivo original.
+    const logo = await page.request.get(`/api/v1/careers/${slug}/logo`);
+    expect(logo.status()).toBe(200);
+    expect(logo.headers()['content-type']).toBe('image/png');
+    expect(logo.headers()['x-content-type-options']).toBe('nosniff');
+    expect((await logo.body()).includes(Buffer.from('Secret Person'))).toBe(false);
+
+    // --- Vacantes con datos de publicación ---------------------------------------------------
+    const remoteTitle = 'Backend engineer, pagos';
+    const remoteId = await createPostedJob(page.request, orgId, {
+      title: remoteTitle,
+      workplaceType: 'REMOTE',
+      employmentType: 'FULL_TIME',
+      location: { country: 'SV', city: null },
+      salary: { min: 1800, max: 2600, currency: 'USD', period: 'MONTH' },
+      showSalary: true,
+      responsibilities: ['Diseñar y operar la API de pagos', 'Revisar código del equipo'],
+      requirements: ['3 años con Node.js y TypeScript', 'SQL sólido'],
+      benefits: ['Seguro médico', 'Horario flexible', 'Presupuesto de aprendizaje'],
+    });
+    const onsiteTitle = 'Analista de riesgo';
+    await createPostedJob(page.request, orgId, {
+      title: onsiteTitle,
+      level: 'SENIOR',
+      workplaceType: 'ONSITE',
+      employmentType: 'CONTRACT',
+      location: { country: 'GT', city: 'Ciudad de Guatemala' },
+      salary: { min: 30000, max: 42000, currency: 'USD', period: 'YEAR' },
+      showSalary: false,
+    });
+
+    // --- Asistente: el paso Datos con los campos nuevos --------------------------------------
+    await page.goto('/app/jobs/new');
+    await page.getByLabel(t('jobPosting.employment')).selectOption('FULL_TIME');
+    await page
+      .getByRole('group', { name: t('jobPosting.workplace') })
+      .getByText(t('careers.posting.workplace.HYBRID'))
+      .click();
+    await page.getByLabel(t('jobPosting.country')).selectOption('SV');
+    await page.getByLabel(t('jobPosting.city')).fill('San Salvador');
+    await page.getByRole('button', { name: t('jobPosting.salaryAdd') }).click();
+    await page.getByLabel(t('jobPosting.salaryMin')).fill('1,500');
+    await page.getByLabel(t('jobPosting.salaryMax')).fill('2,200');
+    const resp = page.getByRole('textbox', { name: t('jobPosting.responsibilities') });
+    await resp.fill('Mantener la API de cobros');
+    await resp.press('Enter');
+    await resp.fill('x');
+    await resp.press('Enter');
+    await expect(page.getByText(t('jobPosting.listInvalid'))).toBeVisible();
+    await resp.fill('Acompañar a producto en el discovery');
+    await resp.press('Enter');
+    await expect(
+      page.getByRole('list', { name: t('jobPosting.responsibilities') }).getByRole('listitem'),
+    ).toHaveCount(2);
+    expect(await seriousViolations(page), 'wizard posting fields').toEqual([]);
+    await shot(page, 'wizard-posting-dark-1440');
+
+    // --- Visitante anónimo: página de la empresa --------------------------------------------
+    const visitor = await browser.newContext({
+      locale: 'es-ES',
+      viewport: { width: 1440, height: 900 },
+    });
+    const v = await visitor.newPage();
+    const problems = await watchProblems(v);
+    await v.goto(`/careers/${slug}`);
+    await expect(v.getByRole('heading', { level: 1, name: orgName })).toBeVisible();
+    await expect(v.getByText(/procesa pagos para comercios/)).toBeVisible();
+    const site = v.getByRole('link', { name: /lumen\.example/ });
+    await expect(site).toHaveAttribute('rel', 'noopener noreferrer nofollow');
+    await expect(site).toHaveAttribute('href', 'https://lumen.example/');
+    const logoImg = v.locator(`img[src^="/api/v1/careers/${slug}/logo?v="]`).first();
+    await expect(logoImg).toBeVisible();
+    expect(await logoImg.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    // Filtro de modalidad sincronizado con la URL.
+    await v
+      .getByRole('group', { name: t('careers.manifest.workplaceFilter') })
+      .getByText(t('careers.posting.workplace.REMOTE'))
+      .click();
+    await expect(v).toHaveURL(/workplace=REMOTE/);
+    await expect(v.getByRole('link', { name: new RegExp(onsiteTitle) })).toHaveCount(0);
+    await expect(v.getByRole('link', { name: new RegExp(remoteTitle) })).toBeVisible();
+    await v.goto(`/careers/${slug}?workplace=ONSITE`);
+    await expect(v.getByRole('link', { name: new RegExp(remoteTitle) })).toHaveCount(0);
+    await v.goto(`/careers/${slug}`);
+    expect(await seriousViolations(v), 'branded careers page').toEqual([]);
+    await shot(v, 'company-dark-1440');
+    const orgOg = await v.locator('meta[property="og:image"]').getAttribute('content');
+    expect(await v.locator('meta[name="twitter:card"]').getAttribute('content')).toBe(
+      'summary_large_image',
+    );
+
+    // --- Ficha pública de la vacante ---------------------------------------------------------
+    await v.goto(`/careers/${slug}/${remoteId}`);
+    await expect(v.getByRole('heading', { level: 1, name: remoteTitle })).toBeVisible();
+    await expect(v.getByText(t('careers.posting.workplace.REMOTE')).first()).toBeVisible();
+    await expect(v.getByText(/2\D?600/).first()).toBeVisible();
+    for (const key of ['responsibilities', 'requirements', 'benefits']) {
+      await expect(v.getByRole('heading', { name: t(`careers.posting.${key}`) })).toBeVisible();
+    }
+    await expect(v.getByText('Presupuesto de aprendizaje')).toBeVisible();
+    const linkedin = v.getByRole('link', { name: new RegExp(t('careers.share.linkedin')) });
+    await expect(linkedin).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(await linkedin.getAttribute('href')).toContain(
+      encodeURIComponent(`/careers/${slug}/${remoteId}`),
+    );
+    const whatsapp = v.getByRole('link', { name: new RegExp(t('careers.share.whatsapp')) });
+    expect(await whatsapp.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/\?text=/);
+    await expect(v.getByRole('button', { name: t('careers.share.copy') })).toBeVisible();
+    const ld = JSON.parse(
+      (await v.locator('script[type="application/ld+json"]').textContent()) ?? '{}',
+    ) as Record<string, unknown>;
+    expect(ld).toMatchObject({
+      '@type': 'JobPosting',
+      jobLocationType: 'TELECOMMUTE',
+      employmentType: 'FULL_TIME',
+      applicantLocationRequirements: { '@type': 'Country', name: 'SV' },
+      baseSalary: {
+        '@type': 'MonetaryAmount',
+        currency: 'USD',
+        value: { minValue: 1800, maxValue: 2600, unitText: 'MONTH' },
+      },
+      hiringOrganization: { name: orgName, sameAs: 'https://lumen.example/' },
+    });
+    expect(await seriousViolations(v), 'job page').toEqual([]);
+    await shot(v, 'job-dark-1440');
+    const jobOg = await v.locator('meta[property="og:image"]').getAttribute('content');
+
+    // La vacante presencial no muestra salario (showSalary = false).
+    const onsite = await v.request.get(`/api/v1/careers/${slug}`);
+    const onsiteJob = (
+      (await onsite.json()) as { jobs: { id: string; title: string }[] }
+    ).jobs.find((job) => job.title === onsiteTitle);
+    expect(onsiteJob).toBeTruthy();
+    await v.goto(`/careers/${slug}/${onsiteJob?.id ?? ''}`);
+    await expect(v.getByText(/42\D?000/)).toHaveCount(0);
+    await expect(v.getByText('Ciudad de Guatemala').first()).toBeVisible();
+
+    // --- Sitemap ------------------------------------------------------------------------------
+    const index = await v.request.get('/sitemap.xml');
+    expect(index.status()).toBe(200);
+    expect(index.headers()['content-type']).toContain('xml');
+    const indexXml = await index.text();
+    expect(indexXml).toContain('<sitemapindex');
+    expect(indexXml).toContain('/sitemaps/careers/0.xml');
+    const sheet = await v.request.get('/sitemaps/careers/0.xml');
+    expect(sheet.status()).toBe(200);
+    const sheetXml = await sheet.text();
+    expect(sheetXml).toContain(`/careers/${slug}/${remoteId}</loc>`);
+    expect(sheetXml).toContain(`/careers/${slug}</loc>`);
+    expect((await v.request.get('/sitemaps/careers/abc.xml')).status()).toBe(404);
+    const robots = await (await v.request.get('/robots.txt')).text();
+    expect(robots).toMatch(/Sitemap: .*\/sitemap\.xml/);
+
+    // --- Imágenes OG (PNG generado en el servidor, sin fetch a terceros) ---------------------
+    for (const [name, url] of [
+      ['og-company', orgOg],
+      ['og-job', jobOg],
+    ] as const) {
+      expect(url, name).toBeTruthy();
+      const res = await v.request.get(new URL(url ?? '', URLS.web).pathname);
+      expect(res.status(), name).toBe(200);
+      expect(res.headers()['content-type']).toBe('image/png');
+      const png = await res.body();
+      expect(png.subarray(1, 4).toString('ascii')).toBe('PNG');
+      expect(png.readUInt32BE(16)).toBe(1200);
+      expect(png.readUInt32BE(20)).toBe(630);
+      if (SHOTS) writeFileSync(join(SHOTS, `${name}.png`), png);
+    }
+
+    expect(problems.console, 'console errors').toEqual([]);
+    expect(await cspViolations(v), 'CSP violations').toEqual([]);
+
+    // --- Capturas: claro y móvil --------------------------------------------------------------
+    if (SHOTS) {
+      await v.goto(`/careers/${slug}/${remoteId}`);
+      await v.setViewportSize({ width: 375, height: 812 });
+      await shot(v, 'job-dark-375');
+      await v.goto(`/careers/${slug}`);
+      await shot(v, 'company-dark-375');
+      await visitor.addCookies([{ name: 'hm_theme', value: 'light', url: URLS.web }]);
+      await v.reload();
+      await shot(v, 'company-light-375');
+      await v.goto(`/careers/${slug}/${remoteId}`);
+      await shot(v, 'job-light-375');
+      await v.setViewportSize({ width: 1440, height: 900 });
+      await shot(v, 'job-light-1440');
+      await v.goto(`/careers/${slug}`);
+      await shot(v, 'company-light-1440');
+
+      await page.goto('/app/settings/careers');
+      await expect(page.getByText(t('careersBranding.logoRemove'))).toBeVisible();
+      await page.context().addCookies([{ name: 'hm_theme', value: 'light', url: URLS.web }]);
+      await page.reload();
+      await expect(page.getByText(t('careersBranding.logoRemove'))).toBeVisible();
+      await shot(page, 'branding-settings-light-1440');
+      await page.setViewportSize({ width: 375, height: 812 });
+      await shot(page, 'branding-settings-light-375');
+      await page.goto(`/app/jobs/${remoteId}`);
+      await expect(page.getByRole('heading', { name: t('jobPosting.title') })).toBeVisible();
+      await shot(page, 'job-detail-posting-light-375');
+      await page.context().addCookies([{ name: 'hm_theme', value: 'dark', url: URLS.web }]);
+      await page.goto('/app/settings/careers');
+      await expect(page.getByText(t('careersBranding.logoRemove'))).toBeVisible();
+      await shot(page, 'branding-settings-dark-375');
+      await page.goto('/app/jobs/new');
+      await page.getByRole('button', { name: t('jobPosting.salaryAdd') }).click();
+      await shot(page, 'wizard-posting-dark-375');
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`/app/jobs/${remoteId}`);
+      await page.getByRole('button', { name: t('jobPosting.edit') }).click();
+      await shot(page, 'job-detail-posting-edit-dark-1440');
+      await page.context().addCookies([{ name: 'hm_theme', value: 'light', url: URLS.web }]);
+      await page.goto('/app/jobs/new');
+      await page.getByRole('button', { name: t('jobPosting.salaryAdd') }).click();
+      await shot(page, 'wizard-posting-light-1440');
+    }
+
+    // --- Edición desde la ficha de la vacante -------------------------------------------------
+    await page.context().addCookies([{ name: 'hm_theme', value: 'dark', url: URLS.web }]);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/app/jobs/${remoteId}`);
+    await page.getByRole('button', { name: t('jobPosting.edit') }).click();
+    await page.getByLabel(t('jobPosting.city')).fill('San Salvador');
+    await page.getByRole('button', { name: t('jobPosting.save') }).click();
+    await expect(page.getByText(t('jobPosting.saved'))).toBeVisible();
+    await expect(page.getByText('San Salvador').first()).toBeVisible();
+    expect(await seriousViolations(page), 'job detail posting').toEqual([]);
+
+    // Quitar el logo: el proxy deja de servirlo.
+    await page.goto('/app/settings/careers');
+    await page.getByRole('button', { name: t('careersBranding.logoRemove') }).click();
+    await expect(page.getByText(t('careersBranding.logoRemoved'))).toBeVisible();
+    expect((await page.request.get(`/api/v1/careers/${slug}/logo`)).status()).toBe(404);
+    await visitor.close();
+  });
+});

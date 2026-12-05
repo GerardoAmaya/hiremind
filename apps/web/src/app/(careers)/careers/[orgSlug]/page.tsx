@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { CountUp, HudFrame } from '@hiremind/ui';
+import { CompanyHero } from '@/features/careers/company-hero';
 import { RoleManifest } from '@/features/careers/role-manifest';
 import { careersPath } from '@/lib/api/careers';
 import { parseManifestFilters } from '@/lib/careers/filters';
@@ -23,8 +23,9 @@ export async function generateMetadata({
     title,
     description,
     alternates: { canonical: careersPath(page.organization.slug) },
+    // La imagen la pone opengraph-image.tsx de este segmento (y twitter-image.tsx).
     openGraph: { title, description, type: 'website', url: careersPath(page.organization.slug) },
-    twitter: { card: 'summary', title, description },
+    twitter: { card: 'summary_large_image', title, description },
   };
 }
 
@@ -45,23 +46,7 @@ export default async function CareersPage({
 
   return (
     <>
-      <section className="border-b border-border">
-        <div className="mx-auto grid max-w-6xl gap-10 px-4 pb-12 pt-14 sm:px-8 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-end lg:pb-16 lg:pt-24">
-          <div className="space-y-6">
-            <p className="text-sm text-text-3">{t('kicker')}</p>
-            <h1 className="max-w-[16ch] text-balance font-condensed text-5xl font-semibold leading-[0.95] tracking-tight sm:text-7xl">
-              {page.organization.name}
-            </h1>
-            <p className="max-w-[56ch] text-lg text-text-2">{t('lede')}</p>
-          </div>
-          <HudFrame lockOn className="px-6 py-5">
-            <p className="font-mono text-6xl tabular-nums leading-none text-amber-text">
-              <CountUp value={count} durationMs={900} delayMs={200} />
-            </p>
-            <p className="mt-3 text-sm text-text-2">{t('openRoles', { count })}</p>
-          </HudFrame>
-        </div>
-      </section>
+      <CompanyHero organization={page.organization} count={count} />
       <section
         aria-labelledby="careers-roles"
         className="mx-auto max-w-6xl px-4 py-10 sm:px-8 lg:py-14"

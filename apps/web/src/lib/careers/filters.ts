@@ -1,13 +1,17 @@
 import {
   jobCategorySchema,
   jobLevelSchema,
+  workplaceTypeSchema,
   type JobCategory,
   type JobLevel,
+  type WorkplaceType,
 } from '@hiremind/shared';
 
 export interface ManifestFilters {
   category: JobCategory | null;
   level: JobLevel | null;
+  /** Modalidad (?workplace=REMOTE|HYBRID|ONSITE). */
+  workplace: WorkplaceType | null;
 }
 
 /** Código corto de cada categoría (CategoryMark). */
@@ -31,8 +35,13 @@ export function parseManifestFilters(
 ): ManifestFilters {
   const category = jobCategorySchema.safeParse(first(params.category));
   const level = jobLevelSchema.safeParse(first(params.level));
+  const workplace = workplaceTypeSchema.safeParse(first(params.workplace));
   return {
     category: category.success ? category.data : null,
     level: level.success ? level.data : null,
+    workplace: workplace.success ? workplace.data : null,
   };
 }
+
+/** Ícono de cada modalidad (MetaChip). */
+export const WORKPLACE_ICON = { REMOTE: 'laptop', HYBRID: 'building', ONSITE: 'building' } as const;

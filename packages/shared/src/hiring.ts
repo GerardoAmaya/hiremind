@@ -3,6 +3,7 @@ import { errorCodeSchema, localeSchema } from './auth.js';
 import { roundStatusSchema, roundTypeSchema } from './behavioral.js';
 import { challengeTemplateKeySchema } from './challenge.js';
 import { isTemplateAllowed, jobCategorySchema, SUPPORTED_JOB_CATEGORIES } from './roles.js';
+import { jobPostingFields, jobPostingResponseFields } from './job-posting.js';
 import {
   DEFAULT_EVALUATION_MODE,
   DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
@@ -152,6 +153,8 @@ const jobFields = {
   evaluationMode: evaluationModeSchema,
   technicalInterviewQuestions: technicalInterviewQuestionListSchema,
   technicalInterviewWeights: technicalInterviewWeightsSchema,
+  // Datos de publicación (careers polish, ver job-posting.ts): todos opcionales.
+  ...jobPostingFields,
 };
 
 /** Error del refinamiento de cantidad de preguntas (lo reutiliza la API sobre el PATCH combinado). */
@@ -171,6 +174,14 @@ export const jobInputSchema = z
     technicalInterviewWeights: jobFields.technicalInterviewWeights.default(
       DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
     ),
+    workplaceType: jobFields.workplaceType.default(null),
+    employmentType: jobFields.employmentType.default(null),
+    location: jobFields.location.default(null),
+    salary: jobFields.salary.default(null),
+    showSalary: jobFields.showSalary.default(false),
+    responsibilities: jobFields.responsibilities.default([]),
+    requirements: jobFields.requirements.default([]),
+    benefits: jobFields.benefits.default([]),
   })
   .refine(
     (job) =>
@@ -230,6 +241,7 @@ export const jobSchema = z.object({
   evaluationLocked: z.boolean().default(false),
   /** Publicada en la página de empleos (solo se ve si además está OPEN). Ver careers.ts. */
   published: z.boolean().default(false),
+  ...jobPostingResponseFields,
   createdAt: isoDate,
   updatedAt: isoDate,
 });

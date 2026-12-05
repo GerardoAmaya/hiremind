@@ -1,11 +1,14 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BrandMark } from './brand-mark';
 import { CategoryMark } from './category-mark';
 import { CopyButton } from './copy-button';
 import { FitSignal } from './fit-signal';
 import { Icon } from './icons';
 import { LevelTicks } from './level-ticks';
+import { ListInput } from './list-input';
+import { MetaChip } from './meta-chip';
 import { ProcessTrack } from './process-track';
 import { SignalLock } from './signal-lock';
 
@@ -123,5 +126,84 @@ describe('careers components', () => {
       </>,
     );
     expect(html).not.toMatch(/style=/);
+  });
+});
+
+describe('careers polish components', () => {
+  it('BrandMark shows the logo with the company name or a monogram without inline styles', () => {
+    const withLogo = renderToStaticMarkup(
+      <BrandMark name="Acme" src="/api/v1/careers/acme/logo?v=abcdefgh" size="lg" />,
+    );
+    expect(withLogo).toContain('alt="Acme"');
+    expect(withLogo).toContain('loading="eager"');
+    expect(withLogo).not.toContain('style=');
+    render(<BrandMark name="  zeta labs" />);
+    expect(screen.getByRole('img', { name: 'zeta labs' }).textContent).toBe('Z');
+    cleanup();
+    const decorative = renderToStaticMarkup(<BrandMark name="Acme" src="/x.png" decorative />);
+    expect(decorative).toContain('alt=""');
+    expect(decorative).toContain('loading="lazy"');
+  });
+
+  it('MetaChip keeps the field name for screen readers', () => {
+    render(
+      <MetaChip icon="laptop" label="Work mode">
+        Remote
+      </MetaChip>,
+    );
+    expect(screen.getByText('Work mode:').className).toContain('sr-only');
+    expect(screen.getByText('Remote')).toBeTruthy();
+  });
+
+  it('ListInput adds normalized items with Enter, flags invalid ones and removes items', () => {
+    const onChange = vi.fn();
+    const labels = {
+      placeholder: 'Type',
+      add: 'Add',
+      remove: (item: string) => `Remove ${item}`,
+      invalid: 'Too short',
+      full: 'Full',
+    };
+    const normalize = (raw: string) => (raw.trim().length >= 2 ? raw.trim() : null);
+    const { rerender } = render(
+      <ListInput
+        id="perks"
+        label="Benefits"
+        values={['Remote']}
+        onChange={onChange}
+        normalize={normalize}
+        max={2}
+        labels={labels}
+      />,
+    );
+    const input = screen.getByLabelText('Benefits', { selector: 'input' });
+    fireEvent.change(input, { target: { value: 'x' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByText('Too short')).toBeTruthy();
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+
+    fireEvent.change(input, { target: { value: '  Health  ' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onChange).toHaveBeenLastCalledWith(['Remote', 'Health']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Remote' }));
+    expect(onChange).toHaveBeenLastCalledWith([]);
+
+    rerender(
+      <ListInput
+        id="perks"
+        label="Benefits"
+        values={['Remote', 'Health']}
+        onChange={onChange}
+        normalize={normalize}
+        max={2}
+        labels={labels}
+      />,
+    );
+    expect(screen.getByLabelText('Benefits', { selector: 'input' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+    expect(screen.getByRole('list', { name: 'Benefits' }).querySelectorAll('li')).toHaveLength(2);
   });
 });

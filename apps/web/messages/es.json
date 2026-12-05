@@ -5745,7 +5745,9 @@
       "noMatchTitle": "Ninguna vacante coincide con esos filtros",
       "clearFilters": "Quitar filtros",
       "groupCount": "{count, plural, one {# vacante} other {# vacantes}}",
-      "posted": "Publicada el"
+      "posted": "Publicada el",
+      "workplaceFilter": "Filtrar por modalidad",
+      "allWorkplaces": "Cualquier modalidad"
     },
     "categories": {
       "ENGINEERING": "Ingeniería",
@@ -5890,6 +5892,63 @@
       "invalidTitle": "Este enlace ya no sirve",
       "invalidBody": "Puede que haya vencido o que ya lo hayas usado. Si necesitas uno nuevo, vuelve a aplicar con el mismo correo.",
       "failed": "No pudimos completar la acción. Espera un momento e inténtalo de nuevo."
+    },
+    "posting": {
+      "workplace": {
+        "REMOTE": "Remoto",
+        "HYBRID": "Híbrido",
+        "ONSITE": "Presencial"
+      },
+      "employment": {
+        "FULL_TIME": "Tiempo completo",
+        "PART_TIME": "Medio tiempo",
+        "CONTRACT": "Por proyecto",
+        "INTERNSHIP": "Pasantía"
+      },
+      "workplaceLabel": "Modalidad",
+      "employmentLabel": "Tipo de contrato",
+      "locationLabel": "Ubicación",
+      "salaryLabel": "Salario",
+      "remoteFrom": "Desde {country}",
+      "period": {
+        "MONTH": "al mes",
+        "YEAR": "al año"
+      },
+      "salaryNote": "Rango bruto publicado por {org}.",
+      "responsibilities": "Qué harás",
+      "requirements": "Qué buscamos",
+      "benefits": "Qué ofrecemos"
+    },
+    "share": {
+      "title": "Comparte esta plaza",
+      "linkedin": "LinkedIn",
+      "whatsapp": "WhatsApp",
+      "copy": "Copiar link",
+      "copied": "Link copiado",
+      "copyFailed": "No se pudo copiar el link",
+      "newTab": "(se abre en otra pestaña)",
+      "message": "{title} en {org}"
+    },
+    "company": {
+      "about": "Sobre {org}",
+      "facts": "Datos de la empresa",
+      "website": "Sitio web",
+      "size": "Tamaño",
+      "industry": "Industria",
+      "newTab": "(se abre en otra pestaña)",
+      "sizes": {
+        "SIZE_1_10": "1–10 personas",
+        "SIZE_11_50": "11–50 personas",
+        "SIZE_51_200": "51–200 personas",
+        "SIZE_201_1000": "201–1000 personas",
+        "SIZE_1001_5000": "1001–5000 personas",
+        "SIZE_5000_PLUS": "Más de 5000 personas"
+      }
+    },
+    "og": {
+      "openRoles": "{count, plural, =0 {Sin plazas abiertas} one {# plaza abierta} other {# plazas abiertas}}",
+      "apply": "Aplica en minutos",
+      "poweredBy": "Empleos con HireMind AI"
     }
   },
   "applications": {
@@ -5960,12 +6019,103 @@
       "saveSlug": "Guardar",
       "cancel": "Cancelar",
       "noneHint": "Publica una vacante abierta desde su ficha para que aparezca en la página.",
-      "unavailable": "Las cuentas demo no tienen página pública de empleos."
+      "unavailable": "Las cuentas demo no tienen página pública de empleos.",
+      "editBranding": "Editar página de empleos"
     },
     "archived": "Archivado",
     "archivedNotice": "Esta persona ya estaba en tu base y la archivaste. Para invitarla, primero hay que restaurarla.",
     "restoreAndInvite": "Restaurar e invitar",
     "restoreTitle": "¿Restaurar a {name} e invitarla?",
     "restoreBody": "Vuelve a tu lista de candidatos y recibe el correo con su entrevista. Ambas acciones quedan en la auditoría."
+  },
+  "jobPosting": {
+    "title": "Datos de la publicación",
+    "lede": "Se muestran en tu página de empleos y en los buscadores. Todo es opcional.",
+    "workplace": "Modalidad",
+    "employment": "Tipo de contrato",
+    "notSpecified": "Sin indicar",
+    "country": "País",
+    "noCountry": "Sin ubicación",
+    "remoteCountryHint": "Si es remoto: el país donde debe vivir la persona.",
+    "city": "Ciudad",
+    "cityHint": "Opcional.",
+    "cityInvalid": "Usa de 2 a 80 letras (se permiten espacios, guiones y puntos).",
+    "cityNeedsCountry": "Elige primero un país.",
+    "salary": "Rango salarial",
+    "salaryAdd": "Agregar rango salarial",
+    "salaryRemove": "Quitar salario",
+    "salaryMin": "Mínimo",
+    "salaryMax": "Máximo",
+    "currency": "Moneda",
+    "period": "Periodo",
+    "periods": {
+      "MONTH": "Mensual",
+      "YEAR": "Anual"
+    },
+    "salaryInvalid": "Usa números enteros; el mínimo no puede ser mayor que el máximo.",
+    "showSalary": "Mostrar el salario en la página de empleos",
+    "showSalaryDetail": "Si está apagado, solo lo ve tu equipo.",
+    "responsibilities": "Responsabilidades",
+    "requirements": "Requisitos",
+    "benefits": "Beneficios",
+    "listPlaceholder": "Escribe un punto y pulsa Enter",
+    "listAdd": "Agregar",
+    "listRemove": "Quitar «{item}»",
+    "listInvalid": "Cada punto lleva de 2 a 200 caracteres en una sola línea.",
+    "listFull": "Llegaste al máximo de {max} puntos.",
+    "edit": "Editar publicación",
+    "save": "Guardar publicación",
+    "saved": "Publicación guardada",
+    "cancel": "Cancelar",
+    "empty": "Aún no hay datos de publicación. Agrega modalidad, ubicación, salario y listas para que las personas sepan qué esperar.",
+    "salaryHidden": "oculto en la página de empleos",
+    "salaryShown": "visible en la página de empleos",
+    "items": "{count, plural, =0 {ninguno} one {# punto} other {# puntos}}"
+  },
+  "careersBranding": {
+    "metaTitle": "Página de empleos",
+    "eyebrow": "Ajustes",
+    "title": "Página de empleos",
+    "lede": "Cómo se ve tu empresa en su página pública de empleos y cuando alguien comparte una plaza.",
+    "back": "Aplicaciones",
+    "preview": "Abrir página de empleos",
+    "newTab": "(se abre en otra pestaña)",
+    "ownerOnly": "Solo el dueño de la cuenta puede editar la página de empleos. Puedes ver cómo se ve.",
+    "logo": "Logo",
+    "logoHint": "PNG, JPEG o WebP, hasta 1 MB y entre 32 y 2048 px. Un logo cuadrado se ve mejor. No se aceptan SVG.",
+    "logoUpload": "Subir logo",
+    "logoReplace": "Cambiar logo",
+    "logoRemove": "Quitar logo",
+    "logoUploaded": "Logo actualizado",
+    "logoRemoved": "Logo quitado",
+    "logoTooLarge": "El archivo pesa más de 1 MB.",
+    "logoType": "Usa una imagen PNG, JPEG o WebP.",
+    "logoInvalid": "No se pudo leer la imagen, es animada o su tamaño está fuera de 32–2048 px.",
+    "logoNone": "Aún sin logo: se muestra tu inicial.",
+    "about": "Sobre nosotros",
+    "aboutHint": "Texto simple, hasta 600 caracteres.",
+    "website": "Sitio web",
+    "websiteHint": "Dirección completa que empiece con https://",
+    "websiteInvalid": "Usa una dirección https:// completa, sin puerto ni credenciales.",
+    "size": "Tamaño de la empresa",
+    "sizeNone": "Sin indicar",
+    "industry": "Industria",
+    "industryHint": "Por ejemplo: Fintech, Salud, Retail. Hasta 60 caracteres.",
+    "save": "Guardar perfil",
+    "saved": "Perfil guardado",
+    "unavailable": "Las cuentas demo no tienen página pública de empleos.",
+    "previewTitle": "Vista previa",
+    "sizes": {
+      "SIZE_1_10": "1–10 personas",
+      "SIZE_11_50": "11–50 personas",
+      "SIZE_51_200": "51–200 personas",
+      "SIZE_201_1000": "201–1000 personas",
+      "SIZE_1001_5000": "1001–5000 personas",
+      "SIZE_5000_PLUS": "Más de 5000 personas"
+    },
+    "loading": "Cargando la configuración de la página de empleos…",
+    "logoPrompt": "Suelta una imagen aquí o elige un archivo",
+    "logoUploading": "Subiendo logo…",
+    "aboutPlaceholder": "Qué hace tu empresa y por qué a la gente le gusta trabajar ahí."
   }
 }

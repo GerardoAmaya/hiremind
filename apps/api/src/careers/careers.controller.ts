@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Inject,
@@ -10,6 +11,8 @@ import {
   Put,
   Query,
   Req,
+  Res,
+  StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -19,8 +22,11 @@ import {
   applicationFormSchema,
   applicationListQuerySchema,
   applicationTokenRequestSchema,
+  careersProfileInputSchema,
   careersSettingsInputSchema,
+  careersSitemapQuerySchema,
   CV_MAX_BYTES,
+  LOGO_MAX_BYTES,
   jobPublishInputSchema,
   orgSlugParamSchema,
   type ApiEnv,
@@ -33,14 +39,16 @@ import {
   type ApplicationReceived,
   type ApplicationSummary,
   type ApplicationTokenRequest,
+  type CareersProfileValues,
   type CareersSettings,
   type CareersSettingsInput,
+  type CareersSitemapPage,
   type Job,
   type JobPublishInput,
   type PublicCareersPage,
   type PublicJobDetail,
 } from '@hiremind/shared';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import {
   AuthGuard,
   type AuthContext,
@@ -57,6 +65,7 @@ import { UuidParamPipe } from '../common/uuid-param.pipe.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { API_ENV } from '../config.js';
 import { ApplicationsService } from './applications.service.js';
+import { CareersProfileService } from './careers-profile.service.js';
 import { CareersPublicService } from './careers-public.service.js';
 
 /** Slug de la URL: fuera del patrón es 404 sin tocar la base (no se distingue de uno inexistente). */
@@ -88,6 +97,17 @@ const applicationUpload = FileInterceptor('cv', {
     headerPairs: 20,
   },
 });
+
+/** Logo de la marca: un solo archivo `logo` de hasta 1 MB (413 al pasar) y nada más. */
+const logoUpload = FileInterceptor('logo', {
+  limits: { fileSize: LOGO_MAX_BYTES, files: 1, fields: 0, parts: 1, headerPairs: 20 },
+});
+
+/** Lo único que se usa del logo que entrega multer (en memoria). */
+interface UploadedLogo {
+  mimetype: string;
+  buffer: Buffer;
+}
 
 /**
  * Página pública de empleos (sin sesión). Nunca expone datos internos: el servicio solo
@@ -127,6 +147,32 @@ export class CareersPublicController {
   @RateLimit('careersPublic')
   page(@Param('orgSlug', OrgSlugPipe) slug: string): Promise<PublicCareersPage> {
     return this.careers.page(slug);
+  }
+
+  /**
+   * Logo de la empresa (same-origin vía el rewrite /api). Bytes ya validados y sin metadatos; el
+   * tipo sale de una lista blanca guardada. nosniff y CSP sandbox: aunque alguien lograra subir
+   * algo raro, el navegador no lo interpreta como documento. Caché pública: la URL lleva ?v=.
+   */
+  @Get(':orgSlug/logo')
+  @UseGuards(RateLimitGuard)
+  @RateLimit('careersPublic')
+  async logo(
+    @Param('orgSlug', OrgSlugPipe) slug: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const logo = await this.careers.logo(slug);
+    if (logo === null) throw notFound();
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+    res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+    res.setHeader('ETag', `"${logo.version}"`);
+    return new StreamableFile(Buffer.from(logo.bytes), {
+      type: logo.contentType,
+      length: logo.bytes.byteLength,
+      disposition: 'inline; filename="logo"',
+    });
   }
 
   @Get(':orgSlug/jobs/:jobId')
@@ -232,7 +278,10 @@ export class ApplicationsController {
 @Controller('v1/orgs/:orgId')
 @UseGuards(AuthGuard, OrgAccessGuard, RolesGuard)
 export class CareersSettingsController {
-  constructor(private readonly applications: ApplicationsService) {}
+  constructor(
+    private readonly applications: ApplicationsService,
+    private readonly profile: CareersProfileService,
+  ) {}
 
   @Get('careers')
   settings(@CurrentAuth() auth: AuthContext): Promise<CareersSettings> {
@@ -248,6 +297,38 @@ export class CareersSettingsController {
     return this.applications.updateCareersSettings(auth, body);
   }
 
+  @Put('careers/profile')
+  @Roles('OWNER')
+  async updateProfile(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(careersProfileInputSchema)) body: CareersProfileValues,
+  ): Promise<CareersSettings> {
+    await this.profile.updateProfile(auth, body);
+    return this.applications.careersSettings(auth);
+  }
+
+  // Solo OWNER; el límite por empresa va antes del interceptor (nadie excedido sube bytes).
+  @Put('careers/logo')
+  @Roles('OWNER')
+  @UseGuards(RateLimitGuard)
+  @RateLimit('careersLogo')
+  @UseInterceptors(logoUpload)
+  async uploadLogo(
+    @CurrentAuth() auth: AuthContext,
+    @UploadedFile() file: UploadedLogo | undefined,
+  ): Promise<CareersSettings> {
+    if (file === undefined) throw badRequest('A logo file is required');
+    await this.profile.uploadLogo(auth, file.buffer, file.mimetype);
+    return this.applications.careersSettings(auth);
+  }
+
+  @Delete('careers/logo')
+  @Roles('OWNER')
+  async deleteLogo(@CurrentAuth() auth: AuthContext): Promise<CareersSettings> {
+    await this.profile.deleteLogo(auth);
+    return this.applications.careersSettings(auth);
+  }
+
   @Post('jobs/:jobId/publish')
   @HttpCode(200)
   publish(
@@ -256,5 +337,23 @@ export class CareersSettingsController {
     @Body(new ZodValidationPipe(jobPublishInputSchema)) body: JobPublishInput,
   ): Promise<Job> {
     return this.applications.publish(auth, jobId, body.published);
+  }
+}
+
+/**
+ * Sitemap de careers (sin sesión): lo pide el servidor de la web para armar /sitemap.xml. Fuera
+ * de /v1/careers para que "sitemap" nunca choque con el slug de una empresa.
+ */
+@Controller('v1/careers-sitemap')
+export class CareersSitemapController {
+  constructor(private readonly careers: CareersPublicService) {}
+
+  @Get()
+  @UseGuards(RateLimitGuard)
+  @RateLimit('careersPublic')
+  sitemap(
+    @Query(new ZodValidationPipe(careersSitemapQuerySchema)) query: { page: number },
+  ): Promise<CareersSitemapPage> {
+    return this.careers.sitemap(query.page);
   }
 }

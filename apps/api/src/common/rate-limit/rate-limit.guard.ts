@@ -84,6 +84,8 @@ export const RATE_LIMITS = {
   careersApply: { limit: 10, windowSeconds: 60 * 60 },
   careersConfirm: { limit: 20, windowSeconds: 15 * 60 },
   careersDelete: { limit: 5, windowSeconds: 60 * 60 },
+  // Subida del logo de la marca (solo OWNER), por empresa.
+  careersLogo: { limit: 20, windowSeconds: 60 * 60, by: 'org' },
   platformAdmin: { limit: 120, windowSeconds: 60, by: 'user' },
   platformAdminWrite: { limit: 20, windowSeconds: 15 * 60, by: 'user' },
 } as const satisfies Record<string, RateLimitPolicyRule>;

@@ -155,14 +155,34 @@ describe('public careers page and applications (e2e)', () => {
       const res = await anon.get(`/v1/careers/${slug}`);
       expect(res.status).toBe(200);
       const page = (await res.json()) as PublicCareersPage;
-      expect(page.organization).toEqual({ name: 'Careers Org', slug });
+      expect(page.organization).toEqual({
+        name: 'Careers Org',
+        slug,
+        about: null,
+        website: null,
+        size: null,
+        industry: null,
+        logoVersion: null,
+      });
       const ids = page.jobs.map((j) => j.id);
       expect(ids).toContain(publicJob.id);
       expect(ids).not.toContain(draft.id);
       expect(ids).not.toContain(closed.id);
       const job = page.jobs.find((j) => j.id === publicJob.id);
       expect(Object.keys(job ?? {}).sort()).toEqual(
-        ['category', 'excerpt', 'id', 'language', 'level', 'postedAt', 'stack', 'title'].sort(),
+        [
+          'category',
+          'excerpt',
+          'id',
+          'language',
+          'level',
+          'postedAt',
+          'stack',
+          'title',
+          'workplaceType',
+          'employmentType',
+          'location',
+        ].sort(),
       );
       const raw = JSON.stringify(page);
       for (const secret of [

@@ -2,6 +2,11 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   APPLICATION_CONFIRM_TTL_SECONDS,
   CAREERS_CONSENT_VERSION,
+  CAREERS_SITEMAP_PAGE_SIZE,
+  logoMimeTypeSchema,
+  type CareersSitemapPage,
+  type LogoMimeType,
+  type PublicOrganization,
   PUBLIC_JOB_EXCERPT_MAX,
   type ApiEnv,
   type ApplicationConfirmed,
@@ -26,6 +31,8 @@ import { applicationConfirmationEmail } from '../email/templates.js';
 import { JobQueue } from '../queue/job-queue.js';
 import { RetentionService } from '../report/retention.service.js';
 import { applicationCvKey, StorageService } from '../storage/storage.service.js';
+import { locationOf, salaryOf } from '../jobs/job-posting.js';
+import { profileOf } from './careers-profile.js';
 
 /** Correos de confirmación por dirección y hora (anti email-bombing). Excedido = respuesta neutra. */
 export const APPLY_EMAIL_RULE: RateLimitRule = { limit: 3, windowSeconds: 60 * 60 };
@@ -70,6 +77,10 @@ const publicJobSelect = {
   language: true,
   stack: true,
   updatedAt: true,
+  workplaceType: true,
+  employmentType: true,
+  locationCountry: true,
+  locationCity: true,
 } as const;
 
 interface PublicJobRow {
@@ -81,9 +92,14 @@ interface PublicJobRow {
   language: PublicJobSummary['language'];
   stack: string[];
   updatedAt: Date;
+  workplaceType: PublicJobSummary['workplaceType'];
+  employmentType: PublicJobSummary['employmentType'];
+  locationCountry: string | null;
+  locationCity: string | null;
 }
 
-function toSummary(row: PublicJobRow): PublicJobSummary {
+/** Campos públicos comunes a la lista y al detalle (sin el extracto). */
+function toPublicBase(row: PublicJobRow): Omit<PublicJobSummary, 'excerpt'> {
   return {
     id: row.id,
     title: row.title,
@@ -91,9 +107,35 @@ function toSummary(row: PublicJobRow): PublicJobSummary {
     level: row.level,
     language: row.language,
     stack: row.stack.slice(0, 12),
-    excerpt: excerpt(row.description),
     postedAt: row.updatedAt.toISOString(),
+    workplaceType: row.workplaceType,
+    employmentType: row.employmentType,
+    location: locationOf(row),
   };
+}
+
+function toSummary(row: PublicJobRow): PublicJobSummary {
+  return { ...toPublicBase(row), excerpt: excerpt(row.description) };
+}
+
+/** Datos del salario y de las listas: solo en el detalle, y el salario solo si se publica. */
+const publicDetailSelect = {
+  ...publicJobSelect,
+  evaluationMode: true,
+  salaryMin: true,
+  salaryMax: true,
+  salaryCurrency: true,
+  salaryPeriod: true,
+  showSalary: true,
+  responsibilities: true,
+  requirements: true,
+  benefits: true,
+} as const;
+
+export interface PublicLogo {
+  bytes: Uint8Array;
+  contentType: LogoMimeType;
+  version: string;
 }
 
 /** Solo vacantes publicadas Y abiertas: el único filtro que decide qué es público. */
@@ -123,43 +165,90 @@ export class CareersPublicService {
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
+  /** Empresa pública con su marca (perfil); solo columnas pensadas para publicar. */
+  private async publicOrganization(
+    tx: Tx,
+    org: { id: string; name: string; slug: string },
+  ): Promise<PublicOrganization> {
+    const profile = await tx.careersProfile.findUnique({ where: { organizationId: org.id } });
+    return { name: org.name, slug: org.slug, ...profileOf(profile) };
+  }
+
   async page(slug: string): Promise<PublicCareersPage> {
     const org = await this.db.careersOrgBySlug(slug);
     if (org === null) throw pageNotFound();
-    const jobs = await this.db.asOrg(org.id, (tx) =>
-      tx.job.findMany({
+    return this.db.asOrg(org.id, async (tx) => {
+      const jobs = await tx.job.findMany({
         where: PUBLIC_WHERE,
         select: publicJobSelect,
         orderBy: { updatedAt: 'desc' },
         take: 100,
+      });
+      return { organization: await this.publicOrganization(tx, org), jobs: jobs.map(toSummary) };
+    });
+  }
+
+  /**
+   * Logo público: bytes ya validados y limpios al subirlos, con su tipo guardado (lista blanca).
+   * Empresa no pública o sin logo: null (el controlador responde 404).
+   */
+  async logo(slug: string): Promise<PublicLogo | null> {
+    const org = await this.db.careersOrgBySlug(slug);
+    if (org === null) return null;
+    const profile = await this.db.asOrg(org.id, (tx) =>
+      tx.careersProfile.findUnique({
+        where: { organizationId: org.id },
+        select: { logoKey: true, logoContentType: true, logoVersion: true },
       }),
     );
-    return { organization: { name: org.name, slug: org.slug }, jobs: jobs.map(toSummary) };
+    if (profile?.logoKey == null || profile.logoVersion === null) return null;
+    const type = logoMimeTypeSchema.safeParse(profile.logoContentType);
+    if (!type.success) return null;
+    const bytes = await this.storage.get(profile.logoKey).catch(() => null);
+    if (bytes === null) return null;
+    return { bytes, contentType: type.data, version: profile.logoVersion };
+  }
+
+  /** Hoja del sitemap: solo lo que ya es público (ver DbService.careersSitemap). */
+  async sitemap(page: number): Promise<CareersSitemapPage> {
+    const { total, rows } = await this.db.careersSitemap(page, CAREERS_SITEMAP_PAGE_SIZE);
+    return {
+      page,
+      pageCount: Math.ceil(total / CAREERS_SITEMAP_PAGE_SIZE),
+      orgs: rows
+        .filter((row) => row.firstOfOrg)
+        .map((row) => ({ slug: row.slug, lastModified: row.orgLastModified.toISOString() })),
+      jobs: rows.map((row) => ({
+        slug: row.slug,
+        jobId: row.jobId,
+        lastModified: row.jobUpdatedAt.toISOString(),
+      })),
+    };
   }
 
   async job(slug: string, jobId: string): Promise<PublicJobDetail> {
     const org = await this.db.careersOrgBySlug(slug);
     if (org === null) throw pageNotFound();
-    const row = await this.db.asOrg(org.id, (tx) =>
-      tx.job.findFirst({
+    const found = await this.db.asOrg(org.id, async (tx) => {
+      const row = await tx.job.findFirst({
         where: { id: jobId, ...PUBLIC_WHERE },
-        select: { ...publicJobSelect, evaluationMode: true },
-      }),
-    );
-    if (row === null) throw pageNotFound();
-    const { id, title, category, level, language, stack, postedAt } = toSummary(row);
+        select: publicDetailSelect,
+      });
+      return row === null ? null : { row, organization: await this.publicOrganization(tx, org) };
+    });
+    if (found === null) throw pageNotFound();
+    const { row, organization } = found;
     return {
-      organization: { name: org.name, slug: org.slug },
+      organization,
       job: {
-        id,
-        title,
-        category,
-        level,
-        language,
-        stack,
-        postedAt,
+        ...toPublicBase(row),
         description: row.description,
         process: row.evaluationMode,
+        // El salario solo sale de la API si la empresa lo marcó como público.
+        salary: row.showSalary ? salaryOf(row) : null,
+        responsibilities: row.responsibilities,
+        requirements: row.requirements,
+        benefits: row.benefits,
       },
       consentVersion: CAREERS_CONSENT_VERSION,
     };

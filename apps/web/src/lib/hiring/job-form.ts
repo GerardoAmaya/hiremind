@@ -21,6 +21,7 @@ import {
 } from '@hiremind/shared';
 import { validateForm, type FieldErrors } from '../forms/field-errors';
 import { questionListProblem, questionsFromRows, type QuestionRow } from './technical-questions';
+import { emptyPostingForm, postingValues, type PostingForm } from './posting-form';
 
 /** Estado editable del asistente de vacante (todo lo que pide jobInputSchema, en crudo). */
 export interface JobForm {
@@ -46,6 +47,8 @@ export interface JobForm {
   readonly technicalInterviewWeights: TechnicalInterviewWeights;
   readonly behavioralPersonaId: string;
   readonly defensePersonaId: string;
+  /** Datos de publicación (modalidad, ubicación, salario y listas), todos opcionales. */
+  readonly posting: PostingForm;
 }
 
 export function emptyJobForm(language: Locale): JobForm {
@@ -66,6 +69,7 @@ export function emptyJobForm(language: Locale): JobForm {
     technicalInterviewWeights: DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
     behavioralPersonaId: '',
     defensePersonaId: '',
+    posting: emptyPostingForm(),
   };
 }
 
@@ -192,7 +196,22 @@ export type JobStep = (typeof JOB_STEPS)[number];
 
 /** Campos del contrato que valida cada paso (mismo orden que JOB_STEPS). */
 export const STEP_FIELDS = [
-  ['category', 'title', 'description', 'level', 'stack', 'language'],
+  [
+    'category',
+    'title',
+    'description',
+    'level',
+    'stack',
+    'language',
+    'workplaceType',
+    'employmentType',
+    'location',
+    'salary',
+    'showSalary',
+    'responsibilities',
+    'requirements',
+    'benefits',
+  ],
   ['evaluationMode', 'template', 'challengeMinutes', 'aiAllowed', 'technicalInterviewQuestions'],
   ['weights', 'technicalQuestions', 'technicalInterviewWeights'],
   ['behavioralPersonaId', 'defensePersonaId'],
@@ -226,6 +245,7 @@ export function toJobValues(form: JobForm): Record<JobField, unknown> {
     aiAllowed: form.aiAllowed,
     behavioralPersonaId: form.behavioralPersonaId,
     defensePersonaId: form.defensePersonaId,
+    ...postingValues(form.posting),
   };
 }
 
