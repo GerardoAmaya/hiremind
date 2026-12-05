@@ -36,7 +36,15 @@ describe('CV slots', () => {
       locale: 'es',
       hasCv: true,
       cvLanguages: ['en'],
+      photoUrl: null,
     });
     expect(sessionAccountOf({ ...profile, cvs: {} }).hasCv).toBe(false);
+    // La foto del perfil pasa a la cabecera (menú y riel) sin recargar.
+    const photo = {
+      url: 'https://storage.test/p.webp?sig=1',
+      expiresAt: '2026-12-01T00:15:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+    };
+    expect(sessionAccountOf({ ...profile, photo }).photoUrl).toBe(photo.url);
   });
 });

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Icon, Skeleton, cn } from '@hiremind/ui';
+import { Icon, ProfileAvatar, Skeleton, cn } from '@hiremind/ui';
 import { candidateAccountApi } from '@/lib/api/candidate-account';
 import { backFallbackHref, canGoBackInSite } from '@/lib/candidate/back-navigation';
 import { initialsOf, signInHref } from '@/lib/candidate/paths';
@@ -68,12 +68,7 @@ export function CandidateAccountShell({ children }: { readonly children: ReactNo
         <div className="flex items-center gap-3 lg:flex-col lg:items-start">
           {account ? (
             <>
-              <span
-                aria-hidden
-                className="inline-flex size-12 shrink-0 items-center justify-center border border-candidate/60 bg-candidate/10 font-mono text-base text-candidate lg:size-14"
-              >
-                {initialsOf(account.name)}
-              </span>
+              <ProfileAvatar initials={initialsOf(account.name)} src={account.photoUrl} size="md" />
               <div className="min-w-0">
                 <p className="truncate font-medium">{account.name}</p>
                 <p className="truncate font-mono text-xs text-text-3">{account.email}</p>

@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   CANDIDATE_CV_LANGUAGES,
+  CANDIDATE_PHOTO_URL_TTL_SECONDS,
   CANDIDATE_REFRESH_TTL_SECONDS,
   type CandidateSession,
 } from '@hiremind/shared';
 import { generateOpaqueToken, hashToken, TokenService } from '../auth/token.service.js';
 import { unauthorized } from '../common/api-error.js';
 import type { Tx } from '../db/db.service.js';
+import { StorageService } from '../storage/storage.service.js';
 
 export interface IssuedCandidateSession {
   accessToken: string;
@@ -22,7 +24,10 @@ export interface IssuedCandidateSession {
  */
 @Injectable()
 export class CandidateSessionService {
-  constructor(private readonly tokens: TokenService) {}
+  constructor(
+    private readonly tokens: TokenService,
+    private readonly storage: StorageService,
+  ) {}
 
   async describe(tx: Tx, accountId: string): Promise<CandidateSession> {
     const account = await tx.candidateAccount.findUnique({
@@ -32,11 +37,17 @@ export class CandidateSessionService {
         email: true,
         name: true,
         locale: true,
+        photoKey: true,
         cvs: { select: { language: true } },
       },
     });
     if (account === null) throw unauthorized();
     const languages = new Set(account.cvs.map((cv) => cv.language));
+    // La foto solo viaja a la propia persona, como URL firmada corta (la llave nunca sale).
+    const photoUrl =
+      account.photoKey === null
+        ? null
+        : await this.storage.signedGetUrl(account.photoKey, CANDIDATE_PHOTO_URL_TTL_SECONDS);
     return {
       account: {
         id: account.id,
@@ -45,6 +56,7 @@ export class CandidateSessionService {
         locale: account.locale,
         hasCv: languages.size > 0,
         cvLanguages: CANDIDATE_CV_LANGUAGES.filter((language) => languages.has(language)),
+        photoUrl,
       },
     };
   }

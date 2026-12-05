@@ -11,6 +11,8 @@ export interface FakeGoogleProfile {
   emailVerified?: boolean;
   name?: string;
   locale?: string;
+  /** Claim `picture` del id_token (URL de la foto de Google). */
+  picture?: string;
   /** Nonce que "trae" el id_token. Por defecto, el esperado (token válido). */
   nonce?: string;
 }
@@ -54,6 +56,7 @@ export class FakeGoogleOidcClient extends GoogleOidcClient {
       emailVerified: profile.emailVerified ?? true,
       name: profile.name,
       locale: profile.locale,
+      picture: profile.picture,
     });
   }
 }

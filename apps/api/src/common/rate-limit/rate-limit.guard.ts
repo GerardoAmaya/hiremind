@@ -104,6 +104,8 @@ export const RATE_LIMITS = {
   candidateRefresh: { limit: 30, windowSeconds: 60 },
   candidateAccount: { limit: 120, windowSeconds: 60, by: 'candidate' },
   candidateCvUpload: { limit: 20, windowSeconds: 60 * 60, by: 'candidate' },
+  // Foto de perfil: subir, copiar la de Google (una descarga saliente) y quitar, como el CV.
+  candidatePhoto: { limit: 20, windowSeconds: 60 * 60, by: 'candidate' },
   candidateImport: { limit: 10, windowSeconds: 24 * 60 * 60 },
   candidateExport: { limit: 10, windowSeconds: 60 * 60, by: 'candidate' },
   candidateDelete: { limit: 5, windowSeconds: 60 * 60, by: 'candidate' },

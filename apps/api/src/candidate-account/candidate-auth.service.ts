@@ -39,6 +39,7 @@ import {
   type IssuedCandidateSession,
 } from './candidate-session.service.js';
 import { GuestApplicationLinkService } from './guest-application-link.service.js';
+import { safeGooglePictureUrl } from './google-photo.js';
 
 /** Links mágicos por dirección y hora (anti email-bombing). Excedido = respuesta neutra, sin correo. */
 export const CANDIDATE_MAGIC_LINK_EMAIL_RULE: RateLimitRule = { limit: 3, windowSeconds: 60 * 60 };
@@ -456,8 +457,15 @@ export class CandidateAuthService {
         select: { id: true },
       });
       await ctx.set({ candidateLookupSubject: undefined });
+      // URL de la foto de Google en lista blanca (o null si no trae o no cumple): se refresca en
+      // cada entrada; solo se descarga si la persona pulsa "Usar mi foto de Google".
+      const googlePictureUrl = safeGooglePictureUrl(identity.picture);
       if (linked !== null) {
         await ctx.set({ candidateAccountId: linked.id });
+        await tx.candidateAccount.update({
+          where: { id: linked.id },
+          data: { googlePictureUrl },
+        });
         return this.sessions.issue(tx, { accountId: linked.id });
       }
 
@@ -473,7 +481,7 @@ export class CandidateAuthService {
         await ctx.set({ candidateAccountId: byEmail.id });
         await tx.candidateAccount.update({
           where: { id: byEmail.id },
-          data: { googleSubject: identity.sub, emailVerifiedAt: now },
+          data: { googleSubject: identity.sub, emailVerifiedAt: now, googlePictureUrl },
         });
         return this.sessions.issue(tx, { accountId: byEmail.id });
       }
@@ -490,6 +498,7 @@ export class CandidateAuthService {
           email: identity.email,
           emailVerifiedAt: now,
           googleSubject: identity.sub,
+          googlePictureUrl,
           name: initialName(identity.email, identity.name),
           locale: preferredLocale(identity, oauth.lc),
           consentVersion: oauth.cs,

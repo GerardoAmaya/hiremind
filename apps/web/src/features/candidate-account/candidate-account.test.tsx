@@ -381,6 +381,8 @@ describe('CvCard', () => {
     languages: [],
     locale: 'en' as const,
     cvs: { es: { sizeBytes: 2048, uploadedAt: '2026-12-01T10:00:00.000Z' } },
+    photo: null,
+    googlePhotoAvailable: false,
     signInMethods: ['email' as const],
     consentVersion: 'v',
     createdAt: '2026-12-01T10:00:00.000Z',

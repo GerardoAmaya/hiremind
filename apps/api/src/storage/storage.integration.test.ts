@@ -3,7 +3,13 @@ import { SIGNED_URL_TTL_SECONDS } from '@hiremind/shared';
 import { describe, expect, it } from 'vitest';
 import { tinyPdf } from '../test/fake-ai.js';
 import { testEnv } from '../test/test-app.js';
-import { candidateCvKey, S3StorageService } from './storage.service.js';
+import {
+  candidateAccountCvKey,
+  candidateAccountPhotoKey,
+  candidateAccountPrefix,
+  candidateCvKey,
+  S3StorageService,
+} from './storage.service.js';
 
 /**
  * Contra un S3 real (SeaweedFS de docker compose o del CI). Se activa con TEST_S3_ENDPOINT,
@@ -36,5 +42,24 @@ describe.skipIf(endpoint === undefined)('S3StorageService (SeaweedFS integration
 
     await storage.delete(key);
     await expect(storage.get(key)).rejects.toThrow();
+  });
+
+  it('deletes every object under an account prefix and nothing else', async () => {
+    await storage.ensureBucket();
+    const accountId = randomUUID();
+    const other = randomUUID();
+    const pdf = tinyPdf('prefix');
+    const mine = [candidateAccountCvKey(accountId, 'es'), candidateAccountPhotoKey(accountId)];
+    const keep = candidateAccountPhotoKey(other);
+    for (const key of [...mine, keep]) {
+      await storage.put({ key, body: pdf, contentType: 'application/octet-stream' });
+    }
+
+    await storage.deletePrefix(candidateAccountPrefix(accountId));
+
+    for (const key of mine) await expect(storage.get(key)).rejects.toThrow();
+    expect((await storage.get(keep)).byteLength).toBe(pdf.byteLength);
+    await storage.delete(keep);
+    await expect(storage.deletePrefix('')).rejects.toThrow();
   });
 });

@@ -48,6 +48,17 @@ import {
  * - GET    /cv/:language/url       -> 200 { url, expiresAt } (URL firmada corta) | 404
  * - POST   /cv, GET /cv/url        -> obsoletas (compatibilidad durante el despliegue): el CV del
  *                                     idioma de la cuenta. Se quitarán después.
+ * - POST   /photo    multipart (photo JPEG/PNG/WebP, 5 MB) -> 200 candidateAccountProfile. El
+ *                                     servidor decodifica, recorta al centro en cuadrado, reduce a
+ *                                     256 px y reescribe en WebP (sin EXIF/GPS ni ningún metadato).
+ *                                     415 tipo no admitido, 413 grande, 422 corrupta o dimensiones.
+ * - POST   /photo/google           -> 200 candidateAccountProfile: copia UNA vez la foto de Google
+ *                                     (solo cuentas con Google y la URL guardada al entrar, de un
+ *                                     host en lista blanca) | 409 sin foto de Google | 502
+ * - DELETE /photo                  -> 200 candidateAccountProfile | 404 (sin foto)
+ * - GET    /photo/url              -> 200 candidatePhotoUrl (URL firmada corta) | 404
+ *                                     La foto es SOLO de la persona: ninguna empresa la recibe (ni al
+ *                                     aplicar, ni en informes, exportaciones o vistas de reclutador).
  * - POST   /import   multipart (cv PDF) -> 200 candidateProfileProposal (NO guarda nada)
  *                                     | 429 rate_limited / quota_exceeded | 503 ai_unavailable
  * - GET    /applications?cursor&limit -> 200 candidateApplicationList, paginada (incluye las hechas
@@ -220,6 +231,34 @@ function withLegacyCvs(raw: unknown): unknown {
   };
 }
 
+// ---------- Foto de perfil (solo la ve la propia persona) ----------
+
+/** Tope de la foto subida (antes de procesarla en el servidor). */
+export const CANDIDATE_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+export const CANDIDATE_PHOTO_MAX_MB = 5;
+export const CANDIDATE_PHOTO_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export const candidatePhotoMimeTypeSchema = z.enum(CANDIDATE_PHOTO_MIME_TYPES);
+export type CandidatePhotoMimeType = z.infer<typeof candidatePhotoMimeTypeSchema>;
+/** Lado mínimo y máximo de la imagen de entrada (sanidad; el servidor la recorta y reduce). */
+export const CANDIDATE_PHOTO_MIN_DIMENSION = 64;
+export const CANDIDATE_PHOTO_MAX_DIMENSION = 10_000;
+/** Píxeles máximos a decodificar (anti bomba de descompresión). */
+export const CANDIDATE_PHOTO_MAX_PIXELS = 40_000_000;
+/** Lado de la foto guardada (cuadrada, WebP). */
+export const CANDIDATE_PHOTO_SIZE = 256;
+/** Vida de la URL firmada de la foto (como el access token del candidato). */
+export const CANDIDATE_PHOTO_URL_TTL_SECONDS = 15 * 60;
+
+/** URL firmada de solo lectura (http(s); en local apunta al S3 de Docker). */
+const signedUrl = z.url({ protocol: /^https?$/ }).max(4096);
+
+export const candidatePhotoUrlSchema = z.object({ url: signedUrl, expiresAt: isoDate });
+export type CandidatePhotoUrl = z.infer<typeof candidatePhotoUrlSchema>;
+
+/** La foto en el perfil: URL firmada corta y cuándo cambió (la llave nunca sale del servidor). */
+export const candidatePhotoSchema = candidatePhotoUrlSchema.extend({ updatedAt: isoDate });
+export type CandidatePhoto = z.infer<typeof candidatePhotoSchema>;
+
 export const candidateAccountProfileSchema = z.preprocess(
   withLegacyCvs,
   z.object({
@@ -240,6 +279,13 @@ export const candidateAccountProfileSchema = z.preprocess(
      * cuenta o, si falta, el otro. Usar `cvs`. Se quitará después.
      */
     cv: candidateCvInfoSchema.nullable().optional(),
+    /**
+     * Foto de perfil (solo para la persona). Con default: una API anterior no la manda durante un
+     * despliegue (la web nueva sale antes) y el perfil sigue cargando.
+     */
+    photo: candidatePhotoSchema.nullable().default(null),
+    /** Hay una foto de Google que se puede copiar ("Usar mi foto de Google"). */
+    googlePhotoAvailable: z.boolean().default(false),
     /** Cómo entra la persona (solo para mostrarlo; no es un secreto). */
     signInMethods: z.array(z.enum(['google', 'email'])),
     consentVersion: z.string(),
@@ -258,6 +304,8 @@ export const candidateSessionSchema = z.object({
     hasCv: z.boolean(),
     /** Idiomas con CV (con default para tolerar una API anterior durante un despliegue). */
     cvLanguages: z.array(localeSchema).max(2).default([]),
+    /** URL firmada corta de la foto (solo la ve la persona); default para una API anterior. */
+    photoUrl: signedUrl.nullable().default(null),
   }),
 });
 export type CandidateSession = z.infer<typeof candidateSessionSchema>;
@@ -481,6 +529,8 @@ export const candidateDataExportSchema = z.object({
    * desde "Mi perfil"). Vacío si la cuenta no tiene CV.
    */
   cvFiles: z.array(candidateCvFileSchema).max(2),
+  /** La foto de perfil (WebP), URL firmada corta; null si no hay. */
+  photoFile: candidatePhotoSchema.nullable().default(null),
   applications: z.array(candidateApplicationSchema),
 });
 export type CandidateDataExport = z.infer<typeof candidateDataExportSchema>;
