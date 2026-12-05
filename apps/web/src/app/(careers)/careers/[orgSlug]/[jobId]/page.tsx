@@ -17,6 +17,7 @@ import { ShareBar } from '@/features/careers/share-bar';
 import { careersPath } from '@/lib/api/careers';
 import { CATEGORY_CODE, LEVEL_STEP } from '@/lib/careers/filters';
 import { fetchPublicJob } from '@/lib/careers/server';
+import { hasCandidateSessionHint } from '@/lib/candidate/server';
 import { jobPostingJsonLd } from '@/lib/careers/json-ld';
 import { ogImages } from '@/lib/careers/og-routes';
 import { logoPath } from '@/lib/careers/posting';
@@ -65,6 +66,7 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
   const tlang = await getTranslations('careers.languages');
   const format = await getFormatter();
   const nonce = (await headers()).get('x-nonce') ?? undefined;
+  const accountHint = await hasCandidateSessionHint();
   const paragraphs = job.description
     .split(/\n\s*\n/)
     .map((block) => block.trim())
@@ -188,6 +190,7 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
             orgName={organization.name}
             consentVersion={detail.consentVersion}
             turnstileSiteKey={publicEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
+            accountHint={accountHint}
           />
         </aside>
       </div>

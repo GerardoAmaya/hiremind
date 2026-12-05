@@ -53,6 +53,11 @@ export const CANDIDATE_ACCOUNT_COOKIES = {
   access: 'hm_ca',
   refresh: 'hm_cr',
   oauth: 'hm_coa',
+  /**
+   * Pista sin secreto (valor "1", legible por la web): "probablemente hay sesión". Evita que cada
+   * visita anónima a /careers pida /me y un refresh; no autoriza nada (eso lo hace hm_ca).
+   */
+  hint: 'hm_cs',
 } as const;
 
 export const CANDIDATE_ACCESS_TTL_SECONDS = 15 * 60;

@@ -14,16 +14,19 @@ export function parseHashToken(hash: string): string | null {
  * Token de un link de correo. Va en el fragmento (#) para que nunca llegue a servidores, logs ni
  * Referer; al leerlo se borra de la barra y del historial. undefined mientras no se ha leído.
  */
-export function useHashToken(): string | null | undefined {
+export function useHashToken(
+  parse: (hash: string) => string | null = parseHashToken,
+): string | null | undefined {
   const [token, setToken] = useState<string | null | undefined>(undefined);
   useEffect(() => {
-    const found = parseHashToken(window.location.hash);
+    const found = parse(window.location.hash);
     if (window.location.hash) {
       window.history.replaceState(null, '', window.location.pathname);
     }
     // Lectura única tras montar: el fragmento no existe en el render del servidor.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza con window.location.
     setToken(found);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lectura única al montar.
   }, []);
   return token;
 }

@@ -30,6 +30,13 @@ export function setCandidateSessionCookies(
     path: CANDIDATE_REFRESH_COOKIE_PATH,
     maxAge: CANDIDATE_REFRESH_TTL_SECONDS * 1000,
   });
+  // Pista legible por la web (sin httpOnly a propósito): solo dice "hay sesión probable".
+  res.cookie(CANDIDATE_ACCOUNT_COOKIES.hint, '1', {
+    secure: env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: CANDIDATE_REFRESH_TTL_SECONDS * 1000,
+  });
 }
 
 export function clearCandidateSessionCookies(res: Response, env: ApiEnv): void {
@@ -37,5 +44,10 @@ export function clearCandidateSessionCookies(res: Response, env: ApiEnv): void {
   res.clearCookie(CANDIDATE_ACCOUNT_COOKIES.refresh, {
     ...candidateCookieBase(env),
     path: CANDIDATE_REFRESH_COOKIE_PATH,
+  });
+  res.clearCookie(CANDIDATE_ACCOUNT_COOKIES.hint, {
+    secure: env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
   });
 }

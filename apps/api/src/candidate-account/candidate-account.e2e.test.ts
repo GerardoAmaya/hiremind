@@ -200,6 +200,10 @@ describe('candidate accounts (e2e)', () => {
       expect(refresh?.attributes).toEqual(
         expect.arrayContaining(['HttpOnly', 'SameSite=Lax', 'Path=/api/v1/candidate-auth']),
       );
+      // La pista de sesión es legible (sin HttpOnly) y no lleva secreto.
+      const hint = client.cookies.get(CANDIDATE_ACCOUNT_COOKIES.hint);
+      expect(hint?.value).toBe('1');
+      expect(hint?.attributes).not.toContain('HttpOnly');
       expect(client.cookies.has(AUTH_COOKIES.access)).toBe(false);
 
       const again = await new HttpClient(t.baseUrl).post('/v1/candidate-auth/magic-link/verify', {
@@ -280,6 +284,8 @@ describe('candidate accounts (e2e)', () => {
       const { client } = await signIn();
       const refresh = client.cookies.get(CANDIDATE_ACCOUNT_COOKIES.refresh)?.value ?? '';
       expect((await client.post('/v1/candidate-auth/logout')).status).toBe(204);
+      expect(client.cookies.has(CANDIDATE_ACCOUNT_COOKIES.access)).toBe(false);
+      expect(client.cookies.has(CANDIDATE_ACCOUNT_COOKIES.hint)).toBe(false);
       const replay = new HttpClient(t.baseUrl);
       replay.cookies.set(CANDIDATE_ACCOUNT_COOKIES.refresh, { value: refresh, attributes: [] });
       expect((await replay.post('/v1/candidate-auth/refresh')).status).toBe(401);
