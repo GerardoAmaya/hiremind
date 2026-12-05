@@ -155,23 +155,26 @@ test.describe('public careers page', () => {
     expect(await seriousViolations(v), 'careers page').toEqual([]);
     await shot(v, 'company-dark-1440');
 
-    // Filtros en el cliente, sincronizados con la URL.
+    // Filtros en el cliente, sincronizados con la URL: la faceta Área abre su menú de casillas.
     await v
-      .getByRole('group', { name: t('careers.manifest.categoryFilter') })
-      .getByRole('button', { name: new RegExp(t('careers.categories.PRODUCT')) })
+      .getByRole('button', { name: new RegExp(`^${t('careers.manifest.facetCategory')}`) })
+      .click();
+    await v
+      .getByRole('group', { name: t('careers.manifest.facetCategory') })
+      .getByText(t('careers.categories.PRODUCT'))
       .click();
     await expect(v).toHaveURL(/category=PRODUCT/);
     await expect(v.getByRole('link', { name: new RegExp(title) })).toHaveCount(0);
-    await v
-      .getByRole('group', { name: t('careers.manifest.categoryFilter') })
-      .getByRole('button', { name: new RegExp(t('careers.manifest.allCategories')) })
-      .click();
+    await v.keyboard.press('Escape');
+    // La ficha del filtro activo y "Limpiar todo" devuelven la lista completa.
+    await expect(v.getByRole('list', { name: t('careers.manifest.activeFilters') })).toBeVisible();
+    await v.getByRole('button', { name: t('careers.manifest.clearAll') }).click();
+    await expect(v).toHaveURL(new RegExp(`/careers/${slug}$`));
 
     await v.getByRole('link', { name: new RegExp(title) }).click();
     await v.waitForURL(`**/careers/${slug}/${jobId}`);
     await expect(v.getByRole('heading', { level: 1, name: title })).toBeVisible();
-    // Sin ubicación no hay JobPosting válido para Google: no se emite (careers-polish cubre el
-    // JSON-LD completo de una vacante con ubicación).
+    // Sin datos estructurados de terceros en la ficha.
     await expect(v.locator('script[type="application/ld+json"]')).toHaveCount(0);
     expect(await seriousViolations(v), 'job detail').toEqual([]);
     await shot(v, 'job-dark-1440');

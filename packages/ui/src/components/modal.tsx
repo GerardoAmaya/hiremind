@@ -12,6 +12,8 @@ export interface ModalProps {
   /** Selector del elemento que recibe el foco al abrir; por defecto el primero enfocable. */
   readonly initialFocus?: string | undefined;
   readonly className?: string | undefined;
+  /** 'sheet': panel pegado al borde inferior (filtros en móvil). Por defecto, centrado arriba. */
+  readonly placement?: 'center' | 'sheet' | undefined;
   readonly children: ReactNode;
 }
 
@@ -27,6 +29,7 @@ export function Modal({
   describedBy,
   initialFocus,
   className,
+  placement = 'center',
   children,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -60,7 +63,12 @@ export function Modal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh]">
+    <div
+      className={cn(
+        'fixed inset-0 z-50 flex justify-center',
+        placement === 'sheet' ? 'items-end' : 'items-start px-4 pt-[12vh]',
+      )}
+    >
       {/* Fondo: clic fuera cierra. No es enfocable: el teclado usa Esc. */}
       <div aria-hidden className="absolute inset-0 bg-scrim" onClick={onClose} />
       <div
@@ -73,7 +81,10 @@ export function Modal({
         tabIndex={-1}
         onKeyDown={onKeyDown}
         className={cn(
-          'relative w-full max-w-lg animate-hm-rise border border-border bg-panel shadow-hm-pop',
+          'relative w-full border border-border bg-panel shadow-hm-pop',
+          placement === 'sheet'
+            ? 'hm-sheet-in max-h-[88dvh] overflow-y-auto border-x-0 border-b-0'
+            : 'max-w-lg animate-hm-rise',
           className,
         )}
       >

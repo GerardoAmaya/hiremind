@@ -101,6 +101,20 @@ export function CareersLinkPanel() {
             <span className="sr-only">{t('newTab')}</span>
           </a>
           <Link
+            href="/app/applications/metrics"
+            className="inline-flex h-8 items-center gap-2 px-3 text-sm text-text-2 hover:text-foreground"
+          >
+            <Icon name="chart" />
+            {t('metrics')}
+          </Link>
+          <Link
+            href="/app/settings/careers#embed"
+            className="inline-flex h-8 items-center gap-2 px-3 text-sm text-text-2 hover:text-foreground"
+          >
+            <Icon name="embed" />
+            {t('embed')}
+          </Link>
+          <Link
             href="/app/settings/careers"
             className="inline-flex h-8 items-center gap-2 px-3 text-sm text-text-2 hover:text-foreground"
           >

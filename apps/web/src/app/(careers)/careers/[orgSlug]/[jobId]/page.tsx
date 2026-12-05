@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { ViewTransition } from 'react';
 import { BrandMark, CategoryMark, Icon, LevelTicks, Tag } from '@hiremind/ui';
 import { publicEnv } from '@/env';
 import { ApplyPanel } from '@/features/careers/apply-panel';
+import { CareersBeacon } from '@/features/careers/careers-beacon';
 import { HiringProcess } from '@/features/careers/hiring-process';
 import {
   PostingChips,
@@ -18,7 +18,6 @@ import { careersPath } from '@/lib/api/careers';
 import { CATEGORY_CODE, LEVEL_STEP } from '@/lib/careers/filters';
 import { fetchPublicJob } from '@/lib/careers/server';
 import { hasCandidateSessionHint } from '@/lib/candidate/server';
-import { jobPostingJsonLd } from '@/lib/careers/json-ld';
 import { ogImages } from '@/lib/careers/og-routes';
 import { logoPath } from '@/lib/careers/posting';
 import { siteUrl } from '@/lib/site';
@@ -65,26 +64,16 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
   const tl = await getTranslations('careers.levels');
   const tlang = await getTranslations('careers.languages');
   const format = await getFormatter();
-  const nonce = (await headers()).get('x-nonce') ?? undefined;
   const accountHint = await hasCandidateSessionHint();
   const paragraphs = job.description
     .split(/\n\s*\n/)
     .map((block) => block.trim())
     .filter(Boolean);
   const canonical = new URL(careersPath(organization.slug, job.id), siteUrl()).toString();
-  // Sin ubicación, Google for Jobs rechaza el JobPosting: entonces no se emite (ver json-ld.ts).
-  const jsonLd = jobPostingJsonLd(detail);
 
   return (
     <>
-      {jsonLd !== null ? (
-        <script
-          type="application/ld+json"
-          nonce={nonce}
-          // JSON-LD: datos, no código. jobPostingJsonLd escapa "<" para que no cierre el <script>.
-          dangerouslySetInnerHTML={{ __html: jsonLd }}
-        />
-      ) : null}
+      <CareersBeacon slug={organization.slug} jobId={job.id} />
       <section className="border-b border-border">
         <div className="mx-auto max-w-6xl space-y-6 px-4 pb-10 pt-8 sm:px-8 lg:pb-12 lg:pt-10">
           <Link
@@ -108,34 +97,35 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
               </h1>
             </ViewTransition>
             <PostingChips job={job} />
-            <dl className="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm">
-              <div className="flex items-center gap-3">
-                <dt className="sr-only">{t('level')}</dt>
-                <dd>
-                  <LevelTicks level={LEVEL_STEP[job.level]} text={tl(job.level)} />
-                </dd>
-              </div>
-              <div className="flex items-center gap-2">
-                <dt className="text-text-3">{t('language')}</dt>
-                <dd className="text-text-2">{tlang(job.language)}</dd>
-              </div>
-              <div className="flex items-center gap-2">
-                <dt className="text-text-3">{t('posted')}</dt>
-                <dd className="font-mono text-xs tabular-nums text-text-2">
-                  <time dateTime={job.postedAt}>
-                    {format.dateTime(new Date(job.postedAt), { dateStyle: 'medium' })}
-                  </time>
-                </dd>
-              </div>
-              <div className="lg:hidden">
-                <a
-                  href="#apply"
-                  className="inline-flex h-9 items-center gap-2 border border-candidate/60 px-3 text-sm text-candidate hover:bg-candidate/10"
-                >
-                  {t('jumpToApply')}
-                </a>
-              </div>
-            </dl>
+            {/* El atajo al formulario va fuera de la lista de definiciones (solo dt/dd adentro). */}
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm">
+              <dl className="flex flex-wrap items-center gap-x-8 gap-y-3">
+                <div className="flex items-center gap-3">
+                  <dt className="sr-only">{t('level')}</dt>
+                  <dd>
+                    <LevelTicks level={LEVEL_STEP[job.level]} text={tl(job.level)} />
+                  </dd>
+                </div>
+                <div className="flex items-center gap-2">
+                  <dt className="text-text-3">{t('language')}</dt>
+                  <dd className="text-text-2">{tlang(job.language)}</dd>
+                </div>
+                <div className="flex items-center gap-2">
+                  <dt className="text-text-3">{t('posted')}</dt>
+                  <dd className="font-mono text-xs tabular-nums text-text-2">
+                    <time dateTime={job.postedAt}>
+                      {format.dateTime(new Date(job.postedAt), { dateStyle: 'medium' })}
+                    </time>
+                  </dd>
+                </div>
+              </dl>
+              <a
+                href="#apply"
+                className="inline-flex h-9 items-center gap-2 border border-candidate/60 px-3 text-sm text-candidate hover:bg-candidate/10 lg:hidden"
+              >
+                {t('jumpToApply')}
+              </a>
+            </div>
             <SalaryReadout job={job} org={organization.name} />
           </div>
         </div>

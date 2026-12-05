@@ -38,6 +38,28 @@ test.describe('security headers, CORS and CSRF', () => {
   );
 
   test(
+    'only the read-only careers embed page can be framed by other sites',
+    owasp('A05:2021', 'API8:2023'),
+    async () => {
+      const web = await apiClient({ baseURL: URLS.web, origin: null });
+      // Un slug válido cualquiera: las cabeceras no dependen de que la empresa exista.
+      const slug = `nobody-${Date.now().toString(36)}`;
+      const embed = (await web.get(`/careers/${slug}/embed`)).headers();
+      expect(embed['x-frame-options']).toBeUndefined();
+      expect(embed['content-security-policy'] ?? '').toContain('frame-ancestors *');
+      expect(embed['content-security-policy'] ?? '').toMatch(/script-src[^;]*'nonce-/);
+      expect(embed['x-content-type-options']).toBe('nosniff');
+      for (const path of [`/careers/${slug}`, `/careers/${slug}/embed/x`, '/login']) {
+        const h = (await web.get(path, { maxRedirects: 0 })).headers();
+        expect(h['x-frame-options'], path).toBe('DENY');
+        expect(h['content-security-policy'] ?? '', path).toContain("frame-ancestors 'none'");
+      }
+      await web.dispose();
+      evidence('frame-ancestors * and no XFO only on /careers/<slug>/embed; DENY everywhere else');
+    },
+  );
+
+  test(
     'candidate magic-link pages leak no Referer and are not indexed or cached',
     owasp('A05:2021', 'A02:2021'),
     async () => {

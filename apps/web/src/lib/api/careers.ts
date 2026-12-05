@@ -5,6 +5,7 @@ import {
   applicationListSchema,
   applicationSchema,
   applicationSummarySchema,
+  careersMetricsSchema,
   careersSettingsSchema,
   jobSchema,
   type Application,
@@ -12,6 +13,8 @@ import {
   type ApplicationInvited,
   type ApplicationListQuery,
   type ApplicationSummary,
+  type CareersMetrics,
+  type CareersMetricsRange,
   type CareersProfileInput,
   type CareersSettings,
   type Job,
@@ -90,6 +93,17 @@ export function createCareersApi(client: ApiClient = apiClient) {
       return client.json(`${org(orgId)}/applications/${seg(id)}/invite`, {
         method: 'POST',
         schema: applicationInvitedSchema,
+      });
+    },
+    /** Métricas de la página de empleos (OWNER y RECRUITER). */
+    metrics(
+      orgId: string,
+      days: CareersMetricsRange,
+      signal?: AbortSignal,
+    ): Promise<CareersMetrics> {
+      return client.json(`${org(orgId)}/careers/metrics?days=${String(days)}`, {
+        schema: careersMetricsSchema,
+        signal,
       });
     },
     settings(orgId: string, signal?: AbortSignal): Promise<CareersSettings> {

@@ -4,15 +4,36 @@ import {
   workplaceTypeSchema,
   type JobCategory,
   type JobLevel,
+  type PublicJobSummary,
   type WorkplaceType,
 } from '@hiremind/shared';
 
+/**
+ * Filtros de la página pública de empleos. Selección múltiple por faceta y una búsqueda de texto,
+ * todo en la URL para que un link filtrado se pueda compartir:
+ *   ?q=react&category=ENGINEERING,QA&level=MID&workplace=REMOTE,HYBRID
+ * Los links viejos con un solo valor (?category=QA) siguen funcionando.
+ */
 export interface ManifestFilters {
-  category: JobCategory | null;
-  level: JobLevel | null;
-  /** Modalidad (?workplace=REMOTE|HYBRID|ONSITE). */
-  workplace: WorkplaceType | null;
+  /** Búsqueda libre (título, stack, ciudad o área). '' = sin búsqueda. */
+  readonly q: string;
+  readonly categories: readonly JobCategory[];
+  readonly levels: readonly JobLevel[];
+  /** Modalidad (?workplace=REMOTE,HYBRID,ONSITE). */
+  readonly workplaces: readonly WorkplaceType[];
 }
+
+export type FacetKey = 'categories' | 'levels' | 'workplaces';
+
+export const EMPTY_FILTERS: ManifestFilters = { q: '', categories: [], levels: [], workplaces: [] };
+
+/** Tope de la búsqueda (caracteres). Más largo no tiene sentido para títulos de vacantes. */
+export const SEARCH_MAX = 80;
+
+/** Orden fijo de cada faceta (también ordena la query: misma URL para la misma selección). */
+export const CATEGORY_ORDER = jobCategorySchema.options;
+export const LEVEL_ORDER = jobLevelSchema.options;
+export const WORKPLACE_ORDER = workplaceTypeSchema.options;
 
 /** Código corto de cada categoría (CategoryMark). */
 export const CATEGORY_CODE: Record<JobCategory, string> = {
@@ -27,54 +48,186 @@ export const CATEGORY_CODE: Record<JobCategory, string> = {
 /** Paso de LevelTicks por nivel. */
 export const LEVEL_STEP: Record<JobLevel, number> = { JUNIOR: 1, MID: 2, SENIOR: 3 };
 
-const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+/** Ícono de cada modalidad (MetaChip). */
+export const WORKPLACE_ICON = { REMOTE: 'laptop', HYBRID: 'building', ONSITE: 'building' } as const;
+
+type QueryInput = URLSearchParams | Record<string, string | string[] | undefined>;
+
+function valuesOf(params: QueryInput, key: string): string[] {
+  const raw =
+    params instanceof URLSearchParams
+      ? params.getAll(key)
+      : [params[key] ?? []].flat().filter((value): value is string => typeof value === 'string');
+  // Separados por comas o repetidos; como mucho unos pocos valores (lista blanca después).
+  return raw
+    .flatMap((value) => value.split(','))
+    .map((value) => value.trim())
+    .slice(0, 12);
+}
+
+/** Valores válidos de una faceta, sin repetir y en el orden fijo (lista blanca). */
+function pick<T extends string>(values: string[], order: readonly T[]): T[] {
+  const set = new Set(values);
+  return order.filter((value) => set.has(value));
+}
+
+// Sin caracteres de control (la búsqueda solo se compara en el navegador, pero va en la URL).
+const CONTROL_CHARS = /[\u0000-\u001F\u007F]/g;
+
+/** Limpia la búsqueda: sin controles, espacios colapsados y con tope. */
+export function cleanQuery(value: string): string {
+  return value.replace(CONTROL_CHARS, ' ').replace(/\s+/g, ' ').trimStart().slice(0, SEARCH_MAX);
+}
 
 /** Filtros desde la query (lista blanca: cualquier otro valor se ignora). */
-export function parseManifestFilters(
-  params: Record<string, string | string[] | undefined>,
-): ManifestFilters {
-  const category = jobCategorySchema.safeParse(first(params.category));
-  const level = jobLevelSchema.safeParse(first(params.level));
-  const workplace = workplaceTypeSchema.safeParse(first(params.workplace));
+export function parseManifestFilters(params: QueryInput): ManifestFilters {
+  const q = params instanceof URLSearchParams ? params.get('q') : [params.q ?? []].flat()[0];
   return {
-    category: category.success ? category.data : null,
-    level: level.success ? level.data : null,
-    workplace: workplace.success ? workplace.data : null,
+    q: cleanQuery(typeof q === 'string' ? q : '').trim(),
+    categories: pick(valuesOf(params, 'category'), CATEGORY_ORDER),
+    levels: pick(valuesOf(params, 'level'), LEVEL_ORDER),
+    workplaces: pick(valuesOf(params, 'workplace'), WORKPLACE_ORDER),
+  };
+}
+
+type FacetJob = Pick<PublicJobSummary, 'category' | 'level' | 'workplaceType'>;
+
+/** Valores de cada faceta que existen en la lista (solo esas opciones se muestran). */
+export function availableFacets(jobs: readonly FacetJob[]): {
+  categories: JobCategory[];
+  levels: JobLevel[];
+  workplaces: WorkplaceType[];
+} {
+  return {
+    categories: CATEGORY_ORDER.filter((value) => jobs.some((job) => job.category === value)),
+    levels: LEVEL_ORDER.filter((value) => jobs.some((job) => job.level === value)),
+    workplaces: WORKPLACE_ORDER.filter((value) => jobs.some((job) => job.workplaceType === value)),
   };
 }
 
 /**
- * Quita de los filtros de la URL lo que no existe en la lista: una categoría o modalidad que
+ * Quita de los filtros de la URL lo que no existe en la lista: un área, nivel o modalidad que
  * ninguna vacante tiene (p. ej. un link compartido con ?workplace=HYBRID cuando la empresa solo
- * tiene remotas) dejaría la lista vacía y un control sin opción marcada, o un filtro activo que
- * no se ve. `stale` indica que la URL traía algo de eso y hay que limpiarla.
+ * tiene remotas) dejaría la lista vacía con un filtro que no se puede quitar desde un menú.
+ * `stale` indica que la URL traía algo de eso y hay que limpiarla.
  */
 export function reconcileManifestFilters(
   filters: ManifestFilters,
-  jobs: readonly { category: JobCategory; workplaceType: WorkplaceType | null }[],
+  jobs: readonly FacetJob[],
 ): { filters: ManifestFilters; stale: boolean } {
-  const category =
-    filters.category !== null && jobs.some((job) => job.category === filters.category)
-      ? filters.category
-      : null;
-  const workplace =
-    filters.workplace !== null && jobs.some((job) => job.workplaceType === filters.workplace)
-      ? filters.workplace
-      : null;
-  return {
-    filters: { category, level: filters.level, workplace },
-    stale: category !== filters.category || workplace !== filters.workplace,
+  const facets = availableFacets(jobs);
+  const next: ManifestFilters = {
+    q: filters.q,
+    categories: filters.categories.filter((value) => facets.categories.includes(value)),
+    levels: filters.levels.filter((value) => facets.levels.includes(value)),
+    workplaces: filters.workplaces.filter((value) => facets.workplaces.includes(value)),
   };
+  const stale =
+    next.categories.length !== filters.categories.length ||
+    next.levels.length !== filters.levels.length ||
+    next.workplaces.length !== filters.workplaces.length;
+  return { filters: next, stale };
 }
 
 /** Query de los filtros (solo los activos, en orden estable). */
 export function manifestQuery(filters: ManifestFilters): string {
   const params = new URLSearchParams();
-  if (filters.category) params.set('category', filters.category);
-  if (filters.level) params.set('level', filters.level);
-  if (filters.workplace) params.set('workplace', filters.workplace);
-  return params.toString();
+  const q = filters.q.trim();
+  if (q) params.set('q', q);
+  if (filters.categories.length > 0) params.set('category', filters.categories.join(','));
+  if (filters.levels.length > 0) params.set('level', filters.levels.join(','));
+  if (filters.workplaces.length > 0) params.set('workplace', filters.workplaces.join(','));
+  // Las comas quedan legibles en la URL (son válidas en la query).
+  return params.toString().replace(/%2C/g, ',');
 }
 
-/** Ícono de cada modalidad (MetaChip). */
-export const WORKPLACE_ICON = { REMOTE: 'laptop', HYBRID: 'building', ONSITE: 'building' } as const;
+export function activeFilterCount(filters: ManifestFilters): number {
+  return filters.categories.length + filters.levels.length + filters.workplaces.length;
+}
+
+export function isFiltering(filters: ManifestFilters): boolean {
+  return filters.q.trim() !== '' || activeFilterCount(filters) > 0;
+}
+
+/** Texto sin acentos ni mayúsculas para comparar ("Ingeniería" encuentra "ingenieria"). */
+export function normalizeText(value: string): string {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+type SearchJob = FacetJob & Pick<PublicJobSummary, 'title' | 'stack' | 'location'>;
+
+/**
+ * ¿La vacante coincide con la búsqueda? Todas las palabras deben aparecer en el título, el stack,
+ * la ciudad o el nombre del área (`categoryLabel`, en el idioma de la página).
+ */
+export function matchesQuery(job: SearchJob, q: string, categoryLabel = ''): boolean {
+  const terms = normalizeText(q).split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return true;
+  const haystack = normalizeText(
+    [job.title, ...job.stack, job.location?.city ?? '', categoryLabel].join(' '),
+  );
+  return terms.every((term) => haystack.includes(term));
+}
+
+function matchesFacets(job: FacetJob, filters: ManifestFilters, skip?: FacetKey): boolean {
+  return (
+    (skip === 'categories' ||
+      filters.categories.length === 0 ||
+      filters.categories.includes(job.category)) &&
+    (skip === 'levels' || filters.levels.length === 0 || filters.levels.includes(job.level)) &&
+    (skip === 'workplaces' ||
+      filters.workplaces.length === 0 ||
+      (job.workplaceType !== null && filters.workplaces.includes(job.workplaceType)))
+  );
+}
+
+/** Vacantes que pasan la búsqueda y todas las facetas. */
+export function filterJobs<T extends SearchJob>(
+  jobs: readonly T[],
+  filters: ManifestFilters,
+  categoryLabel: (category: JobCategory) => string = () => '',
+): T[] {
+  return jobs.filter(
+    (job) =>
+      matchesFacets(job, filters) && matchesQuery(job, filters.q, categoryLabel(job.category)),
+  );
+}
+
+/**
+ * Conteo por opción de una faceta con los DEMÁS filtros aplicados (facetas cruzadas): cada opción
+ * dice cuántas vacantes habría si se marcara.
+ */
+export function facetCounts<T extends SearchJob>(
+  jobs: readonly T[],
+  filters: ManifestFilters,
+  facet: FacetKey,
+  categoryLabel: (category: JobCategory) => string = () => '',
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const job of jobs) {
+    if (!matchesFacets(job, filters, facet)) continue;
+    if (!matchesQuery(job, filters.q, categoryLabel(job.category))) continue;
+    const value =
+      facet === 'categories' ? job.category : facet === 'levels' ? job.level : job.workplaceType;
+    if (value === null) continue;
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** Más recientes primero (la lista plana cuando hay filtros). */
+export function byNewest<T extends Pick<PublicJobSummary, 'postedAt'>>(jobs: readonly T[]): T[] {
+  return [...jobs].sort((a, b) => Date.parse(b.postedAt) - Date.parse(a.postedAt));
+}
+
+/** Alterna un valor en una selección y la devuelve en el orden fijo de su faceta. */
+export function toggleValue<T extends string>(
+  selected: readonly T[],
+  value: T,
+  order: readonly T[],
+): T[] {
+  const set = new Set(selected);
+  if (set.has(value)) set.delete(value);
+  else set.add(value);
+  return order.filter((item) => set.has(item));
+}

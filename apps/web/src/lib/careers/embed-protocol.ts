@@ -1,0 +1,8 @@
+/**
+ * Protocolo de alto automático entre la página insertada y el sitio que la contiene. Sin imports:
+ * la página insertable lo carga en el cliente y debe pesar lo mínimo (sin zod ni @hiremind/shared).
+ */
+export const EMBED_MESSAGE_TYPE = 'hiremind:embed:height';
+/** Límites del alto que acepta el snippet (px): ni un iframe invisible ni uno infinito. */
+export const EMBED_HEIGHT_MIN = 240;
+export const EMBED_HEIGHT_MAX = 20000;

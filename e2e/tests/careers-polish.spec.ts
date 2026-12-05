@@ -210,42 +210,49 @@ test.describe('careers polish', () => {
     const logoImg = v.locator(`img[src^="/api/v1/careers/${slug}/logo?v="]`).first();
     await expect(logoImg).toBeVisible();
     expect(await logoImg.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-    // Filtro de modalidad sincronizado con la URL.
+    // Filtro de modalidad (menú de casillas) sincronizado con la URL.
     await v
-      .getByRole('group', { name: t('careers.manifest.workplaceFilter') })
+      .getByRole('button', { name: new RegExp(`^${t('careers.manifest.facetWorkplace')}`) })
+      .click();
+    await v
+      .getByRole('group', { name: t('careers.manifest.facetWorkplace') })
       .getByText(t('careers.posting.workplace.REMOTE'))
       .click();
     await expect(v).toHaveURL(/workplace=REMOTE/);
     await expect(v.getByRole('link', { name: new RegExp(onsiteTitle) })).toHaveCount(0);
     await expect(v.getByRole('link', { name: new RegExp(remoteTitle) })).toBeVisible();
+    // Atrás vuelve a la lista sin filtros.
+    await v.goBack();
+    await expect(v).toHaveURL(new RegExp(`/careers/${slug}$`));
+    await expect(v.getByRole('link', { name: new RegExp(onsiteTitle) })).toBeVisible();
     await v.goto(`/careers/${slug}?workplace=ONSITE`);
     await expect(v.getByRole('link', { name: new RegExp(remoteTitle) })).toHaveCount(0);
-    // Un link con una modalidad que ninguna vacante tiene: se ignora y la URL se limpia (sin
-    // lista vacía ni un control sin opción marcada).
+    // Un link con una modalidad que ninguna vacante tiene: se ignora y la URL se limpia.
     await v.goto(`/careers/${slug}?workplace=HYBRID&level=SENIOR`);
     await expect(v).toHaveURL(new RegExp(`/careers/${slug}\\?level=SENIOR$`));
     await expect(v.getByRole('link', { name: new RegExp(onsiteTitle) })).toBeVisible();
+    // Búsqueda: "/" la enfoca y filtra al escribir.
+    await v.goto(`/careers/${slug}`);
+    await v.keyboard.press('/');
     await expect(
-      v
-        .getByRole('group', { name: t('careers.manifest.workplaceFilter') })
-        .getByRole('radio', { name: new RegExp(t('careers.manifest.allWorkplaces')) }),
-    ).toBeChecked();
-    // 320 px: ninguna etiqueta del filtro de modalidad se sale de su celda.
+      v.getByRole('searchbox', { name: t('careers.manifest.searchLabel') }),
+    ).toBeFocused();
+    await v.keyboard.type('riesgo');
+    await expect(v.getByRole('link', { name: new RegExp(remoteTitle) })).toHaveCount(0);
+    await expect(v).toHaveURL(/q=riesgo/);
+    // 320 px: las facetas viven en una hoja inferior (diálogo modal) y nada se desborda.
     await v.setViewportSize({ width: 320, height: 800 });
     await v.goto(`/careers/${slug}`);
-    const overflowing = await v
-      .getByRole('group', { name: t('careers.manifest.workplaceFilter') })
-      .locator('label')
-      .evaluateAll((labels) =>
-        labels
-          .filter((label) => {
-            const text = label.querySelector('span');
-            if (!text) return false;
-            return text.getBoundingClientRect().right > label.getBoundingClientRect().right + 0.5;
-          })
-          .map((label) => label.textContent),
-      );
-    expect(overflowing, 'workplace filter labels at 320px').toEqual([]);
+    await v.getByRole('button', { name: new RegExp(`^${t('careers.manifest.filters')}`) }).click();
+    const filterSheet = v.getByRole('dialog', { name: t('careers.manifest.filtersTitle') });
+    await expect(filterSheet).toBeVisible();
+    expect(await seriousViolations(v), 'filter sheet 320').toEqual([]);
+    const overflow = await v.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(overflow, 'horizontal overflow at 320px').toBe(false);
+    await v.keyboard.press('Escape');
+    await expect(filterSheet).toHaveCount(0);
     await v.setViewportSize({ width: 1440, height: 900 });
     await v.goto(`/careers/${slug}`);
     expect(await seriousViolations(v), 'branded careers page').toEqual([]);
@@ -278,21 +285,8 @@ test.describe('careers polish', () => {
     const whatsapp = v.getByRole('link', { name: new RegExp(t('careers.share.whatsapp')) });
     expect(await whatsapp.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/\?text=/);
     await expect(v.getByRole('button', { name: t('careers.share.copy') })).toBeVisible();
-    const ld = JSON.parse(
-      (await v.locator('script[type="application/ld+json"]').textContent()) ?? '{}',
-    ) as Record<string, unknown>;
-    expect(ld).toMatchObject({
-      '@type': 'JobPosting',
-      jobLocationType: 'TELECOMMUTE',
-      employmentType: 'FULL_TIME',
-      applicantLocationRequirements: { '@type': 'Country', name: 'SV' },
-      baseSalary: {
-        '@type': 'MonetaryAmount',
-        currency: 'USD',
-        value: { minValue: 1800, maxValue: 2600, unitText: 'MONTH' },
-      },
-      hiringOrganization: { name: orgName, sameAs: 'https://lumen.example/' },
-    });
+    // Sin datos estructurados JSON-LD en la ficha.
+    await expect(v.locator('script[type="application/ld+json"]')).toHaveCount(0);
     expect(await seriousViolations(v), 'job page').toEqual([]);
     await shot(v, 'job-dark-1440');
     const jobOg = await v.locator('meta[property="og:image"]').getAttribute('content');

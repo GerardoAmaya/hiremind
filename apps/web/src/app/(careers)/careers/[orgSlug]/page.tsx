@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { CareersBeacon } from '@/features/careers/careers-beacon';
 import { CompanyHero } from '@/features/careers/company-hero';
 import { RoleManifest } from '@/features/careers/role-manifest';
 import { careersPath } from '@/lib/api/careers';
@@ -35,7 +36,8 @@ export async function generateMetadata({
 
 /**
  * Página pública de empleos de una empresa (SSR, sin sesión). La empresa y su conteo son el héroe;
- * debajo, el manifiesto de puestos con filtros en el cliente. Desconocida o no pública: 404.
+ * debajo, las vacantes con la barra de filtros (estado inicial desde la URL). Desconocida o no
+ * pública: la página 404 de careers (not-found.tsx).
  */
 export default async function CareersPage({
   params,
@@ -51,6 +53,7 @@ export default async function CareersPage({
 
   return (
     <>
+      <CareersBeacon slug={page.organization.slug} />
       <CompanyHero organization={page.organization} count={count} />
       <section
         aria-labelledby="careers-roles"

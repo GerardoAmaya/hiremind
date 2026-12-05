@@ -12,7 +12,6 @@ import {
   ORG_WEBSITE_MAX,
   careersProfileInputSchema,
   companySizeSchema,
-  logoFitsGoogle,
   type CareersProfile,
   type CareersSettings,
   type CompanySize,
@@ -37,6 +36,7 @@ import { LoadState } from '@/features/shell/load-state';
 import { useSession } from '@/features/shell/session-context';
 import { useResource } from '@/features/shell/use-resource';
 import { careersApi, careersPath } from '@/lib/api/careers';
+import { CareersEmbedPanel } from './careers-embed-panel';
 import { isApiError } from '@/lib/api/errors';
 import { logoPath, safeWebsite, websiteHost } from '@/lib/careers/posting';
 
@@ -60,7 +60,7 @@ function draftOf(profile: CareersProfile): ProfileDraft {
 
 /**
  * Ajustes → Página de empleos: la marca pública de la empresa (logo, sobre nosotros, sitio web,
- * tamaño e industria) con vista previa. Solo el OWNER edita (la API también lo exige); el resto
+ * tamaño e industria) con vista previa, y el código para insertar las vacantes en otro sitio. Solo el OWNER edita (la API también lo exige); el resto
  * del equipo la ve en lectura. Una demo no tiene página pública.
  */
 export function CareersBrandingSettings() {
@@ -96,13 +96,16 @@ export function CareersBrandingSettings() {
       >
         {(settings) =>
           settings.available ? (
-            <Branding
-              orgId={orgId}
-              orgName={session.organization.name}
-              canEdit={session.role === 'OWNER'}
-              settings={settings}
-              onChange={replace}
-            />
+            <div className="space-y-12">
+              <Branding
+                orgId={orgId}
+                orgName={session.organization.name}
+                canEdit={session.role === 'OWNER'}
+                settings={settings}
+                onChange={replace}
+              />
+              <CareersEmbedPanel slug={settings.slug} orgName={session.organization.name} />
+            </div>
           ) : (
             <Notice tone="info">{t('unavailable')}</Notice>
           )
@@ -139,12 +142,6 @@ function Branding({
 
   const profile = settings.profile;
   const logo = logoPath(settings.slug, profile.logoVersion);
-  // Google for Jobs ignora logos muy alargados: se avisa (en la página se sigue viendo).
-  const logoTooWide =
-    logo !== null &&
-    profile.logoWidth !== null &&
-    profile.logoHeight !== null &&
-    !logoFitsGoogle(profile.logoWidth, profile.logoHeight);
 
   const edit = (next: Partial<ProfileDraft>) => {
     setDraft((current) => ({ ...current, ...next }));
@@ -289,7 +286,6 @@ function Branding({
                   </Button>
                 ) : null}
                 {canEdit && !logo ? <p className="text-xs text-text-3">{t('logoNone')}</p> : null}
-                {logoTooWide ? <Notice tone="warn">{t('logoRatioWarning')}</Notice> : null}
               </div>
             </div>
             <div aria-live="polite">

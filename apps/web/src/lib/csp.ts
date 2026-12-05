@@ -30,8 +30,13 @@ export function buildCsp(options: {
   mediaSrc?: readonly string[];
   /** Orígenes de iframes permitidos (solo Turnstile si está configurado). Vacío = 'none'. */
   frameSrc?: readonly string[];
+  /**
+   * Quién puede enmarcar esta página. Vacío (por defecto) = 'none'. Solo la página insertable de
+   * vacantes pasa ['*'] (ver lib/careers/embed.ts).
+   */
+  frameAncestors?: readonly string[];
 }): string {
-  const { nonce, isDev, connectSrc, mediaSrc = [], frameSrc = [] } = options;
+  const { nonce, isDev, connectSrc, mediaSrc = [], frameSrc = [], frameAncestors = [] } = options;
   const directives: Record<string, string[]> = {
     'default-src': ["'self'"],
     // 'strict-dynamic': solo scripts con nonce y los que ellos carguen.
@@ -54,7 +59,7 @@ export function buildCsp(options: {
     'object-src': ["'none'"],
     'base-uri': ["'self'"],
     'form-action': ["'self'"],
-    'frame-ancestors': ["'none'"],
+    'frame-ancestors': frameAncestors.length > 0 ? [...frameAncestors] : ["'none'"],
     ...(isDev ? {} : { 'upgrade-insecure-requests': [] }),
   };
   return Object.entries(directives)

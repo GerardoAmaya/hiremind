@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 import { parseEnv, webServerEnvSchema } from '@hiremind/shared';
+import { securityHeaderRules } from './src/lib/security-headers';
 
 // Falla al compilar si falta API_URL (las reescrituras se fijan en el build) o si
 // EDGE_PROXY_SECRET es demasiado corto. El secreto lo lee src/proxy.ts en cada petición.
@@ -8,16 +9,6 @@ const serverEnv = parseEnv(webServerEnvSchema, {
   API_URL: process.env.API_URL,
   EDGE_PROXY_SECRET: process.env.EDGE_PROXY_SECRET,
 });
-
-// Cabeceras de seguridad comunes. La CSP con nonce se arma por petición en src/proxy.ts.
-const securityHeaders = [
-  { key: 'X-Content-Type-Options', value: 'nosniff' },
-  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'X-Frame-Options', value: 'DENY' },
-  { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
-  // El micrófono solo para nuestro propio origen; cámara y geolocalización bloqueadas.
-  { key: 'Permissions-Policy', value: 'microphone=(self), camera=(), geolocation=()' },
-];
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -40,7 +31,8 @@ const nextConfig: NextConfig = {
       { key: 'Cache-Control', value: 'no-store' },
     ];
     return Promise.resolve([
-      { source: '/(.*)', headers: securityHeaders },
+      // Comunes y anti-framing (todas las rutas salvo /careers/<slug>/embed; ver security-headers).
+      ...securityHeaderRules(),
       { source: '/i', headers: candidateHeaders },
       { source: '/i/:path*', headers: candidateHeaders },
       // Informe compartido: el enlace también lleva un token (mismo trato que el del candidato).

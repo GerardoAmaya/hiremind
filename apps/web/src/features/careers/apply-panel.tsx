@@ -1,9 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { motion, useReducedMotion } from 'motion/react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent, type SyntheticEvent } from 'react';
 import {
   APPLICATION_LINKS_MAX,
   APPLICATION_MOTIVATION_MAX,
@@ -27,6 +26,7 @@ import { useCandidateSession } from '@/lib/candidate/session';
 import { careersPath } from '@/lib/api/careers';
 import { formatBytes, validateCvFile, type CvFileError, CV_MAX_MB } from '@/lib/hiring/cv-file';
 import { getTurnstileToken } from '@/lib/demo/turnstile';
+import { sendCareersEvent } from '@/lib/careers/beacon';
 import { uploadApplication, type ApplyOutcome } from '@/lib/careers/upload';
 
 export interface ApplyPanelProps {
@@ -45,7 +45,31 @@ export interface ApplyPanelProps {
  * cuenta); sin sesión, el formulario de invitado de siempre con un acceso a "Entrar". La cuenta es
  * opcional: el flujo de invitado no cambia.
  */
-export function ApplyPanel({ accountHint = false, ...props }: ApplyPanelProps) {
+export function ApplyPanel(props: ApplyPanelProps) {
+  // Métrica "empezó a aplicar": la primera vez que se enfoca o toca un control del panel (una vez
+  // por pestaña; sin datos del formulario, ver lib/careers/beacon.ts).
+  const started = useRef(false);
+  const onFirstInteraction = (event: SyntheticEvent) => {
+    if (started.current) return;
+    const target = event.target;
+    if (
+      !(target instanceof HTMLInputElement) &&
+      !(target instanceof HTMLTextAreaElement) &&
+      !(target instanceof HTMLButtonElement)
+    ) {
+      return;
+    }
+    started.current = true;
+    sendCareersEvent(props.slug, { type: 'apply_start', jobId: props.jobId });
+  };
+  return (
+    <div onFocusCapture={onFirstInteraction} onPointerDownCapture={onFirstInteraction}>
+      <ApplyPanelBody {...props} />
+    </div>
+  );
+}
+
+function ApplyPanelBody({ accountHint = false, ...props }: ApplyPanelProps) {
   const session = useCandidateSession(accountHint);
   const [mode, setMode] = useState<'account' | 'guest'>('account');
 
@@ -116,7 +140,6 @@ function GuestApplyPanel({
   const tc = useTranslations('candidateAccount.apply');
   const t = useTranslations('careers.apply');
   const locale = useLocale() as Locale;
-  const reduce = useReducedMotion();
   const uid = useId();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -209,22 +232,13 @@ function GuestApplyPanel({
   };
 
   const sending = phase.kind === 'sending';
-  const transition = reduce
-    ? { duration: 0 }
-    : { duration: 0.28, ease: [0.22, 1, 0.36, 1] as const };
 
   return (
     <div className="relative border border-candidate/45 bg-panel">
       <span aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-candidate" />
-      {/* "Enviado" solo existe en el cliente: motion (con atributos style) nunca llega al HTML SSR. */}
+      {/* "Enviado" sube y aparece con una animación CSS (sin librería de animación en la ficha). */}
       {phase.kind === 'sent' ? (
-        <motion.div
-          key="sent"
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={transition}
-          className="space-y-5 px-6 py-8"
-        >
+        <div key="sent" className="hm-rise-in space-y-5 px-6 py-8">
           <span className="inline-flex size-12 items-center justify-center border border-candidate/60 text-candidate">
             <Icon name="mailCheck" size={24} />
           </span>
@@ -256,9 +270,9 @@ function GuestApplyPanel({
           >
             {t('sentRetry')}
           </Button>
-        </motion.div>
+        </div>
       ) : (
-        // Formulario sin motion: se pinta en el servidor y la CSP no admite atributos style.
+        // El formulario se pinta en el servidor (la CSP no admite atributos style).
         <form
           key="form"
           noValidate

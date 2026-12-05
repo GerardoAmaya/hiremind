@@ -152,10 +152,10 @@ describe('robots.txt', () => {
     return best(list(rule?.allow)) >= best(list(rule?.disallow));
   }
 
-  it('lets crawlers fetch the company logo used in the JobPosting, nothing else in /api', () => {
+  it('keeps the whole API out of crawlers (no JobPosting logo exception) and careers in', () => {
     const logo = logoPath(SLUG, 'abcdef1234');
     expect(logo).not.toBeNull();
-    expect(allowed(logo ?? '')).toBe(true);
+    expect(allowed(logo ?? '')).toBe(false);
     expect(allowed(`/careers/${SLUG}`)).toBe(true);
     expect(allowed('/api/v1/careers/acme-1a2b3c')).toBe(false);
     expect(allowed('/api/v1/orgs/x/jobs')).toBe(false);

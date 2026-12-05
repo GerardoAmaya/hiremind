@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { motion, useReducedMotion } from 'motion/react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { APPLICATION_MOTIVATION_MAX, type CandidateSession, type Locale } from '@hiremind/shared';
@@ -54,7 +53,6 @@ export function AccountApplyPanel({
   const t = useTranslations('candidateAccount.apply');
   const ta = useTranslations('careers.apply');
   const locale = useLocale() as Locale;
-  const reduce = useReducedMotion();
   const uid = useId();
   const { account } = session;
   const [motivation, setMotivation] = useState('');
@@ -106,12 +104,7 @@ export function AccountApplyPanel({
   if (phase === 'sent' || phase === 'already') {
     return (
       <Frame>
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={reduce ? { duration: 0 } : { duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-          className="space-y-5 px-6 py-8"
-        >
+        <div className="hm-rise-in space-y-5 px-6 py-8">
           <span className="inline-flex size-12 items-center justify-center border border-candidate/60 text-candidate">
             <Icon name={phase === 'sent' ? 'check' : 'inbox'} size={24} />
           </span>
@@ -140,7 +133,7 @@ export function AccountApplyPanel({
             <Icon name="inbox" />
             {t('toApplications')}
           </Link>
-        </motion.div>
+        </div>
       </Frame>
     );
   }

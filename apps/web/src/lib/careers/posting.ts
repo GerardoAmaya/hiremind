@@ -8,7 +8,7 @@ import {
 
 /**
  * Formato de los datos de publicación (careers polish) y enlaces derivados. Puro: lo usan las
- * páginas del servidor, los componentes del cliente, el JSON-LD y las imágenes OpenGraph.
+ * páginas del servidor, los componentes del cliente y las imágenes OpenGraph.
  */
 
 /** Nombre del país en el idioma pedido (Intl.DisplayNames); el código si no hay datos. */
