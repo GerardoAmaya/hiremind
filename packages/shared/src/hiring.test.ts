@@ -4,7 +4,9 @@ import {
   canTransition,
   candidateListQuerySchema,
   DECISION_REASON_MAX,
+  decisionAllowed,
   interviewDecisionInputSchema,
+  interviewStatusSchema,
   InvalidTransitionError,
   jobInputSchema,
   hiringErrorResponseSchema,
@@ -159,5 +161,27 @@ describe('candidateListQuerySchema', () => {
     });
     expect(candidateListQuerySchema.safeParse({ includeArchived: '1' }).success).toBe(false);
     expect(candidateListQuerySchema.safeParse({ other: 'x' }).success).toBe(false);
+  });
+});
+
+describe('decisionAllowed', () => {
+  const statuses = interviewStatusSchema.options;
+
+  it('discarding and undoing are always allowed', () => {
+    for (const status of statuses) {
+      expect(decisionAllowed('REJECTED', status)).toBe(true);
+      expect(decisionAllowed('PENDING', status)).toBe(true);
+    }
+  });
+
+  it('hiring needs the evaluation completed', () => {
+    expect(statuses.filter((s) => decisionAllowed('HIRED', s))).toEqual(['COMPLETED']);
+  });
+
+  it('advancing is allowed until the process stops (cancelled or expired)', () => {
+    expect(statuses.filter((s) => !decisionAllowed('ADVANCED', s)).sort()).toEqual([
+      'CANCELLED',
+      'EXPIRED',
+    ]);
   });
 });

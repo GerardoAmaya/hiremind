@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { localeSchema } from './auth.js';
 import { challengeTemplateKeySchema } from './challenge.js';
-import { jobLevelSchema } from './hiring.js';
+import { hiringDecisionSchema, jobLevelSchema } from './hiring.js';
 import {
   reportFindingSchema,
   reportPartKeySchema,
@@ -133,6 +133,12 @@ export const sharedReportViewSchema = z.object({
     })
     .nullable(),
   generatedAt: isoDate.nullable(),
+  /**
+   * Decisión de contratación y su fecha. NUNCA el motivo interno ni quién decidió: el enlace se
+   * puede reenviar fuera de la empresa.
+   */
+  decision: hiringDecisionSchema.default('PENDING'),
+  decidedAt: isoDate.nullable().default(null),
   /** Vencimiento del enlace (la página lo muestra). */
   expiresAt: isoDate,
 });

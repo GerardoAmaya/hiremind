@@ -67,12 +67,24 @@ export const aiErrorCodeSchema = z.enum(['quota_exceeded', 'ai_unavailable']);
 /** 409 `candidate_archived`: el candidato está archivado y no admite entrevistas nuevas. */
 export const candidateErrorCodeSchema = z.enum(['candidate_archived']);
 export type CandidateErrorCode = z.infer<typeof candidateErrorCodeSchema>;
+/**
+ * Reglas del proceso (409):
+ * - `decision_not_allowed`: la decisión no aplica al estado de la entrevista (ver decisionAllowed).
+ * - `challenge_not_applicable`: la vacante usa entrevista técnica por voz; no se genera ni publica
+ *   reto de código (ahorra tokens de IA de pago).
+ */
+export const processRuleErrorCodeSchema = z.enum([
+  'decision_not_allowed',
+  'challenge_not_applicable',
+]);
+export type ProcessRuleErrorCode = z.infer<typeof processRuleErrorCodeSchema>;
 export const hiringErrorCodeSchema = z.enum([
   ...errorCodeSchema.options,
   ...aiErrorCodeSchema.options,
   // F4: dato bien formado pero rechazado por una verificación externa (usuario de GitHub inexistente).
   'validation_failed',
   ...candidateErrorCodeSchema.options,
+  ...processRuleErrorCodeSchema.options,
 ]);
 export type HiringErrorCode = z.infer<typeof hiringErrorCodeSchema>;
 export const hiringErrorResponseSchema = z.object({
@@ -501,6 +513,20 @@ const NEXT: Record<InterviewStatus, readonly InterviewStatus[]> = {
 
 export function isTerminalStatus(status: InterviewStatus): boolean {
   return TERMINAL.includes(status);
+}
+
+/**
+ * Reglas de la decisión de contratación según el estado de la entrevista (la API las aplica y la
+ * web las usa para mostrar u ocultar botones):
+ * - PENDING (deshacer) y REJECTED (descartar): siempre.
+ * - ADVANCED (avanzar): mientras el proceso no se haya detenido (ni CANCELLED ni EXPIRED); se
+ *   puede avanzar a alguien antes de que termine, p. ej. tras una buena ronda conductual.
+ * - HIRED (contratar): solo con la evaluación terminada (COMPLETED: informe generado).
+ */
+export function decisionAllowed(decision: HiringDecision, status: InterviewStatus): boolean {
+  if (decision === 'HIRED') return status === 'COMPLETED';
+  if (decision === 'ADVANCED') return status !== 'CANCELLED' && status !== 'EXPIRED';
+  return true;
 }
 
 export function canTransition(from: InterviewStatus, to: InterviewStatus): boolean {

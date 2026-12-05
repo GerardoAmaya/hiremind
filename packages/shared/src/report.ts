@@ -2,7 +2,12 @@ import { z } from 'zod';
 import { localeSchema } from './auth.js';
 import { challengeTemplateKeySchema, type ChallengeTemplateKey } from './challenge.js';
 import { GRADE_WEIGHTS, type GradePartKey, type GradePartSummary } from './grading.js';
-import { interviewStatusSchema, jobLevelSchema, type RoundWeights } from './hiring.js';
+import {
+  hiringDecisionSchema,
+  interviewStatusSchema,
+  jobLevelSchema,
+  type RoundWeights,
+} from './hiring.js';
 import {
   DEFAULT_EVALUATION_MODE,
   DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
@@ -607,6 +612,8 @@ export const jobComparisonItemSchema = z.object({
   candidateId: z.uuid(),
   candidateName: z.string(),
   interviewStatus: interviewStatusSchema,
+  /** Decisión de contratación vigente (sin el motivo interno). */
+  decision: hiringDecisionSchema.default('PENDING'),
   reportStatus: reportStatusSchema.nullable(),
   score: score100.nullable(),
   verdict: verdictSchema.nullable(),
