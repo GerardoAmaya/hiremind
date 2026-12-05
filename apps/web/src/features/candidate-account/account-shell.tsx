@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Icon, Skeleton, cn } from '@hiremind/ui';
 import { candidateAccountApi } from '@/lib/api/candidate-account';
+import { backFallbackHref, canGoBackInSite } from '@/lib/candidate/back-navigation';
 import { initialsOf, signInHref } from '@/lib/candidate/paths';
 import { setCandidateSession, useCandidateSession } from '@/lib/candidate/session';
 
@@ -17,6 +18,11 @@ const NAV = [
 /**
  * Marco de la cuenta de candidato: identidad y navegación en un riel a la izquierda (arriba en
  * móvil) y el contenido a la derecha. Si la sesión ya no vale, vuelve a "Entrar" con returnTo.
+ *
+ * "Volver atrás" (flecha a la izquierda) solo navega: vuelve en el historial si la entrada anterior
+ * es de este sitio y, si no, a la última página de empleos de la pestaña o al inicio. "Cerrar
+ * sesión" es otra acción, aparte, con su propio ícono y en tono secundario (antes la flecha
+ * cerraba la sesión y se leía como "volver").
  */
 export function CandidateAccountShell({ children }: { readonly children: ReactNode }) {
   const t = useTranslations('candidateAccount.shell');
@@ -37,11 +43,24 @@ export function CandidateAccountShell({ children }: { readonly children: ReactNo
     setCandidateSession(null);
   };
 
+  const goBack = () => {
+    if (canGoBackInSite()) router.back();
+    else router.push(backFallbackHref());
+  };
+
   const account = session.status === 'signed-in' ? session.session.account : null;
 
   return (
     <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:px-8 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-14 lg:py-12">
       <aside className="space-y-6 lg:sticky lg:top-6 lg:self-start">
+        <button
+          type="button"
+          onClick={goBack}
+          className="-ml-1 inline-flex items-center gap-2 px-1 py-1 text-sm text-text-2 underline-offset-4 transition-colors duration-150 ease-hm-out hover:text-foreground hover:underline"
+        >
+          <Icon name="arrowLeft" />
+          {t('back')}
+        </button>
         <div className="flex items-center gap-3 lg:flex-col lg:items-start">
           {account ? (
             <>
@@ -91,15 +110,18 @@ export function CandidateAccountShell({ children }: { readonly children: ReactNo
             })}
           </ul>
         </nav>
-        <button
-          type="button"
-          disabled={leaving || account === null}
-          onClick={() => void signOut()}
-          className="hidden items-center gap-2 text-sm text-text-3 underline-offset-4 hover:text-foreground hover:underline disabled:opacity-60 lg:inline-flex"
-        >
-          <Icon name="arrowLeft" />
-          {leaving ? t('signingOut') : t('signOut')}
-        </button>
+        {/* Secundario y aparte de la navegación; en móvil está en el menú de la cabecera. */}
+        <div className="hidden border-t border-border pt-4 lg:block">
+          <button
+            type="button"
+            disabled={leaving || account === null}
+            onClick={() => void signOut()}
+            className="inline-flex items-center gap-2 text-sm text-text-3 underline-offset-4 transition-colors duration-150 ease-hm-out hover:text-foreground hover:underline disabled:opacity-60"
+          >
+            <Icon name="logOut" />
+            {leaving ? t('signingOut') : t('signOut')}
+          </button>
+        </div>
       </aside>
       <div className="min-w-0">{children}</div>
     </div>

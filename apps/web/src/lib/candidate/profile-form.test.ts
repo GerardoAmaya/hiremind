@@ -29,7 +29,8 @@ const proposal: CandidateProfileProposal = {
   phone: null,
   links: ['https://github.com/ana'],
   languages: ['Español', 'Inglés (C1)'],
-  promptRef: 'candidate-account-profile@1',
+  documentLanguage: 'es',
+  promptRef: 'candidate-account-profile@2',
 };
 
 describe('profile form', () => {

@@ -4,11 +4,12 @@ import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { APPLICATION_MOTIVATION_MAX, type CandidateSession, type Locale } from '@hiremind/shared';
-import { Button, Checkbox, Icon, Notice, TextArea } from '@hiremind/ui';
+import { Button, Checkbox, Icon, Notice, SegmentedControl, TextArea } from '@hiremind/ui';
 import { candidateAccountApi } from '@/lib/api/candidate-account';
 import { isApiError } from '@/lib/api/errors';
 import { careersPath } from '@/lib/careers/paths';
 import { getTurnstileToken } from '@/lib/demo/turnstile';
+import { CV_SLOTS, applyCvPlan } from '@/lib/candidate/cv-slots';
 import { initialsOf, signInHref } from '@/lib/candidate/paths';
 
 export interface AccountApplyPanelProps {
@@ -17,6 +18,8 @@ export interface AccountApplyPanelProps {
   readonly jobId: string;
   readonly jobTitle: string;
   readonly orgName: string;
+  /** Idioma de la vacante: decide qué CV sale por defecto (y el otro si falta). */
+  readonly jobLanguage: Locale;
   readonly consentVersion: string;
   readonly turnstileSiteKey?: string | undefined;
   readonly onGuest: () => void;
@@ -37,7 +40,8 @@ function failureOf(error: unknown): Failure {
 
 /**
  * "Aplicar con mi perfil": la aplicación sale con el nombre, el correo verificado y el CV de la
- * cuenta. Igual que como invitado: casilla de consentimiento para esta empresa, motivación opcional,
+ * cuenta del idioma de la vacante (si falta, el otro, con un aviso claro; con los dos, la persona
+ * puede elegir). Igual que como invitado: casilla de consentimiento para esta empresa, motivación opcional,
  * Turnstile y límites; sin correo de confirmación (el correo de la cuenta ya está verificado).
  */
 export function AccountApplyPanel({
@@ -46,11 +50,13 @@ export function AccountApplyPanel({
   jobId,
   jobTitle,
   orgName,
+  jobLanguage,
   consentVersion,
   turnstileSiteKey,
   onGuest,
 }: AccountApplyPanelProps) {
   const t = useTranslations('candidateAccount.apply');
+  const tcv = useTranslations('candidateAccount.cv');
   const ta = useTranslations('careers.apply');
   const locale = useLocale() as Locale;
   const uid = useId();
@@ -60,6 +66,12 @@ export function AccountApplyPanel({
   const [consentError, setConsentError] = useState<string | undefined>(undefined);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [phase, setPhase] = useState<Phase>('form');
+  // CV elegido a mano (solo cuenta con los dos); null = el del idioma de la vacante.
+  const [picked, setPicked] = useState<Locale | null>(null);
+  const [sentCv, setSentCv] = useState<Locale | null>(null);
+  const plan = applyCvPlan(account.cvLanguages, jobLanguage, picked);
+  // Una API anterior no manda cvLanguages: con CV, la API elige y aquí no se dice cuál.
+  const canApply = plan.kind !== 'none' || account.hasCv;
   const captchaRef = useRef<HTMLDivElement>(null);
   const focusOnMount = (node: HTMLHeadingElement | null) => {
     node?.focus();
@@ -84,12 +96,14 @@ export function AccountApplyPanel({
       );
     }
     try {
-      await candidateAccountApi.apply(slug, jobId, {
+      const applied = await candidateAccountApi.apply(slug, jobId, {
         consentVersion,
         motivation,
         locale,
         turnstileToken,
+        cvLanguage: plan.kind === 'none' ? undefined : plan.language,
       });
+      setSentCv(applied.cvLanguage ?? null);
       setPhase('sent');
     } catch (error) {
       if (isApiError(error) && error.status === 409) {
@@ -126,6 +140,12 @@ export function AccountApplyPanel({
                 })
               : t('alreadyBody')}
           </p>
+          {phase === 'sent' && sentCv !== null ? (
+            <p className="flex items-center gap-2 text-sm text-text-2">
+              <Icon name="file" className="text-candidate" />
+              {t('sentCv', { slot: tcv('slotName', { language: sentCv }) })}
+            </p>
+          ) : null}
           <Link
             href="/candidate/applications"
             className="inline-flex h-10 items-center gap-2 border border-candidate/60 px-4 text-sm text-candidate hover:bg-candidate/10"
@@ -169,25 +189,65 @@ export function AccountApplyPanel({
               <p className="truncate font-mono text-xs text-text-3">{account.email}</p>
             </div>
           </div>
-          <p className="flex items-center gap-2 border-t border-border px-4 py-2.5 text-sm">
-            {account.hasCv ? (
+          <div className="space-y-2.5 border-t border-border px-4 py-3 text-sm">
+            {plan.kind === 'choice' ? (
               <>
-                <Icon name="file" className="text-candidate" />
-                <span className="text-text-2">{t('cvReady')}</span>
+                <SegmentedControl
+                  name={`${uid}-cv`}
+                  legend={t('cvPick')}
+                  size="sm"
+                  value={plan.language}
+                  disabled={sending}
+                  onChange={(value: Locale) => {
+                    setPicked(value);
+                  }}
+                  options={CV_SLOTS.map((language) => ({
+                    value: language,
+                    label: tcv('slotName', { language }),
+                  }))}
+                />
+                <p className="text-xs text-text-3">{t('cvChoiceHint', { job: jobLanguage })}</p>
               </>
             ) : (
-              <>
-                <Icon name="warning" className="text-amber-text" />
-                <span className="text-text-2">{t('cvMissing')}</span>
-              </>
+              <p className="flex items-start gap-2" data-testid="account-apply-cv">
+                {plan.kind === 'match' ? (
+                  <>
+                    <Icon name="file" className="mt-0.5 text-candidate" />
+                    <span className="text-text-2">
+                      {t('cvSends', { slot: tcv('slotName', { language: plan.language }) })}
+                    </span>
+                  </>
+                ) : plan.kind === 'fallback' ? (
+                  <>
+                    <Icon name="warning" className="mt-0.5 text-amber-text" />
+                    <span className="text-text-2">
+                      {t('cvFallback', { job: jobLanguage, cv: plan.language })}
+                    </span>
+                  </>
+                ) : account.hasCv ? (
+                  <>
+                    <Icon name="file" className="mt-0.5 text-candidate" />
+                    <span className="text-text-2">{t('cvReady')}</span>
+                  </>
+                ) : (
+                  <>
+                    <Icon name="warning" className="mt-0.5 text-amber-text" />
+                    <span className="text-text-2">{t('cvMissing')}</span>
+                  </>
+                )}
+              </p>
             )}
             <Link
               href={profileHref}
-              className="ml-auto shrink-0 text-candidate underline-offset-4 hover:underline"
+              className="inline-flex text-candidate underline-offset-4 hover:underline"
             >
-              {account.hasCv ? t('editProfile') : t('uploadCv')}
+              {plan.kind === 'fallback'
+                ? t('addCvIn', { job: jobLanguage })
+                : canApply
+                  ? t('editProfile')
+                  : t('uploadCv')}
             </Link>
-          </p>
+          </div>
         </section>
 
         <TextArea
@@ -246,7 +306,7 @@ export function AccountApplyPanel({
 
         <div ref={captchaRef} className="empty:hidden" />
 
-        <Button type="submit" className="w-full" loading={sending} disabled={!account.hasCv}>
+        <Button type="submit" className="w-full" loading={sending} disabled={!canApply}>
           <Icon name="send" />
           {sending ? ta('sending') : t('submit')}
         </Button>
