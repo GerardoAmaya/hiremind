@@ -36,6 +36,9 @@ export function formatSalaryRange(salary: SalaryRange, locale: string): string {
     currencyDisplay: 'code',
     maximumFractionDigits: 0,
     minimumFractionDigits: 0,
+    // En español Intl no agrupa los números de 4 cifras ("9000-12.500"): se fuerza el separador
+    // para que el rango se lea parejo ("9.000-12.500").
+    useGrouping: 'always',
   });
   if (salary.min === salary.max) return format.format(salary.min);
   // formatRange une con el separador correcto del idioma ("USD 1,800–2,600").
