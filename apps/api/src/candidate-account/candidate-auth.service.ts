@@ -108,6 +108,18 @@ function preferredLocale(identity: GoogleIdentity, hint?: Locale): Locale {
   return identity.locale?.toLowerCase().startsWith('en') === true ? 'en' : 'es';
 }
 
+/**
+ * Si una cuenta existente marcó la casilla con una versión distinta a la guardada, queda registrada
+ * (igual que en el link mágico). Sin casilla o con la misma versión no cambia nada.
+ */
+function reacceptedConsent(
+  stored: string,
+  sent: CandidateAccountConsentVersion | undefined,
+  now: Date,
+): { consentVersion: CandidateAccountConsentVersion; consentedAt: Date } | Record<string, never> {
+  return sent === undefined || sent === stored ? {} : { consentVersion: sent, consentedAt: now };
+}
+
 async function revokeFamily(tx: Tx, familyId: string, now: Date): Promise<void> {
   await tx.candidateRefreshToken.updateMany({
     where: { familyId, revokedAt: null },
@@ -458,7 +470,7 @@ export class CandidateAuthService {
       await ctx.set({ candidateLookupSubject: identity.sub });
       const linked = await tx.candidateAccount.findUnique({
         where: { googleSubject: identity.sub },
-        select: { id: true },
+        select: { id: true, consentVersion: true },
       });
       await ctx.set({ candidateLookupSubject: undefined });
       // URL de la foto de Google en lista blanca (o null si no trae o no cumple): se refresca en
@@ -468,7 +480,7 @@ export class CandidateAuthService {
         await ctx.set({ candidateAccountId: linked.id });
         await tx.candidateAccount.update({
           where: { id: linked.id },
-          data: { googlePictureUrl },
+          data: { googlePictureUrl, ...reacceptedConsent(linked.consentVersion, oauth.cs, now) },
         });
         return this.sessions.issue(tx, { accountId: linked.id });
       }
@@ -476,7 +488,7 @@ export class CandidateAuthService {
       await ctx.set({ candidateLookupEmail: identity.email });
       const byEmail = await tx.candidateAccount.findUnique({
         where: { email: identity.email },
-        select: { id: true, googleSubject: true },
+        select: { id: true, googleSubject: true, consentVersion: true },
       });
       await ctx.set({ candidateLookupEmail: undefined });
       if (byEmail !== null) {
@@ -485,7 +497,12 @@ export class CandidateAuthService {
         await ctx.set({ candidateAccountId: byEmail.id });
         await tx.candidateAccount.update({
           where: { id: byEmail.id },
-          data: { googleSubject: identity.sub, emailVerifiedAt: now, googlePictureUrl },
+          data: {
+            googleSubject: identity.sub,
+            emailVerifiedAt: now,
+            googlePictureUrl,
+            ...reacceptedConsent(byEmail.consentVersion, oauth.cs, now),
+          },
         });
         return this.sessions.issue(tx, { accountId: byEmail.id });
       }

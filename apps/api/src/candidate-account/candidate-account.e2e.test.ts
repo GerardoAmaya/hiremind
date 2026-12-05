@@ -2281,6 +2281,53 @@ describe('candidate accounts (e2e)', () => {
       expect(profile.email).toBe(email);
     });
 
+    it('records a re-accepted notice version when an existing account signs in with Google', async () => {
+      const [first, second] = CANDIDATE_ACCOUNT_CONSENT_VERSIONS_ACCEPTED;
+      const consentOf = async (email: string) =>
+        (
+          await sql<{ consentVersion: string; consentedAt: Date }>(
+            'SELECT "consentVersion", "consentedAt" FROM "CandidateAccount" WHERE email = $1',
+            [email],
+          )
+        )[0];
+      const email = uniqueEmail('g-reaccept');
+      const magic = new HttpClient(t.baseUrl);
+      await requestLink(magic, email, { consentVersion: first });
+      await magic.post('/v1/candidate-auth/magic-link/verify', {
+        token: magicToken(t.email.lastTo(email)?.text),
+      });
+      const created = await consentOf(email);
+      expect(created?.consentVersion).toBe(first);
+
+      const sub = googleSubject();
+      const viaGoogle = async (query: string) => {
+        const client = new HttpClient(t.baseUrl);
+        const url = await start(client, query);
+        return callback(client, {
+          state: url.searchParams.get('state') ?? '',
+          code: google.issueCode({ sub, email }),
+        });
+      };
+
+      // Vincula por correo marcando la casilla con otra versión aceptada: queda la enviada.
+      expect(await viaGoogle(`?consent=${second}`)).toBe('/candidate/profile');
+      const linked = await consentOf(email);
+      expect(linked?.consentVersion).toBe(second);
+      expect(linked?.consentedAt.getTime()).toBeGreaterThan(created?.consentedAt.getTime() ?? 0);
+
+      // Ya vinculada, sin casilla: no cambia nada.
+      expect(await viaGoogle('')).toBe('/candidate/profile');
+      expect(await consentOf(email)).toEqual(linked);
+
+      // Ya vinculada, con la misma versión: tampoco cambia la fecha.
+      expect(await viaGoogle(`?consent=${second}`)).toBe('/candidate/profile');
+      expect(await consentOf(email)).toEqual(linked);
+
+      // Ya vinculada, con otra versión: queda la enviada.
+      expect(await viaGoogle(`?consent=${first}`)).toBe('/candidate/profile');
+      expect((await consentOf(email))?.consentVersion).toBe(first);
+    });
+
     it('rejects a state mismatch, a forged cookie and unverified emails', async () => {
       const client = new HttpClient(t.baseUrl);
       await start(client, `?consent=${CANDIDATE_ACCOUNT_CONSENT_VERSION}`);

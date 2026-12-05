@@ -96,6 +96,17 @@ export const CANDIDATE_OAUTH_TTL_SECONDS = 10 * 60;
  *     clientes viejos en caché (páginas abiertas, links mágicos ya pedidos, cookie OAuth de 10 min).
  * El sufijo `b` es la segunda versión del mismo mes (el nombre sigue siendo `candidate-account-AAAA-MM`).
  * La cuenta guarda la versión que se envió, no la última.
+ *
+ * Orden obligatorio: el paso 2 se fusiona en main solo cuando el paso 1 ya está desplegado (el
+ * workflow Deploy en verde y Cloud Run sirviendo la revisión nueva). Nunca se juntan los dos pasos
+ * en un mismo push a main: Vercel publicaría la web antes que la API y la casilla daría 400 (o
+ * google_failed) hasta que la API alcance. Comprobación sin enviar correos:
+ * GET /api/v1/candidate-auth/google/start?consent=<versión nueva> debe responder 302 a Google, no a
+ * /candidate/sign-in?error=google_failed.
+ *
+ * Límites de rollback: mientras la web envíe una versión, no se revierte la API a una revisión que no
+ * la acepte. Cuando se quite una versión de esta lista, no se revierte la web a una revisión que
+ * todavía la envíe.
  */
 export const CANDIDATE_ACCOUNT_CONSENT_VERSIONS_ACCEPTED = [
   'candidate-account-2026-12',
