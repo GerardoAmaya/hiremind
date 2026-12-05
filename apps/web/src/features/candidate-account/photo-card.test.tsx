@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { CandidateAccountProfile } from '@hiremind/shared';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetCandidateSession } from '@/lib/candidate/session';
 import { UUID } from '@/test/challenge-fixtures';
@@ -138,6 +139,31 @@ describe('PhotoCard', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('keeps keyboard focus: Save after choosing, the file picker after cancelling', async () => {
+    mockFetch([]);
+    const onPendingChange = vi.fn();
+    renderWithIntl(
+      <PhotoCard profile={profile} onChange={vi.fn()} onPendingChange={onPendingChange} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Upload photo' }));
+    chooseFile(jpeg());
+    const save = await screen.findByRole('button', { name: 'Save photo' });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(save);
+    });
+    expect(onPendingChange).toHaveBeenLastCalledWith(true);
+    // La vista previa se anuncia una vez, con el nombre del archivo (que puede partirse).
+    const status = screen.getByText('Preview of me.jpg. Save it to use it.');
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    expect(status.parentElement?.className).toContain('break-words');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(document.activeElement?.getAttribute('type')).toBe('file');
+    });
+    expect(onPendingChange).toHaveBeenLastCalledWith(false);
+  });
+
   it('explains a server rejection without leaking the technical message', async () => {
     mockFetch([
       {
@@ -154,6 +180,10 @@ describe('PhotoCard', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('We could not use that image');
     expect(alert.textContent).not.toContain('dimensions must be');
+    // El botón (deshabilitado mientras subía) no retiene el foco: va al aviso.
+    await waitFor(() => {
+      expect(document.activeElement).toBe(alert);
+    });
   });
 
   it('copies the Google photo in one click and reports a failure', async () => {
@@ -198,6 +228,39 @@ describe('PhotoCard', () => {
     await waitFor(() => {
       expect(document.activeElement?.textContent).toContain('We removed your photo.');
     });
+  });
+
+  it('renews an expired signed URL once, then says the photo could not be shown', async () => {
+    const fresh = `${PHOTO_URL}&renewed=1`;
+    const fetchMock = mockFetch([
+      {
+        method: 'GET',
+        path: '/candidate-account/photo/url',
+        status: 200,
+        body: { url: fresh, expiresAt: '2026-12-01T10:30:00.000Z' },
+      },
+    ]);
+    function Harness() {
+      const [value, setValue] = useState(withPhoto);
+      return <PhotoCard profile={value} onChange={setValue} />;
+    }
+    renderWithIntl(<Harness />);
+    fireEvent.error(screen.getByRole('img', { name: 'Your profile photo' }));
+    const card = screen.getByTestId('photo-card');
+    await waitFor(() => {
+      expect(card.querySelector('img')?.getAttribute('src')).toBe(fresh);
+    });
+    const renewed = card.querySelector('img');
+    if (!renewed) throw new Error('No renewed photo');
+    expect(callsTo(fetchMock, 'GET', '/candidate-account/photo/url')).toBe(1);
+
+    // La nueva tampoco carga: iniciales decorativas y el texto lo dice (sin pedir otra).
+    fireEvent.error(renewed);
+    expect(
+      await screen.findByText('We could not show your photo. Reload the page to try again.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('img', { name: 'Your profile photo' })).toBeNull();
+    expect(callsTo(fetchMock, 'GET', '/candidate-account/photo/url')).toBe(1);
   });
 });
 

@@ -31,6 +31,8 @@ export interface ProfileAvatarProps {
    * Texto alternativo. Por defecto vacío: el avatar acompaña al nombre visible y es decorativo.
    */
   readonly alt?: string;
+  /** La foto no cargó (p. ej. la URL firmada venció): sirve para pedir una nueva. */
+  readonly onError?: ((src: string) => void) | undefined;
   readonly className?: string | undefined;
 }
 
@@ -45,6 +47,7 @@ export function ProfileAvatar({
   size = 'md',
   framed = true,
   alt = '',
+  onError,
   className,
 }: ProfileAvatarProps) {
   const s = sizes[size];
@@ -77,6 +80,7 @@ export function ProfileAvatar({
           draggable={false}
           onError={() => {
             setFailed(src);
+            onError?.(src);
           }}
           className="size-full object-cover"
         />

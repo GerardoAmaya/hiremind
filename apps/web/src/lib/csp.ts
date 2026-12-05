@@ -24,6 +24,16 @@ export function mediaOrigins(raw: string | undefined): string[] {
   return [...origins];
 }
 
+/**
+ * ¿Puede esta página mostrar la foto de perfil del candidato? Solo las de la cuenta (/candidate/*)
+ * y las de empleos con el menú de la cuenta y el panel "Aplicar con mi perfil" (/careers/*), nunca
+ * la insertable (sin sesión) ni el resto de la app: ahí img-src no suma el almacenamiento.
+ */
+export function showsCandidatePhoto(pathname: string, embed: boolean): boolean {
+  if (embed) return false;
+  return /^\/(candidate|careers)(\/|$)/.test(pathname);
+}
+
 /** Construye la CSP estricta con nonce. Pura para poder probarla. */
 export function buildCsp(options: {
   nonce: string;

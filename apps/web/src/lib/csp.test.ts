@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCsp, mediaOrigins, R2_MEDIA_ORIGIN } from './csp';
+import { buildCsp, mediaOrigins, R2_MEDIA_ORIGIN, showsCandidatePhoto } from './csp';
 
 describe('buildCsp', () => {
   it('is strict in production', () => {
@@ -41,6 +41,18 @@ describe('buildCsp', () => {
     });
     expect(withPhoto).toContain(`img-src 'self' blob: data: ${R2_MEDIA_ORIGIN};`);
     expect(withPhoto).not.toMatch(/img-src[^;]*(\*;| \* |https:;)/);
+  });
+});
+
+describe('showsCandidatePhoto', () => {
+  it('is only for the candidate account and careers pages, never the embed or the rest', () => {
+    expect(showsCandidatePhoto('/candidate/profile', false)).toBe(true);
+    expect(showsCandidatePhoto('/careers/acme/123', false)).toBe(true);
+    expect(showsCandidatePhoto('/careers', false)).toBe(true);
+    expect(showsCandidatePhoto('/careers/acme/embed', true)).toBe(false);
+    for (const path of ['/', '/app/settings', '/admin', '/i/abc', '/careersx', '/candidates']) {
+      expect(showsCandidatePhoto(path, false)).toBe(false);
+    }
   });
 });
 

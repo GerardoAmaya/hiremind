@@ -51,22 +51,31 @@ export function sniffPhotoType(bytes: Uint8Array): CandidatePhotoMimeType | null
   return sniffLogoType(bytes);
 }
 
-// Semáforo simple: limita la memoria pico (cada decodificación puede pedir decenas de MB).
-let running = 0;
-const waiting: (() => void)[] = [];
-
-async function withSlot<T>(run: () => Promise<T>): Promise<T> {
-  if (running >= MAX_PARALLEL) {
-    await new Promise<void>((resolve) => waiting.push(resolve));
-  }
-  running += 1;
-  try {
-    return await run();
-  } finally {
-    running -= 1;
-    waiting.shift()?.();
-  }
+/**
+ * Semáforo simple: a lo sumo `max` tareas a la vez. El que libera entrega su lugar directo al
+ * siguiente en la fila (sin bajar el contador), así nadie que llegue en ese hueco se cuela.
+ */
+export function createSlotLimiter(max: number): <T>(run: () => Promise<T>) => Promise<T> {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  return async <T>(run: () => Promise<T>): Promise<T> => {
+    if (running >= max) {
+      await new Promise<void>((resolve) => waiting.push(resolve));
+    } else {
+      running += 1;
+    }
+    try {
+      return await run();
+    } finally {
+      const next = waiting.shift();
+      if (next === undefined) running -= 1;
+      else next();
+    }
+  };
 }
+
+// Limita la memoria pico (cada decodificación puede pedir decenas de MB).
+const withSlot = createSlotLimiter(MAX_PARALLEL);
 
 const inputOptions = {
   // Rechaza una imagen cuyo ancho x alto declarado pase del tope antes de reservar memoria.

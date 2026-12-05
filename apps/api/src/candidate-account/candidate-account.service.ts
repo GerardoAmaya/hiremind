@@ -48,6 +48,7 @@ import { normalizeEmail } from './guest-application-link.service.js';
 import {
   candidateAccountCvKey,
   candidateAccountPhotoKey,
+  candidateAccountPrefix,
   StorageService,
 } from '../storage/storage.service.js';
 import { GooglePhotoError, GooglePhotoFetcher, googlePhotoUnavailable } from './google-photo.js';
@@ -599,7 +600,8 @@ export class CandidateAccountService {
 
   /**
    * Quita la foto. Primero el archivo (si R2 falla, la llave sigue y la persona puede reintentar);
-   * después la columna, condicional a la llave leída (si otra subida la cambió, la nueva se queda).
+   * después la columna, condicional a la llave leída (si otra subida la cambió, la nueva se queda y
+   * se responde 409).
    */
   async deletePhoto(accountId: string): Promise<CandidateAccountProfile> {
     const current = await this.db.candidateAccount(accountId, (tx) =>
@@ -609,11 +611,17 @@ export class CandidateAccountService {
     if (key === null) throw notFound();
     await this.storage.delete(key);
     return this.db.candidateAccount(accountId, async (tx) => {
-      await tx.candidateAccount.updateMany({
+      const cleared = await tx.candidateAccount.updateMany({
         where: { id: accountId, photoKey: key },
         data: { photoKey: null, photoUpdatedAt: null },
       });
-      return this.view(await this.row(tx, accountId));
+      const row = await this.row(tx, accountId);
+      // Otra subida cambió la foto entre la lectura y el borrado: se avisa en vez de responder 200
+      // con una foto puesta (la nueva se queda; la persona puede volver a quitarla).
+      if (cleared.count === 0 && row.photoKey !== null) {
+        throw conflict('The photo changed at the same time, try again');
+      }
+      return this.view(row);
     });
   }
 
@@ -957,6 +965,11 @@ export class CandidateAccountService {
       await ctx.set({ candidateLookupEmail: undefined, candidateAccountId: accountId });
       // Cascada: refresh tokens y CV. Application.candidateAccountId queda NULL (FK SET NULL).
       await tx.candidateAccount.delete({ where: { id: accountId } });
+    });
+    // Ya sin fila: vacía la carpeta entera de la cuenta. Recoge lo que una subida en paralelo haya
+    // escrito entre el plan y el borrado, y restos de borrados de R2 que fallaron antes.
+    await this.storage.deletePrefix(candidateAccountPrefix(accountId)).catch(() => {
+      this.logger.warn('Could not purge the candidate account storage prefix');
     });
   }
 }

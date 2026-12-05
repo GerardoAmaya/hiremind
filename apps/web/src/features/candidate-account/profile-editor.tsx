@@ -78,7 +78,9 @@ export function ProfileEditor({ returnTo = null }: { readonly returnTo?: string 
   const [discarded, setDiscarded] = useState(false);
   const bannerRef = useRef<HTMLDivElement>(null);
   const dirty = form !== null && saved !== null && !sameProfile(form, saved);
-  const guard = useUnsavedGuard(dirty);
+  // Una foto elegida (vista previa) sin guardar también cuenta como cambio sin guardar.
+  const [photoPending, setPhotoPending] = useState(false);
+  const guard = useUnsavedGuard(dirty || photoPending);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -211,7 +213,7 @@ export function ProfileEditor({ returnTo = null }: { readonly returnTo?: string 
         <p className="max-w-[60ch] text-text-2">{t('lead')}</p>
       </header>
 
-      <PhotoCard profile={profile} onChange={onProfileChange} />
+      <PhotoCard profile={profile} onChange={onProfileChange} onPendingChange={setPhotoPending} />
 
       {review ? (
         <ImportReview

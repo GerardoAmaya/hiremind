@@ -65,3 +65,19 @@ describe('proxy: internal headers', () => {
     }
   });
 });
+
+describe('proxy: candidate photo in img-src', () => {
+  it('adds the signed storage origin only on candidate and careers pages', () => {
+    const imgSrc = (path: string) =>
+      /img-src [^;]*/.exec(
+        proxy(new NextRequest(`http://localhost${path}`)).headers.get('content-security-policy') ??
+          '',
+      )?.[0] ?? '';
+    for (const path of ['/candidate/sign-in', '/careers/acme/123']) {
+      expect(imgSrc(path)).toContain('r2.cloudflarestorage.com');
+    }
+    for (const path of ['/careers/acme/embed', '/', '/login', '/i/abc']) {
+      expect(imgSrc(path)).not.toContain('r2.cloudflarestorage.com');
+    }
+  });
+});

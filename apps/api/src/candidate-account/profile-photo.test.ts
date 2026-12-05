@@ -1,7 +1,39 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { GooglePhotoError, GooglePhotoFetcher, safeGooglePictureUrl } from './google-photo.js';
-import { processProfilePhoto } from './profile-photo.js';
+import { createSlotLimiter, processProfilePhoto } from './profile-photo.js';
+
+describe('createSlotLimiter', () => {
+  it('never runs more than the cap, even when a caller arrives as a slot is released', async () => {
+    const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+    // El que llega lo hace a distintos microtasks de la liberación: con un semáforo que baja el
+    // contador antes de despertar al siguiente, alguno de ellos se cuela y corren tres.
+    for (let ticks = 0; ticks < 8; ticks += 1) {
+      const limit = createSlotLimiter(2);
+      let active = 0;
+      let peak = 0;
+      const task = async (wait: Promise<void>) => {
+        active += 1;
+        peak = Math.max(peak, active);
+        await wait;
+        active -= 1;
+      };
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      const running = [
+        limit(() => task(gate)),
+        limit(() => task(sleep(20))),
+        limit(() => task(sleep(20))),
+      ];
+      let chain = gate;
+      for (let i = 0; i < ticks; i += 1) chain = chain.then(() => undefined);
+      running.push(chain.then(() => limit(() => task(sleep(5)))));
+      release();
+      await Promise.all(running);
+      expect(peak, `arriving ${String(ticks)} microtasks after the release`).toBe(2);
+    }
+  });
+});
 
 describe('processProfilePhoto', () => {
   it('keeps only the first frame of an animated WebP', async () => {

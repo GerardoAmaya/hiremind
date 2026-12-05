@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProfileAvatar } from './profile-avatar';
 
 afterEach(() => {
@@ -17,8 +17,14 @@ describe('ProfileAvatar', () => {
   });
 
   it('shows the photo square with explicit size and falls back to initials if it fails', () => {
+    const onError = vi.fn();
     const { container, rerender } = render(
-      <ProfileAvatar initials="AP" src="https://storage.test/a.webp?sig=1" size="sm" />,
+      <ProfileAvatar
+        initials="AP"
+        src="https://storage.test/a.webp?sig=1"
+        size="sm"
+        onError={onError}
+      />,
     );
     const img = container.querySelector('img');
     expect(img?.getAttribute('width')).toBe('40');
@@ -30,6 +36,7 @@ describe('ProfileAvatar', () => {
     if (img) fireEvent.error(img);
     expect(container.querySelector('img')).toBeNull();
     expect(container.textContent).toBe('AP');
+    expect(onError).toHaveBeenCalledWith('https://storage.test/a.webp?sig=1');
     // Una URL nueva (renovada) se vuelve a intentar.
     rerender(<ProfileAvatar initials="AP" src="https://storage.test/a.webp?sig=2" size="sm" />);
     expect(container.querySelector('img')).not.toBeNull();

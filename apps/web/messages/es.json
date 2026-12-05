@@ -6328,7 +6328,7 @@
     "profile": {
       "metaTitle": "Mi perfil",
       "title": "Mi perfil",
-      "lead": "Lo que guardes aquí se usa al aplicar con tu perfil. Una empresa solo lo ve cuando aplicas a una de sus vacantes.",
+      "lead": "Lo que guardes aquí, salvo tu foto, se usa al aplicar con tu perfil. Una empresa solo lo ve cuando aplicas a una de sus vacantes.",
       "loading": "Cargando tu perfil",
       "loadFailed": "No pudimos cargar tu perfil. Recarga la página.",
       "formTitle": "Datos del perfil",
@@ -6389,6 +6389,7 @@
       "privacy": "Solo tú ves tu foto; las empresas no la reciben.",
       "none": "Aún no tienes foto. Mostramos tus iniciales.",
       "current": "Tu foto, actualizada el {date}.",
+      "unavailable": "No pudimos mostrar tu foto. Recarga la página para intentarlo de nuevo.",
       "currentAlt": "Tu foto de perfil",
       "previewAlt": "Vista previa de tu foto nueva",
       "previewing": "Vista previa de {name}. Guárdala para usarla.",

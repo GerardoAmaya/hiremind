@@ -24,11 +24,15 @@ import { initialsOf } from '@/lib/candidate/paths';
 export interface PhotoCardProps {
   readonly profile: CandidateAccountProfile;
   readonly onChange: (profile: CandidateAccountProfile) => void;
+  /** Hay una vista previa sin guardar (para el aviso de cambios sin guardar de la página). */
+  readonly onPendingChange?: ((pending: boolean) => void) | undefined;
 }
 
 type Busy = 'upload' | 'google' | 'remove' | null;
 type FileProblem = 'type' | 'size';
 type Message = { tone: 'pass' | 'fail'; text: string } | null;
+/** Adónde va el foco tras un cambio que desmonta el control enfocado. */
+type FocusTarget = 'notice' | 'save' | 'file' | null;
 
 const ACCEPT = CANDIDATE_PHOTO_MIME_TYPES.join(',');
 
@@ -66,7 +70,7 @@ function failureKey(error: unknown, action: 'upload' | 'google' | 'remove'): Fai
  * quitar (con confirmación). La foto la ve solo la persona: las empresas nunca la reciben. El
  * servidor es la fuente de verdad: recorta al centro, reduce a 256 px y quita los metadatos.
  */
-export function PhotoCard({ profile, onChange }: PhotoCardProps) {
+export function PhotoCard({ profile, onChange, onPendingChange }: PhotoCardProps) {
   const t = useTranslations('candidateAccount.photo');
   const format = useFormatter();
   const uid = useId();
@@ -77,8 +81,12 @@ export function PhotoCard({ profile, onChange }: PhotoCardProps) {
   const [message, setMessage] = useState<Message>(null);
   const [fileError, setFileError] = useState<string | undefined>(undefined);
   const noticeRef = useRef<HTMLDivElement>(null);
-  const [focusNotice, setFocusNotice] = useState(false);
+  const [focusTarget, setFocusTarget] = useState<FocusTarget>(null);
+  // URL firmada guardada que no cargó: se pide una nueva una sola vez; si tampoco, se dice.
+  const [refreshedFor, setRefreshedFor] = useState<string | null>(null);
+  const [broken, setBroken] = useState<string | null>(null);
   const photo = profile.photo;
+  const photoBroken = photo !== null && broken === photo.updatedAt;
   const initials = initialsOf(profile.name);
 
   // La URL blob: de la vista previa se libera al cambiarla o al salir.
@@ -90,20 +98,36 @@ export function PhotoCard({ profile, onChange }: PhotoCardProps) {
     };
   }, [pendingUrl]);
 
-  // Tras quitar la foto (o terminar una acción cuyo botón desaparece) el foco va al aviso.
+  const hasPending = pending !== null;
   useEffect(() => {
-    if (!focusNotice || message === null) return;
-    noticeRef.current?.focus();
+    onPendingChange?.(hasPending);
+  }, [hasPending, onPendingChange]);
+
+  // El control enfocado desaparece al cambiar de estado (el selector al elegir, Cancelar al
+  // cancelar, el botón deshabilitado mientras carga): el foco va a lo que lo reemplaza.
+  useEffect(() => {
+    if (focusTarget === null) return;
+    if (focusTarget === 'notice') {
+      if (message === null) return;
+      noticeRef.current?.focus();
+    } else {
+      document.getElementById(`${uid}-${focusTarget}`)?.focus();
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- el foco se pide una sola vez.
-    setFocusNotice(false);
-  }, [focusNotice, message]);
+    setFocusTarget(null);
+  }, [focusTarget, message, uid]);
 
   const finish = (next: CandidateAccountProfile, text: string) => {
     onChange(next);
     setPending(null);
     setChoosing(false);
     setMessage({ tone: 'pass', text });
-    setFocusNotice(true);
+    setFocusTarget('notice');
+  };
+
+  const fail = (text: string) => {
+    setMessage({ tone: 'fail', text });
+    setFocusTarget('notice');
   };
 
   const pick = (file: File | null) => {
@@ -116,6 +140,7 @@ export function PhotoCard({ profile, onChange }: PhotoCardProps) {
     }
     setFileError(undefined);
     setPending({ file, url: URL.createObjectURL(file) });
+    setFocusTarget('save');
   };
 
   const save = async () => {
@@ -125,10 +150,7 @@ export function PhotoCard({ profile, onChange }: PhotoCardProps) {
     try {
       finish(await candidateAccountApi.uploadPhoto(pending.file), t('saved'));
     } catch (error) {
-      setMessage({
-        tone: 'fail',
-        text: t(failureKey(error, 'upload'), { max: CANDIDATE_PHOTO_MAX_MB }),
-      });
+      fail(t(failureKey(error, 'upload'), { max: CANDIDATE_PHOTO_MAX_MB }));
     } finally {
       setBusy(null);
     }
@@ -140,7 +162,7 @@ export function PhotoCard({ profile, onChange }: PhotoCardProps) {
     try {
       finish(await candidateAccountApi.importGooglePhoto(), t('googleSaved'));
     } catch (error) {
-      setMessage({ tone: 'fail', text: t(failureKey(error, 'google')) });
+      fail(t(failureKey(error, 'google')));
     } finally {
       setBusy(null);
     }
@@ -164,7 +186,35 @@ export function PhotoCard({ profile, onChange }: PhotoCardProps) {
   const cancelPending = () => {
     setPending(null);
     setFileError(undefined);
+    // El selector de archivo vuelve a aparecer: el foco va a él.
+    setFocusTarget('file');
   };
+
+  // La URL firmada de la foto guardada no cargó (venció o se bloqueó): se pide una nueva una vez.
+  const onPhotoError = (src: string) => {
+    if (photo === null || src !== photo.url) return;
+    if (refreshedFor === photo.updatedAt) {
+      setBroken(photo.updatedAt);
+      return;
+    }
+    setRefreshedFor(photo.updatedAt);
+    candidateAccountApi
+      .photoUrl()
+      .then((fresh) => {
+        onChange({ ...profile, photo: { ...photo, url: fresh.url, expiresAt: fresh.expiresAt } });
+      })
+      .catch(() => {
+        setBroken(photo.updatedAt);
+      });
+  };
+
+  const status = photo
+    ? photoBroken
+      ? t('unavailable')
+      : t('current', {
+          date: format.dateTime(new Date(photo.updatedAt), { dateStyle: 'medium' }),
+        })
+    : t('none');
 
   return (
     <section aria-labelledby={`${uid}-title`} className="space-y-4" data-testid="photo-card">
@@ -183,25 +233,29 @@ export function PhotoCard({ profile, onChange }: PhotoCardProps) {
             initials={initials}
             src={pending?.url ?? photo?.url}
             size="lg"
-            alt={pending ? t('previewAlt') : photo ? t('currentAlt') : ''}
+            alt={pending ? t('previewAlt') : photo && !photoBroken ? t('currentAlt') : ''}
+            onError={onPhotoError}
           />
           {pending ? (
             <figcaption className="max-w-[16ch] text-xs text-text-3">{t('previewHint')}</figcaption>
           ) : null}
         </figure>
         <div className="min-w-0 flex-1 space-y-3">
-          <p className="text-sm text-text-2" aria-live="polite">
-            {pending
-              ? t('previewing', { name: pending.file.name })
-              : photo
-                ? t('current', {
-                    date: format.dateTime(new Date(photo.updatedAt), { dateStyle: 'medium' }),
-                  })
-                : t('none')}
+          {/* Solo la vista previa se anuncia: el resultado de una acción ya lo dice el aviso. */}
+          <p className="text-sm break-words text-text-2">
+            <span aria-live="polite">
+              {pending ? t('previewing', { name: pending.file.name }) : ''}
+            </span>
+            {pending ? null : status}
           </p>
           {pending ? (
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" loading={busy === 'upload'} onClick={() => void save()}>
+              <Button
+                id={`${uid}-save`}
+                size="sm"
+                loading={busy === 'upload'}
+                onClick={() => void save()}
+              >
                 <Icon name="check" />
                 {busy === 'upload' ? t('saving') : t('save')}
               </Button>

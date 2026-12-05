@@ -3,7 +3,7 @@ import { loginRedirectFor } from './lib/auth/redirect';
 import { candidateSignInRedirectFor } from './lib/candidate/paths';
 import { isEmbedPath, parseEmbedOptions } from './lib/careers/embed';
 import { EMBED_LOCALE_HEADER } from './i18n/locale';
-import { buildCsp, mediaOrigins } from './lib/csp';
+import { buildCsp, mediaOrigins, showsCandidatePhoto } from './lib/csp';
 import { TURNSTILE_ORIGIN } from './lib/demo/turnstile';
 import { apiRequestHeaders } from './lib/edge-headers';
 import { parseSentryDsn } from './lib/sentry/dsn';
@@ -60,8 +60,10 @@ export function proxy(request: NextRequest) {
       turnstile ? TURNSTILE_ORIGIN : undefined,
     ].filter((url): url is string => Boolean(url)),
     mediaSrc: signedOrigins,
-    // La foto de perfil del candidato (URL firmada corta, solo para la persona).
-    imgSrc: signedOrigins,
+    // La foto de perfil del candidato (URL firmada corta, solo para la persona): solo en las páginas
+    // que pueden mostrarla. Si se llega por navegación del cliente desde otra, la foto no carga y el
+    // avatar cae a las iniciales (recargar la página la muestra).
+    imgSrc: showsCandidatePhoto(pathname, embed) ? signedOrigins : [],
     // 'self' en todas las páginas: la vista previa del código para insertar (Ajustes → Página de
     // empleos) enmarca la página insertable, y una navegación del cliente conserva la CSP del
     // documento con el que se entró. Enmarcar el propio origen no abre nada: todas las páginas

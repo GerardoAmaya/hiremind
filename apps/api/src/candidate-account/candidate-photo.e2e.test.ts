@@ -125,19 +125,25 @@ describe('candidate profile photo (e2e)', () => {
     return { client, email };
   }
 
-  /** Entra con Google (cuenta nueva con el aviso) con el `picture` dado. */
+  /**
+   * Entra con Google con el `picture` dado. Sin `identity` crea una cuenta nueva (con el aviso);
+   * con el mismo `sub` vuelve a entrar en la cuenta vinculada; con el correo de una cuenta de link
+   * mágico la vincula.
+   */
   async function signInWithGoogle(
     picture?: string,
-  ): Promise<{ client: HttpClient; email: string }> {
+    identity: { sub?: string; email?: string } = {},
+  ): Promise<{ client: HttpClient; email: string; sub: string }> {
     const client = new HttpClient(t.baseUrl);
     const start = await client.get(
       `/v1/candidate-auth/google/start?consent=${CANDIDATE_ACCOUNT_CONSENT_VERSION}`,
     );
     expect(start.status).toBe(302);
     const state = new URL(start.headers.get('location') ?? '').searchParams.get('state') ?? '';
-    const email = uniqueEmail('g-cand');
+    const email = identity.email ?? uniqueEmail('g-cand');
+    const sub = identity.sub ?? googleSubject();
     const code = google.issueCode({
-      sub: googleSubject(),
+      sub,
       email,
       name: 'Grace Hopper',
       ...(picture === undefined ? {} : { picture }),
@@ -147,7 +153,15 @@ describe('candidate profile photo (e2e)', () => {
     );
     expect(callback.status).toBe(302);
     expect(callback.headers.get('location')).toBe('/candidate/profile');
-    return { client, email };
+    return { client, email, sub };
+  }
+
+  async function googlePictureOf(email: string): Promise<string | null> {
+    const [row] = await sql<{ googlePictureUrl: string | null }>(
+      'SELECT "googlePictureUrl" FROM "CandidateAccount" WHERE email = $1',
+      [email],
+    );
+    return row?.googlePictureUrl ?? null;
   }
 
   async function profileOf(client: HttpClient): Promise<CandidateAccountProfile> {
@@ -250,7 +264,7 @@ describe('candidate profile photo (e2e)', () => {
       expect(url.url).toContain(encodeURIComponent(key ?? ''));
     });
 
-    it('accepts PNG and WebP and keeps only the first frame size rules', async () => {
+    it('accepts PNG and WebP uploads (the first-frame rule is covered by the unit test)', async () => {
       const { client } = await signIn();
       expect((await upload(client, await image('png', 300, 900), 'image/png')).status).toBe(200);
       expect((await upload(client, await image('webp', 900, 300), 'image/webp')).status).toBe(200);
@@ -426,6 +440,35 @@ describe('candidate profile photo (e2e)', () => {
       ).rejects.toThrow(/CandidateAccount_photo_check/);
     });
 
+    it('refreshes the picture on every Google sign-in of a linked account, clearing it when invalid', async () => {
+      const { email, sub } = await signInWithGoogle(GOOGLE_PICTURE);
+      expect(await googlePictureOf(email)).toBe(GOOGLE_PICTURE_512);
+
+      const other = 'https://lh3.googleusercontent.com/a/other-photo=s96-c';
+      const again = await signInWithGoogle(other, { sub, email });
+      expect(await googlePictureOf(email)).toBe(other.replace('=s96-c', '=s512-c'));
+      expect((await profileOf(again.client)).googlePhotoAvailable).toBe(true);
+
+      const invalid = await signInWithGoogle('https://evil.example/x.png', { sub, email });
+      expect(await googlePictureOf(email)).toBeNull();
+      expect((await profileOf(invalid.client)).googlePhotoAvailable).toBe(false);
+
+      const missing = await signInWithGoogle(GOOGLE_PICTURE, { sub, email });
+      expect(await googlePictureOf(email)).toBe(GOOGLE_PICTURE_512);
+      await signInWithGoogle(undefined, { sub, email });
+      expect(await googlePictureOf(email)).toBeNull();
+      expect((await profileOf(missing.client)).googlePhotoAvailable).toBe(false);
+      expect(photoFetch.calls).toHaveLength(0);
+    });
+
+    it('linking Google to a magic-link account by email stores the picture', async () => {
+      const { client, email } = await signIn();
+      expect((await profileOf(client)).googlePhotoAvailable).toBe(false);
+      const linked = await signInWithGoogle(GOOGLE_PICTURE, { email });
+      expect(await googlePictureOf(email)).toBe(GOOGLE_PICTURE_512);
+      expect((await profileOf(linked.client)).googlePhotoAvailable).toBe(true);
+    });
+
     it('is only for Google accounts', async () => {
       const { client } = await signIn();
       expect((await profileOf(client)).googlePhotoAvailable).toBe(false);
@@ -491,7 +534,7 @@ describe('candidate profile photo (e2e)', () => {
   });
 
   describe('privacy', () => {
-    it('the export includes the photo (signed URL) and deleting the account purges it', async () => {
+    it('the export includes the photo (signed URL) and deleting the account purges its whole folder', async () => {
       const { client, email } = await signIn();
       expect((await upload(client, await image('jpeg'), 'image/jpeg')).status).toBe(200);
       const key = await photoKey(email);
@@ -501,9 +544,18 @@ describe('candidate profile photo (e2e)', () => {
       expect(exported.photoFile?.url).toContain(encodeURIComponent(key ?? ''));
       expect(exported.photoFile?.updatedAt).toBeDefined();
 
+      // Un resto sin fila que lo apunte (p. ej. un borrado de R2 que falló al reemplazar la foto).
+      const [account] = await sql<{ id: string }>(
+        'SELECT id FROM "CandidateAccount" WHERE email = $1',
+        [email],
+      );
+      const leftover = `candidate-accounts/${account?.id ?? ''}/photo-leftover.webp`;
+      await storage().put({ key: leftover, body: new Uint8Array([1]), contentType: 'image/webp' });
+
       const res = await client.post('/v1/candidate-account/delete', { confirmEmail: email });
       expect(res.status).toBe(204);
       expect(storage().objects.has(key ?? '')).toBe(false);
+      expect(storage().objects.has(leftover)).toBe(false);
       expect(await sql('SELECT 1 FROM "CandidateAccount" WHERE email = $1', [email])).toHaveLength(
         0,
       );
