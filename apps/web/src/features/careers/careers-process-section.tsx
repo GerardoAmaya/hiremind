@@ -30,7 +30,7 @@ export async function CareersProcessSection({ org }: { org: string }) {
       className="bg-grid border-y border-border"
     >
       <div className="bg-panel/80">
-        <div className="mx-auto max-w-6xl space-y-10 px-4 py-14 sm:px-8 lg:space-y-14 lg:py-20">
+        <div className="mx-auto max-w-6xl space-y-10 px-4 py-12 sm:px-8 lg:space-y-12 lg:py-14">
           <div className="space-y-4 border-t border-border pt-4">
             <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
               <Folio className="self-center">02</Folio>

@@ -11,7 +11,7 @@ import {
   processMinutes,
   processMinutesRange,
 } from './process';
-import { aboutRest, firstSentence, pickStatement } from './statement';
+import { aboutRest, firstSentence, pickStatement, splitJobDeck } from './statement';
 import { deriveCareersStats, hiringPlaces, newRoleIds, workplaceSplit } from './stats';
 
 const UUID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -115,6 +115,20 @@ describe('hiringPlaces and workplaceSplit', () => {
     expect(workplaceSplit([job(1, { workplaceType: null })])).toEqual([]);
   });
 
+  it('groups places with the same key as the figures strip (case and spaces ignored)', () => {
+    const jobs = [
+      job(1, { location: { country: 'SV', city: 'San Salvador' } }),
+      job(2, { location: { country: 'SV', city: 'san salvador ' } }),
+      job(3, { location: { country: 'GT', city: '  ' } }),
+    ];
+    const places = hiringPlaces(jobs, 'es');
+    expect(places).toEqual([
+      { label: 'San Salvador, SV', count: 2 },
+      { label: 'Guatemala', count: 1 },
+    ]);
+    expect(deriveCareersStats(jobs).locations).toBe(places.length);
+  });
+
   it('shortens locations to "City, CC" or the country name', () => {
     expect(formatShortLocation({ country: 'SV', city: 'Santa Tecla' }, 'es')).toBe(
       'Santa Tecla, SV',
@@ -190,9 +204,13 @@ describe('process minutes', () => {
       ] as const) {
         expect(minutesIn(steps[key].meta)).toBe(PROCESS_MINUTES[key]);
       }
-      // El paso común dice el rango del tercer paso de cada modo.
-      expect(steps.either.meta).toContain(String(PROCESS_MINUTES.technical));
-      expect(steps.either.meta).toContain(String(PROCESS_MINUTES.challenge));
+      // El paso común dice el rango del tercer paso de cada modo: la entrevista técnica o el
+      // ejercicio más su defensa (así la pista suma lo mismo que el total de abajo).
+      const low = PROCESS_MINUTES.technical;
+      const high = PROCESS_MINUTES.challenge + PROCESS_MINUTES.defense;
+      expect(steps.either.meta).toBe(`${String(low)}–${String(high)} min`);
+      const track = PROCESS_MINUTES.apply + PROCESS_MINUTES.behavioral;
+      expect({ min: track + low, max: track + high }).toEqual(processMinutesRange());
     }
   });
 
@@ -224,5 +242,34 @@ describe('pickMoreRoles', () => {
       UUID(6),
     ]);
     expect(pickMoreRoles([current], current)).toEqual([]);
+  });
+});
+
+describe('splitJobDeck', () => {
+  it('drops the deck when the description is a single sentence (never the same text twice)', () => {
+    const description = 'Buscamos una persona que diseñe APIs REST con NestJS y PostgreSQL.';
+    expect(splitJobDeck(description)).toEqual({ deck: '', paragraphs: [description] });
+  });
+
+  it('takes the first sentence as deck and removes it from the first paragraph', () => {
+    const description =
+      'Buscamos una persona que diseñe APIs REST con NestJS. Trabajarás con el equipo\nde producto.\n\nOfrecemos horario flexible.';
+    expect(splitJobDeck(description)).toEqual({
+      deck: 'Buscamos una persona que diseñe APIs REST con NestJS.',
+      paragraphs: ['Trabajarás con el equipo\nde producto.', 'Ofrecemos horario flexible.'],
+    });
+  });
+
+  it('drops a first paragraph that was only the deck', () => {
+    const description = 'Buscamos una persona para el equipo de datos.\n\nTrabajarás en remoto.';
+    expect(splitJobDeck(description)).toEqual({
+      deck: 'Buscamos una persona para el equipo de datos.',
+      paragraphs: ['Trabajarás en remoto.'],
+    });
+  });
+
+  it('does not show a truncated deck', () => {
+    const long = `${'palabra '.repeat(60)}final.`;
+    expect(splitJobDeck(`${long} Otra oración.`).deck).toBe('');
   });
 });

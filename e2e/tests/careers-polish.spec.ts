@@ -263,6 +263,24 @@ test.describe('careers polish', () => {
     expect(overflow, 'horizontal overflow at 320px').toBe(false);
     await v.keyboard.press('Escape');
     await expect(filterSheet).toHaveCount(0);
+    // Preferencias en móvil con la página desplazada: la hoja va pegada al borde inferior de la
+    // ventana (la barra no puede ser el bloque contenedor de sus hijos fixed).
+    await v.mouse.wheel(0, 600);
+    await expect(v.locator('[data-careers-masthead]')).toHaveAttribute('data-scrolled', '');
+    await v.getByRole('button', { name: t('careers.masthead.prefs') }).click();
+    const prefsSheet = v.getByRole('dialog', { name: t('careers.masthead.prefsTitle') });
+    await expect(prefsSheet).toBeVisible();
+    // La hoja entra deslizándose: se espera a que termine (borde inferior = alto de la ventana).
+    await expect
+      .poll(async () => {
+        const box = await prefsSheet.boundingBox();
+        return box === null ? null : Math.round(box.y + box.height);
+      })
+      .toBe(800);
+    expect((await prefsSheet.boundingBox())?.height ?? 0).toBeGreaterThan(150);
+    expect((await v.locator('[data-careers-masthead]').boundingBox())?.y).toBe(0);
+    await v.keyboard.press('Escape');
+    await expect(prefsSheet).toHaveCount(0);
     // Filas a 320 px: los datos de cada vacante se acomodan en líneas dentro de su fila (el stack
     // solo aparece desde lg) y nada se sale por la derecha.
     const clipped = await v.evaluate(() =>

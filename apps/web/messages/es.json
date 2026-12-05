@@ -6047,8 +6047,8 @@
         },
         "either": {
           "title": "Ejercicio práctico o entrevista técnica",
-          "detail": "Según la vacante: resuelves un ejercicio en tu repositorio o conversas por voz sobre temas técnicos del puesto.",
-          "meta": "30–60 min"
+          "detail": "Según la vacante: resuelves un ejercicio en tu repositorio y lo defiendes por voz, o conversas por voz sobre temas técnicos del puesto.",
+          "meta": "30–75 min"
         }
       },
       "sectionTitle": "Cómo contratamos",
@@ -6284,6 +6284,8 @@
       "remote": "Filtrar: remoto",
       "copy": "Copiar enlace de esta página",
       "copied": "Enlace copiado",
+      "copyFailed": "No se pudo copiar el enlace",
+      "dismiss": "Cerrar aviso",
       "locale": "Cambiar idioma a English",
       "footerMove": "para moverte",
       "footerOpen": "para abrir",
@@ -6316,6 +6318,10 @@
       "a4": "Desde el enlace de cualquier correo del proceso, o en <link>Borrar mis datos</link>. Se borran grabaciones, transcripciones y CV."
     },
     "companySection": {
+      "languageNames": {
+        "es": "Español",
+        "en": "Inglés"
+      },
       "titleAbout": "Sobre {org}",
       "titleWhere": "Dónde y cómo trabajamos",
       "factSheet": "Ficha de {org}",

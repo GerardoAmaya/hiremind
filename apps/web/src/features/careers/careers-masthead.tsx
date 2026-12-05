@@ -55,7 +55,7 @@ export async function CareersMasthead({
   return (
     <header
       data-careers-masthead
-      className="sticky top-0 z-40 h-(--hm-careers-nav-h) border-b border-transparent bg-background"
+      className="sticky top-0 z-50 h-(--hm-careers-nav-h) border-b border-transparent bg-background"
     >
       <div className="mx-auto flex h-full max-w-6xl items-center gap-3 px-4 sm:gap-4 sm:px-8">
         <MastheadIdentity
@@ -72,7 +72,7 @@ export async function CareersMasthead({
             priority
             className="size-9 p-1"
           />
-          <span className="max-w-[40vw] truncate font-condensed text-[1.0625rem] font-semibold leading-none text-foreground sm:max-w-[18rem]">
+          <span className="min-w-0 truncate font-condensed text-[1.0625rem] font-semibold leading-none text-foreground sm:max-w-[18rem]">
             {organization.name}
           </span>
         </MastheadIdentity>

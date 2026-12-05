@@ -1,4 +1,4 @@
-import { getLocale, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import type { PublicJobSummary, PublicOrganization } from '@hiremind/shared';
 import { BrandMark, cn, HudFrame, SegmentedMeter } from '@hiremind/ui';
 import { logoPath, safeWebsite, websiteHost } from '@/lib/careers/posting';
@@ -24,7 +24,7 @@ export async function CompanySection({
   const t = await getTranslations('careers.companySection');
   const tc = await getTranslations('careers.company');
   const tw = await getTranslations('careers.posting.workplace');
-  const tlang = await getTranslations('careers.languages');
+  const format = await getFormatter();
   const locale = await getLocale();
   const website = safeWebsite(organization.website);
   const places = hiringPlaces(jobs, locale);
@@ -45,15 +45,24 @@ export async function CompanySection({
       : null,
   ].filter((fact) => fact !== null);
 
-  const placesBlock =
+  // wide: sin "sobre nosotros" la lista ocupa dos columnas de la ficha (es la más larga).
+  const placesBlock = (wide: boolean) =>
     places.length > 0 ? (
-      <div className="space-y-3">
+      <div className={cn('space-y-3', wide && 'md:col-span-2')}>
         <h3 className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-text-2">
           {t('where')}
         </h3>
-        <ul className="divide-y divide-border border-y border-border text-sm">
+        <ul
+          className={cn(
+            'border-t border-border text-sm',
+            wide && 'sm:grid sm:grid-cols-2 sm:gap-x-8',
+          )}
+        >
           {places.slice(0, 8).map((place) => (
-            <li key={place.label} className="flex items-baseline justify-between gap-4 py-2">
+            <li
+              key={place.label}
+              className="flex items-baseline justify-between gap-4 border-b border-border py-2"
+            >
               <span className="min-w-0 truncate text-foreground">{place.label}</span>
               <span className="shrink-0 font-mono text-xs tabular-nums text-text-2">
                 <span aria-hidden>{String(place.count).padStart(2, '0')}</span>
@@ -104,7 +113,11 @@ export async function CompanySection({
           {t('languages')}
         </h3>
         <p className="text-sm text-foreground">
-          {stats.languages.map((language) => tlang(language)).join(', ')}
+          {/* Nombres del idioma (el encabezado ya dice "de entrevista"), unidos como en el idioma. */}
+          {format.list(
+            stats.languages.map((language) => t(`languageNames.${language}`)),
+            { type: 'conjunction' },
+          )}
         </p>
       </div>
     ) : null;
@@ -153,7 +166,7 @@ export async function CompanySection({
     <section
       id={CAREERS_SECTION_IDS.company}
       aria-labelledby="empresa-title"
-      className="mx-auto max-w-6xl px-4 py-14 sm:px-8 lg:py-20"
+      className="mx-auto max-w-6xl px-4 py-12 sm:px-8 lg:py-14"
     >
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2 border-t border-border pt-4">
         <Folio className="self-center">03</Folio>
@@ -162,7 +175,7 @@ export async function CompanySection({
         </h2>
       </div>
       {hasAbout ? (
-        <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12">
+        <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12">
           <article className="max-w-[62ch] space-y-5 text-pretty text-lg leading-[1.7] text-text-2 max-lg:order-2">
             {paragraphs.map((paragraph, index) => (
               <p
@@ -181,7 +194,7 @@ export async function CompanySection({
             <h3 className="sr-only">{t('factSheet', { org: organization.name })}</h3>
             {identity}
             {factList}
-            {placesBlock}
+            {placesBlock(false)}
             {modeBlock}
             {languagesBlock}
           </HudFrame>
@@ -195,11 +208,15 @@ export async function CompanySection({
               <div className="w-full sm:w-auto sm:min-w-[18rem]">{factList}</div>
             ) : null}
           </div>
-          {placesBlock !== null || modeBlock !== null || languagesBlock !== null ? (
+          {places.length > 0 || modeBlock !== null || languagesBlock !== null ? (
             <div className="mt-6 grid gap-8 border-t border-border pt-6 md:grid-cols-3">
-              {placesBlock}
-              {modeBlock}
-              {languagesBlock}
+              {placesBlock(true)}
+              {modeBlock !== null || languagesBlock !== null ? (
+                <div className="space-y-8">
+                  {modeBlock}
+                  {languagesBlock}
+                </div>
+              ) : null}
             </div>
           ) : null}
         </HudFrame>

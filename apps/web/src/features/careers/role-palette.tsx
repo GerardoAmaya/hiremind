@@ -11,7 +11,14 @@ import {
   type SetStateAction,
 } from 'react';
 import type { PublicJobSummary } from '@hiremind/shared';
-import { CommandPalette, isEditable, Kbd, type Command } from '@hiremind/ui';
+import {
+  CommandPalette,
+  isEditable,
+  Kbd,
+  Toast,
+  type Command,
+  type ToastProps,
+} from '@hiremind/ui';
 import { useThemeCommands } from '@/features/theme/theme-preference';
 import { LOCALE_COOKIE } from '@/i18n/locale';
 import { careersPath } from '@/lib/careers/paths';
@@ -40,7 +47,12 @@ export function RolePalette({ slug, jobs, searchId, remote, open, setOpen }: Rol
   const locale = useLocale();
   const router = useRouter();
   const themeCommands = useThemeCommands();
-  const [copied, setCopied] = useState(false);
+  // Resultado de "Copiar enlace": la paleta ya se cerró cuando el portapapeles responde, así que el
+  // aviso va fuera de ella (región viva del Toast, siempre montada).
+  const [toast, setToast] = useState<ToastProps['toast']>(null);
+  const dismissToast = useCallback(() => {
+    setToast(null);
+  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -88,47 +100,54 @@ export function RolePalette({ slug, jobs, searchId, remote, open, setOpen }: Rol
     actions.push(
       {
         id: 'copy-link',
-        label: copied ? t('copied') : t('copy'),
+        label: t('copy'),
         group: t('actions'),
         onSelect: () => {
-          void navigator.clipboard
-            ?.writeText(window.location.href)
+          const failed = () => {
+            setToast({ id: `copy-${String(Date.now())}`, tone: 'warn', title: t('copyFailed') });
+          };
+          if (typeof navigator.clipboard === 'undefined') {
+            failed();
+            return;
+          }
+          navigator.clipboard
+            .writeText(window.location.href)
             .then(() => {
-              setCopied(true);
+              setToast({ id: `copy-${String(Date.now())}`, tone: 'pass', title: t('copied') });
             })
-            .catch(() => undefined);
+            .catch(failed);
         },
       },
       { id: 'locale', label: t('locale'), group: t('actions'), onSelect: switchLocale },
     );
     return [...roles, ...actions, ...themeCommands];
-  }, [jobs, t, tc, tl, router, slug, remote, copied, switchLocale, themeCommands]);
+  }, [jobs, t, tc, tl, router, slug, remote, switchLocale, themeCommands]);
 
   return (
-    <CommandPalette
-      commands={commands}
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setCopied(false);
-      }}
-      label={t('label')}
-      placeholder={t('placeholder')}
-      emptyText={t('empty')}
-      footer={
-        <>
-          <span className="inline-flex items-center gap-1.5">
-            <Kbd>↑</Kbd>
-            <Kbd>↓</Kbd> {t('footerMove')}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <Kbd>Enter</Kbd> {t('footerOpen')}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <Kbd>Esc</Kbd> {t('footerClose')}
-          </span>
-        </>
-      }
-    />
+    <>
+      <CommandPalette
+        commands={commands}
+        open={open}
+        onOpenChange={setOpen}
+        label={t('label')}
+        placeholder={t('placeholder')}
+        emptyText={t('empty')}
+        footer={
+          <>
+            <span className="inline-flex items-center gap-1.5">
+              <Kbd>↑</Kbd>
+              <Kbd>↓</Kbd> {t('footerMove')}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Kbd>Enter</Kbd> {t('footerOpen')}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Kbd>Esc</Kbd> {t('footerClose')}
+            </span>
+          </>
+        }
+      />
+      <Toast toast={toast} dismissLabel={t('dismiss')} onDismiss={dismissToast} durationMs={4000} />
+    </>
   );
 }

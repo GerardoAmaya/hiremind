@@ -101,7 +101,13 @@ export async function CompanyAndMoreRoles({
             <ul className="border-t border-border [&>li:last-child_article]:border-b-0">
               {more.map((job) => (
                 <li key={job.id}>
-                  <JobRow slug={organization.slug} job={job} idPrefix="more" />
+                  {/* Como en la lista: si todas se publicaron el mismo día, sin fecha por fila. */}
+                  <JobRow
+                    slug={organization.slug}
+                    job={job}
+                    idPrefix="more"
+                    showDate={!stats.sameDay}
+                  />
                 </li>
               ))}
             </ul>

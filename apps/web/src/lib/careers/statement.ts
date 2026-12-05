@@ -82,3 +82,39 @@ export function aboutRest(about: string | null, statement: Statement): string {
   }
   return about.trim();
 }
+
+export interface JobDeck {
+  /** Entradilla del héroe de la ficha ('' si no aporta nada). */
+  readonly deck: string;
+  /** Párrafos de "Sobre el puesto", sin repetir la entradilla. */
+  readonly paragraphs: readonly string[];
+}
+
+/**
+ * Entradilla de la ficha y cuerpo de "Sobre el puesto" sin repetirla. La entradilla es la primera
+ * oración de la descripción; se quita del primer párrafo (respetando sus saltos de línea). Si la
+ * descripción es una sola oración, o la oración se cortó con "…", no hay entradilla: el texto
+ * completo queda en "Sobre el puesto" (nunca el mismo párrafo dos veces).
+ */
+export function splitJobDeck(description: string, max = 200): JobDeck {
+  const paragraphs = description
+    .split(/\n\s*\n/)
+    .map((block) => block.trim())
+    .filter(Boolean);
+  const deck = firstSentence(description, max);
+  const flat = description.replace(/\s+/g, ' ').trim();
+  const first = paragraphs[0];
+  if (deck === '' || deck === flat || deck.endsWith('…') || first === undefined) {
+    return { deck: '', paragraphs };
+  }
+  if (!first.replace(/\s+/g, ' ').startsWith(deck)) return { deck: '', paragraphs };
+  // Avanza por el párrafo original contando solo caracteres visibles (aplanar solo une espacios).
+  let visible = deck.replace(/\s+/g, '').length;
+  let index = 0;
+  while (index < first.length && visible > 0) {
+    if (!/\s/.test(first.charAt(index))) visible -= 1;
+    index += 1;
+  }
+  const rest = first.slice(index).trim();
+  return { deck, paragraphs: rest === '' ? paragraphs.slice(1) : [rest, ...paragraphs.slice(1)] };
+}

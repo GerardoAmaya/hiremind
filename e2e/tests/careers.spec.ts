@@ -161,6 +161,17 @@ test.describe('public careers page', () => {
     await v.mouse.wheel(0, 1600);
     await expect(masthead).toHaveAttribute('data-scrolled', '');
     expect((await masthead.boundingBox())?.y).toBe(0);
+    // Con un modal abierto (paleta Cmd+K) la página no se desplaza y la barra sigue arriba: el
+    // bloqueo de scroll va solo en <html> (en <body> la barra se pegaba a body y saltaba).
+    await expect(async () => {
+      await v.keyboard.press('Control+k');
+      await expect(v.getByRole('dialog', { name: t('careers.palette.label') })).toBeVisible({
+        timeout: 1_000,
+      });
+    }).toPass();
+    expect((await masthead.boundingBox())?.y).toBe(0);
+    await v.keyboard.press('Escape');
+    await expect(v.getByRole('dialog', { name: t('careers.palette.label') })).toHaveCount(0);
     await v.evaluate(() => {
       window.scrollTo(0, 0);
     });

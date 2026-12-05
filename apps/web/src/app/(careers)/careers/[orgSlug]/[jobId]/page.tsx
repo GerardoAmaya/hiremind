@@ -16,7 +16,7 @@ import { ShareBar } from '@/features/careers/share-bar';
 import { careersPath } from '@/lib/api/careers';
 import { LEVEL_STEP, WORKPLACE_ICON } from '@/lib/careers/filters';
 import { fetchCareersPage, fetchPublicJob } from '@/lib/careers/server';
-import { firstSentence } from '@/lib/careers/statement';
+import { splitJobDeck } from '@/lib/careers/statement';
 import { hasCandidateSessionHint } from '@/lib/candidate/server';
 import { ogImages } from '@/lib/careers/og-routes';
 import { formatLocation, formatSalaryRange, logoPath } from '@/lib/careers/posting';
@@ -67,7 +67,7 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
   const detail = await fetchPublicJob(orgSlug, jobId);
   if (detail === null) notFound();
   const { organization, job } = detail;
-  // Ya la pidió el layout (cache() de React): "más vacantes" sin otra petición. Si falla, se omite.
+  // Ya la pidió el layout (cache() de React): "más vacantes" sin otra petición. Si falló, se omite.
   const page = await fetchCareersPage(orgSlug).catch(() => null);
   const t = await getTranslations('careers.job');
   const tc = await getTranslations('careers.categories');
@@ -75,11 +75,8 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
   const tp = await getTranslations('careers.posting');
   const locale = await getLocale();
   const accountHint = await hasCandidateSessionHint();
-  const paragraphs = job.description
-    .split(/\n\s*\n/)
-    .map((block) => block.trim())
-    .filter(Boolean);
-  const deck = firstSentence(job.description, 200);
+  // Entradilla (primera oración) y el resto de la descripción, sin repetir la misma frase.
+  const { deck, paragraphs } = splitJobDeck(job.description);
   const canonical = new URL(careersPath(organization.slug, job.id), siteUrl()).toString();
   const logo = logoPath(organization.slug, organization.logoVersion);
   const location = formatLocation(job.location, locale);

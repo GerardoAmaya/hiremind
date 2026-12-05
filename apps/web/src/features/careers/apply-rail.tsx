@@ -109,6 +109,7 @@ export function ApplyRail({
           <span ref={sentinelRef} aria-hidden className="block h-px" />
           <div
             ref={cardRef}
+            data-apply-rail
             role="group"
             aria-label={t('label')}
             data-state={rail ? 'open' : 'closed'}

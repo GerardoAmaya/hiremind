@@ -81,7 +81,7 @@ export default async function CareersPage({
       <section
         id={CAREERS_SECTION_IDS.roles}
         aria-labelledby="vacantes-title"
-        className="mx-auto max-w-6xl px-4 pb-14 pt-5 sm:px-8 sm:pt-8 lg:pb-20 lg:pt-12 lg-short:pt-6"
+        className="mx-auto max-w-6xl px-4 pb-12 pt-5 sm:px-8 sm:pt-8 lg:pb-14 lg:pt-12 lg-short:pt-6"
       >
         <RoleManifest
           slug={organization.slug}

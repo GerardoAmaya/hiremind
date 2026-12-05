@@ -10,7 +10,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type MouseEvent,
   type ReactNode,
 } from 'react';
@@ -35,10 +34,34 @@ const TitleContext = createContext<{
   readonly set: (value: DetailTitle | null) => void;
 }>({ value: null, set: () => undefined });
 
-/** Comparte el título de la vacante (lo monta la ficha) con la barra (vive en el layout). */
+/**
+ * Última URL de la lista (con sus filtros) vista en esta visita. La lista escribe sus filtros con
+ * history.pushState y las filas navegan en el cliente, así que document.referrer no sirve: la lista
+ * la registra aquí y la flecha de la ficha vuelve a ella. Una ficha cargada en frío no tiene lista
+ * registrada y vuelve a la lista sin filtros (nunca a unos viejos).
+ */
+const ListUrlContext = createContext<{
+  readonly value: string | null;
+  readonly set: (value: string | null) => void;
+}>({ value: null, set: () => undefined });
+
+/**
+ * Comparte con la barra (vive en el layout) el título de la vacante (lo monta la ficha) y la última
+ * URL de la lista.
+ */
 export function MastheadProvider({ children }: { readonly children: ReactNode }) {
   const [value, set] = useState<DetailTitle | null>(null);
-  return <TitleContext value={{ value, set }}>{children}</TitleContext>;
+  const [listUrl, setListUrl] = useState<string | null>(null);
+  return (
+    <TitleContext value={{ value, set }}>
+      <ListUrlContext value={{ value: listUrl, set: setListUrl }}>{children}</ListUrlContext>
+    </TitleContext>
+  );
+}
+
+/** La lista registra su URL actual (ruta y filtros) para que la ficha vuelva a ella. */
+export function useRememberListUrl(): (url: string) => void {
+  return useContext(ListUrlContext).set;
 }
 
 /** La ficha lo monta para que la barra muestre su título al desplazarse. No pinta nada. */
@@ -93,7 +116,7 @@ function usePassed(selector: string | null, deps: readonly unknown[] = []): bool
   return state.key === key && state.passed;
 }
 
-/** Línea inferior y velo de la barra al desplazarse (data-scrolled), con un centinela de 1px. */
+/** Línea inferior de la barra al desplazarse (data-scrolled), con un centinela de 1px. */
 export function MastheadScrollState() {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -118,28 +141,10 @@ export function MastheadScrollState() {
   );
 }
 
-const noSubscribe = () => () => undefined;
-const readReferrer = () => document.referrer;
-const serverReferrer = () => '';
-
-/** La lista con sus filtros si el referrer es la misma lista en este sitio; si no, null. */
-function listWithFilters(referrer: string, href: string): string | null {
-  if (referrer === '') return null;
-  try {
-    const from = new URL(referrer);
-    return from.origin === window.location.origin && from.pathname === href
-      ? `${from.pathname}${from.search}`
-      : null;
-  } catch {
-    // Referrer inválido: la lista sin filtros.
-    return null;
-  }
-}
-
 /**
  * Identidad de la barra (marca + nombre, pintados en el servidor como `children`). En la ficha
- * suma una flecha y vuelve a la lista conservando sus filtros si de ahí se llegó (el referrer solo
- * se lee en el cliente; no lleva secretos).
+ * suma una flecha y vuelve a la lista conservando sus filtros si de ahí se llegó en esta visita
+ * (ListUrlContext).
  */
 export function MastheadIdentity({
   href,
@@ -155,8 +160,10 @@ export function MastheadIdentity({
 }) {
   const detail = useDetailMode();
   const sr = detail ? backLabel : label;
-  const referrer = useSyncExternalStore(noSubscribe, readReferrer, serverReferrer);
-  const target = detail ? (listWithFilters(referrer, href) ?? href) : href;
+  const listUrl = useContext(ListUrlContext).value;
+  // Solo la lista de esta misma empresa (ruta exacta, con o sin query).
+  const sameList = listUrl !== null && (listUrl === href || listUrl.startsWith(`${href}?`));
+  const target = detail && sameList ? listUrl : href;
   return (
     <Link href={target} className="group flex min-w-0 items-center gap-2.5 sm:gap-3">
       {sr.before !== '' ? <span className="sr-only">{sr.before}</span> : null}
@@ -297,28 +304,44 @@ function DetailTitleSlot() {
 /**
  * Botón de la derecha. En la página de la empresa, "Ver vacantes (n)" lleva a #vacantes y aparece
  * cuando el héroe ya subió; en la ficha (lg+), "Aplicar" lleva al formulario y se esconde mientras
- * el botón del héroe o el formulario están a la vista (nunca dos llamados a aplicar a la vez). En
+ * el botón del héroe, el formulario o la tarjeta del riel están a la vista (nunca dos llamados a
+ * aplicar a la vez); vuelve cuando el formulario ya subió y el riel quedó atrás. En
  * móvil, la ficha tiene su propia barra inferior para aplicar.
  */
 export function MastheadCta({ count }: { readonly count: number }) {
-  const detail = useDetailMode();
+  // El segmento identifica la vacante: al pasar de una ficha a otra (Más vacantes) la barra sigue
+  // montada en el layout y debe observar el panel y el riel nuevos, no los de la ficha anterior.
+  const segment = useSelectedLayoutSegment();
+  const detail = segment !== null;
   const t = useTranslations('careers.masthead');
-  const heroPassed = usePassed(detail ? '[data-apply-cta]' : '[data-hero-end]', [detail]);
-  const [applyNear, setApplyNear] = useState(false);
+  const heroPassed = usePassed(detail ? '[data-apply-cta]' : '[data-hero-end]', [segment]);
+  // Estados con la clave de la vista (como usePassed): el valor de otra ficha deja de contar.
+  const [near, setNear] = useState<{ readonly key: string | null; readonly on: boolean }>({
+    key: null,
+    on: false,
+  });
+  const [rail, setRail] = useState<{ readonly key: string | null; readonly on: boolean }>({
+    key: null,
+    on: false,
+  });
+  const applyNear = near.key === segment && near.on;
+  const railOpen = rail.key === segment && rail.on;
 
   useEffect(() => {
-    if (!detail || typeof IntersectionObserver === 'undefined') return;
+    if (segment === null || typeof IntersectionObserver === 'undefined') return;
     const panel = document.getElementById(APPLY_ANCHOR);
     if (panel === null) return;
-    // "Cerca": al menos un cuarto del panel a la vista, o ya por encima (lo leyó y bajó más).
+    // "Cerca": al menos un cuarto del panel a la vista (o, si es muy alto, ocupa buena parte de la
+    // ventana). Ya por encima no cuenta: el botón vuelve cuando el formulario subió.
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry === undefined) return;
-        setApplyNear(
-          entry.intersectionRatio >= 0.25 ||
-            (entry.isIntersecting && entry.intersectionRect.height >= window.innerHeight * 0.4) ||
-            entry.boundingClientRect.bottom < 0,
-        );
+        setNear({
+          key: segment,
+          on:
+            entry.intersectionRatio >= 0.25 ||
+            (entry.isIntersecting && entry.intersectionRect.height >= window.innerHeight * 0.4),
+        });
       },
       { threshold: [0, 0.25, 0.5] },
     );
@@ -326,9 +349,25 @@ export function MastheadCta({ count }: { readonly count: number }) {
     return () => {
       observer.disconnect();
     };
-  }, [detail]);
+  }, [segment]);
 
-  const shown = detail ? heroPassed && !applyNear : heroPassed && count > 0;
+  // La tarjeta del riel (ApplyRail, escritorio) ya es un llamado a aplicar: mientras está abierta,
+  // la barra no muestra el suyo. Se lee su data-state (lo cambia el propio riel con IO); al montar
+  // está cerrada, así que basta con escuchar sus cambios.
+  useEffect(() => {
+    if (segment === null || typeof MutationObserver === 'undefined') return;
+    const card = document.querySelector('[data-apply-rail]');
+    if (card === null) return;
+    const observer = new MutationObserver(() => {
+      setRail({ key: segment, on: card.getAttribute('data-state') === 'open' });
+    });
+    observer.observe(card, { attributes: true, attributeFilter: ['data-state'] });
+    return () => {
+      observer.disconnect();
+    };
+  }, [segment]);
+
+  const shown = detail ? heroPassed && !applyNear && !railOpen : heroPassed && count > 0;
 
   const onApply = (event: MouseEvent<HTMLAnchorElement>) => {
     const panel = document.getElementById(APPLY_ANCHOR);
@@ -349,6 +388,9 @@ export function MastheadCta({ count }: { readonly count: number }) {
       className={cn(
         buttonVariants({ variant: 'brand', size: 'sm' }),
         'hm-masthead-reveal h-9 shrink-0 px-3',
+        // En móvil, oculto no guarda su hueco: el nombre de la empresa usa ese ancho. Solo cambia
+        // cuánto se recorta el nombre (nada se mueve: sin CLS).
+        'max-sm:data-[state=hidden]:hidden',
         detail && 'max-lg:hidden',
       )}
     >

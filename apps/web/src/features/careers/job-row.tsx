@@ -129,30 +129,38 @@ export function JobRow({
             </span>
           ) : null}
         </Heading>
-        <p
-          id={metaId}
-          className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-text-2"
-        >
-          {meta.map((item, index) => (
-            <span key={item.key} className="inline-flex items-center gap-3">
-              {index > 0 ? <span aria-hidden className="h-3 w-px bg-border" /> : null}
-              <span className="inline-flex items-center">{item.node}</span>
-            </span>
-          ))}
-          {stack.length > 0 ? (
-            <span className="hidden items-center gap-1.5 pl-1 lg:inline-flex">
-              <span className="sr-only">{t('stack')}: </span>
-              {stack.map((item) => (
+        {/* Separadores al inicio de cada dato, en el hueco a su izquierda. La lista se corre a la
+            izquierda el ancho de ese hueco y el contenedor la recorta: el separador del primer dato
+            de cada línea queda fuera (nunca un "|" huérfano al envolver en móvil). */}
+        <div className="overflow-hidden">
+          <p
+            id={metaId}
+            className="-ml-3 flex flex-wrap items-center gap-y-1 font-mono text-xs text-text-2"
+          >
+            {meta.map((item) => (
+              <span key={item.key} className="relative inline-flex items-center pl-3">
                 <span
-                  key={item}
-                  className="inline-flex h-5 max-w-[9rem] items-center border border-border px-1.5 text-[0.6875rem]"
-                >
-                  <span className="truncate">{item}</span>
-                </span>
-              ))}
-            </span>
-          ) : null}
-        </p>
+                  aria-hidden
+                  className="absolute left-1.5 top-1/2 h-3 w-px -translate-y-1/2 bg-border"
+                />
+                {item.node}
+              </span>
+            ))}
+            {stack.length > 0 ? (
+              <span className="hidden items-center gap-1.5 pl-4 lg:inline-flex">
+                <span className="sr-only">{t('stack')}: </span>
+                {stack.map((item) => (
+                  <span
+                    key={item}
+                    className="inline-flex h-5 max-w-[9rem] items-center border border-border px-1.5 text-[0.6875rem]"
+                  >
+                    <span className="truncate">{item}</span>
+                  </span>
+                ))}
+              </span>
+            ) : null}
+          </p>
+        </div>
       </div>
       <Icon
         name={external ? 'external' : 'arrowUpRight'}

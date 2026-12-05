@@ -6047,8 +6047,8 @@
         },
         "either": {
           "title": "Practical exercise or technical interview",
-          "detail": "Depending on the role: you solve an exercise in your own repository or talk through technical topics by voice.",
-          "meta": "30–60 min"
+          "detail": "Depending on the role: you solve an exercise in your own repository and defend it by voice, or talk through technical topics by voice.",
+          "meta": "30–75 min"
         }
       },
       "sectionTitle": "How we hire",
@@ -6284,6 +6284,8 @@
       "remote": "Filter: remote",
       "copy": "Copy link to this page",
       "copied": "Link copied",
+      "copyFailed": "Couldn't copy the link",
+      "dismiss": "Dismiss notice",
       "locale": "Switch language to Español",
       "footerMove": "to move",
       "footerOpen": "to open",
@@ -6316,6 +6318,10 @@
       "a4": "From the link in any process email, or at <link>Delete my data</link>. Recordings, transcripts and CV are deleted."
     },
     "companySection": {
+      "languageNames": {
+        "es": "Spanish",
+        "en": "English"
+      },
       "titleAbout": "About {org}",
       "titleWhere": "Where and how we work",
       "factSheet": "{org} at a glance",

@@ -1,35 +1,31 @@
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
-import { CountUp } from '@hiremind/ui';
 import type { CareersStats } from '@/lib/careers/stats';
 
 /**
  * Tira de datos bajo el héroe: solo cifras derivadas de las vacantes publicadas (áreas, ubicaciones,
  * cuántas son remotas o híbridas e idiomas de entrevista). Una celda sin datos no se pinta; sin
- * ninguna, la tira no existe. Los números cuentan una vez (CountUp, 60 ms entre celdas) dentro de
- * cajas de ancho fijo (CLS 0); con movimiento reducido salen directos.
+ * ninguna, la tira no existe. Los números se pintan en el servidor con su valor real y no se animan:
+ * un conteo desde 0 mostraría "0 áreas" en el HTML, a los rastreadores y antes de hidratar (una
+ * cifra falsa en la primera pantalla).
  */
 export async function SpecStrip({ stats, capped }: { stats: CareersStats; capped: boolean }) {
   const t = await getTranslations('careers.spec');
   const tlang = await getTranslations('careers.languages');
   const cells: { key: string; label: string; value: ReactNode }[] = [];
-  const number = (value: number, index: number) => (
-    <span className="inline-block min-w-[2ch]">
-      <CountUp value={value} durationMs={900} delayMs={index * 60} />
-    </span>
-  );
+  const number = (value: number) => <span className="inline-block min-w-[2ch]">{value}</span>;
   if (stats.categories.length > 0) {
     cells.push({
       key: 'areas',
       label: t('areas'),
-      value: number(stats.categories.length, cells.length),
+      value: number(stats.categories.length),
     });
   }
   if (stats.locations > 0) {
     cells.push({
       key: 'locations',
       label: t('locations'),
-      value: number(stats.locations, cells.length),
+      value: number(stats.locations),
     });
   }
   // Con la lista recortada (más de 100 vacantes) "N de total" no sería exacto: no se muestra.
@@ -39,7 +35,7 @@ export async function SpecStrip({ stats, capped }: { stats: CareersStats; capped
       label: t('flexible'),
       value: (
         <>
-          {number(stats.flexible, cells.length)}{' '}
+          {number(stats.flexible)}{' '}
           <span className="text-[0.6em] text-text-2">
             {t('flexibleOf', { total: stats.total })}
           </span>

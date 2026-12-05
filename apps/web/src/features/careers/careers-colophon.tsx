@@ -38,7 +38,7 @@ export async function CareersColophon({
     <>
       <section
         aria-labelledby="careers-closing"
-        className="mx-auto w-full max-w-6xl px-4 pb-14 pt-6 sm:px-8 lg:pb-20"
+        className="mx-auto w-full max-w-6xl px-4 pb-12 pt-6 sm:px-8 lg:pb-16"
       >
         <HudFrame className="border-t-2 border-t-brand px-5 py-8 sm:px-10 sm:py-10">
           <Folio>{t('closing.folio')}</Folio>

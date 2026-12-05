@@ -26,6 +26,14 @@ type StatsJob = Pick<
   'category' | 'language' | 'location' | 'postedAt' | 'workplaceType'
 >;
 
+/**
+ * Clave única de una ubicación: ciudad recortada y en minúsculas más el país ("san salvador|SV" o
+ * "|SV"). La usan la tira de cifras y "Dónde contratamos", así las dos cuentan lo mismo.
+ */
+export function locationKey(location: NonNullable<PublicJobSummary['location']>): string {
+  return `${(location.city ?? '').trim().toLowerCase()}|${location.country}`;
+}
+
 /** Cifras de la tira de datos y del índice. Pura: se prueba con listas de 0, 1 y N vacantes. */
 export function deriveCareersStats(jobs: readonly StatsJob[]): CareersStats {
   const categories = new Set<JobCategory>();
@@ -39,7 +47,7 @@ export function deriveCareersStats(jobs: readonly StatsJob[]): CareersStats {
     categories.add(job.category);
     languages.add(job.language);
     if (job.location !== null) {
-      locations.add(`${job.location.city?.trim().toLowerCase() ?? ''}|${job.location.country}`);
+      locations.add(locationKey(job.location));
     }
     if (job.workplaceType !== null) {
       withMode += 1;
@@ -78,19 +86,28 @@ export function newRoleIds(
 
 /**
  * Dónde contrata la empresa: cada ubicación distinta ("San Salvador, SV" o el país) con cuántas
- * vacantes tiene, de más a menos (empates en orden alfabético). Sin ubicación no cuenta.
+ * vacantes tiene, de más a menos (empates en orden alfabético). Sin ubicación no cuenta. Agrupa con
+ * locationKey (igual que la tira de cifras) y muestra la ciudad como se escribió la primera vez.
  */
 export function hiringPlaces(
   jobs: readonly Pick<PublicJobSummary, 'location'>[],
   locale: string,
 ): { readonly label: string; readonly count: number }[] {
-  const counts = new Map<string, number>();
+  const places = new Map<string, { label: string; count: number }>();
   for (const job of jobs) {
-    const label = formatShortLocation(job.location, locale);
-    if (label !== null) counts.set(label, (counts.get(label) ?? 0) + 1);
+    if (job.location === null) continue;
+    const key = locationKey(job.location);
+    const found = places.get(key);
+    if (found !== undefined) {
+      found.count += 1;
+      continue;
+    }
+    const city = (job.location.city ?? '').trim();
+    const label = formatShortLocation({ ...job.location, city: city === '' ? null : city }, locale);
+    if (label !== null) places.set(key, { label, count: 1 });
   }
-  return [...counts]
-    .map(([label, count]) => ({ label, count }))
+  return [...places.values()]
+    .map(({ label, count }) => ({ label, count }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, locale));
 }
 

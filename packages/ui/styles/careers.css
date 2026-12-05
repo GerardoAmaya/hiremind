@@ -22,21 +22,26 @@
 html:has([data-careers-masthead]) {
   scroll-padding-top: calc(var(--hm-careers-nav-h) + var(--hm-careers-rail-h) + 1rem);
 }
+/* Barra genérica (cuenta, confirmar, borrar): fija desde sm, en una sola fila. */
+@media (min-width: 40rem) {
+  html:has([data-careers-chrome]) {
+    scroll-padding-top: calc(var(--hm-careers-nav-h) + 1rem);
+  }
+}
 
 @layer components {
-  /* Masthead fijo: fondo sólido arriba; al desplazarse, un velo apenas translúcido con un desenfoque
-     sutil y la línea inferior (data-scrolled lo pone un IntersectionObserver, sin escuchar scroll). */
+  /* Masthead fijo: fondo sólido siempre; al desplazarse aparece la línea inferior (data-scrolled lo
+     pone un IntersectionObserver, sin escuchar scroll). Sin backdrop-filter, filter ni transform en
+     la barra: cualquiera de ellos la haría el bloque contenedor de sus hijos position:fixed y la hoja
+     de preferencias (móvil) quedaría metida en los 56 px de la barra. */
   [data-careers-masthead] {
     transition:
       border-color 150ms var(--hm-ease-out),
-      box-shadow 150ms var(--hm-ease-out),
-      background-color 150ms var(--hm-ease-out);
+      box-shadow 150ms var(--hm-ease-out);
   }
   [data-careers-masthead][data-scrolled] {
     border-bottom-color: var(--hm-border);
-    background-color: color-mix(in oklch, var(--hm-bg) 92%, transparent);
     box-shadow: 0 1px 0 var(--hm-border);
-    backdrop-filter: blur(4px);
   }
 
   /* Elementos del masthead que aparecen al pasar un punto (CTA, título de la vacante). Ocultos

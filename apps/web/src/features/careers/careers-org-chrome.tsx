@@ -29,7 +29,7 @@ export async function CareersOrgChrome({
     <div data-careers-brand className="relative flex min-h-screen flex-col">
       <a
         href="#careers-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-50 focus:bg-amber focus:px-3 focus:py-2 focus:text-on-amber"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-60 focus:bg-amber focus:px-3 focus:py-2 focus:text-on-amber"
       >
         {t('skip')}
       </a>

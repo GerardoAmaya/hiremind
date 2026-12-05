@@ -52,6 +52,7 @@ import { newRoleIds } from '@/lib/careers/stats';
 import { Folio } from './folio';
 import { JobRow } from './job-row';
 import { RolePalette } from './role-palette';
+import { useRememberListUrl } from './masthead-state';
 
 export interface RoleManifestProps {
   readonly slug: string;
@@ -81,7 +82,10 @@ const STAGGER_MS = 700;
 /** Espera antes de escribir la búsqueda en la URL (la lista se filtra al instante igual). */
 const QUERY_URL_DELAY_MS = 300;
 
-/** Pestañas de área visibles en el riel (lg); con más áreas, las de menos vacantes van a "Más". */
+/**
+ * Pestañas de área visibles en el riel (xl); con más áreas, las de menos vacantes van a "Más". Entre
+ * lg y xl no caben junto a Nivel y Modalidad (se pisaban): ahí el área es un menú.
+ */
 export const AREA_TABS_MAX = 4;
 const AREA_TABS_WITH_MORE = 3;
 
@@ -179,6 +183,12 @@ export function RoleManifest({
     ).filters;
     if (!sameFilters(filters, fromUrl)) setFilters(fromUrl);
   }
+
+  // La barra (layout) recuerda esta URL: la flecha de la ficha vuelve a la lista con sus filtros.
+  const rememberListUrl = useRememberListUrl();
+  useEffect(() => {
+    rememberListUrl(urlKey ? `${pathname}?${urlKey}` : pathname);
+  }, [rememberListUrl, urlKey, pathname]);
 
   // Un link con un filtro que no existe aquí: la URL vuelve a la que de verdad se muestra.
   useEffect(() => {
@@ -362,7 +372,7 @@ export function RoleManifest({
   const areaFacet = facetDefs.find((facet) => facet.key === 'categories');
   const menuFacets = facetDefs.filter((facet) => facet.key !== 'categories');
 
-  // Pestañas de área (lg): todas si caben; si no, las de más vacantes y el resto en "Más áreas".
+  // Pestañas de área (xl): todas si caben; si no, las de más vacantes y el resto en "Más áreas".
   const areaOptions = areaFacet?.options ?? [];
   const byCount = [...areaOptions].sort(
     (a, b) => (categoryCounts.get(b.value) ?? 0) - (categoryCounts.get(a.value) ?? 0),
@@ -449,7 +459,7 @@ export function RoleManifest({
               <div
                 role="group"
                 aria-label={t('facetCategory')}
-                className="hidden min-w-0 flex-1 items-stretch lg:flex"
+                className="hidden min-w-0 flex-1 items-stretch xl:flex"
               >
                 <AreaTab
                   label={ti('all')}
@@ -495,12 +505,12 @@ export function RoleManifest({
                 ) : null}
               </div>
             ) : (
-              <div className="hidden flex-1 lg:block" />
+              <div className="hidden flex-1 xl:block" />
             )}
             {facetDefs.length > 0 ? (
               <>
                 <div className="hidden md:ml-auto md:flex">
-                  {/* El área va en pestañas desde lg; entre md y lg, en su menú. */}
+                  {/* El área va en pestañas desde xl; entre md y xl, en su menú. */}
                   {areaFacet !== undefined ? (
                     <FilterMenu
                       label={areaFacet.label}
@@ -514,7 +524,7 @@ export function RoleManifest({
                       }}
                       clearLabel={t('clearFacet')}
                       selectedLabel={(count) => t('selectedCount', { count })}
-                      className="border-l border-border lg:hidden"
+                      className="border-l border-border xl:hidden"
                     />
                   ) : null}
                   {menuFacets.map((facet) => (
