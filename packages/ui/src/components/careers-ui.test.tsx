@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BrandMark, monogramOf } from './brand-mark';
+import { BrandScope } from './brand-scope';
 import { CategoryMark } from './category-mark';
 import { CopyButton } from './copy-button';
 import { FitSignal } from './fit-signal';
@@ -14,6 +15,7 @@ import { MetaChip } from './meta-chip';
 import { ProcessTrack } from './process-track';
 import { SearchInput } from './search-input';
 import { SignalLock } from './signal-lock';
+import { SocialLinks } from './social-links';
 
 afterEach(() => {
   cleanup();
@@ -349,5 +351,66 @@ describe('careers redesign components', () => {
       />,
     );
     expect(screen.queryByText('⌘K')).toBeNull();
+  });
+
+  it('SocialLinks: glyph plus a visible name, new tab with nofollow, nothing when empty', () => {
+    render(
+      <SocialLinks
+        label="Redes de Acme"
+        newTabLabel="(se abre en otra pestaña)"
+        items={[
+          { network: 'linkedin', href: 'https://www.linkedin.com/company/acme', label: 'LinkedIn' },
+          { network: 'github', href: 'https://github.com/acme', label: 'GitHub' },
+        ]}
+      />,
+    );
+    const list = screen.getByRole('list', { name: 'Redes de Acme' });
+    const links = list.querySelectorAll('a');
+    expect(links).toHaveLength(2);
+    const first = screen.getByRole('link', { name: /LinkedIn/ });
+    expect(first.getAttribute('rel')).toBe('noopener noreferrer nofollow');
+    expect(first.getAttribute('target')).toBe('_blank');
+    expect(first.textContent).toContain('(se abre en otra pestaña)');
+    cleanup();
+    const { container } = render(<SocialLinks label="x" newTabLabel="y" items={[]} />);
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('BrandScope sets the brand variables through CSSOM, never a style attribute in SSR', () => {
+    const tokens = {
+      brand: '#0057ff',
+      brandText: '#3677ff',
+      brandMark: '#0057ff',
+      onBrand: '#ffffff',
+    };
+    const html = renderToStaticMarkup(
+      <BrandScope theme="dark" tokens={tokens}>
+        <span>x</span>
+      </BrandScope>,
+    );
+    expect(html).not.toContain('style=');
+    expect(html).toContain('data-careers-brand');
+    const { container, rerender } = render(
+      <BrandScope theme="light" tokens={tokens}>
+        <span>x</span>
+      </BrandScope>,
+    );
+    const node = container.firstElementChild as HTMLElement;
+    expect(node.getAttribute('data-theme')).toBe('light');
+    expect(node.style.getPropertyValue('--hm-brand')).toBe('#0057ff');
+    expect(node.style.getPropertyValue('--hm-on-brand')).toBe('#ffffff');
+    // Un valor que no es #rrggbb (o null) quita las variables: vuelve el ámbar.
+    rerender(
+      <BrandScope theme="light" tokens={{ ...tokens, brand: 'red;}body{x' }}>
+        <span>x</span>
+      </BrandScope>,
+    );
+    expect(node.style.getPropertyValue('--hm-brand')).toBe('');
+    rerender(
+      <BrandScope theme="light" tokens={null}>
+        <span>x</span>
+      </BrandScope>,
+    );
+    expect(node.style.getPropertyValue('--hm-brand-text')).toBe('');
   });
 });

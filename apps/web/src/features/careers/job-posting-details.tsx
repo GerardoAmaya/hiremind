@@ -3,6 +3,7 @@ import type { PublicJobDetail } from '@hiremind/shared';
 import { MetaChip } from '@hiremind/ui';
 import { WORKPLACE_ICON } from '@/lib/careers/filters';
 import { formatLocation } from '@/lib/careers/posting';
+import { roleOnlyBenefits } from '@/lib/careers/stats';
 
 type PublicJob = PublicJobDetail['job'];
 
@@ -47,11 +48,28 @@ const SECTIONS = ['responsibilities', 'requirements', 'benefits'] as const;
 
 /**
  * Responsabilidades, requisitos y beneficios como listas reales (no texto pegado). Cada punto
- * lleva una marca corta ámbar; el texto es del reclutador y se pinta como texto.
+ * lleva una marca corta con el acento; el texto es del reclutador y se pinta como texto. En
+ * beneficios van primero los de toda la empresa (fase B, con su etiqueta) y luego los propios del
+ * puesto que no repiten uno de ellos.
  */
-export async function PostingSections({ job }: { job: PublicJob }) {
+export async function PostingSections({
+  job,
+  perks = [],
+}: {
+  job: PublicJob;
+  /** Beneficios de toda la empresa (fase B). */
+  perks?: readonly string[];
+}) {
   const t = await getTranslations('careers.posting');
-  const sections = SECTIONS.filter((key) => job[key].length > 0);
+  const lists = {
+    responsibilities: job.responsibilities.map((text) => ({ text, company: false })),
+    requirements: job.requirements.map((text) => ({ text, company: false })),
+    benefits: [
+      ...perks.map((text) => ({ text, company: true })),
+      ...roleOnlyBenefits(perks, job.benefits).map((text) => ({ text, company: false })),
+    ],
+  };
+  const sections = SECTIONS.filter((key) => lists[key].length > 0);
   if (sections.length === 0) return null;
   return (
     <>
@@ -66,10 +84,17 @@ export async function PostingSections({ job }: { job: PublicJob }) {
             {t(key)}
           </h2>
           <ul className="max-w-[68ch] space-y-2.5 text-pretty leading-relaxed text-text-2">
-            {job[key].map((item, index) => (
+            {lists[key].map((item, index) => (
               <li key={index} className="grid grid-cols-[0.75rem_minmax(0,1fr)] gap-3">
                 <span aria-hidden className="mt-[0.7em] h-px w-3 bg-brand-mark" />
-                <span>{item}</span>
+                <span>
+                  {item.text}
+                  {item.company ? (
+                    <span className="ml-2 whitespace-nowrap font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-brand-text">
+                      {t('companyWide')}
+                    </span>
+                  ) : null}
+                </span>
               </li>
             ))}
           </ul>

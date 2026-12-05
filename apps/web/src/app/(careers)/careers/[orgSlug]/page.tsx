@@ -79,7 +79,7 @@ export default async function CareersPage({
     <>
       <CareersBeacon slug={organization.slug} />
       <CompanyHero organization={organization} stats={stats} />
-      <SpecStrip stats={stats} capped={capped} />
+      <SpecStrip stats={stats} capped={capped} organization={organization} />
       <section
         id={CAREERS_SECTION_IDS.roles}
         aria-labelledby="vacantes-title"
@@ -98,7 +98,12 @@ export default async function CareersPage({
         />
       </section>
       <CareersProcessSection org={organization.name} modes={stats.modes} />
-      <BenefitsSection benefits={page.benefitsSummary} total={jobs.length} folio="03" />
+      <BenefitsSection
+        benefits={page.benefitsSummary}
+        perks={organization.perks}
+        total={jobs.length}
+        folio="03"
+      />
       <CompanySection
         organization={organization}
         jobs={jobs}

@@ -1,4 +1,5 @@
 import type {
+  BenefitSummary,
   EvaluationMode,
   JobCategory,
   Locale,
@@ -165,9 +166,45 @@ export function workplaceSplit(
   }));
 }
 
-/** La sección de beneficios existe (y el masthead la enlaza) solo si la API resumió alguno. */
+/**
+ * La sección de beneficios existe (y el masthead la enlaza) si la empresa declaró beneficios de toda
+ * la empresa (fase B) o si la API resumió alguno de sus vacantes.
+ */
 export function hasBenefitsSection(
-  page: Pick<PublicCareersPage, 'benefitsSummary' | 'jobs'>,
+  page: Pick<PublicCareersPage, 'benefitsSummary' | 'jobs'> & {
+    readonly organization?: Pick<PublicCareersPage['organization'], 'perks'>;
+  },
 ): boolean {
+  if ((page.organization?.perks.length ?? 0) > 0) return true;
   return page.benefitsSummary.length > 0 && page.jobs.length > 0;
+}
+
+/** Un beneficio de la sección: de toda la empresa (fase B) o resumido de las vacantes. */
+export type BenefitItem =
+  | { readonly kind: 'company'; readonly label: string }
+  | { readonly kind: 'roles'; readonly label: string; readonly count: number };
+
+const benefitKey = (label: string) => label.replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+
+/**
+ * Beneficios en orden: primero los de toda la empresa (como los escribió), luego los de las
+ * vacantes que no repiten uno de la empresa (sin distinguir mayúsculas ni espacios).
+ */
+export function mergeBenefits(
+  perks: readonly string[],
+  summary: readonly BenefitSummary[],
+): BenefitItem[] {
+  const seen = new Set(perks.map(benefitKey));
+  return [
+    ...perks.map((label) => ({ kind: 'company' as const, label })),
+    ...summary
+      .filter((benefit) => !seen.has(benefitKey(benefit.label)))
+      .map((benefit) => ({ kind: 'roles' as const, label: benefit.label, count: benefit.count })),
+  ];
+}
+
+/** Beneficios de una vacante sin los que ya dice la empresa para todos (la ficha los lista arriba). */
+export function roleOnlyBenefits(perks: readonly string[], benefits: readonly string[]): string[] {
+  const seen = new Set(perks.map(benefitKey));
+  return benefits.filter((benefit) => !seen.has(benefitKey(benefit)));
 }

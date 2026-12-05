@@ -148,7 +148,11 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
               </p>
             ) : null}
           </div>
-          <RoleLedger job={job} />
+          <RoleLedger
+            job={job}
+            org={organization.name}
+            responseSlaDays={organization.responseSlaDays}
+          />
         </div>
       </section>
 
@@ -171,7 +175,7 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
             </div>
           </section>
 
-          <PostingSections job={job} />
+          <PostingSections job={job} perks={organization.perks} />
 
           {job.stack.length > 0 ? (
             <section

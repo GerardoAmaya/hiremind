@@ -4506,6 +4506,7 @@
           "candidate__cv_purged": "A candidate’s CV was purged",
           "candidate__cv_viewed": "Opened a candidate’s CV",
           "candidate__restored": "Restored a candidate",
+          "careers__brand_updated": "Edited the careers page brand",
           "careers__logo_deleted": "Removed the careers page logo",
           "careers__logo_updated": "Changed the careers page logo",
           "careers__profile_updated": "Edited the careers page",
@@ -5999,7 +6000,8 @@
       "moreRoles": "More roles at {org}",
       "allRoles": "{count, plural, one {See {org}'s role} other {See all # roles at {org}}}",
       "applyCta": "Apply",
-      "companyTitle": "The company"
+      "companyTitle": "The company",
+      "responseValue": "Within {days, plural, one {# business day} other {# business days}}"
     },
     "rail": {
       "label": "Apply shortcut",
@@ -6165,7 +6167,8 @@
       "salaryNote": "Gross range published by {org}.",
       "responsibilities": "What you'll do",
       "requirements": "What we're looking for",
-      "benefits": "What we offer"
+      "benefits": "What we offer",
+      "companyWide": "Company-wide"
     },
     "share": {
       "title": "Share this role",
@@ -6256,7 +6259,9 @@
       "pillVoice": "Voice · 20 min",
       "pillHuman": "A person decides",
       "salaryKey": "Salary",
-      "salaryValue": "Published on {count} of {total, plural, one {# role} other {# roles}}"
+      "salaryValue": "Published on {count} of {total, plural, one {# role} other {# roles}}",
+      "responseSla": "{org} replies within {days, plural, one {# business day} other {# business days}}",
+      "pillSla": "Reply within {days, plural, one {# day} other {# days}}"
     },
     "spec": {
       "label": "The company in numbers",
@@ -6264,7 +6269,9 @@
       "locations": "Locations",
       "flexible": "Remote or hybrid",
       "flexibleOf": "of {total}",
-      "languages": "Interview languages"
+      "languages": "Interview languages",
+      "founded": "Founded",
+      "hq": "HQ"
     },
     "index": {
       "title": "Roles",
@@ -6342,13 +6349,24 @@
       "modality": "Work mode",
       "languages": "Interview languages",
       "rolesIn": "{count, plural, one {# role} other {# roles}}",
-      "modeMeter": "{mode}: {count} of {total}"
+      "modeMeter": "{mode}: {count} of {total}",
+      "values": "How we work",
+      "founded": "Founded",
+      "hq": "Headquarters",
+      "social": "{org} on social media",
+      "networks": {
+        "linkedin": "LinkedIn",
+        "github": "GitHub",
+        "x": "X",
+        "instagram": "Instagram"
+      }
     },
     "closing": {
       "folio": "End",
       "title": "Don't see your role? We'd still like to meet you.",
       "profile": "Create your profile and apply in one click",
-      "website": "Visit {host}"
+      "website": "Visit {host}",
+      "sla": "{org} replies within {days, plural, one {# business day} other {# business days}}"
     },
     "colophon": {
       "label": "Careers page footer",
@@ -6359,7 +6377,10 @@
       "title": "Benefits",
       "lede": "What the open roles offer today, most common first.",
       "scope": "In {count} of {total, plural, one {# role} other {# roles}}",
-      "scopeAll": "{total, plural, one {In the role} =2 {In both roles} other {In all # roles}}"
+      "scopeAll": "{total, plural, one {In the role} =2 {In both roles} other {In all # roles}}",
+      "companyWide": "Company-wide",
+      "ledeCompany": "What the company offers its whole team.",
+      "ledeMixed": "First, what the company offers its whole team; then, what the open roles add."
     }
   },
   "applications": {
@@ -6532,7 +6553,90 @@
     "loading": "Loading the jobs page settings…",
     "logoPrompt": "Drop an image here or choose a file",
     "logoUploading": "Uploading logo…",
-    "aboutPlaceholder": "What your company does and why people like working there."
+    "aboutPlaceholder": "What your company does and why people like working there.",
+    "brand": {
+      "title": "Brand",
+      "lede": "The color and facts that make the careers page yours. Everything is optional: anything left empty is not shown.",
+      "color": "Brand color",
+      "colorHelp": "Used on buttons, active filters and accents on your careers page. We adjust the shade so it always reads well.",
+      "colorPicker": "Pick",
+      "colorHex": "Hex code",
+      "colorInvalid": "Use a #rrggbb color, for example #0057ff.",
+      "clear": "Remove color",
+      "adjusted": "We adjusted the shade so it reads well in {themes, select, both {both themes} dark {the dark theme} other {the light theme}}.",
+      "fallback": "This color can't reach minimum contrast; we'll use HireMind amber.",
+      "derived": "Shades the page will use",
+      "themeDark": "Dark theme",
+      "themeLight": "Light theme",
+      "tokenBrand": "Buttons",
+      "tokenText": "Text and links",
+      "tokenMark": "Rules and marks",
+      "tokenOnBrand": "Text on buttons",
+      "ratio": "{ratio}:1",
+      "story": "What you say",
+      "tagline": "Tagline",
+      "taglineHelp": "One line about what you do. Up to 120 characters, no line breaks.",
+      "sla": "Days to respond",
+      "slaHelp": "Shown as a public commitment (business days, 1 to 30). Keep it.",
+      "slaInvalid": "Enter a whole number from 1 to 30.",
+      "founded": "Year founded",
+      "foundedInvalid": "Enter a year between 1800 and this year.",
+      "hqCity": "Headquarters city",
+      "hqCountry": "Headquarters country",
+      "hqNone": "Not set",
+      "hqCityInvalid": "Enter the city in letters (2 to 80 characters).",
+      "hqCountryMissing": "Choose the headquarters country.",
+      "values": "Values",
+      "valuesHelp": "Up to 6. A short title and one sentence that backs it with facts.",
+      "valueTitle": "Value {n} title",
+      "valueText": "Value {n} explanation",
+      "valueInvalid": "Enter a title (up to 40 characters) or remove the row.",
+      "valueAdd": "Add value",
+      "valueRemove": "Remove “{title}”",
+      "valueUp": "Move “{title}” up",
+      "valueDown": "Move “{title}” down",
+      "valueHandle": "Move “{title}”",
+      "valuesFull": "You reached the maximum of {max} values.",
+      "perks": "Company-wide benefits",
+      "perksLabel": "Benefit",
+      "perksHelp": "Shown first on the page and on every role, marked as company-wide.",
+      "perksPlaceholder": "For example: Family health insurance",
+      "perksAdd": "Add",
+      "perksRemove": "Remove “{item}”",
+      "perksInvalid": "Use up to 60 characters.",
+      "perksDuplicate": "That benefit is already on the list.",
+      "perksFull": "You reached the maximum of {max} benefits.",
+      "social": "Social links",
+      "socialHelp": "https links to the company profiles. We never visit them; we only show them.",
+      "socialInvalid": "Use an https link from {network}.",
+      "networks": {
+        "linkedin": "LinkedIn",
+        "github": "GitHub",
+        "x": "X",
+        "instagram": "Instagram"
+      },
+      "placeholders": {
+        "linkedin": "https://www.linkedin.com/company/…",
+        "github": "https://github.com/…",
+        "x": "https://x.com/…",
+        "instagram": "https://www.instagram.com/…"
+      },
+      "save": "Save brand",
+      "saveFailed": "The brand could not be saved.",
+      "stateIdle": "No changes",
+      "stateDirty": "Unsaved changes",
+      "stateSaving": "Saving…",
+      "stateSaved": "Brand saved",
+      "stateError": "Check the marked fields",
+      "stateLocked": "Read only",
+      "preview": "Brand preview",
+      "openPage": "Open careers page",
+      "newTab": "(opens in a new tab)",
+      "previewCta": "Apply",
+      "previewRow": "Accounting analyst",
+      "previewRowMeta": "Mid · Hybrid · San Salvador",
+      "previewLink": "See benefits"
+    }
   },
   "candidateAccount": {
     "menu": {
