@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import {
   AUTH_COOKIES,
   CANDIDATE_ACCOUNT_CONSENT_VERSION,
+  CANDIDATE_ACCOUNT_CONSENT_VERSIONS_ACCEPTED,
   CANDIDATE_ACCOUNT_COOKIES,
   CANDIDATE_SESSION_COOKIE,
   CAREERS_CONSENT_VERSION,
@@ -338,6 +339,71 @@ describe('candidate accounts (e2e)', () => {
       expect(
         (await again.post('/v1/candidate-auth/magic-link/verify', { token: second })).status,
       ).toBe(200);
+    });
+
+    it('accepts every accepted notice version (rollout) and stores the one that was sent', async () => {
+      const storedVersion = async (email: string) =>
+        (
+          await sql<{ consentVersion: string }>(
+            'SELECT "consentVersion" FROM "CandidateAccount" WHERE email = $1',
+            [email],
+          )
+        )[0]?.consentVersion;
+      for (const consentVersion of CANDIDATE_ACCOUNT_CONSENT_VERSIONS_ACCEPTED) {
+        // Casilla marcada al pedir el link.
+        const email = uniqueEmail('rollout');
+        const client = new HttpClient(t.baseUrl);
+        expect((await requestLink(client, email, { consentVersion })).status).toBe(202);
+        const token = magicToken(t.email.lastTo(email)?.text);
+        expect((await client.post('/v1/candidate-auth/magic-link/verify', { token })).status).toBe(
+          200,
+        );
+        expect(await storedVersion(email)).toBe(consentVersion);
+
+        // Casilla marcada en la pantalla de canje.
+        const late = uniqueEmail('rollout-late');
+        const other = new HttpClient(t.baseUrl);
+        await other.post('/v1/candidate-auth/magic-link', { email: late, locale: 'es' });
+        const lateToken = magicToken(t.email.lastTo(late)?.text);
+        expect(
+          (
+            await other.post('/v1/candidate-auth/magic-link/verify', {
+              token: lateToken,
+              consent: true,
+              consentVersion: 'candidate-account-1999-01',
+            })
+          ).status,
+        ).toBe(400);
+        expect(
+          (
+            await other.post('/v1/candidate-auth/magic-link/verify', {
+              token: lateToken,
+              consent: true,
+              consentVersion,
+            })
+          ).status,
+        ).toBe(200);
+        expect(await storedVersion(late)).toBe(consentVersion);
+      }
+
+      // Cuenta con una versión que vuelve a marcar la casilla con otra aceptada: queda la enviada.
+      const [first, second] = CANDIDATE_ACCOUNT_CONSENT_VERSIONS_ACCEPTED;
+      const email = uniqueEmail('rollout-switch');
+      const client = new HttpClient(t.baseUrl);
+      await requestLink(client, email, { consentVersion: first });
+      await client.post('/v1/candidate-auth/magic-link/verify', {
+        token: magicToken(t.email.lastTo(email)?.text),
+      });
+      expect(await storedVersion(email)).toBe(first);
+      await requestLink(client, email, { consentVersion: second });
+      expect(
+        (
+          await client.post('/v1/candidate-auth/magic-link/verify', {
+            token: magicToken(t.email.lastTo(email)?.text),
+          })
+        ).status,
+      ).toBe(200);
+      expect(await storedVersion(email)).toBe(second);
     });
 
     it('previews the masked email without consuming the link', async () => {
@@ -2172,6 +2238,30 @@ describe('candidate accounts (e2e)', () => {
         code: google.issueCode({ sub: googleSubject(), email: uniqueEmail('g-app') }),
       });
       expect(location2).toBe('/candidate/profile');
+    });
+
+    it('accepts every accepted notice version on Google start and rejects unknown ones', async () => {
+      for (const consentVersion of CANDIDATE_ACCOUNT_CONSENT_VERSIONS_ACCEPTED) {
+        const client = new HttpClient(t.baseUrl);
+        const url = await start(client, `?consent=${consentVersion}`);
+        const email = uniqueEmail('g-rollout');
+        expect(
+          await callback(client, {
+            state: url.searchParams.get('state') ?? '',
+            code: google.issueCode({ sub: googleSubject(), email }),
+          }),
+        ).toBe('/candidate/profile');
+        const [row] = await sql<{ consentVersion: string }>(
+          'SELECT "consentVersion" FROM "CandidateAccount" WHERE email = $1',
+          [email],
+        );
+        expect(row?.consentVersion).toBe(consentVersion);
+      }
+      const res = await new HttpClient(t.baseUrl).get(
+        '/v1/candidate-auth/google/start?consent=candidate-account-1999-01',
+      );
+      expect(res.status).toBe(302);
+      expect(res.headers.get('location')).toBe('/candidate/sign-in?error=google_failed');
     });
 
     it('links Google to an existing magic-link account by verified email', async () => {

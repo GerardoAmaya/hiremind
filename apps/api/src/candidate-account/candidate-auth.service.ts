@@ -5,9 +5,11 @@ import {
   CANDIDATE_MAGIC_LINK_TTL_SECONDS,
   CANDIDATE_OAUTH_TTL_SECONDS,
   CANDIDATE_RETURN_TO_DEFAULT,
+  candidateAccountConsentVersionSchema,
   maskEmail,
   sanitizeCandidateReturnTo,
   type ApiEnv,
+  type CandidateAccountConsentVersion,
   type CandidateAuthErrorCode,
   type CandidateMagicLinkPreview,
   type CandidateMagicLinkRequest,
@@ -54,7 +56,9 @@ const oauthClaimsSchema = z.object({
   nn: b64url43,
   cv: b64url43,
   rt: z.string().max(512).optional(),
-  cs: z.literal(CANDIDATE_ACCOUNT_CONSENT_VERSION).optional(),
+  // Cualquier versión aceptada: una cookie firmada por la revisión anterior durante el despliegue
+  // (10 min) sigue sirviendo.
+  cs: candidateAccountConsentVersionSchema.optional(),
   lc: z.enum(['es', 'en']).optional(),
 });
 type OAuthClaims = z.infer<typeof oauthClaimsSchema>;
@@ -62,7 +66,7 @@ type OAuthClaims = z.infer<typeof oauthClaimsSchema>;
 // Lista blanca de la query de /google/start (valores repetidos o desconocidos se rechazan).
 const startQuerySchema = z.strictObject({
   returnTo: z.string().max(512).optional(),
-  consent: z.literal(CANDIDATE_ACCOUNT_CONSENT_VERSION).optional(),
+  consent: candidateAccountConsentVersionSchema.optional(),
   locale: z.enum(['es', 'en']).optional(),
 });
 
@@ -221,7 +225,7 @@ export class CandidateAuthService {
    */
   async verifyMagicLink(
     token: string,
-    consentAtVerify?: typeof CANDIDATE_ACCOUNT_CONSENT_VERSION,
+    consentAtVerify?: CandidateAccountConsentVersion,
     now = new Date(),
   ): Promise<{ issued: IssuedCandidateSession; returnTo: string } | 'consent_required' | null> {
     const tokenHash = hashToken(token);
@@ -487,7 +491,8 @@ export class CandidateAuthService {
       }
 
       // Cuenta nueva: solo con el aviso de privacidad aceptado (casilla de la pantalla de entrada).
-      if (oauth.cs !== CANDIDATE_ACCOUNT_CONSENT_VERSION) {
+      // (cs ya viene validada contra las versiones aceptadas al leer la cookie).
+      if (oauth.cs === undefined) {
         throw new CandidateFlowError('consent_required');
       }
       const accountId = randomUUID();
