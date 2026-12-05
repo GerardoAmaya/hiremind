@@ -9,6 +9,7 @@ import { candidateAccountApi } from '@/lib/api/candidate-account';
 import { backFallbackHref, canGoBackInSite } from '@/lib/candidate/back-navigation';
 import { initialsOf, signInHref } from '@/lib/candidate/paths';
 import { setCandidateSession, useCandidateSession } from '@/lib/candidate/session';
+import { requestCandidateLeave } from './use-unsaved-guard';
 
 const NAV = [
   { href: '/candidate/profile', key: 'profile', icon: 'file' },
@@ -43,9 +44,12 @@ export function CandidateAccountShell({ children }: { readonly children: ReactNo
     setCandidateSession(null);
   };
 
+  // Pasa por el guard de cambios sin guardar de "Mi perfil" (pide confirmar antes de salir).
   const goBack = () => {
-    if (canGoBackInSite()) router.back();
-    else router.push(backFallbackHref());
+    requestCandidateLeave(() => {
+      if (canGoBackInSite()) router.back();
+      else router.push(backFallbackHref());
+    });
   };
 
   const account = session.status === 'signed-in' ? session.session.account : null;

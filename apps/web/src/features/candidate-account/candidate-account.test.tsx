@@ -1,5 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { CandidateApplication, CandidateProfileProposal } from '@hiremind/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApplyPanel } from '@/features/careers/apply-panel';
@@ -15,7 +23,7 @@ import { CandidateSignIn } from './candidate-sign-in';
 import { CandidateVerify } from './candidate-verify';
 import { ImportReview } from './import-review';
 import { LanguageList } from './language-list';
-import { interceptedHref } from './use-unsaved-guard';
+import { interceptedHref, requestCandidateLeave, useUnsavedGuard } from './use-unsaved-guard';
 
 const router = { replace: vi.fn(), push: vi.fn(), back: vi.fn() };
 let pathname = '/careers/acme-1a2b3c/job';
@@ -900,6 +908,35 @@ describe('unsaved changes guard', () => {
     anchor.remove();
     return event;
   }
+
+  it('"Go back" asks before leaving unsaved changes and goes on after confirming', () => {
+    const go = vi.fn();
+    // Sin cambios: navega directo.
+    const clean = renderHook(() => useUnsavedGuard(false));
+    requestCandidateLeave(go);
+    expect(go).toHaveBeenCalledTimes(1);
+    clean.unmount();
+
+    const dirty = renderHook(() => useUnsavedGuard(true));
+    act(() => {
+      requestCandidateLeave(go);
+    });
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(dirty.result.current.pending).not.toBeNull();
+    act(() => {
+      dirty.result.current.stay();
+    });
+    expect(dirty.result.current.pending).toBeNull();
+    act(() => {
+      requestCandidateLeave(go);
+    });
+    act(() => {
+      dirty.result.current.leave();
+    });
+    expect(go).toHaveBeenCalledTimes(2);
+    expect(router.push).not.toHaveBeenCalled();
+    dirty.unmount();
+  });
 
   it('intercepts only plain clicks on internal links to another page', () => {
     window.history.replaceState(null, '', '/candidate/profile');
