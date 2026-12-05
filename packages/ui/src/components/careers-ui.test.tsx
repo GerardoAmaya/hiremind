@@ -1,0 +1,127 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CategoryMark } from './category-mark';
+import { CopyButton } from './copy-button';
+import { FitSignal } from './fit-signal';
+import { Icon } from './icons';
+import { LevelTicks } from './level-ticks';
+import { ProcessTrack } from './process-track';
+import { SignalLock } from './signal-lock';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('careers components', () => {
+  it('LevelTicks lights the reached steps and always shows the level as text', () => {
+    const { container } = render(<LevelTicks level={2} text="Mid" />);
+    expect(screen.getByText('Mid')).toBeTruthy();
+    expect(container.querySelectorAll('[data-on]')).toHaveLength(2);
+  });
+
+  it('Icon is decorative by default and named when given a label', () => {
+    const { container } = render(
+      <>
+        <Icon name="check" />
+        <Icon name="warning" label="Warning" />
+      </>,
+    );
+    expect(container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(screen.getByRole('img', { name: 'Warning' })).toBeTruthy();
+  });
+
+  it('ProcessTrack is an ordered list whose order is readable without the visuals', () => {
+    render(
+      <ProcessTrack
+        label="Process"
+        steps={[
+          { id: 'a', title: 'Apply', detail: 'Send your CV', meta: '2 min' },
+          { id: 'b', title: 'Talk', detail: 'Voice chat', meta: '20 min' },
+        ]}
+      />,
+    );
+    const list = screen.getByRole('list', { name: 'Process' });
+    expect(list.tagName).toBe('OL');
+    expect(screen.getAllByRole('listitem')[1]?.textContent).toContain('2. Talk');
+  });
+
+  it('FitSignal exposes the stack match as a labelled meter', () => {
+    render(
+      <FitSignal
+        matched={2}
+        total={4}
+        label="2 of 4"
+        short="2/4"
+        seniority="Match"
+        seniorityTone="pass"
+      />,
+    );
+    const meter = screen.getByRole('meter', { name: '2 of 4' });
+    expect(meter.getAttribute('aria-valuenow')).toBe('50');
+    expect(screen.getByText('Match')).toBeTruthy();
+  });
+
+  it('FitSignal omits the meter when the job has no stack', () => {
+    render(
+      <FitSignal
+        matched={0}
+        total={0}
+        label="-"
+        short="-"
+        seniority="Match"
+        seniorityTone="pass"
+      />,
+    );
+    expect(screen.queryByRole('meter')).toBeNull();
+  });
+
+  it('CopyButton copies the evaluated value and announces the result', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    render(
+      <CopyButton
+        value={() => 'https://x.test/careers/acme'}
+        label="Copy"
+        copiedLabel="Copied"
+        failedLabel="Failed"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    await waitFor(() => {
+      expect(screen.getByRole('status').textContent).toBe('Copied');
+    });
+    expect(writeText).toHaveBeenCalledWith('https://x.test/careers/acme');
+  });
+
+  it('CopyButton announces a failure when the clipboard is unavailable', async () => {
+    vi.stubGlobal('navigator', {});
+    render(<CopyButton value="x" label="Copy" copiedLabel="Copied" failedLabel="Failed" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    await waitFor(() => {
+      expect(screen.getByRole('status').textContent).toBe('Failed');
+    });
+  });
+
+  it('server-rendered careers pieces carry no inline style attributes (strict CSP)', () => {
+    const html = renderToStaticMarkup(
+      <>
+        <LevelTicks level={3} text="Senior" />
+        <CategoryMark code="ENG" label="Engineering" />
+        <Icon name="arrowUpRight" />
+        <ProcessTrack label="P" steps={[{ id: 'a', title: 'A', detail: 'B', meta: 'C' }]} />
+        <SignalLock />
+        <FitSignal
+          matched={1}
+          total={2}
+          label="1 of 2"
+          short="1/2"
+          seniority="Match"
+          seniorityTone="pass"
+        />
+      </>,
+    );
+    expect(html).not.toMatch(/style=/);
+  });
+});

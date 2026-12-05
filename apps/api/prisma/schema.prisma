@@ -9,6 +9,8 @@
 // la plataforma (PlatformAuditLog) y contador de demos por IP (DemoStart, IP en HMAC).
 // Modo TECHNICAL_INTERVIEW: modo de evaluación por vacante y preguntas congeladas por entrevista
 // (TechnicalQuestionSet) para la entrevista técnica por voz.
+// Careers: página pública de empleos (Job.published, slug de la empresa) y aplicaciones
+// (Application) confirmadas por correo antes de crear el candidato (Candidate.source).
 // Toda tabla de una empresa lleva organizationId: filtro en la extensión de Prisma + RLS en PostgreSQL.
 
 generator client {
@@ -92,6 +94,7 @@ model Organization {
   githubConnection      GithubConnection?
   platformAuditLogs     PlatformAuditLog[]
   technicalQuestionSets TechnicalQuestionSet[]
+  applications          Application[]
 }
 
 // Usuario global: puede pertenecer a varias empresas a través de Membership.
@@ -329,6 +332,8 @@ model Job {
   evaluationMode              EvaluationMode @default(CHALLENGE)
   technicalInterviewQuestions Json           @default("[]")
   technicalInterviewWeights   Json           @default("{\"behavioral\": 30, \"technical\": 70}")
+  // Careers: publicada en la página de empleos. Solo es pública si además está OPEN.
+  published                   Boolean        @default(false)
   createdById                 String?        @db.Uuid
   createdAt                   DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt                   DateTime       @updatedAt @db.Timestamptz(3)
@@ -338,6 +343,7 @@ model Job {
   defensePersona    Persona      @relation("DefensePersona", fields: [defensePersonaId], references: [id], onDelete: Restrict)
   interviews        Interview[]
   challenge         Challenge?
+  applications      Application[]
 
   // Llave compuesta: una entrevista solo puede apuntar a una vacante de su misma empresa.
   @@unique([organizationId, id])
@@ -358,12 +364,15 @@ model Candidate {
   profilePromptRef String?
   // Archivado por la empresa: oculto por defecto y sin entrevistas nuevas. No borra datos.
   archivedAt       DateTime?     @db.Timestamptz(3)
+  // Careers: de dónde vino (alta manual del reclutador o aplicación confirmada).
+  source           CandidateSource @default(MANUAL)
   createdById      String?       @db.Uuid
   createdAt        DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime      @updatedAt @db.Timestamptz(3)
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   interviews   Interview[]
+  applications Application[]
 
   @@unique([organizationId, email])
   @@unique([organizationId, id])
@@ -406,6 +415,7 @@ model Interview {
   report               Report?
   reportShares         ReportShare[]
   technicalQuestionSet TechnicalQuestionSet?
+  applications         Application[]
 
   // Llave compuesta: una ronda solo puede apuntar a una entrevista de su misma empresa (F3).
   @@unique([organizationId, id])
@@ -413,6 +423,66 @@ model Interview {
   @@index([organizationId, decision])
   @@index([candidateId])
   @@index([jobId])
+}
+
+// ---------- Careers: página pública de empleos y aplicaciones ----------
+
+enum CandidateSource {
+  MANUAL
+  APPLICATION
+}
+
+// PENDING_CONFIRMATION solo existe para el sistema (la empresa no la ve) hasta que el aspirante
+// confirma su correo; sin confirmar, la purga la borra con su CV al vencer confirmExpiresAt.
+enum ApplicationStatus {
+  PENDING_CONFIRMATION
+  NEW
+  REVIEWED
+  INVITED
+  REJECTED
+}
+
+// Aplicación desde la página pública. Los tokens (confirmación de un solo uso y borrado) solo se
+// guardan como SHA-256. El CV vive en R2 con llave aleatoria hasta pasar al candidato al confirmar.
+model Application {
+  id                String            @id @default(uuid(7)) @db.Uuid
+  organizationId    String            @db.Uuid
+  jobId             String            @db.Uuid
+  candidateId       String?           @db.Uuid
+  interviewId       String?           @db.Uuid
+  status            ApplicationStatus @default(PENDING_CONFIRMATION)
+  name              String
+  // En minúsculas: una aplicación por correo y vacante.
+  email             String
+  links             String[]
+  motivation        String?
+  locale            Locale            @default(es)
+  cvKey             String?
+  cvSizeBytes       Int?
+  consentVersion    String
+  consentedAt       DateTime          @db.Timestamptz(3)
+  confirmTokenHash  String?           @unique
+  confirmExpiresAt  DateTime          @db.Timestamptz(3)
+  confirmedAt       DateTime?         @db.Timestamptz(3)
+  deletionTokenHash String            @unique
+  // Cuota de IA agotada al confirmar: el perfil queda en cola y el barrido lo reintenta.
+  profileDeferred   Boolean           @default(false)
+  reviewedAt        DateTime?         @db.Timestamptz(3)
+  decidedAt         DateTime?         @db.Timestamptz(3)
+  decidedById       String?           @db.Uuid
+  createdAt         DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime          @updatedAt @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  job          Job          @relation(fields: [organizationId, jobId], references: [organizationId, id], onDelete: Cascade)
+  candidate    Candidate?   @relation(fields: [organizationId, candidateId], references: [organizationId, id], onDelete: Cascade)
+  interview    Interview?   @relation(fields: [organizationId, interviewId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, jobId, email])
+  @@unique([organizationId, id])
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, candidateId])
+  @@index([status, confirmExpiresAt])
 }
 
 // ---------- F3: rondas, voz y evaluaciones ----------

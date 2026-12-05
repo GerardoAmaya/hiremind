@@ -46,6 +46,9 @@ const nextConfig: NextConfig = {
       // Informe compartido: el enlace también lleva un token (mismo trato que el del candidato).
       { source: '/r', headers: candidateHeaders },
       { source: '/r/:path*', headers: candidateHeaders },
+      // Links del correo de aplicación (confirmar y borrar datos): mismo trato que el magic link.
+      { source: '/careers/confirm', headers: candidateHeaders },
+      { source: '/careers/delete', headers: candidateHeaders },
       { source: '/privacy', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
     ]);
   },

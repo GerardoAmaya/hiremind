@@ -422,6 +422,122 @@
   }
 }
 
+/*
+ * Careers (página pública de empleos). Todo por clases y nth-child: la CSP con nonce no admite
+ * atributos style en el HTML del servidor.
+ */
+@layer components {
+  /* LevelTicks: marcas de altura creciente. */
+  .hm-level-ticks > :nth-child(1) {
+    height: 6px;
+  }
+  .hm-level-ticks > :nth-child(2) {
+    height: 10px;
+  }
+  .hm-level-ticks > :nth-child(3) {
+    height: 14px;
+  }
+  .hm-level-ticks > :nth-child(4) {
+    height: 18px;
+  }
+
+  /* CategoryMark: esquinas abiertas (el mismo lenguaje que HudFrame). */
+  .hm-category-mark {
+    background:
+      linear-gradient(var(--hm-amber-mark), var(--hm-amber-mark)) top left / 6px 1px no-repeat,
+      linear-gradient(var(--hm-amber-mark), var(--hm-amber-mark)) top left / 1px 6px no-repeat,
+      linear-gradient(var(--hm-amber-mark), var(--hm-amber-mark)) bottom right / 6px 1px no-repeat,
+      linear-gradient(var(--hm-amber-mark), var(--hm-amber-mark)) bottom right / 1px 6px no-repeat,
+      var(--hm-inset);
+  }
+
+  /* Fila del manifiesto de puestos: un riel ámbar crece a la izquierda al pasar o enfocar. */
+  .hm-manifest-row {
+    position: relative;
+  }
+  .hm-manifest-row::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 2px;
+    background: var(--hm-amber);
+    transform: scaleY(0);
+    transform-origin: top;
+    transition: transform var(--hm-duration-base) var(--hm-ease-out);
+  }
+  .hm-manifest-row:hover::before,
+  .hm-manifest-row:focus-within::before {
+    transform: scaleY(1);
+  }
+  .hm-manifest-row .hm-manifest-arrow {
+    transition: transform var(--hm-duration-base) var(--hm-ease-out);
+  }
+  .hm-manifest-row:hover .hm-manifest-arrow,
+  .hm-manifest-row:focus-within .hm-manifest-arrow {
+    transform: translate(2px, -2px);
+  }
+
+  /* Señal confirmada: tres marcos que se cierran sobre la marca y un trazo que se dibuja. */
+  .hm-signal-lock > span {
+    animation: hm-signal-lock 900ms var(--hm-ease-out) both;
+  }
+  .hm-signal-lock > span:nth-child(2) {
+    animation-delay: 120ms;
+  }
+  .hm-signal-lock > span:nth-child(3) {
+    animation-delay: 240ms;
+  }
+  .hm-signal-check {
+    stroke-dasharray: 26;
+    stroke-dashoffset: 0;
+    animation: hm-check-draw 460ms var(--hm-ease-out) 640ms both;
+  }
+
+  /* ProcessTrack: riel vertical que une los marcadores de cada paso. */
+  .hm-process-track > li:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    top: 2.25rem;
+    bottom: 0;
+    left: calc(1.125rem - 0.5px);
+    width: 1px;
+    background: var(--hm-control-border);
+  }
+}
+
+@keyframes hm-signal-lock {
+  from {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes hm-check-draw {
+  from {
+    stroke-dashoffset: 26;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-signal-lock > span,
+  .hm-signal-check,
+  .hm-manifest-row::before,
+  .hm-manifest-row .hm-manifest-arrow {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* Desplazamiento suave al saltar a una sección (#flow, #roles…); el header fijo se compensa con
    scroll-mt en cada sección. Con movimiento reducido se queda instantáneo. */
 @media (prefers-reduced-motion: no-preference) {

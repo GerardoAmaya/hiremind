@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Button } from './button';
 import { Notice } from './notice';
@@ -41,6 +41,38 @@ describe('SegmentedControl', () => {
     expect(screen.getByRole<HTMLInputElement>('radio', { name: /Recruiter/ }).checked).toBe(true);
     fireEvent.click(screen.getByRole('radio', { name: /Owner/ }));
     expect(onChange).toHaveBeenCalledWith('OWNER');
+  });
+
+  it('reflows into two columns on mobile without a border on the last row', () => {
+    render(
+      <SegmentedControl
+        name="level"
+        legend="Level"
+        hideLegend
+        orientation="grid"
+        value="ALL"
+        onChange={vi.fn()}
+        options={[
+          { value: 'ALL', label: 'All' },
+          { value: 'JUNIOR', label: 'Junior' },
+          { value: 'MID', label: 'Mid' },
+          { value: 'SENIOR', label: 'Senior' },
+        ]}
+      />,
+    );
+    const group = screen.getByRole('group', { name: 'Level' });
+    const radios = within(group).getAllByRole('radio');
+    expect(radios).toHaveLength(4);
+    const cells = radios.map((radio) => radio.closest('label')?.className ?? '');
+    const row = group.querySelector('div');
+    expect(row?.className).toContain('grid-cols-2');
+    expect(row?.className).toContain('sm:flex');
+    // Primera fila: bordes inferiores; columna izquierda: borde derecho; última fila sin borde inferior.
+    expect(cells[0]).toMatch(/(^| )border-r( |$)/);
+    expect(cells[0]).toMatch(/(^| )border-b( |$)/);
+    expect(cells[1]).not.toMatch(/(^| )border-r( |$)/);
+    expect(cells[2]).not.toMatch(/(^| )border-b( |$)/);
+    expect(cells[3]).not.toMatch(/(^| )border-b( |$)/);
   });
 });
 

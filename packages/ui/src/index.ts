@@ -125,6 +125,13 @@ export {
   type TabStripProps,
 } from './components/tab-strip';
 export { LevelScale, type LevelScaleProps } from './components/level-scale';
+export { LevelTicks, type LevelTicksProps } from './components/level-ticks';
+export { CategoryMark, type CategoryMarkProps } from './components/category-mark';
+export { Icon, type IconName, type IconProps } from './components/icons';
+export { ProcessTrack, type ProcessStep, type ProcessTrackProps } from './components/process-track';
+export { SignalLock, type SignalLockProps } from './components/signal-lock';
+export { FitSignal, type FitSignalProps } from './components/fit-signal';
+export { CopyButton, type CopyButtonProps } from './components/copy-button';
 export { QuoteChip, type QuoteChipProps } from './components/quote-chip';
 export { CellBar, type CellBarProps } from './components/cell-bar';
 export {

@@ -21,4 +21,15 @@ export function siteUrl(env: Record<string, string | undefined> = process.env): 
 }
 
 /** Rutas privadas o con tokens: fuera de buscadores. */
-export const NON_INDEXABLE_PATHS = ['/app', '/admin', '/i', '/invite', '/api', '/register', '/r'];
+export const NON_INDEXABLE_PATHS = [
+  '/app',
+  '/admin',
+  '/i',
+  '/invite',
+  '/api',
+  '/register',
+  '/r',
+  // Links de un solo uso del correo de aplicación (la página de empleos sí se indexa).
+  '/careers/confirm',
+  '/careers/delete',
+];

@@ -33,6 +33,8 @@ const HEX_HASH = /^[0-9a-f]{64}$/;
 const SUBJECT = /^[A-Za-z0-9._-]{1,255}$/;
 const REPO_FULL_NAME = /^[a-z0-9-]{1,39}\/[a-z0-9._-]{1,100}$/;
 const INSTALLATION_ID = /^[1-9]\d{0,15}$/;
+// Mismo patrón que orgSlugParamSchema del contrato (careers.ts).
+const CAREERS_SLUG = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
 
 export function createPrismaClient(url: string) {
   // Transacciones con sus consultas en fila (ver serialized-adapter.ts).
@@ -233,6 +235,46 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
           WHERE "isDemo" AND "demoExpiresAt" < now()
           ORDER BY "demoExpiresAt" LIMIT ${limit}::int`;
         return rows.map((r) => r.id).filter((id) => UUID.test(id));
+      }),
+    );
+  }
+
+  /**
+   * Careers: empresa pública por su slug, antes de conocer su id. Fija `app.lookup_slug` solo en
+   * esta transacción: la política deja ver ESA fila y solo si está activa y no es demo. Devuelve
+   * id, nombre y slug, nunca más columnas. El resto de la página va con asOrg(id).
+   */
+  async careersOrgBySlug(slug: string): Promise<{ id: string; name: string; slug: string } | null> {
+    if (!CAREERS_SLUG.test(slug)) return null;
+    return tenantStorage.run({ crossTenant: true }, () =>
+      this.client.$transaction(async (tx) => {
+        await applyContext(tx, {});
+        await tx.$executeRaw`SELECT set_config('app.lookup_slug', ${slug}, true)`;
+        const org = await tx.organization.findFirst({
+          where: { slug, suspendedAt: null, isDemo: false },
+          select: { id: true, name: true, slug: true },
+        });
+        return org !== null && UUID.test(org.id) ? org : null;
+      }),
+    );
+  }
+
+  /**
+   * Empresas con trabajo del barrido de careers: aplicaciones sin confirmar vencidas o perfiles en
+   * cola por cuota. Activa `app.careers_sweep_scan` solo en esta transacción y devuelve ids de
+   * empresa, nunca filas. El trabajo va después, empresa por empresa (asOrg).
+   */
+  async careersSweepOrgs(now: Date, limit: number): Promise<string[]> {
+    return tenantStorage.run({ crossTenant: true }, () =>
+      this.client.$transaction(async (tx) => {
+        await applyContext(tx, {});
+        await tx.$executeRaw`SELECT set_config('app.careers_sweep_scan', 'on', true)`;
+        const rows = await tx.$queryRaw<{ organizationId: string }[]>`
+          SELECT DISTINCT "organizationId"::text AS "organizationId" FROM "Application"
+          WHERE ("status" = 'PENDING_CONFIRMATION' AND "confirmExpiresAt" < ${now})
+             OR "profileDeferred"
+          ORDER BY 1 LIMIT ${limit}::int`;
+        return rows.map((r) => r.organizationId).filter((id) => UUID.test(id));
       }),
     );
   }

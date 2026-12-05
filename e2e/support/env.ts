@@ -114,6 +114,9 @@ export const API_ENV: Record<string, string> = {
   DEFENSE_AI_SOURCE: 'fixture',
   REPORT_AI_SOURCE: 'fixture',
   TECHNICAL_AI_SOURCE: 'fixture',
+  // Sin secreto de Turnstile en el E2E: la página de empleos acepta aplicaciones sin captcha
+  // (el flag queda rechazado en producción por el esquema de entorno).
+  CAREERS_TURNSTILE_BYPASS: 'true',
   DEMO_ENABLED: 'true',
   DEMO_MAX_PER_IP_PER_DAY: '50',
   DEMO_MAX_PER_DAY: '1000',

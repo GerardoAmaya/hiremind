@@ -171,6 +171,39 @@ export function inviteLinkFor(request: APIRequestContext, to: string): Promise<s
   return linkInMail(request, to, '/invite');
 }
 
+/**
+ * Espera el correo de una aplicación de la página de empleos para `to` y devuelve el link de
+ * confirmar o de borrar datos (`/careers/confirm#<token>`; el token va en el fragmento).
+ */
+export async function careersLinkFor(
+  request: APIRequestContext,
+  to: string,
+  kind: 'confirm' | 'delete',
+): Promise<string> {
+  const pattern = new RegExp(`/careers/${kind}#([A-Za-z0-9_-]{32,})`);
+  let link: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        const search = await request.get(`${URLS.mailpit}/api/v1/search`, {
+          params: { query: `to:"${to}"` },
+        });
+        const { messages } = (await search.json()) as { messages: MailpitSummary[] };
+        const first = messages[0];
+        if (first === undefined) return null;
+        const message = await request.get(`${URLS.mailpit}/api/v1/message/${first.ID}`);
+        const { Text, HTML } = (await message.json()) as { Text: string; HTML: string };
+        const match = pattern.exec(`${Text}\n${HTML}`);
+        link = match ? `/careers/${kind}#${match[1] ?? ''}` : undefined;
+        return link ?? null;
+      },
+      { timeout: 20_000, message: `careers ${kind} email for ${to}` },
+    )
+    .not.toBeNull();
+  if (link === undefined) throw new Error(`careers ${kind} link not found`);
+  return link;
+}
+
 /** PDF mínimo válido (cabecera %PDF-): el servidor valida por magic bytes, no por extensión. */
 export function minimalPdf(text = 'E2E candidate CV'): Buffer {
   const body = `BT /F1 12 Tf 72 720 Td (${text}) Tj ET`;

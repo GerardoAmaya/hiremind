@@ -78,6 +78,12 @@ export const RATE_LIMITS = {
   demoStart: { limit: 5, windowSeconds: 60 * 60 },
   demoSession: { limit: 120, windowSeconds: 15 * 60, by: 'org' },
   demoLiveLink: { limit: 10, windowSeconds: 15 * 60, by: 'org' },
+  // Careers (sin sesión, por IP): lectura de la página pública, alta de aplicaciones (además del
+  // límite por correo y Turnstile), confirmación y borrado por token.
+  careersPublic: { limit: 120, windowSeconds: 60 },
+  careersApply: { limit: 10, windowSeconds: 60 * 60 },
+  careersConfirm: { limit: 20, windowSeconds: 15 * 60 },
+  careersDelete: { limit: 5, windowSeconds: 60 * 60 },
   platformAdmin: { limit: 120, windowSeconds: 60, by: 'user' },
   platformAdminWrite: { limit: 20, windowSeconds: 15 * 60, by: 'user' },
 } as const satisfies Record<string, RateLimitPolicyRule>;

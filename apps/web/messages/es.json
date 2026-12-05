@@ -232,7 +232,8 @@
       "candidates": "Candidatos",
       "interviews": "Entrevistas",
       "integrations": "Integraciones",
-      "admin": "Panel de la plataforma"
+      "admin": "Panel de la plataforma",
+      "applications": "Aplicaciones"
     },
     "keywords": {
       "dashboard": "inicio dashboard home",
@@ -247,7 +248,9 @@
       "admin": "admin plataforma platform super empresas orgs",
       "compareCandidates": "comparar candidatos matriz ranking vacante lado a lado",
       "archivedCandidates": "archivados archived ocultos restaurar candidatos",
-      "discardedInterviews": "descartados rechazados rejected discarded decisión entrevistas"
+      "discardedInterviews": "descartados rechazados rejected discarded decisión entrevistas",
+      "applications": "aplicaciones applications postulaciones careers empleos",
+      "viewApplications": "ver aplicaciones nuevas bandeja inbox postulantes"
     },
     "actions": {
       "newJob": "Nueva vacante",
@@ -256,10 +259,12 @@
       "logout": "Cerrar sesión",
       "compareCandidates": "Comparar candidatos",
       "archivedCandidates": "Ver candidatos archivados",
-      "discardedInterviews": "Ver entrevistas descartadas"
+      "discardedInterviews": "Ver entrevistas descartadas",
+      "viewApplications": "Ver aplicaciones"
     },
     "interviewCommand": "Entrevista de {name}",
-    "groupInterviews": "Entrevistas"
+    "groupInterviews": "Entrevistas",
+    "newApplicationsBadge": "{count, plural, one {# aplicación nueva} other {# aplicaciones nuevas}}"
   },
   "dashboard": {
     "eyebrow": "01 // Panel",
@@ -724,6 +729,16 @@
       "lockedLabel": "Bloqueadas",
       "locked": "Un candidato ya empezó la entrevista técnica: las preguntas quedan fijas para que todos reciban las mismas.",
       "lockedNow": "Un candidato acaba de empezar la entrevista técnica: las preguntas ya no se pueden cambiar."
+    },
+    "publish": {
+      "title": "Página de empleos",
+      "toggle": "Publicar",
+      "needsOpen": "Solo una vacante abierta se puede publicar.",
+      "live": "Visible en tu página de empleos. Cualquiera con el link puede aplicar.",
+      "hidden": "No aparece en tu página de empleos.",
+      "copy": "Copiar link",
+      "copied": "Link copiado",
+      "copyFailed": "No se pudo copiar el link"
     }
   },
   "candidates": {
@@ -3875,7 +3890,7 @@
         },
         "nav": {
           "title": "Secciones",
-          "body": "Atajos de teclado: G y luego D, J, C, I o S para saltar entre secciones."
+          "body": "Atajos de teclado: G y luego D, J, C, A, I o S para saltar entre secciones."
         },
         "palette": {
           "title": "Paleta de comandos",
@@ -5703,5 +5718,254 @@
     "undone": "Se deshizo el descarte de {name}.",
     "decidedAt": "Decisión del {at}",
     "reasonInline": "Motivo: {reason}"
+  },
+  "careers": {
+    "chrome": {
+      "skip": "Saltar al contenido",
+      "poweredBy": "Proceso de selección con",
+      "footer": "Tus datos se usan solo para este proceso y puedes borrarlos cuando quieras.",
+      "privacy": "Política de datos"
+    },
+    "page": {
+      "metaTitle": "Empleos en {org}",
+      "metaDescription": "{count, plural, =0 {{org} no tiene vacantes abiertas por ahora.} one {{org} tiene # vacante abierta. Aplica en minutos.} other {{org} tiene # vacantes abiertas. Aplica en minutos.}}",
+      "kicker": "Empleos",
+      "lede": "Aplica con tu CV en un par de minutos. Si avanzas, la entrevista es por voz y a tu ritmo; cada vacante te explica sus pasos.",
+      "openRoles": "{count, plural, =0 {vacantes abiertas} one {vacante abierta} other {vacantes abiertas}}",
+      "rolesTitle": "Vacantes abiertas"
+    },
+    "manifest": {
+      "emptyTitle": "No hay vacantes abiertas en este momento",
+      "emptyBody": "Vuelve pronto: cuando la empresa publique una vacante aparecerá aquí.",
+      "categoryFilter": "Filtrar por área",
+      "allCategories": "Todas",
+      "levelFilter": "Filtrar por nivel",
+      "allLevels": "Todos",
+      "showing": "{count, plural, =0 {Ninguna vacante coincide} one {# vacante de {total}} other {# vacantes de {total}}}",
+      "noMatchTitle": "Ninguna vacante coincide con esos filtros",
+      "clearFilters": "Quitar filtros",
+      "groupCount": "{count, plural, one {# vacante} other {# vacantes}}",
+      "posted": "Publicada el"
+    },
+    "categories": {
+      "ENGINEERING": "Ingeniería",
+      "QA": "QA",
+      "PRODUCT": "Producto",
+      "AUDIT": "Auditoría",
+      "ACCOUNTING": "Contaduría",
+      "HR": "Recursos humanos"
+    },
+    "levels": {
+      "JUNIOR": "Junior",
+      "MID": "Mid",
+      "SENIOR": "Senior"
+    },
+    "languages": {
+      "es": "Entrevista en español",
+      "en": "Entrevista en inglés"
+    },
+    "job": {
+      "metaTitle": "{title} · {org}",
+      "back": "Todas las vacantes de {org}",
+      "level": "Nivel",
+      "language": "Idioma",
+      "posted": "Publicada",
+      "jumpToApply": "Aplicar",
+      "about": "Sobre el puesto",
+      "stack": "Tecnologías",
+      "applyRegion": "Aplicar a esta vacante"
+    },
+    "process": {
+      "title": "Cómo es el proceso",
+      "lede": "Sin sorpresas: estos son los pasos, en orden. Cada uno lo haces desde tu navegador, cuando te quede bien dentro del plazo.",
+      "privacy": "Antes de grabar algo te pedimos permiso. Puedes pedir que borren tus datos desde el enlace de cualquier correo.",
+      "steps": {
+        "apply": {
+          "title": "Aplica y confirma tu correo",
+          "detail": "Te enviamos un enlace para confirmar que el correo es tuyo. Hasta entonces {org} no ve tu aplicación.",
+          "meta": "2 min"
+        },
+        "behavioral": {
+          "title": "Conversación por voz",
+          "detail": "Una charla con una entrevistadora de IA sobre tu experiencia y cómo trabajas. Hablas, no escribes.",
+          "meta": "20 min · voz"
+        },
+        "challenge": {
+          "title": "Ejercicio práctico",
+          "detail": "Resuelves tres historias de usuario en tu propio repositorio, con las herramientas que usas a diario.",
+          "meta": "1 h · código"
+        },
+        "defense": {
+          "title": "Explica tu solución",
+          "detail": "Comentas por voz las decisiones de tu código y respondes preguntas sobre lo que construiste.",
+          "meta": "15 min · voz"
+        },
+        "technical": {
+          "title": "Entrevista técnica por voz",
+          "detail": "Preguntas técnicas sobre el puesto, en conversación. Puedes pensar en voz alta y pedir aclaraciones.",
+          "meta": "30 min · voz"
+        },
+        "decision": {
+          "title": "{org} revisa y decide",
+          "detail": "El equipo de {org} revisa un informe con la evidencia de cada paso y te contacta con su decisión.",
+          "meta": "Lo decide una persona"
+        }
+      }
+    },
+    "apply": {
+      "title": "Aplica a esta vacante",
+      "subtitle": "{title}",
+      "sectionYou": "Tus datos",
+      "sectionCv": "Tu CV",
+      "sectionMore": "Si quieres contar más",
+      "name": "Nombre completo",
+      "email": "Correo",
+      "emailHint": "Te enviaremos un enlace para confirmar la aplicación.",
+      "cv": "CV en PDF",
+      "cvPrompt": "Arrastra tu PDF aquí o haz clic para elegirlo",
+      "cvHint": "Solo PDF, hasta {max} MB.",
+      "cvErrors": {
+        "empty": "El archivo está vacío.",
+        "type": "El CV debe ser un PDF.",
+        "size": "El PDF pasa de {max} MB. Prueba con una versión más liviana.",
+        "signature": "El archivo no es un PDF válido.",
+        "missing": "Adjunta tu CV en PDF."
+      },
+      "errors": {
+        "name": "Escribe tu nombre (al menos 2 caracteres).",
+        "email": "Escribe un correo válido.",
+        "links": "Hasta {max} enlaces que empiecen con https://, uno por línea.",
+        "motivation": "El texto es demasiado largo.",
+        "consent": "Necesitamos tu permiso para tratar tus datos."
+      },
+      "uploading": "Subiendo tu CV",
+      "uploadingPercent": "{percent} %",
+      "links": "Enlaces (opcional)",
+      "linksHint": "GitHub, portafolio o LinkedIn. Hasta {max}, uno por línea.",
+      "motivation": "¿Por qué tú? (opcional)",
+      "consent": "Acepto que {org} y HireMind traten mis datos para este proceso",
+      "consentDetail": "Tu CV se analiza con IA para resumir tu perfil. Puedes borrar tus datos en cualquier momento.",
+      "consentLink": "Leer la política de datos",
+      "failures": {
+        "captcha": "No pudimos verificar que eres una persona. Vuelve a intentarlo.",
+        "invalid": "Revisa los campos marcados e inténtalo de nuevo.",
+        "file": "El archivo no es un PDF válido.",
+        "too_large": "El PDF es demasiado grande.",
+        "gone": "Esta vacante ya no recibe aplicaciones.",
+        "rate": "Demasiados intentos seguidos. Espera unos minutos.",
+        "network": "No pudimos enviar la aplicación. Revisa tu conexión e inténtalo de nuevo."
+      },
+      "sending": "Enviando",
+      "submit": "Enviar aplicación",
+      "footnote": "Protegido contra bots. Solo lo usamos para este proceso.",
+      "sentTitle": "Revisa tu correo",
+      "sentBody": "Enviamos un enlace a <strong>{email}</strong>. Ábrelo para confirmar tu aplicación.",
+      "sentStep1": "El enlace vence en 48 horas y solo funciona una vez.",
+      "sentStep2": "Hasta que confirmes, la empresa no ve tu aplicación.",
+      "sentSpam": "¿No llegó en unos minutos? Revisa la carpeta de spam.",
+      "sentRetry": "Volver al formulario"
+    },
+    "confirm": {
+      "metaTitle": "Confirmar aplicación",
+      "title": "Confirma tu aplicación",
+      "body": "Con un clic, tu aplicación llega a la empresa y empezamos a revisar tu CV.",
+      "cta": "Confirmar aplicación",
+      "working": "Confirmando",
+      "doneTitle": "Aplicación confirmada",
+      "doneBody": "Tu aplicación a <strong>{job}</strong> ya está en manos de <strong>{org}</strong>.",
+      "next1": "Si avanzas, te llegará un correo con el enlace a tu entrevista.",
+      "next2": "Puedes borrar tus datos cuando quieras desde el enlace del correo."
+    },
+    "delete": {
+      "metaTitle": "Borrar mis datos",
+      "title": "Borrar mis datos",
+      "body": "Borraremos tu aplicación, tu CV y el perfil generado para esta empresa. No se puede deshacer.",
+      "cta": "Borrar mis datos",
+      "working": "Borrando",
+      "doneTitle": "Solicitud recibida",
+      "doneBody": "Tus datos se están borrando. Si ya tenías una entrevista en curso, también se programó su borrado.",
+      "privacyLink": "Leer la política de datos"
+    },
+    "link": {
+      "invalidTitle": "Este enlace ya no sirve",
+      "invalidBody": "Puede que haya vencido o que ya lo hayas usado. Si necesitas uno nuevo, vuelve a aplicar con el mismo correo.",
+      "failed": "No pudimos completar la acción. Espera un momento e inténtalo de nuevo."
+    }
+  },
+  "applications": {
+    "metaTitle": "Aplicaciones",
+    "eyebrow": "03 // Candidatos · Aplicaciones",
+    "title": "Aplicaciones",
+    "lede": "Personas que aplicaron desde tu página de empleos y confirmaron su correo.",
+    "loading": "Cargando aplicaciones",
+    "filterJob": "Vacante",
+    "allJobs": "Todas las vacantes",
+    "filterStatus": "Filtrar por estado",
+    "status": {
+      "ALL": "Todas",
+      "NEW": "Nueva",
+      "REVIEWED": "Revisada",
+      "INVITED": "Invitada",
+      "REJECTED": "Descartada"
+    },
+    "emptyTitle": "Aún no hay aplicaciones",
+    "emptyFilteredTitle": "Ninguna aplicación con esos filtros",
+    "emptyBody": "Publica una vacante abierta y comparte el enlace de tu página de empleos.",
+    "listLabel": "Aplicaciones",
+    "fitPending": "Perfil en proceso",
+    "appliedTo": "Aplicó a {job} · {date}",
+    "invitedNotice": "Entrevista creada. Le enviamos el enlace por correo.",
+    "openInterview": "Ver entrevista",
+    "decideOnInterview": "Ya tiene entrevista: avanza o descarta desde la entrevista, con su informe a la vista.",
+    "profileTitle": "Perfil",
+    "years": "{count, plural, one {# año de experiencia} other {# años de experiencia}}",
+    "skills": "Habilidades",
+    "inStack": "(en el stack de la vacante)",
+    "profileQueued": "El perfil está en cola: se generará cuando la cuota de IA de la empresa lo permita.",
+    "profileFailed": "No se pudo extraer el perfil del CV. Puedes abrir el CV desde la ficha del candidato.",
+    "profilePending": "Generando el perfil a partir del CV.",
+    "motivation": "Por qué aplica",
+    "links": "Enlaces",
+    "linksNote": "Los escribió la persona. Se abren en otra pestaña; HireMind no los visita.",
+    "invite": "Invitar a entrevista",
+    "markReviewed": "Marcar como revisada",
+    "reject": "Descartar",
+    "openCandidateCv": "Ver ficha y CV",
+    "openCandidate": "Ver ficha del candidato",
+    "rejectTitle": "¿Descartar la aplicación de {name}?",
+    "rejectBody": "Sale de las nuevas y queda como descartada. No se envía ningún correo.",
+    "cancel": "Cancelar",
+    "fit": {
+      "meter": "{matched} de {total} tecnologías del stack en el perfil",
+      "short": "{matched}/{total} stack",
+      "seniority": {
+        "match": "Nivel acorde",
+        "below": "Nivel menor",
+        "above": "Nivel mayor"
+      }
+    },
+    "careers": {
+      "title": "Página de empleos",
+      "published": "{count, plural, =0 {Ninguna vacante publicada} one {# vacante publicada} other {# vacantes publicadas}}",
+      "copy": "Copiar link de empleos",
+      "copied": "Link copiado",
+      "copyFailed": "No se pudo copiar el link",
+      "open": "Abrir",
+      "newTab": "(se abre en otra pestaña)",
+      "editSlug": "Cambiar dirección",
+      "slugLabel": "Dirección",
+      "slugHint": "Minúsculas, números y guiones. Entre 3 y 48 caracteres.",
+      "slugInvalid": "Usa entre 3 y 48 minúsculas, números o guiones (sin guion al inicio ni al final).",
+      "slugTaken": "Esa dirección ya la usa otra empresa.",
+      "saveSlug": "Guardar",
+      "cancel": "Cancelar",
+      "noneHint": "Publica una vacante abierta desde su ficha para que aparezca en la página.",
+      "unavailable": "Las cuentas demo no tienen página pública de empleos."
+    },
+    "archived": "Archivado",
+    "archivedNotice": "Esta persona ya estaba en tu base y la archivaste. Para invitarla, primero hay que restaurarla.",
+    "restoreAndInvite": "Restaurar e invitar",
+    "restoreTitle": "¿Restaurar a {name} e invitarla?",
+    "restoreBody": "Vuelve a tu lista de candidatos y recibe el correo con su entrevista. Ambas acciones quedan en la auditoría."
   }
 }

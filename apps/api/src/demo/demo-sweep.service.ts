@@ -12,6 +12,7 @@ import { DbService } from '../db/db.service.js';
 import { JobQueue } from '../queue/job-queue.js';
 import { StorageService } from '../storage/storage.service.js';
 import { OrgPolicyService } from '../platform/org-policy.service.js';
+import { CareersSweepService } from '../careers/careers-sweep.service.js';
 
 export const DEMO_SWEEP_JOB = 'demo_sweep';
 /**
@@ -60,6 +61,7 @@ export class DemoSweepService implements OnModuleInit, OnModuleDestroy {
     private readonly storage: StorageService,
     private readonly queue: JobQueue,
     private readonly policy: OrgPolicyService,
+    private readonly careersSweep: CareersSweepService,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
@@ -114,6 +116,11 @@ export class DemoSweepService implements OnModuleInit, OnModuleDestroy {
         where: { createdAt: { lt: new Date(now.getTime() - DEMO_START_RETENTION_MS) } },
       }),
     );
+    // Careers: la purga de aplicaciones sin confirmar viaja con este barrido (cada 15 min) además
+    // de su propia ruta; un fallo allí no tumba el barrido de demos.
+    await this.careersSweep.sweep(now).catch((error: unknown) => {
+      this.logger.warn(`Careers sweep failed (${errorName(error)})`);
+    });
     if (result.organizations > 0 || result.failed > 0) {
       this.logger.log(
         `Demo sweep: ${String(result.organizations)} orgs, ${String(result.files)} files, ${String(result.failed)} failed`,

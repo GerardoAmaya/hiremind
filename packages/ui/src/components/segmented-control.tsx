@@ -17,8 +17,12 @@ export interface SegmentedControlProps<V extends string> {
   readonly onChange: (value: V) => void;
   readonly disabled?: boolean;
   readonly size?: 'sm' | 'md';
-  /** `vertical` apila las opciones: para columnas angostas donde las etiquetas no caben en fila. */
-  readonly orientation?: 'horizontal' | 'vertical';
+  /**
+   * `vertical` apila las opciones: para columnas angostas donde las etiquetas no caben en fila.
+   * `grid` las reparte en dos columnas en móvil y vuelve a la fila desde `sm`: para filtros
+   * que en 320–375 px no caben en una sola línea.
+   */
+  readonly orientation?: 'horizontal' | 'vertical' | 'grid';
   readonly className?: string;
 }
 
@@ -39,13 +43,23 @@ export function SegmentedControl<V extends string>({
   className,
 }: SegmentedControlProps<V>) {
   const vertical = orientation === 'vertical';
+  const grid = orientation === 'grid';
+  // En la rejilla de dos columnas la última fila no lleva borde inferior; si el número de
+  // opciones es impar, la última ocupa la fila completa.
+  const lastRowStart = options.length - (options.length % 2 === 0 ? 2 : 1);
   return (
     <fieldset className={cn('min-w-0 space-y-1.5', className)} disabled={disabled}>
       <legend className={cn('label-mono mb-1.5 text-text-2', hideLegend && 'sr-only')}>
         {legend}
       </legend>
-      <div className={cn('flex border border-control bg-inset', vertical && 'flex-col')}>
-        {options.map((option) => {
+      <div
+        className={cn(
+          'flex border border-control bg-inset',
+          vertical && 'flex-col',
+          grid && 'grid grid-cols-2 sm:flex',
+        )}
+      >
+        {options.map((option, index) => {
           const id = `${name}-${option.value}`;
           const checked = option.value === value;
           return (
@@ -54,7 +68,16 @@ export function SegmentedControl<V extends string>({
               htmlFor={id}
               className={cn(
                 'relative flex min-w-0 flex-1 cursor-pointer flex-col justify-center border-border',
-                vertical ? 'border-b last:border-b-0' : 'border-r last:border-r-0',
+                grid
+                  ? cn(
+                      index % 2 === 0 && index !== options.length - 1 && 'border-r',
+                      index < lastRowStart && 'border-b',
+                      index === options.length - 1 && options.length % 2 === 1 && 'col-span-2',
+                      'sm:flex-auto sm:border-b-0 sm:border-r sm:last:border-r-0',
+                    )
+                  : vertical
+                    ? 'border-b last:border-b-0'
+                    : 'border-r last:border-r-0',
                 'transition-colors duration-150 ease-hm-out',
                 size === 'sm' ? 'min-h-8 px-2.5' : 'min-h-11 px-3',
                 checked

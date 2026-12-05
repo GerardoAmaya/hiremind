@@ -30,6 +30,7 @@ import { jobTone } from '@/lib/hiring/status';
 import { ROUND_KEYS } from '@/lib/hiring/weights';
 import { JobComparisonPanel } from '@/features/report/job-comparison';
 import { JobTechnicalQuestions } from './job-technical-questions';
+import { JobPublishPanel } from '@/features/careers/job-publish-panel';
 
 // El panel del reto (terminal en vivo, HUs, contrato) se carga aparte: no pesa en la ficha.
 const JobChallengePanel = dynamic(
@@ -296,6 +297,8 @@ function Detail({
               {saved ? <Notice tone="pass">{t('saved')}</Notice> : null}
             </div>
           </HudFrame>
+
+          <JobPublishPanel job={job} onUpdated={onUpdated} />
 
           <section aria-labelledby="job-interviewers" className="border border-border bg-panel">
             <h2
