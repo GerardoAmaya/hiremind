@@ -28,6 +28,17 @@ export function formatLocation(location: JobLocation | null, locale: string): st
   return location.city ? `${location.city}, ${country}` : country;
 }
 
+/**
+ * Versión corta para filas densas: "San Salvador, SV" (ciudad y código de país) o, sin ciudad, el
+ * nombre del país.
+ */
+export function formatShortLocation(location: JobLocation | null, locale: string): string | null {
+  if (location === null) return null;
+  return location.city
+    ? `${location.city}, ${location.country}`
+    : countryName(location.country, locale);
+}
+
 /** "USD 1,800–2,600" (o un solo monto si min = max), sin decimales. */
 export function formatSalaryRange(salary: SalaryRange, locale: string): string {
   const format = new Intl.NumberFormat(locale, {

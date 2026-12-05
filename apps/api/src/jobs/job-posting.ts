@@ -54,6 +54,29 @@ export function salaryOf(
   return { min, max, currency, period };
 }
 
+/**
+ * Salario que puede salir en una respuesta PÚBLICA (lista, detalle e insertable de careers): solo si
+ * la vacante marcó "mostrar salario" y el rango está completo; si no, null. Es la única regla: la
+ * lista y el detalle la usan las dos para que no se desalineen (los tests de fuga la cubren).
+ */
+export function publicSalaryOf(
+  row: Pick<
+    PostingRow,
+    'showSalary' | 'salaryMin' | 'salaryMax' | 'salaryCurrency' | 'salaryPeriod'
+  >,
+): SalaryRange | null {
+  return row.showSalary ? salaryOf(row) : null;
+}
+
+/** Columnas que necesita publicSalaryOf (para los select de Prisma de las rutas públicas). */
+export const PUBLIC_SALARY_SELECT = {
+  showSalary: true,
+  salaryMin: true,
+  salaryMax: true,
+  salaryCurrency: true,
+  salaryPeriod: true,
+} as const;
+
 /** Campos de publicación de la respuesta de la empresa (todo, incluido el salario oculto). */
 export function postingOf(row: PostingRow) {
   const salary = salaryOf(row);

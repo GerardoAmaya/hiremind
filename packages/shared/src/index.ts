@@ -24,6 +24,7 @@ export * from './platform-admin.js';
 export * from './demo.js';
 export * from './report-share.js';
 export * from './job-posting.js';
+export * from './brand-color.js';
 export * from './careers.js';
 export * from './careers-metrics.js';
 export * from './candidate-constants.js';

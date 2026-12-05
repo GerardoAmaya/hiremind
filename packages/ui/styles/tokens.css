@@ -158,6 +158,16 @@
   /* Geometría */
   --hm-grid-size: 32px;
   --radius: 2px;
+  /* Careers: alto de la barra fija (masthead) y del riel de filtros fijo. Sirven para los
+     desplazamientos de lo que se pega debajo y para el scroll-padding de los anclas. */
+  --hm-careers-nav-h: 3.5rem;
+  --hm-careers-rail-h: 3.25rem;
+
+  /*
+   * Escala de z-index (utilidades z-*; aquí solo se documenta):
+   * 50 enlace "Saltar al contenido", Modal y hojas · 40 masthead de careers y barra móvil de
+   * aplicar · 30 riel de filtros fijo · 20 etiquetas de grupo fijas.
+   */
 
   /* Movimiento */
   --hm-ease-out: cubic-bezier(0.22, 1, 0.36, 1);

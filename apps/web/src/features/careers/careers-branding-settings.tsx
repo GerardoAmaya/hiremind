@@ -36,6 +36,7 @@ import { LoadState } from '@/features/shell/load-state';
 import { useSession } from '@/features/shell/session-context';
 import { useResource } from '@/features/shell/use-resource';
 import { careersApi, careersPath } from '@/lib/api/careers';
+import { CareersBrandSettings } from './careers-brand-settings';
 import { CareersEmbedPanel } from './careers-embed-panel';
 import { isApiError } from '@/lib/api/errors';
 import { logoPath, safeWebsite, websiteHost } from '@/lib/careers/posting';
@@ -60,7 +61,8 @@ function draftOf(profile: CareersProfile): ProfileDraft {
 
 /**
  * Ajustes → Página de empleos: la marca pública de la empresa (logo, sobre nosotros, sitio web,
- * tamaño e industria) con vista previa, y el código para insertar las vacantes en otro sitio. Solo el OWNER edita (la API también lo exige); el resto
+ * tamaño e industria) con vista previa, la marca fase B (color con sus tonos AA, lema, compromiso de
+ * respuesta, datos, valores, beneficios y redes) y el código para insertar las vacantes en otro sitio. Solo el OWNER edita (la API también lo exige); el resto
  * del equipo la ve en lectura. Una demo no tiene página pública.
  */
 export function CareersBrandingSettings() {
@@ -100,6 +102,14 @@ export function CareersBrandingSettings() {
               <Branding
                 orgId={orgId}
                 orgName={session.organization.name}
+                canEdit={session.role === 'OWNER'}
+                settings={settings}
+                onChange={replace}
+              />
+              <CareersBrandSettings
+                orgId={orgId}
+                orgName={session.organization.name}
+                logo={logoPath(settings.slug, settings.profile.logoVersion)}
                 canEdit={session.role === 'OWNER'}
                 settings={settings}
                 onChange={replace}

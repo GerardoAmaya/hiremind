@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useTransition } from 'react';
+import { useId, useTransition } from 'react';
 import type { Locale } from '@hiremind/shared';
 import { SegmentedControl, cn } from '@hiremind/ui';
 import { LOCALE_COOKIE, LOCALES } from '@/i18n/locale';
@@ -13,6 +13,9 @@ export function LocaleSwitch({ className }: { readonly className?: string }) {
   const t = useTranslations('common');
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // Nombre único por instancia: la página de empleos puede tener dos (pie y preferencias) y con un
+  // nombre fijo compartirían ids y un mismo grupo de radios (solo uno marcado entre los cuatro).
+  const name = `locale-${useId()}`;
 
   const change = (next: Locale) => {
     const secure = window.location.protocol === 'https:' ? '; Secure' : '';
@@ -22,7 +25,7 @@ export function LocaleSwitch({ className }: { readonly className?: string }) {
 
   return (
     <SegmentedControl
-      name="locale"
+      name={name}
       legend={t('language')}
       hideLegend
       size="sm"

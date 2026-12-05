@@ -2,22 +2,23 @@ import { getTranslations } from 'next-intl/server';
 import type { EvaluationMode } from '@hiremind/shared';
 import { Icon, ProcessTrack, type ProcessStep } from '@hiremind/ui';
 
-const STEP_ICON = {
+import { PROCESS_STEPS, type ProcessStepKey } from '@/lib/careers/process';
+
+/** Ícono de cada paso (el recorrido es de HireMind: íconos en ámbar del sistema). */
+export const STEP_ICON: Record<
+  ProcessStepKey,
+  'mailCheck' | 'conversation' | 'code' | 'mic' | 'report'
+> = {
   apply: 'mailCheck',
   behavioral: 'conversation',
   challenge: 'code',
   defense: 'mic',
   technical: 'mic',
   decision: 'report',
-} as const;
-
-export type ProcessStepKey = keyof typeof STEP_ICON;
-
-/** Pasos de cada modo, en orden. La clave apunta a careers.process.steps.<clave>. */
-export const PROCESS_STEPS: Record<EvaluationMode, readonly ProcessStepKey[]> = {
-  CHALLENGE: ['apply', 'behavioral', 'challenge', 'defense', 'decision'],
-  TECHNICAL_INTERVIEW: ['apply', 'behavioral', 'technical', 'decision'],
+  either: 'code',
 };
+
+export { PROCESS_STEPS, type ProcessStepKey };
 
 /**
  * Cómo es el proceso para esta vacante (server component, sin JS): el candidato sabe qué le
@@ -46,7 +47,11 @@ export async function HiringProcess({
     };
   });
   return (
-    <section aria-labelledby="job-process" data-reveal="block" className="space-y-4">
+    <section
+      aria-labelledby="job-process"
+      data-reveal="block"
+      className="space-y-4 border-t border-border pt-4"
+    >
       <div className="space-y-2">
         <h2 id="job-process" className="font-condensed text-2xl font-medium">
           {t('title')}

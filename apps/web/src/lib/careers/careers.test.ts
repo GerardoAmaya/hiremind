@@ -53,6 +53,8 @@ const summary = (overrides: Partial<PublicJobSummary> = {}): PublicJobSummary =>
   workplaceType: null,
   employmentType: null,
   location: null,
+  process: null,
+  salary: null,
   ...overrides,
 });
 

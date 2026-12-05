@@ -82,6 +82,7 @@ export function ApplyRail({
   const rail = visibility.rail || railFocus.inside;
   const cta = visibility.cta || railFocus.inside;
   const bar = visibility.bar || barFocus.inside;
+  const salaryFact = facts.find((fact) => fact.key === 'salary');
 
   const onJump = (event: MouseEvent<HTMLAnchorElement>) => {
     const panel = document.getElementById(panelId);
@@ -109,13 +110,14 @@ export function ApplyRail({
           <span ref={sentinelRef} aria-hidden className="block h-px" />
           <div
             ref={cardRef}
+            data-apply-rail
             role="group"
             aria-label={t('label')}
             data-state={rail ? 'open' : 'closed'}
             inert={!rail}
             onFocus={railFocus.onFocus}
             onBlur={railFocus.onBlur}
-            className="hm-apply-rail sticky top-6 mt-4 border border-candidate/45 bg-panel"
+            className="hm-apply-rail sticky top-[calc(var(--hm-careers-nav-h)+1.5rem)] mt-4 border border-candidate/45 bg-panel"
           >
             <span
               aria-hidden
@@ -193,19 +195,27 @@ export function ApplyRail({
         inert={!bar}
         onFocus={barFocus.onFocus}
         onBlur={barFocus.onBlur}
-        className="hm-apply-bar fixed inset-x-0 bottom-0 z-30 border-t border-candidate/45 bg-panel shadow-hm-pop lg:hidden"
+        className="hm-apply-bar fixed inset-x-0 bottom-0 z-40 border-t border-candidate/45 bg-panel shadow-hm-pop lg:hidden"
       >
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-8">
           <div className="min-w-0 flex-1">
             <p className="truncate font-condensed text-base font-medium leading-tight">{title}</p>
-            <p className="truncate text-xs text-text-3">{orgName}</p>
+            {salaryFact !== undefined ? (
+              // Con salario publicado, la barra lo dice (es lo que más pesa al decidir).
+              <p className="truncate font-mono text-xs tabular-nums text-foreground">
+                <span className="sr-only">{salaryFact.label}: </span>
+                {salaryFact.value}
+              </p>
+            ) : (
+              <p className="truncate text-xs text-text-3">{orgName}</p>
+            )}
           </div>
           <a
             href={`#${panelId}`}
             onClick={onJump}
             aria-describedby={barHintId}
             className={cn(
-              buttonVariants({ size: 'md' }),
+              buttonVariants({ variant: 'brand', size: 'md' }),
               'hm-nudge shrink-0 [--hm-nudge-x:0px] [--hm-nudge-y:2px]',
             )}
           >

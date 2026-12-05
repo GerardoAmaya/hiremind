@@ -451,7 +451,9 @@ function GuestApplyPanel({
 
           <div ref={captchaRef} className="empty:hidden" />
 
-          <Button type="submit" className="w-full" loading={sending}>
+          {/* Mismo acento que los "Aplicar" que traen aquí (marca de la empresa, ámbar sin marca):
+              el flujo no salta de color al llegar al formulario. */}
+          <Button type="submit" variant="brand" className="w-full" loading={sending}>
             <Icon name="send" />
             {sending ? t('sending') : t('submit')}
           </Button>

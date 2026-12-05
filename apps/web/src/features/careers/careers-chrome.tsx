@@ -7,9 +7,11 @@ import { ThemePreferenceSwitch } from '@/features/theme/theme-preference';
 import { CareersFooter } from './careers-footer';
 
 /**
- * Marco de la página pública de empleos: barra mínima (la empresa es la protagonista, HireMind
- * firma discreto), idioma, tema y la entrada a la cuenta de candidato, y un pie con la política de
- * datos (su texto cambia en el área de la cuenta). Sin navegación de consola.
+ * Marco de las rutas genéricas de careers (cuenta de candidato, confirmar, borrar): barra mínima,
+ * fija desde sm (HireMind firma discreto), idioma, tema y la entrada a la cuenta de candidato, y un
+ * pie con la
+ * política de datos (su texto cambia en el área de la cuenta). Sin navegación de consola. La página
+ * de una empresa usa su propio marco (CareersOrgChrome).
  */
 export async function CareersChrome({ children }: { children: ReactNode }) {
   const t = await getTranslations('careers.chrome');
@@ -23,7 +25,12 @@ export async function CareersChrome({ children }: { children: ReactNode }) {
       >
         {t('skip')}
       </a>
-      <header className="border-b border-border/70 bg-background">
+      {/* Fija solo desde sm: en móvil la barra envuelve a dos líneas (~90 px) y, pegada arriba,
+          taparía los campos enfocados de los formularios (WCAG 2.2, 2.4.11). */}
+      <header
+        data-careers-chrome
+        className="border-b border-border/70 bg-background sm:sticky sm:top-0 sm:z-40"
+      >
         <div className="mx-auto flex min-h-14 max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 sm:px-8">
           {/* Crédito sin enlace: la página es de la empresa y no debe mandar al candidato a la landing. */}
           <p className="text-sm text-text-3">

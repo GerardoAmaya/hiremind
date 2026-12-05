@@ -9,6 +9,9 @@ export interface ShareBarProps {
   readonly url: string;
   readonly title: string;
   readonly org: string;
+  /** Página de la empresa (no una vacante): cambia el título y el id del encabezado. */
+  readonly scope?: 'job' | 'page' | undefined;
+  readonly className?: string | undefined;
 }
 
 // Los enlaces usan la misma variante del sistema que "Copiar link": los tres botones se ven iguales.
@@ -22,13 +25,14 @@ const linkClass = cn(
  * Compartir el puesto: enlaces simples a LinkedIn y WhatsApp (sin scripts de terceros ni
  * rastreadores) y copiar el link. Se abren en otra pestaña con rel="noopener noreferrer".
  */
-export function ShareBar({ url, title, org }: ShareBarProps) {
+export function ShareBar({ url, title, org, scope = 'job', className }: ShareBarProps) {
   const t = useTranslations('careers.share');
   const links = shareLinks(url, t('message', { title, org }));
+  const headingId = scope === 'page' ? 'careers-share' : 'job-share';
   return (
-    <section aria-labelledby="job-share" data-reveal="block" className="space-y-3">
-      <h2 id="job-share" className="text-sm text-text-3">
-        {t('title')}
+    <section aria-labelledby={headingId} data-reveal="block" className={cn('space-y-3', className)}>
+      <h2 id={headingId} className="text-sm text-text-2">
+        {scope === 'page' ? t('titlePage') : t('title')}
       </h2>
       <div className="flex flex-wrap items-center gap-2">
         <a href={links.linkedin} target="_blank" rel="noopener noreferrer" className={linkClass}>

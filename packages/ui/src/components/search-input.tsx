@@ -1,4 +1,4 @@
-import { useEffect, useRef, type InputHTMLAttributes } from 'react';
+import { useEffect, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
 import { cn } from '../cn';
 import { Icon } from './icons';
 import { Kbd } from './kbd';
@@ -16,6 +16,13 @@ export interface SearchInputProps extends Omit<
   readonly shortcut?: string | undefined;
   /** Nombre accesible del botón que vacía el campo. */
   readonly clearLabel: string;
+  /**
+   * 'plain' (por defecto): sin caja propia, la pone el contenedor (barra de filtros). 'underline':
+   * solo una línea inferior que se enciende con el foco (riel de filtros de careers).
+   */
+  readonly variant?: 'plain' | 'underline' | undefined;
+  /** Contenido extra a la derecha cuando el campo está vacío (p. ej. la pista ⌘K de la paleta). */
+  readonly hint?: ReactNode;
   readonly className?: string | undefined;
 }
 
@@ -55,6 +62,8 @@ export function SearchInput({
   onValueChange,
   shortcut,
   clearLabel,
+  variant = 'plain',
+  hint,
   className,
   ...props
 }: SearchInputProps) {
@@ -79,6 +88,8 @@ export function SearchInput({
     <div
       className={cn(
         'group relative flex min-h-11 items-center focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring',
+        variant === 'underline' &&
+          'border-b border-control transition-colors duration-150 ease-hm-out focus-within:border-ring',
         className,
       )}
     >
@@ -111,7 +122,13 @@ export function SearchInput({
           // El hueco de la derecha solo para lo que se ve: el Kbd no se muestra en móvil y el botón
           // de vaciar solo con texto (así el placeholder no se corta en pantallas angostas).
           'h-full min-h-11 w-full min-w-0 truncate bg-transparent pl-10 text-sm text-foreground placeholder:text-text-3',
-          value !== '' ? 'pr-11' : shortcut !== undefined ? 'pr-3 sm:pr-11' : 'pr-3',
+          value !== ''
+            ? 'pr-11'
+            : hint !== undefined && hint !== null
+              ? 'pr-3 sm:pr-11 lg:pr-20'
+              : shortcut !== undefined
+                ? 'pr-3 sm:pr-11'
+                : 'pr-3',
           'focus:outline-none [&::-webkit-search-cancel-button]:appearance-none',
         )}
         {...props}
@@ -134,6 +151,7 @@ export function SearchInput({
             {shortcut}
           </Kbd>
         ) : null}
+        {value === '' ? hint : null}
       </span>
     </div>
   );

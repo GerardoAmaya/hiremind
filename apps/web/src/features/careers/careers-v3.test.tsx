@@ -10,7 +10,8 @@ import { mockFetch, renderWithIntl } from '@/test/render';
 import { CareersEmbedPanel } from './careers-embed-panel';
 import { CareersMetricsView, deltaPercent, parseMetricsRange } from './careers-metrics';
 import { EmbedHeight } from './embed-height';
-import { JobCard } from './job-card';
+import { JobRow } from './job-row';
+import { ProcessModeSwitch } from './process-mode-switch';
 import { RoleManifest } from './role-manifest';
 
 const router = { replace: vi.fn(), push: vi.fn() };
@@ -34,6 +35,8 @@ const job = (n: number, overrides: Partial<PublicJobSummary> = {}): PublicJobSum
   workplaceType: 'REMOTE',
   employmentType: 'FULL_TIME',
   location: { country: 'SV', city: null },
+  process: null,
+  salary: null,
   ...overrides,
 });
 
@@ -61,45 +64,40 @@ afterEach(() => {
 
 const cardTitles = () =>
   screen.queryAllByRole('article').map((card) => within(card).getByRole('link').textContent);
+/** Conteo del encabezado: el texto visible ("03") y la frase para lectores de pantalla. */
+const countLine = () => document.querySelector('[aria-live="polite"]');
 
-describe('RoleManifest filter toolbar', () => {
-  it('lists roles flat and newest first by default (small areas are not grouped)', () => {
+describe('RoleManifest filter rail', () => {
+  it('groups by area (canonical order) when nothing is filtered, even with one-role groups', () => {
     renderWithIntl(<RoleManifest slug="acme" jobs={JOBS} initial={EMPTY_FILTERS} />);
     // jsdom aún no mapea <search> a su rol implícito: se comprueba el landmark directamente.
     expect(document.querySelector('search')?.getAttribute('aria-label')).toBe(
       'Search and filter roles',
     );
-    // Áreas de 1 y 2 vacantes: sin encabezados de grupo, cada tarjeta lleva su área.
-    expect(screen.queryByRole('heading', { level: 3, name: /^Engineering/ })).toBeNull();
-    expect(cardTitles()).toEqual(['Frontend React', 'QA Automation', 'Backend Node']);
-    expect(screen.getAllByRole('article')).toHaveLength(3);
-    expect(screen.getByRole('status').textContent).toBe('3 roles · newest first');
+    expect(screen.getByRole('heading', { level: 2, name: 'Roles' })).toBeTruthy();
+    const groups = screen.getAllByRole('heading', { level: 3 });
+    expect(groups.map((heading) => heading.textContent)).toEqual([
+      'Engineering022 roles',
+      'QA011 role',
+    ]);
+    // Dentro de cada grupo, de la más reciente a la más vieja; cada fila es un h4.
+    expect(cardTitles()).toEqual(['Frontend React', 'Backend Node', 'QA Automation']);
+    expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(3);
+    expect(countLine()?.textContent).toBe('033 roles');
+  });
+
+  it('lists a single area flat (no group headings)', () => {
+    renderWithIntl(<RoleManifest slug="acme" jobs={[JOBS[0]!]} initial={EMPTY_FILTERS} />);
+    expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toContain('Backend Node');
+    expect(countLine()?.textContent).toBe('011 role');
   });
 
   it('says when the company has more roles than the page lists (never hides them silently)', () => {
     renderWithIntl(
       <RoleManifest slug="acme" jobs={JOBS} initial={EMPTY_FILTERS} totalJobs={130} />,
     );
-    expect(screen.getByRole('status').textContent).toBe(
-      '3 roles · newest first · showing the 3 most recent of 130',
-    );
-  });
-
-  it('groups by area only when every area has enough roles, in one stable grid', () => {
-    const many = [
-      ...[1, 2, 3].map((n) => job(n, { title: `Eng ${String(n)}` })),
-      ...[4, 5, 6].map((n) => job(n, { title: `QA ${String(n)}`, category: 'QA' })),
-    ];
-    renderWithIntl(<RoleManifest slug="acme" jobs={many} initial={EMPTY_FILTERS} />);
-    expect(screen.getByRole('heading', { level: 3, name: /Engineering/ })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 3, name: /^QA/ })).toBeTruthy();
-    expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(6);
-    expect(screen.getByRole('status').textContent).toBe('6 roles · by area');
-    // Encabezados y tarjetas viven en la misma lista (no se vuelven a montar al filtrar).
-    expect(document.querySelectorAll('ul.grid')).toHaveLength(1);
-    // El área no se repite dentro de las tarjetas bajo su encabezado.
-    const first = screen.getAllByRole('article')[0];
-    expect(first?.textContent).not.toContain('Engineering');
+    expect(screen.getByText('showing the 3 most recent of 130')).toBeTruthy();
   });
 
   it('filters while typing, switches to a flat newest-first list and syncs the URL', () => {
@@ -108,6 +106,7 @@ describe('RoleManifest filter toolbar', () => {
     const input = screen.getByRole('searchbox', { name: 'Search roles' });
     fireEvent.change(input, { target: { value: 'react' } });
     expect(cardTitles()).toEqual(['Frontend React']);
+    expect(countLine()?.textContent).toBe('01 / 031 of 3 roles');
     // Lista plana: sin encabezados de grupo.
     expect(screen.queryByRole('heading', { level: 3, name: /Engineering/ })).toBeNull();
     expect(replace).not.toHaveBeenCalledWith(null, '', '/careers/acme?q=react');
@@ -124,6 +123,38 @@ describe('RoleManifest filter toolbar', () => {
     renderWithIntl(<RoleManifest slug="acme" jobs={JOBS} initial={EMPTY_FILTERS} />);
     fireEvent.keyDown(document.body, { key: '/' });
     expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: 'Search roles' }));
+  });
+
+  it('filters by area with pressed tabs and keeps the URL in sync', () => {
+    renderWithIntl(<RoleManifest slug="acme" jobs={JOBS} initial={EMPTY_FILTERS} />);
+    const tabs = screen.getByRole('group', { name: 'Area' });
+    const all = within(tabs).getByRole('button', { name: /^All/ });
+    expect(all.getAttribute('aria-pressed')).toBe('true');
+    const qa = within(tabs).getByRole('button', { name: /^QA/ });
+    fireEvent.click(qa);
+    expect(qa.getAttribute('aria-pressed')).toBe('true');
+    expect(all.getAttribute('aria-pressed')).toBe('false');
+    expect(push).toHaveBeenLastCalledWith(null, '', '/careers/acme?category=QA');
+    expect(cardTitles()).toEqual(['QA Automation']);
+    fireEvent.click(all);
+    expect(push).toHaveBeenLastCalledWith(null, '', '/careers/acme');
+  });
+
+  it('moves the smallest areas into "More areas" when they do not fit as tabs', () => {
+    const areas = ['ENGINEERING', 'QA', 'PRODUCT', 'AUDIT', 'HR'] as const;
+    const many = areas.flatMap((category, index) =>
+      Array.from({ length: areas.length - index }, (_, n) =>
+        job(index * 5 + n + 1, { title: `${category} ${String(n)}`, category }),
+      ),
+    );
+    renderWithIntl(<RoleManifest slug="acme" jobs={many} initial={EMPTY_FILTERS} />);
+    const tabs = screen.getByRole('group', { name: 'Area' });
+    // "All" + las 3 áreas con más vacantes; el resto, en el menú.
+    expect(within(tabs).getAllByRole('button', { pressed: false })).toHaveLength(3);
+    const more = within(tabs).getByRole('button', { name: /^More areas/ });
+    fireEvent.click(more);
+    const panel = screen.getByRole('group', { name: 'More areas' });
+    expect(within(panel).getAllByRole('checkbox')).toHaveLength(2);
   });
 
   it('opens a facet menu, toggles options with counts, pushes history and closes on Escape', () => {
@@ -176,10 +207,16 @@ describe('RoleManifest filter toolbar', () => {
         jobs={JOBS}
         initial={{ ...EMPTY_FILTERS, q: 'cobol' }}
         staleQuery
+        profileHref="/candidate/profile"
       />,
     );
     expect(replace).toHaveBeenCalledWith(null, '', '/careers/acme?q=cobol');
-    expect(screen.getByText('No roles match those filters')).toBeTruthy();
+    expect(screen.getByText('No roles match “cobol”.')).toBeTruthy();
+    expect(
+      screen
+        .getByRole('link', { name: "Create a profile and we'll let you know" })
+        .getAttribute('href'),
+    ).toBe('/candidate/profile');
     // Un solo verbo para limpiar: en la barra y en el estado vacío.
     const clears = screen.getAllByRole('button', { name: 'Clear filters' });
     expect(clears).toHaveLength(2);
@@ -200,32 +237,117 @@ describe('RoleManifest filter toolbar', () => {
     expect(cardTitles()).toEqual(['QA Automation']);
   });
 
+  it('opens the role palette with Cmd+K and jumps to a role', () => {
+    renderWithIntl(<RoleManifest slug="acme" jobs={JOBS} initial={EMPTY_FILTERS} />);
+    fireEvent.keyDown(window, { key: 'k', metaKey: true });
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('option', { name: /QA Automation/ }));
+    expect(router.push).toHaveBeenCalledWith(`/careers/acme/${UUID(2)}`);
+  });
+
   it('shows the empty state when the company has no roles', () => {
-    renderWithIntl(<RoleManifest slug="acme" jobs={[]} initial={EMPTY_FILTERS} />);
-    expect(screen.getByText('No open roles right now')).toBeTruthy();
+    renderWithIntl(
+      <RoleManifest
+        slug="acme"
+        jobs={[]}
+        initial={EMPTY_FILTERS}
+        orgName="Acme"
+        website={{ href: 'https://acme.example', host: 'acme.example' }}
+      />,
+    );
+    expect(screen.getByText('Acme has no open roles today.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Create my profile' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Visit acme\.example/ })).toBeTruthy();
     expect(document.querySelector('search')).toBeNull();
   });
 });
 
-describe('JobCard', () => {
-  it('links only through the title, caps stack tags and opens in a new tab when embedded', () => {
-    const many = job(7, { stack: ['A1', 'B2', 'C3', 'D4', 'E5', 'F6'] });
-    renderWithIntl(<JobCard slug="acme" job={many} external headingLevel={2} />);
+describe('JobRow', () => {
+  it('links through the title only, describes the meta and opens in a new tab when embedded', () => {
+    const many = job(7, { stack: ['A1', 'B2', 'C3', 'D4', 'E5'] });
+    renderWithIntl(<JobRow slug="acme" job={many} external headingLevel={2} />);
     const link = screen.getByRole('link');
     expect(link.getAttribute('href')).toBe(`/careers/acme/${UUID(7)}`);
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener');
     expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('Role 7');
-    const tags = within(screen.getByRole('list', { name: 'Stack' })).getAllByRole('listitem');
-    expect(tags.slice(0, 4).map((tag) => tag.textContent)).toEqual(['A1', 'B2', 'C3', 'D4']);
-    // La cuarta se oculta en pantallas angostas y "+N" cuenta lo oculto en cada ancho; el
-    // indicador nunca se recorta (shrink-0) y cada etiqueta se trunca en vez de saltar de línea.
-    expect(tags[3]?.className).toContain('max-sm:hidden');
-    const more = tags[4];
-    expect(more?.className).toContain('shrink-0');
-    expect(more?.textContent).toContain('+3');
-    expect(more?.textContent).toContain('+2');
-    expect(more?.textContent).toContain('and 2 more technologies');
+    // El nombre accesible es el puesto; los datos se leen como descripción.
+    const meta = document.getElementById(link.getAttribute('aria-describedby') ?? '');
+    expect(meta?.textContent).toContain('Remote');
+    expect(meta?.textContent).toContain('Interview language: Interview in Spanish');
+    // Tres tecnologías como mucho.
+    expect(meta?.textContent).toContain('C3');
+    expect(meta?.textContent).not.toContain('D4');
+    expect(screen.queryByText('New')).toBeNull();
+  });
+
+  it('shows the "New" tag and hides the date when asked', () => {
+    renderWithIntl(<JobRow slug="acme" job={job(8, { location: null })} isNew showDate={false} />);
+    expect(screen.getByText('New')).toBeTruthy();
+    expect(document.querySelector('time')).toBeNull();
+    expect(screen.getByRole('heading', { level: 3 })).toBeTruthy();
+  });
+});
+
+describe('JobRow summary fields (A2)', () => {
+  it('shows the published salary in its own column and the process chip in the meta', () => {
+    renderWithIntl(
+      <JobRow
+        slug="acme"
+        job={job(9, {
+          process: 'CHALLENGE',
+          salary: { min: 2400, max: 3200, currency: 'USD', period: 'MONTH' },
+        })}
+      />,
+    );
+    const link = screen.getByRole('link');
+    const described = (link.getAttribute('aria-describedby') ?? '').split(' ');
+    expect(described).toHaveLength(2);
+    const meta = document.getElementById(described[0] ?? '');
+    const salary = document.getElementById(described[1] ?? '');
+    expect(meta?.textContent).toContain('Process: Voice + exercise · 1 h 37 min');
+    expect(salary?.textContent).toContain('Salary:');
+    expect(salary?.textContent).toMatch(/USD\s?2,400.+3,200/);
+    expect(salary?.textContent).toContain('per month');
+    expect(link.closest('article')?.className).toContain(
+      'sm:grid-cols-[minmax(0,1fr)_auto_1.5rem]',
+    );
+  });
+
+  it('has no salary column, dash or placeholder when the role did not publish it', () => {
+    renderWithIntl(<JobRow slug="acme" job={job(10, { process: 'TECHNICAL_INTERVIEW' })} />);
+    const link = screen.getByRole('link');
+    expect(link.getAttribute('aria-describedby')).toBe(`row-${UUID(10)}-meta`);
+    expect(document.getElementById(`row-${UUID(10)}-salary`)).toBeNull();
+    expect(link.closest('article')?.className).not.toContain('_auto_');
+    expect(link.closest('article')?.textContent).toContain('Voice + technical · 52 min');
+    expect(link.closest('article')?.textContent).not.toMatch(/USD|—/);
+  });
+});
+
+describe('ProcessModeSwitch', () => {
+  it('shows the initial track and swaps tracks with the native radios', () => {
+    renderWithIntl(
+      <ProcessModeSwitch
+        legend="The process depends on the role"
+        initial="TECHNICAL_INTERVIEW"
+        panels={[
+          { mode: 'CHALLENGE', label: 'With a practical exercise (1)', content: <p>exercise</p> },
+          {
+            mode: 'TECHNICAL_INTERVIEW',
+            label: 'With a technical interview (3)',
+            content: <p>technical</p>,
+          },
+        ]}
+      />,
+    );
+    const panel = (text: string) => screen.getByText(text).closest('[data-process-mode]');
+    expect(panel('technical')?.hasAttribute('hidden')).toBe(false);
+    expect(panel('exercise')?.hasAttribute('hidden')).toBe(true);
+    const group = screen.getByRole('group', { name: 'The process depends on the role' });
+    fireEvent.click(within(group).getByRole('radio', { name: /practical exercise/ }));
+    expect(panel('exercise')?.hasAttribute('hidden')).toBe(false);
+    expect(panel('technical')?.hasAttribute('hidden')).toBe(true);
   });
 });
 

@@ -126,6 +126,46 @@ describe('row level security', () => {
     });
   });
 
+  it('careers brand columns (phase B) follow the CareersProfile isolation policy', async () => {
+    await withPg(TEST_DB.migrationUrl, async (pg) => {
+      await pg.query(
+        `INSERT INTO "CareersProfile" ("organizationId", "brandColor", "careersTagline", "updatedAt")
+         VALUES ($1, '#0057ff', 'B tagline', now())
+         ON CONFLICT ("organizationId") DO UPDATE SET "brandColor" = '#0057ff', "careersTagline" = 'B tagline'`,
+        [orgB],
+      );
+    });
+    await withPg(TEST_DB.appUrl, async (pg) => {
+      await pg.query('BEGIN');
+      await pg.query("SELECT set_config('app.current_org', $1, true)", [orgA]);
+      const visible = await pg.query(
+        'SELECT "brandColor" FROM "CareersProfile" WHERE "organizationId" = $1',
+        [orgB],
+      );
+      expect(visible.rowCount).toBe(0);
+      const updated = await pg.query(
+        `UPDATE "CareersProfile" SET "brandColor" = '#ff0000', "careersTagline" = 'pwned'
+         WHERE "organizationId" = $1`,
+        [orgB],
+      );
+      expect(updated.rowCount).toBe(0);
+      await expect(
+        pg.query(
+          `INSERT INTO "CareersProfile" ("organizationId", "brandColor", "updatedAt") VALUES ($1, '#ff0000', now())`,
+          [orgB],
+        ),
+      ).rejects.toThrow(/row-level security|duplicate key/);
+      await pg.query('ROLLBACK');
+    });
+    await withPg(TEST_DB.migrationUrl, async (pg) => {
+      const { rows } = await pg.query<{ brandColor: string; careersTagline: string }>(
+        'SELECT "brandColor", "careersTagline" FROM "CareersProfile" WHERE "organizationId" = $1',
+        [orgB],
+      );
+      expect(rows[0]).toEqual({ brandColor: '#0057ff', careersTagline: 'B tagline' });
+    });
+  });
+
   it('the audit log is append-only for the app role', async () => {
     await withPg(TEST_DB.appUrl, async (pg) => {
       await pg.query('BEGIN');

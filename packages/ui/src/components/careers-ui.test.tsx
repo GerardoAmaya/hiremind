@@ -2,16 +2,20 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BrandMark } from './brand-mark';
+import { BrandMark, monogramOf } from './brand-mark';
+import { BrandScope } from './brand-scope';
 import { CategoryMark } from './category-mark';
 import { CopyButton } from './copy-button';
 import { FitSignal } from './fit-signal';
+import { HudFrame } from './hud-frame';
 import { Icon } from './icons';
 import { LevelTicks } from './level-ticks';
 import { ListInput } from './list-input';
 import { MetaChip } from './meta-chip';
 import { ProcessTrack } from './process-track';
+import { SearchInput } from './search-input';
 import { SignalLock } from './signal-lock';
+import { SocialLinks } from './social-links';
 
 afterEach(() => {
   cleanup();
@@ -139,7 +143,7 @@ describe('careers polish components', () => {
     expect(withLogo).toContain('loading="eager"');
     expect(withLogo).not.toContain('style=');
     render(<BrandMark name="  zeta labs" />);
-    expect(screen.getByRole('img', { name: 'zeta labs' }).textContent).toBe('Z');
+    expect(screen.getByRole('img', { name: 'zeta labs' }).textContent).toBe('ZL');
     cleanup();
     const decorative = renderToStaticMarkup(<BrandMark name="Acme" src="/x.png" decorative />);
     expect(decorative).toContain('alt=""');
@@ -266,5 +270,148 @@ describe('careers polish components', () => {
     expect(screen.getByRole('list', { name: 'Items' }).querySelectorAll('li')).toHaveLength(4);
     expect(document.activeElement).toBe(input);
     expect(document.activeElement).not.toBe(document.body);
+  });
+});
+
+describe('careers redesign components', () => {
+  it('monogramOf takes two initials, Unicode-safe', () => {
+    expect(monogramOf('TechTeam Solutions')).toBe('TS');
+    expect(monogramOf('Acme')).toBe('AC');
+    expect(monogramOf('  éxito  digital ')).toBe('ÉD');
+    expect(monogramOf('🚀 Rocket')).toBe('🚀R');
+    expect(monogramOf('𝒜lpha')).toBe('𝒜L');
+    expect(monogramOf('(Grupo) Uno')).toBe('GU');
+    expect(monogramOf('   ')).toBe('·');
+  });
+
+  it('BrandMark loads eagerly with priority and takes the brand tone in careers', () => {
+    const eager = renderToStaticMarkup(<BrandMark name="Acme" src="/x.png" size="sm" priority />);
+    expect(eager).toContain('loading="eager"');
+    const brand = renderToStaticMarkup(<BrandMark name="TechTeam Solutions" tone="brand" />);
+    expect(brand).toContain('text-brand-text');
+    expect(brand).toContain('>TS<');
+    expect(renderToStaticMarkup(<BrandMark name="Acme" />)).toContain('text-amber-text');
+  });
+
+  it('ProcessTrack horizontal keeps the readable order and arms the draw only when asked', () => {
+    const steps = [
+      { id: 'a', title: 'Apply', detail: 'Send your CV', meta: '2 min' },
+      { id: 'b', title: 'Talk', detail: 'Voice chat', meta: '20 min' },
+    ];
+    const { rerender } = render(
+      <ProcessTrack label="Process" steps={steps} orientation="horizontal" />,
+    );
+    const list = screen.getByRole('list', { name: 'Process' });
+    expect(list.className).toContain('hm-process-track-h');
+    expect(list.hasAttribute('data-reveal')).toBe(false);
+    expect(screen.getAllByRole('listitem')[1]?.textContent).toContain('2. Talk');
+    rerender(<ProcessTrack label="Process" steps={steps} orientation="horizontal" reveal />);
+    expect(screen.getByRole('list', { name: 'Process' }).getAttribute('data-reveal')).toBe('track');
+    rerender(<ProcessTrack label="Process" steps={steps} reveal />);
+    expect(screen.getByRole('list', { name: 'Process' }).hasAttribute('data-reveal')).toBe(false);
+  });
+
+  it('HudFrame crosshair draws four decorative registration marks without a box', () => {
+    const html = renderToStaticMarkup(
+      <HudFrame variant="crosshair">
+        <p>Index</p>
+      </HudFrame>,
+    );
+    expect(html.match(/data-crosshair/g)).toHaveLength(4);
+    expect(html).not.toContain('bg-panel');
+    expect(html).not.toContain('style=');
+  });
+
+  it('SearchInput underline keeps a visible focus ring and shows the hint only when empty', () => {
+    const onValueChange = vi.fn();
+    const { container, rerender } = render(
+      <SearchInput
+        id="q"
+        label="Search"
+        clearLabel="Clear"
+        value=""
+        onValueChange={onValueChange}
+        variant="underline"
+        hint={<span>⌘K</span>}
+      />,
+    );
+    const wrapper = container.firstElementChild;
+    expect(wrapper?.className).toContain('border-b');
+    expect(wrapper?.className).toContain('focus-within:outline-ring');
+    expect(screen.getByText('⌘K')).toBeTruthy();
+    rerender(
+      <SearchInput
+        id="q"
+        label="Search"
+        clearLabel="Clear"
+        value="node"
+        onValueChange={onValueChange}
+        variant="underline"
+        hint={<span>⌘K</span>}
+      />,
+    );
+    expect(screen.queryByText('⌘K')).toBeNull();
+  });
+
+  it('SocialLinks: glyph plus a visible name, new tab with nofollow, nothing when empty', () => {
+    render(
+      <SocialLinks
+        label="Redes de Acme"
+        newTabLabel="(se abre en otra pestaña)"
+        items={[
+          { network: 'linkedin', href: 'https://www.linkedin.com/company/acme', label: 'LinkedIn' },
+          { network: 'github', href: 'https://github.com/acme', label: 'GitHub' },
+        ]}
+      />,
+    );
+    const list = screen.getByRole('list', { name: 'Redes de Acme' });
+    const links = list.querySelectorAll('a');
+    expect(links).toHaveLength(2);
+    const first = screen.getByRole('link', { name: /LinkedIn/ });
+    expect(first.getAttribute('rel')).toBe('noopener noreferrer nofollow');
+    expect(first.getAttribute('target')).toBe('_blank');
+    expect(first.textContent).toContain('(se abre en otra pestaña)');
+    cleanup();
+    const { container } = render(<SocialLinks label="x" newTabLabel="y" items={[]} />);
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('BrandScope sets the brand variables through CSSOM, never a style attribute in SSR', () => {
+    const tokens = {
+      brand: '#0057ff',
+      brandText: '#3677ff',
+      brandMark: '#0057ff',
+      onBrand: '#ffffff',
+      brandHover: '#0045d6',
+    };
+    const html = renderToStaticMarkup(
+      <BrandScope theme="dark" tokens={tokens}>
+        <span>x</span>
+      </BrandScope>,
+    );
+    expect(html).not.toContain('style=');
+    expect(html).toContain('data-careers-brand');
+    const { container, rerender } = render(
+      <BrandScope theme="light" tokens={tokens}>
+        <span>x</span>
+      </BrandScope>,
+    );
+    const node = container.firstElementChild as HTMLElement;
+    expect(node.getAttribute('data-theme')).toBe('light');
+    expect(node.style.getPropertyValue('--hm-brand')).toBe('#0057ff');
+    expect(node.style.getPropertyValue('--hm-on-brand')).toBe('#ffffff');
+    // Un valor que no es #rrggbb (o null) quita las variables: vuelve el ámbar.
+    rerender(
+      <BrandScope theme="light" tokens={{ ...tokens, brand: 'red;}body{x' }}>
+        <span>x</span>
+      </BrandScope>,
+    );
+    expect(node.style.getPropertyValue('--hm-brand')).toBe('');
+    rerender(
+      <BrandScope theme="light" tokens={null}>
+        <span>x</span>
+      </BrandScope>,
+    );
+    expect(node.style.getPropertyValue('--hm-brand-text')).toBe('');
   });
 });

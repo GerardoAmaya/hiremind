@@ -15,6 +15,7 @@ import {
   type ApplicationSummary,
   type CareersMetrics,
   type CareersMetricsRange,
+  type CareersBrandInput,
   type CareersProfileInput,
   type CareersSettings,
   type Job,
@@ -125,6 +126,14 @@ export function createCareersApi(client: ApiClient = apiClient) {
       return client.json(`${org(orgId)}/careers/profile`, {
         method: 'PUT',
         body: profile,
+        schema: careersSettingsSchema,
+      });
+    },
+    /** Marca fase B completa (solo OWNER): color, lema, compromiso de respuesta, datos y redes. */
+    updateBrand(orgId: string, brand: CareersBrandInput): Promise<CareersSettings> {
+      return client.json(`${org(orgId)}/careers/brand`, {
+        method: 'PUT',
+        body: brand,
         schema: careersSettingsSchema,
       });
     },

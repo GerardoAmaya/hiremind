@@ -1,0 +1,270 @@
+/*
+ * Página pública de empleos (careers). La empresa pone su marca y HireMind la tipografía:
+ *
+ * - Marca: las utilidades brand-* (bg-brand, text-brand-text, border-brand, bg-brand-wash...) solo
+ *   se usan dentro de [data-careers-brand]. La consola y el área del candidato nunca usan "brand".
+ *   Sin color propio, la marca es el ámbar del sistema; con color propio (fase B), un bloque
+ *   <style nonce> en el layout de la empresa (BrandStyle, apps/web) redefine estas cinco variables
+ *   con los tokens que derivó deriveBrandTokens (@hiremind/shared), ya comprobados para AA en cada
+ *   tema, con selectores más específicos que esta regla base. Las variables se resuelven en el
+ *   propio scope, así heredan el tema correcto (oscuro, claro o sistema). La vista previa de
+ *   ajustes usa BrandScope (CSSOM, sin atributos style).
+ * - Todo por clases y atributos data-*: la CSP con nonce no admite atributos style en el HTML del
+ *   servidor.
+ */
+[data-careers-brand] {
+  --hm-brand: var(--hm-amber);
+  --hm-brand-text: var(--hm-amber-text);
+  --hm-brand-mark: var(--hm-amber-mark);
+  --hm-on-brand: var(--hm-on-amber);
+  /* Hover del botón de marca: con el ámbar, el mismo tinte de antes (alfa 90 %; el texto oscuro
+     sobre ámbar sobra de contraste). Con color propio, BrandStyle pone un relleno sólido. */
+  --hm-brand-hover: color-mix(in oklab, var(--hm-amber) 90%, transparent);
+}
+
+/* Anclas (#vacantes, #proceso, #apply...) y filas enfocadas con teclado nunca quedan debajo de la
+   barra fija ni del riel de filtros (WCAG 2.2, 2.4.11 Focus Not Obscured). */
+html:has([data-careers-masthead]) {
+  scroll-padding-top: calc(var(--hm-careers-nav-h) + var(--hm-careers-rail-h) + 1rem);
+}
+/* Barra genérica (cuenta, confirmar, borrar): fija desde sm, en una sola fila. */
+@media (min-width: 40rem) {
+  html:has([data-careers-chrome]) {
+    scroll-padding-top: calc(var(--hm-careers-nav-h) + 1rem);
+  }
+}
+
+@layer components {
+  /* Masthead fijo: fondo sólido siempre; al desplazarse aparece la línea inferior (data-scrolled lo
+     pone un IntersectionObserver, sin escuchar scroll). Sin backdrop-filter, filter ni transform en
+     la barra: cualquiera de ellos la haría el bloque contenedor de sus hijos position:fixed y la hoja
+     de preferencias (móvil) quedaría metida en los 56 px de la barra. */
+  [data-careers-masthead] {
+    transition:
+      border-color 150ms var(--hm-ease-out),
+      box-shadow 150ms var(--hm-ease-out);
+  }
+  [data-careers-masthead][data-scrolled] {
+    border-bottom-color: var(--hm-border);
+    box-shadow: 0 1px 0 var(--hm-border);
+  }
+
+  /* Elementos del masthead que aparecen al pasar un punto (CTA, título de la vacante). Ocultos
+     siguen ocupando su sitio: la barra no cambia de ancho (CLS 0). Entran con un recorte que se
+     abre (no con opacidad): el texto nunca se pinta a medio contraste, ni durante la transición. */
+  .hm-masthead-reveal {
+    /* Margen negativo: el anillo de foco (fuera de la caja) no queda recortado. */
+    clip-path: inset(-6px);
+    transition:
+      clip-path 180ms var(--hm-ease-out),
+      transform 180ms var(--hm-ease-out),
+      visibility 0s linear 0s;
+  }
+  .hm-masthead-reveal[data-state='hidden'] {
+    visibility: hidden;
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(4px);
+    pointer-events: none;
+    transition:
+      clip-path 120ms linear,
+      transform 120ms linear,
+      visibility 0s linear 120ms;
+  }
+
+  /* Subrayado del índice de secciones: un solo elemento que se mueve con transform (el script
+     fija --hm-index-x y --hm-index-w por CSSOM, no con atributos style). */
+  .hm-index-underline {
+    width: var(--hm-index-w, 0px);
+    transform: translateX(var(--hm-index-x, 0px));
+    transition:
+      transform 200ms var(--hm-ease-out),
+      width 200ms var(--hm-ease-out),
+      opacity 150ms linear;
+  }
+
+  /* Fila de vacante: lavado de marca, regla izquierda que sube desde abajo y la flecha que avanza
+     al pasar o enfocar. El anillo de foco sigue siendo el ámbar del sistema. */
+  .hm-job-row {
+    position: relative;
+    transition: background-color var(--hm-duration-fast) linear;
+  }
+  .hm-job-row::before {
+    content: '';
+    position: absolute;
+    inset: -1px auto -1px 0;
+    width: 2px;
+    background: var(--hm-brand, var(--hm-amber));
+    transform: scaleY(0);
+    transform-origin: bottom;
+    transition: transform 160ms var(--hm-ease-out);
+  }
+  .hm-job-row:hover,
+  .hm-job-row:has(:focus-visible) {
+    background-color: color-mix(in oklch, var(--hm-brand, var(--hm-amber)) 5%, transparent);
+  }
+  .hm-job-row:hover::before,
+  .hm-job-row:has(:focus-visible)::before {
+    transform: scaleY(1);
+  }
+  .hm-job-row .hm-job-row-arrow {
+    transition:
+      transform 160ms var(--hm-ease-out),
+      color var(--hm-duration-fast) linear;
+  }
+  .hm-job-row:hover .hm-job-row-arrow,
+  .hm-job-row:has(:focus-visible) .hm-job-row-arrow {
+    transform: translateX(4px);
+    color: var(--hm-brand-text, var(--hm-amber-text));
+  }
+
+  /* Marcas de registro "+" de HudFrame variant="crosshair": dos trazos de 1px. */
+  .hm-crosshair {
+    background:
+      linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat,
+      linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat;
+  }
+
+  /* Riel de filtros fijo bajo el masthead: al quedar pegado gana una línea de sombra. */
+  [data-careers-rail][data-stuck] {
+    box-shadow: 0 1px 0 var(--hm-border);
+  }
+
+  /* Preguntas frecuentes: <details> nativo; donde el navegador lo admite, abre con altura animada. */
+  @supports (interpolate-size: allow-keywords) {
+    .hm-faq {
+      interpolate-size: allow-keywords;
+    }
+    .hm-faq details::details-content {
+      block-size: 0;
+      overflow: clip;
+      transition:
+        block-size 200ms var(--hm-ease-out),
+        content-visibility 200ms allow-discrete;
+    }
+    .hm-faq details[open]::details-content {
+      block-size: auto;
+    }
+  }
+  .hm-faq summary::-webkit-details-marker {
+    display: none;
+  }
+  .hm-faq details[open] .hm-faq-mark {
+    transform: rotate(45deg);
+  }
+  .hm-faq .hm-faq-mark {
+    transition: transform 200ms var(--hm-ease-out);
+  }
+}
+
+/*
+ * ProcessTrack horizontal (desde lg): la línea fina une cada nodo con el siguiente. El nodo está
+ * debajo del número (1rem + 0.75rem de aire) y mide 2rem: la línea pasa por su centro.
+ */
+@media (min-width: 64rem) {
+  .hm-process-track-h > li:not(:last-child)::before {
+    top: calc(1.75rem + 1rem - 0.5px);
+    bottom: auto;
+    left: 2.5rem;
+    right: -1.5rem;
+    width: auto;
+    height: 1px;
+    transform-origin: left;
+    animation: none;
+  }
+}
+
+/* Se dibuja una vez al llegar a la vista (ScrollReveal arma data-reveal="track"): la línea crece de
+   izquierda a derecha y los nodos se encienden en orden, 80 ms entre uno y otro. */
+@media screen and (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
+  .hm-process-track-h[data-reveal-state='armed'] > li::before {
+    transform: scaleX(0);
+  }
+  .hm-process-track-h[data-reveal-state='armed'] > li [data-node] {
+    opacity: 0.2;
+  }
+  .hm-process-track-h[data-reveal-state='in'] > li::before {
+    transition: transform 700ms var(--hm-ease-out);
+    transition-delay: calc(var(--hm-track-index, 0) * 80ms);
+  }
+  .hm-process-track-h[data-reveal-state='in'] > li [data-node] {
+    transition: opacity 240ms var(--hm-ease-out);
+    transition-delay: calc(var(--hm-track-index, 0) * 80ms);
+  }
+}
+.hm-process-track-h > li:nth-child(2) {
+  --hm-track-index: 1;
+}
+.hm-process-track-h > li:nth-child(3) {
+  --hm-track-index: 2;
+}
+.hm-process-track-h > li:nth-child(4) {
+  --hm-track-index: 3;
+}
+.hm-process-track-h > li:nth-child(n + 5) {
+  --hm-track-index: 4;
+}
+
+/* Filas que suben al cargar (cascada de 30 ms, con tope: nunca más de 400 ms en total). */
+@media (prefers-reduced-motion: no-preference) {
+  .hm-rows-in > li {
+    animation: hm-rise 420ms var(--hm-ease-out) both;
+    animation-delay: calc(var(--hm-row-index, 0) * 30ms);
+  }
+  /* Ledger del héroe: filas en cascada de 40 ms. */
+  .hm-ledger-in > div {
+    animation: hm-rise 420ms var(--hm-ease-out) both;
+    animation-delay: calc(var(--hm-row-index, 0) * 40ms + 80ms);
+  }
+}
+.hm-rows-in > li:nth-child(2),
+.hm-ledger-in > div:nth-child(2) {
+  --hm-row-index: 1;
+}
+.hm-rows-in > li:nth-child(3),
+.hm-ledger-in > div:nth-child(3) {
+  --hm-row-index: 2;
+}
+.hm-rows-in > li:nth-child(4),
+.hm-ledger-in > div:nth-child(4) {
+  --hm-row-index: 3;
+}
+.hm-rows-in > li:nth-child(5),
+.hm-ledger-in > div:nth-child(5) {
+  --hm-row-index: 4;
+}
+.hm-rows-in > li:nth-child(6) {
+  --hm-row-index: 5;
+}
+.hm-rows-in > li:nth-child(7) {
+  --hm-row-index: 6;
+}
+.hm-rows-in > li:nth-child(8) {
+  --hm-row-index: 7;
+}
+.hm-rows-in > li:nth-child(9) {
+  --hm-row-index: 8;
+}
+.hm-rows-in > li:nth-child(10) {
+  --hm-row-index: 9;
+}
+.hm-rows-in > li:nth-child(10) ~ li {
+  --hm-row-index: 10;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-careers-masthead],
+  .hm-masthead-reveal,
+  .hm-index-underline,
+  .hm-job-row,
+  .hm-job-row::before,
+  .hm-job-row .hm-job-row-arrow,
+  .hm-faq .hm-faq-mark,
+  .hm-faq details::details-content {
+    transition: none !important;
+  }
+  .hm-masthead-reveal[data-state='hidden'],
+  .hm-job-row:hover .hm-job-row-arrow,
+  .hm-job-row:has(:focus-visible) .hm-job-row-arrow {
+    transform: none;
+  }
+}

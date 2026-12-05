@@ -16,7 +16,17 @@ import { initialsOf, signInHref } from '@/lib/candidate/paths';
  * abre un menú de enlaces.
  * Patrón de divulgación (botón + lista), Esc y clic fuera cierran y el foco vuelve al botón.
  */
-export function CandidateMenu({ hint }: { readonly hint: boolean }) {
+export function CandidateMenu({
+  hint,
+  inline = false,
+}: {
+  readonly hint: boolean;
+  /**
+   * El menú se abre en el flujo (debajo del botón, a todo el ancho) en vez de flotar: para usarlo
+   * dentro de la hoja de preferencias en móvil, donde un menú flotante quedaría recortado.
+   */
+  readonly inline?: boolean;
+}) {
   const t = useTranslations('candidateAccount.menu');
   const session = useCandidateSession(hint);
   const pathname = usePathname();
@@ -114,7 +124,10 @@ export function CandidateMenu({ hint }: { readonly hint: boolean }) {
       <div
         id={menuId}
         hidden={!open}
-        className="absolute right-0 top-full z-40 mt-2 w-64 border border-border bg-panel shadow-hm-pop"
+        className={cn(
+          'border border-border bg-panel',
+          inline ? 'mt-2 w-full' : 'absolute right-0 top-full z-40 mt-2 w-64 shadow-hm-pop',
+        )}
       >
         <p className="border-b border-border px-4 py-3 text-xs text-text-3">
           {t('signedInAs')}
