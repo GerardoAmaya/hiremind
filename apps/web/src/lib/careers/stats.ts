@@ -1,4 +1,11 @@
-import type { JobCategory, Locale, PublicJobSummary, WorkplaceType } from '@hiremind/shared';
+import type {
+  EvaluationMode,
+  JobCategory,
+  Locale,
+  PublicCareersPage,
+  PublicJobSummary,
+  WorkplaceType,
+} from '@hiremind/shared';
 import { CATEGORY_ORDER, WORKPLACE_ORDER } from './filters';
 import { formatShortLocation } from './posting';
 
@@ -17,13 +24,20 @@ export interface CareersStats {
   readonly newestPostedAt: string | null;
   /** Todas se publicaron el mismo día (UTC): entonces la fecha va una vez en el encabezado. */
   readonly sameDay: boolean;
+  /** Vacantes con el salario publicado (la empresa lo marcó; si no, la API no lo manda). */
+  readonly salaried: number;
+  /**
+   * Vacantes por modo del proceso. `unknown` cuenta las que no lo dicen (una API anterior durante
+   * un despliegue): entonces la página muestra el recorrido común.
+   */
+  readonly modes: Readonly<Record<EvaluationMode | 'unknown', number>>;
 }
 
 const LANGUAGE_ORDER: readonly Locale[] = ['es', 'en'];
 
 type StatsJob = Pick<
   PublicJobSummary,
-  'category' | 'language' | 'location' | 'postedAt' | 'workplaceType'
+  'category' | 'language' | 'location' | 'postedAt' | 'workplaceType' | 'process' | 'salary'
 >;
 
 /**
@@ -43,7 +57,11 @@ export function deriveCareersStats(jobs: readonly StatsJob[]): CareersStats {
   let flexible = 0;
   let withMode = 0;
   let newest: string | null = null;
+  let salaried = 0;
+  const modes = { CHALLENGE: 0, TECHNICAL_INTERVIEW: 0, unknown: 0 };
   for (const job of jobs) {
+    if (job.salary !== null) salaried += 1;
+    modes[job.process ?? 'unknown'] += 1;
     categories.add(job.category);
     languages.add(job.language);
     if (job.location !== null) {
@@ -64,7 +82,27 @@ export function deriveCareersStats(jobs: readonly StatsJob[]): CareersStats {
     languages: LANGUAGE_ORDER.filter((language) => languages.has(language)),
     newestPostedAt: newest,
     sameDay: jobs.length > 1 && days.size === 1,
+    salaried,
+    modes,
   };
+}
+
+/**
+ * Qué recorrido muestra "Cómo contratamos": el de un solo modo si todas las vacantes lo comparten,
+ * los dos (con selector) si hay de ambos, o el recorrido común si no hay vacantes o alguna no dice
+ * su modo (sin inventar). `initial` es el modo con más vacantes (empate: reto).
+ */
+export type ProcessView =
+  | { readonly kind: 'common' }
+  | { readonly kind: 'single'; readonly mode: EvaluationMode }
+  | { readonly kind: 'mixed'; readonly initial: EvaluationMode };
+
+export function processView(modes: CareersStats['modes']): ProcessView {
+  const { CHALLENGE: challenge, TECHNICAL_INTERVIEW: technical, unknown } = modes;
+  if (unknown > 0 || challenge + technical === 0) return { kind: 'common' };
+  if (technical === 0) return { kind: 'single', mode: 'CHALLENGE' };
+  if (challenge === 0) return { kind: 'single', mode: 'TECHNICAL_INTERVIEW' };
+  return { kind: 'mixed', initial: technical > challenge ? 'TECHNICAL_INTERVIEW' : 'CHALLENGE' };
 }
 
 /** Días que una vacante se considera "nueva". */
@@ -125,4 +163,11 @@ export function workplaceSplit(
     mode,
     count: counts.get(mode) ?? 0,
   }));
+}
+
+/** La sección de beneficios existe (y el masthead la enlaza) solo si la API resumió alguno. */
+export function hasBenefitsSection(
+  page: Pick<PublicCareersPage, 'benefitsSummary' | 'jobs'>,
+): boolean {
+  return page.benefitsSummary.length > 0 && page.jobs.length > 0;
 }

@@ -22,9 +22,10 @@ export interface SegmentedControlProps<V extends string> {
   /**
    * `vertical` apila las opciones: para columnas angostas donde las etiquetas no caben en fila.
    * `grid` las reparte en dos columnas en móvil y vuelve a la fila desde `sm`: para filtros
-   * que en 320–375 px no caben en una sola línea.
+   * que en 320–375 px no caben en una sola línea. `responsive` las apila en móvil y las pone en
+   * fila desde `sm`: para etiquetas largas que en 390 px no caben ni en dos columnas.
    */
-  readonly orientation?: 'horizontal' | 'vertical' | 'grid';
+  readonly orientation?: 'horizontal' | 'vertical' | 'grid' | 'responsive';
   readonly className?: string;
 }
 
@@ -47,6 +48,7 @@ export function SegmentedControl<V extends string>({
 }: SegmentedControlProps<V>) {
   const vertical = orientation === 'vertical';
   const grid = orientation === 'grid';
+  const responsive = orientation === 'responsive';
   // En la rejilla de dos columnas la última fila no lleva borde inferior; si el número de
   // opciones es impar, la última ocupa la fila completa.
   const lastRowStart = options.length - (options.length % 2 === 0 ? 2 : 1);
@@ -63,6 +65,7 @@ export function SegmentedControl<V extends string>({
         className={cn(
           'flex border border-control bg-inset',
           vertical && 'flex-col',
+          responsive && 'flex-col sm:flex-row',
           grid && 'grid grid-cols-2 sm:flex',
         )}
       >
@@ -84,7 +87,9 @@ export function SegmentedControl<V extends string>({
                     )
                   : vertical
                     ? 'border-b last:border-b-0'
-                    : 'border-r last:border-r-0',
+                    : responsive
+                      ? 'border-b last:border-b-0 sm:border-b-0 sm:border-r sm:last:border-r-0'
+                      : 'border-r last:border-r-0',
                 'transition-colors duration-150 ease-hm-out',
                 // Deshabilitado: se ve inactivo y sin hover (antes parecía un control roto).
                 'group-disabled/segmented:cursor-not-allowed group-disabled/segmented:opacity-60',

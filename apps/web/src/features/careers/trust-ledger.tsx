@@ -4,10 +4,22 @@ import { AI_INTERVIEW_ID } from '@/lib/careers/anchors';
 
 /**
  * "Lo que necesitas saber" (héroe, lg+): lo práctico que ninguna página de empleos dice arriba.
- * Solo constantes de la plataforma (aplicar sin cuenta, la entrevista por voz y quién decide) y, sin
- * compromiso de la empresa todavía, cómo se avisa. Filas que suben en cascada al cargar (40 ms).
+ * Solo constantes de la plataforma (aplicar sin cuenta, la entrevista por voz y quién decide), cómo
+ * se avisa (sin compromiso de la empresa todavía) y, si alguna vacante lo publica, en cuántas se ve
+ * el salario. Filas que suben en cascada al cargar (40 ms).
  */
-export async function TrustLedger({ org, className }: { org: string; className?: string }) {
+export async function TrustLedger({
+  org,
+  salaried = 0,
+  total = 0,
+  className,
+}: {
+  org: string;
+  /** Vacantes con salario publicado (la fila solo aparece si hay al menos una). */
+  salaried?: number;
+  total?: number;
+  className?: string;
+}) {
   const t = await getTranslations('careers.ledger');
   const rows = [
     { key: 'apply', dt: t('applyKey'), dd: t('applyValue') },
@@ -29,19 +41,32 @@ export async function TrustLedger({ org, className }: { org: string; className?:
     { key: 'decides', dt: t('decidesKey'), dd: t('decidesValue', { org }) },
     { key: 'response', dt: t('responseKey'), dd: t('responseFallback') },
   ];
+  if (salaried > 0) {
+    // Derivado de las vacantes publicadas: cuántas dicen el salario (nunca un rango inventado).
+    rows.push({
+      key: 'salary',
+      dt: t('salaryKey'),
+      dd: t('salaryValue', { count: salaried, total }),
+    });
+  }
   return (
-    <HudFrame className={cn('self-start px-5 pb-2 pt-4', className)}>
+    <HudFrame className={cn('self-start px-5 pb-2 pt-4 lg-short:pt-2', className)}>
+      {/* En pantallas bajas el rótulo queda solo para lectores y las filas se compactan: con la fila
+          de salario, el ledger no empuja la primera vacante bajo el pliegue (1280x720). */}
       <p
         id="careers-ledger"
-        className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-text-2"
+        className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-text-2 lg-short:sr-only"
       >
         {t('label')}
       </p>
-      <dl aria-labelledby="careers-ledger" className="hm-ledger-in mt-2 divide-y divide-border">
+      <dl
+        aria-labelledby="careers-ledger"
+        className="hm-ledger-in mt-2 divide-y divide-border lg-short:mt-0"
+      >
         {rows.map((row) => (
           <div
             key={row.key}
-            className="grid grid-cols-[6.25rem_minmax(0,1fr)] items-baseline gap-3 py-3 lg-short:py-2"
+            className="grid grid-cols-[6.25rem_minmax(0,1fr)] items-baseline gap-3 py-3 lg-short:py-1.5"
           >
             <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-text-2">
               {row.dt}

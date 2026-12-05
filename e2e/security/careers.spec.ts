@@ -19,6 +19,8 @@ const JOB_KEYS = [
   'level',
   'location',
   'postedAt',
+  'process',
+  'salary',
   'stack',
   'title',
   'workplaceType',

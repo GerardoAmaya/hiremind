@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { ScrollReveal } from '@hiremind/ui';
+import { BenefitsSection } from '@/features/careers/benefits-section';
 import { CareersBeacon } from '@/features/careers/careers-beacon';
 import { candidateProfileHref } from '@/features/careers/careers-colophon';
 import { CareersProcessSection } from '@/features/careers/careers-process-section';
@@ -15,6 +16,7 @@ import { parseManifestFilters, reconcileManifestFilters } from '@/lib/careers/fi
 import { ogImages } from '@/lib/careers/og-routes';
 import { safeWebsite, websiteHost } from '@/lib/careers/posting';
 import { fetchCareersPage } from '@/lib/careers/server';
+import { hasBenefitsSection } from '@/lib/careers/stats';
 import { deriveCareersStats } from '@/lib/careers/stats';
 import { CAREERS_SECTION_IDS } from '@/lib/careers/anchors';
 
@@ -45,9 +47,9 @@ export async function generateMetadata({
 
 /**
  * Página pública de empleos de una empresa (SSR, sin sesión). La empresa es el héroe (con lo que
- * el candidato necesita saber del proceso), una tira de cifras derivadas de sus vacantes y tres
- * secciones numeradas: vacantes (con filtros y estado inicial desde la URL), cómo contratamos y la
- * empresa. El masthead y el cierre los pone el layout. Desconocida o no pública: la página 404 de
+ * el candidato necesita saber del proceso), una tira de cifras derivadas de sus vacantes y las
+ * secciones numeradas: vacantes (con filtros y estado inicial desde la URL), cómo contratamos, los
+ * beneficios (si las vacantes dicen alguno) y la empresa. El masthead y el cierre los pone el layout. Desconocida o no pública: la página 404 de
  * careers (not-found.tsx).
  */
 export default async function CareersPage({
@@ -95,8 +97,14 @@ export default async function CareersPage({
           updatedLabel={updatedLabel}
         />
       </section>
-      <CareersProcessSection org={organization.name} />
-      <CompanySection organization={organization} jobs={jobs} stats={stats} />
+      <CareersProcessSection org={organization.name} modes={stats.modes} />
+      <BenefitsSection benefits={page.benefitsSummary} total={jobs.length} folio="03" />
+      <CompanySection
+        organization={organization}
+        jobs={jobs}
+        stats={stats}
+        folio={hasBenefitsSection(page) ? '04' : '03'}
+      />
       <ScrollReveal />
     </>
   );

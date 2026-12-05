@@ -6057,7 +6057,10 @@
       },
       "sectionTitle": "Cómo contratamos",
       "totalRange": "≈ {min} a {max} en total según la vacante, a tu ritmo dentro del plazo",
-      "total": "≈ {duration} en total, a tu ritmo dentro del plazo"
+      "total": "≈ {duration} en total, a tu ritmo dentro del plazo",
+      "modeLegend": "El proceso depende de la vacante",
+      "modeChallenge": "Con ejercicio práctico ({count})",
+      "modeTechnical": "Con entrevista técnica ({count})"
     },
     "apply": {
       "title": "Aplica a esta vacante",
@@ -6228,7 +6231,8 @@
       "prefs": "Preferencias",
       "prefsTitle": "Preferencias de la página",
       "account": "Tu cuenta",
-      "close": "Cerrar"
+      "close": "Cerrar",
+      "benefits": "Beneficios"
     },
     "hero": {
       "kicker": "Empleos",
@@ -6250,7 +6254,9 @@
       "responseFallback": "Te avisamos por correo en cada paso",
       "pillApply": "2 min para aplicar",
       "pillVoice": "Voz · 20 min",
-      "pillHuman": "Decide una persona"
+      "pillHuman": "Decide una persona",
+      "salaryKey": "Salario",
+      "salaryValue": "Publicado en {count} de {total, plural, one {# vacante} other {# vacantes}}"
     },
     "spec": {
       "label": "La empresa en cifras",
@@ -6277,7 +6283,10 @@
       "emptyCta": "Crear mi perfil",
       "visit": "Visitar {host}",
       "flatNewest": "Más recientes primero",
-      "paletteKey": "Búsqueda rápida"
+      "paletteKey": "Búsqueda rápida",
+      "process": "{mode, select, CHALLENGE {Voz + reto · {duration}} other {Voz + técnica · {duration}}}",
+      "processLabel": "Proceso",
+      "salaryLabel": "Salario"
     },
     "palette": {
       "label": "Buscar vacantes y acciones",
@@ -6345,6 +6354,12 @@
       "label": "Pie de la página de empleos",
       "signature": "Hecho con HireMind AI",
       "delete": "Borrar mis datos"
+    },
+    "benefits": {
+      "title": "Beneficios",
+      "lede": "Lo que ofrecen las vacantes abiertas hoy, de lo más común a lo menos.",
+      "scope": "En {count} de {total, plural, one {# vacante} other {# vacantes}}",
+      "scopeAll": "{total, plural, one {En la vacante} =2 {En las dos vacantes} other {En las # vacantes}}"
     }
   },
   "applications": {

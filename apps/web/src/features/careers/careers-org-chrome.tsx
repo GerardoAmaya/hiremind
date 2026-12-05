@@ -16,10 +16,13 @@ import { MastheadProvider, MastheadScrollState } from './masthead-state';
 export async function CareersOrgChrome({
   organization,
   count,
+  benefits = false,
   children,
 }: {
   organization: PublicOrganization;
   count: number;
+  /** La página de la empresa pinta la sección de beneficios (el índice la enlaza). */
+  benefits?: boolean;
   children: ReactNode;
 }) {
   const t = await getTranslations('careers.chrome');
@@ -35,7 +38,12 @@ export async function CareersOrgChrome({
       </a>
       <MastheadProvider>
         <MastheadScrollState />
-        <CareersMasthead organization={organization} count={count} hint={hint} />
+        <CareersMasthead
+          organization={organization}
+          count={count}
+          benefits={benefits}
+          hint={hint}
+        />
         <main id="careers-main" tabIndex={-1} className="flex-1 focus:outline-none">
           {children}
         </main>

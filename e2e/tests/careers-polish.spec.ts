@@ -296,6 +296,31 @@ test.describe('careers polish', () => {
     await v.setViewportSize({ width: 1440, height: 900 });
     await v.goto(`/careers/${slug}`);
     expect(await seriousViolations(v), 'branded careers page').toEqual([]);
+    // Resumen público (A2): el salario publicado sale en su fila; el oculto, en ninguna parte de la
+    // página ni del insertable. Los beneficios de las vacantes tienen su sección y entrada en el
+    // índice, y el proceso dice su modo y duración en cada fila.
+    const remoteRow = v.locator('article').filter({ hasText: remoteTitle });
+    // En español: "1.800-2.600 USD al mes".
+    await expect(remoteRow).toContainText(/1\.800.2\.600\s?USD/);
+    await expect(remoteRow).toContainText('Voz + reto · 1 h 37 min');
+    const onsiteRow = v.locator('article').filter({ hasText: onsiteTitle });
+    await expect(onsiteRow).not.toContainText('USD');
+    for (const html of [
+      await v.content(),
+      await (await v.request.get(`/careers/${slug}/embed`)).text(),
+    ]) {
+      expect(html).not.toMatch(/30[.,]000|42[.,]000/);
+    }
+    const benefits = v.locator('#beneficios');
+    await expect(
+      benefits.getByRole('heading', { name: t('careers.benefits.title') }),
+    ).toBeVisible();
+    await expect(benefits).toContainText('Seguro médico');
+    await expect(
+      v
+        .getByRole('navigation', { name: t('careers.masthead.sections') })
+        .getByRole('link', { name: t('careers.masthead.benefits') }),
+    ).toHaveAttribute('href', '#beneficios');
     // Página insertable enmarcada por otro documento con el script del snippet: el iframe toma el
     // alto del contenido (no se queda en los 480 px iniciales). 360 px: una columna.
     const host = await visitor.newPage();

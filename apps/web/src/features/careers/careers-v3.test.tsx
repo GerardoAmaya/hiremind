@@ -11,6 +11,7 @@ import { CareersEmbedPanel } from './careers-embed-panel';
 import { CareersMetricsView, deltaPercent, parseMetricsRange } from './careers-metrics';
 import { EmbedHeight } from './embed-height';
 import { JobRow } from './job-row';
+import { ProcessModeSwitch } from './process-mode-switch';
 import { RoleManifest } from './role-manifest';
 
 const router = { replace: vi.fn(), push: vi.fn() };
@@ -34,6 +35,8 @@ const job = (n: number, overrides: Partial<PublicJobSummary> = {}): PublicJobSum
   workplaceType: 'REMOTE',
   employmentType: 'FULL_TIME',
   location: { country: 'SV', city: null },
+  process: null,
+  salary: null,
   ...overrides,
 });
 
@@ -283,6 +286,68 @@ describe('JobRow', () => {
     expect(screen.getByText('New')).toBeTruthy();
     expect(document.querySelector('time')).toBeNull();
     expect(screen.getByRole('heading', { level: 3 })).toBeTruthy();
+  });
+});
+
+describe('JobRow summary fields (A2)', () => {
+  it('shows the published salary in its own column and the process chip in the meta', () => {
+    renderWithIntl(
+      <JobRow
+        slug="acme"
+        job={job(9, {
+          process: 'CHALLENGE',
+          salary: { min: 2400, max: 3200, currency: 'USD', period: 'MONTH' },
+        })}
+      />,
+    );
+    const link = screen.getByRole('link');
+    const described = (link.getAttribute('aria-describedby') ?? '').split(' ');
+    expect(described).toHaveLength(2);
+    const meta = document.getElementById(described[0] ?? '');
+    const salary = document.getElementById(described[1] ?? '');
+    expect(meta?.textContent).toContain('Process: Voice + exercise · 1 h 37 min');
+    expect(salary?.textContent).toContain('Salary:');
+    expect(salary?.textContent).toMatch(/USD\s?2,400.+3,200/);
+    expect(salary?.textContent).toContain('per month');
+    expect(link.closest('article')?.className).toContain(
+      'sm:grid-cols-[minmax(0,1fr)_auto_1.5rem]',
+    );
+  });
+
+  it('has no salary column, dash or placeholder when the role did not publish it', () => {
+    renderWithIntl(<JobRow slug="acme" job={job(10, { process: 'TECHNICAL_INTERVIEW' })} />);
+    const link = screen.getByRole('link');
+    expect(link.getAttribute('aria-describedby')).toBe(`row-${UUID(10)}-meta`);
+    expect(document.getElementById(`row-${UUID(10)}-salary`)).toBeNull();
+    expect(link.closest('article')?.className).not.toContain('_auto_');
+    expect(link.closest('article')?.textContent).toContain('Voice + technical · 52 min');
+    expect(link.closest('article')?.textContent).not.toMatch(/USD|—/);
+  });
+});
+
+describe('ProcessModeSwitch', () => {
+  it('shows the initial track and swaps tracks with the native radios', () => {
+    renderWithIntl(
+      <ProcessModeSwitch
+        legend="The process depends on the role"
+        initial="TECHNICAL_INTERVIEW"
+        panels={[
+          { mode: 'CHALLENGE', label: 'With a practical exercise (1)', content: <p>exercise</p> },
+          {
+            mode: 'TECHNICAL_INTERVIEW',
+            label: 'With a technical interview (3)',
+            content: <p>technical</p>,
+          },
+        ]}
+      />,
+    );
+    const panel = (text: string) => screen.getByText(text).closest('[data-process-mode]');
+    expect(panel('technical')?.hasAttribute('hidden')).toBe(false);
+    expect(panel('exercise')?.hasAttribute('hidden')).toBe(true);
+    const group = screen.getByRole('group', { name: 'The process depends on the role' });
+    fireEvent.click(within(group).getByRole('radio', { name: /practical exercise/ }));
+    expect(panel('exercise')?.hasAttribute('hidden')).toBe(false);
+    expect(panel('technical')?.hasAttribute('hidden')).toBe(true);
   });
 });
 

@@ -7,6 +7,7 @@
 export const CAREERS_SECTION_IDS = {
   roles: 'vacantes',
   process: 'proceso',
+  benefits: 'beneficios',
   company: 'empresa',
 } as const;
 /** Panel de aplicación en la ficha. */

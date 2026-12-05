@@ -6057,7 +6057,10 @@
       },
       "sectionTitle": "How we hire",
       "totalRange": "≈ {min} to {max} in total depending on the role, at your own pace within the deadline",
-      "total": "≈ {duration} in total, at your own pace within the deadline"
+      "total": "≈ {duration} in total, at your own pace within the deadline",
+      "modeLegend": "The process depends on the role",
+      "modeChallenge": "With a practical exercise ({count})",
+      "modeTechnical": "With a technical interview ({count})"
     },
     "apply": {
       "title": "Apply for this role",
@@ -6228,7 +6231,8 @@
       "prefs": "Preferences",
       "prefsTitle": "Page preferences",
       "account": "Your account",
-      "close": "Close"
+      "close": "Close",
+      "benefits": "Benefits"
     },
     "hero": {
       "kicker": "Careers",
@@ -6250,7 +6254,9 @@
       "responseFallback": "We email you at every step",
       "pillApply": "2 min to apply",
       "pillVoice": "Voice · 20 min",
-      "pillHuman": "A person decides"
+      "pillHuman": "A person decides",
+      "salaryKey": "Salary",
+      "salaryValue": "Published on {count} of {total, plural, one {# role} other {# roles}}"
     },
     "spec": {
       "label": "The company in numbers",
@@ -6277,7 +6283,10 @@
       "emptyCta": "Create my profile",
       "visit": "Visit {host}",
       "flatNewest": "Newest first",
-      "paletteKey": "Quick search"
+      "paletteKey": "Quick search",
+      "process": "{mode, select, CHALLENGE {Voice + exercise · {duration}} other {Voice + technical · {duration}}}",
+      "processLabel": "Process",
+      "salaryLabel": "Salary"
     },
     "palette": {
       "label": "Search roles and actions",
@@ -6345,6 +6354,12 @@
       "label": "Careers page footer",
       "signature": "Built with HireMind AI",
       "delete": "Delete my data"
+    },
+    "benefits": {
+      "title": "Benefits",
+      "lede": "What the open roles offer today, most common first.",
+      "scope": "In {count} of {total, plural, one {# role} other {# roles}}",
+      "scopeAll": "{total, plural, one {In the role} =2 {In both roles} other {In all # roles}}"
     }
   },
   "applications": {

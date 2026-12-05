@@ -12,7 +12,14 @@ import {
   processMinutesRange,
 } from './process';
 import { aboutRest, firstSentence, pickStatement, splitJobDeck } from './statement';
-import { deriveCareersStats, hiringPlaces, newRoleIds, workplaceSplit } from './stats';
+import {
+  deriveCareersStats,
+  hasBenefitsSection,
+  hiringPlaces,
+  newRoleIds,
+  processView,
+  workplaceSplit,
+} from './stats';
 
 const UUID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
@@ -28,6 +35,8 @@ const job = (n: number, overrides: Partial<PublicJobSummary> = {}): PublicJobSum
   workplaceType: 'REMOTE',
   employmentType: 'FULL_TIME',
   location: { country: 'SV', city: 'San Salvador' },
+  process: null,
+  salary: null,
   ...overrides,
 });
 
@@ -41,7 +50,21 @@ describe('deriveCareersStats', () => {
       languages: [],
       newestPostedAt: null,
       sameDay: false,
+      salaried: 0,
+      modes: { CHALLENGE: 0, TECHNICAL_INTERVIEW: 0, unknown: 0 },
     });
+  });
+
+  it('counts roles with a published salary and roles per process mode', () => {
+    const salary = { min: 1000, max: 2000, currency: 'USD', period: 'MONTH' } as const;
+    const stats = deriveCareersStats([
+      job(1, { process: 'CHALLENGE', salary }),
+      job(2, { process: 'TECHNICAL_INTERVIEW' }),
+      job(3, { process: 'CHALLENGE', salary }),
+      job(4),
+    ]);
+    expect(stats.salaried).toBe(2);
+    expect(stats.modes).toEqual({ CHALLENGE: 2, TECHNICAL_INTERVIEW: 1, unknown: 1 });
   });
 
   it('handles a single role (one day is not "all on the same day")', () => {
@@ -76,6 +99,49 @@ describe('deriveCareersStats', () => {
     expect(stats.flexible).toBeNull();
     expect(stats.locations).toBe(0);
     expect(stats.sameDay).toBe(true);
+  });
+});
+
+describe('processView', () => {
+  it('shows the common track without roles or while the API does not say the mode', () => {
+    expect(processView({ CHALLENGE: 0, TECHNICAL_INTERVIEW: 0, unknown: 0 })).toEqual({
+      kind: 'common',
+    });
+    expect(processView({ CHALLENGE: 3, TECHNICAL_INTERVIEW: 0, unknown: 1 })).toEqual({
+      kind: 'common',
+    });
+  });
+
+  it('shows one track when every role shares its mode', () => {
+    expect(processView({ CHALLENGE: 4, TECHNICAL_INTERVIEW: 0, unknown: 0 })).toEqual({
+      kind: 'single',
+      mode: 'CHALLENGE',
+    });
+    expect(processView({ CHALLENGE: 0, TECHNICAL_INTERVIEW: 2, unknown: 0 })).toEqual({
+      kind: 'single',
+      mode: 'TECHNICAL_INTERVIEW',
+    });
+  });
+
+  it('offers a switch for mixed modes, starting on the most common (ties: exercise)', () => {
+    expect(processView({ CHALLENGE: 5, TECHNICAL_INTERVIEW: 4, unknown: 0 })).toEqual({
+      kind: 'mixed',
+      initial: 'CHALLENGE',
+    });
+    expect(processView({ CHALLENGE: 1, TECHNICAL_INTERVIEW: 4, unknown: 0 })).toEqual({
+      kind: 'mixed',
+      initial: 'TECHNICAL_INTERVIEW',
+    });
+    expect(processView({ CHALLENGE: 2, TECHNICAL_INTERVIEW: 2, unknown: 0 }).kind).toBe('mixed');
+  });
+});
+
+describe('hasBenefitsSection', () => {
+  it('needs at least one summarized benefit and one role', () => {
+    const benefit = { label: 'Seguro médico', count: 1 };
+    expect(hasBenefitsSection({ benefitsSummary: [benefit], jobs: [job(1)] })).toBe(true);
+    expect(hasBenefitsSection({ benefitsSummary: [], jobs: [job(1)] })).toBe(false);
+    expect(hasBenefitsSection({ benefitsSummary: [benefit], jobs: [] })).toBe(false);
   });
 });
 

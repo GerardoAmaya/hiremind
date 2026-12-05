@@ -1,6 +1,7 @@
 import { CareersChrome } from '@/features/careers/careers-chrome';
 import { CareersOrgChrome } from '@/features/careers/careers-org-chrome';
 import { fetchCareersPage } from '@/lib/careers/server';
+import { hasBenefitsSection } from '@/lib/careers/stats';
 
 /**
  * Marco de la página de una empresa y de sus vacantes. Empresa desconocida o sin página pública:
@@ -18,7 +19,11 @@ export default async function CareersOrgLayout({
   const page = await fetchCareersPage(orgSlug).catch(() => null);
   if (page === null) return <CareersChrome>{children}</CareersChrome>;
   return (
-    <CareersOrgChrome organization={page.organization} count={page.totalJobs ?? page.jobs.length}>
+    <CareersOrgChrome
+      organization={page.organization}
+      count={page.totalJobs ?? page.jobs.length}
+      benefits={hasBenefitsSection(page)}
+    >
       {children}
     </CareersOrgChrome>
   );

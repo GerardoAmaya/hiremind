@@ -7,7 +7,7 @@ import { Folio } from './folio';
 import { CAREERS_SECTION_IDS } from '@/lib/careers/anchors';
 
 /**
- * Sección 03, la empresa. Con "sobre nosotros": el texto completo (capitular con el acento de la
+ * Sección 03 (04 con beneficios), la empresa. Con "sobre nosotros": el texto completo (capitular con el acento de la
  * marca) y, al lado, una ficha fija con sus datos, dónde contrata y en qué modalidad. Sin "sobre
  * nosotros" (el estado de hoy de muchas empresas): la sección se llama "Dónde y cómo trabajamos" y
  * la ficha se extiende a lo ancho (ubicaciones, modalidad, idiomas). Nunca encabezados vacíos.
@@ -16,10 +16,13 @@ export async function CompanySection({
   organization,
   jobs,
   stats,
+  folio = '03',
 }: {
   organization: PublicOrganization;
   jobs: readonly PublicJobSummary[];
   stats: CareersStats;
+  /** 03, o 04 si antes va la sección de beneficios (los folios siguen la secuencia visible). */
+  folio?: string;
 }) {
   const t = await getTranslations('careers.companySection');
   const tc = await getTranslations('careers.company');
@@ -169,7 +172,7 @@ export async function CompanySection({
       className="mx-auto max-w-6xl px-4 py-12 sm:px-8 lg:py-14"
     >
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2 border-t border-border pt-4">
-        <Folio className="self-center">03</Folio>
+        <Folio className="self-center">{folio}</Folio>
         <h2 id="empresa-title" className="font-condensed text-section font-semibold">
           {hasAbout ? t('titleAbout', { org: organization.name }) : t('titleWhere')}
         </h2>

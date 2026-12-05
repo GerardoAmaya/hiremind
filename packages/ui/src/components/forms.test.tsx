@@ -74,6 +74,29 @@ describe('SegmentedControl', () => {
     expect(cells[2]).not.toMatch(/(^| )border-b( |$)/);
     expect(cells[3]).not.toMatch(/(^| )border-b( |$)/);
   });
+
+  it('stacks on mobile and goes to a row from sm with the responsive orientation', () => {
+    render(
+      <SegmentedControl
+        name="mode"
+        legend="Mode"
+        orientation="responsive"
+        value="A"
+        onChange={vi.fn()}
+        options={[
+          { value: 'A', label: 'With a practical exercise (5)' },
+          { value: 'B', label: 'With a technical interview (4)' },
+        ]}
+      />,
+    );
+    const group = screen.getByRole('group', { name: 'Mode' });
+    const row = group.querySelector('div');
+    expect(row?.className).toContain('flex-col');
+    expect(row?.className).toContain('sm:flex-row');
+    const first = within(group).getAllByRole('radio')[0]?.closest('label')?.className ?? '';
+    expect(first).toMatch(/(^| )border-b( |$)/);
+    expect(first).toContain('sm:border-r');
+  });
 });
 
 describe('Button', () => {

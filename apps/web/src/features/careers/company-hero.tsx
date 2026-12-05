@@ -121,7 +121,12 @@ export async function CompanyHero({
           ) : null}
           <TrustPills className="mt-4 lg:hidden" />
         </div>
-        <TrustLedger org={organization.name} className="hidden lg:block" />
+        <TrustLedger
+          org={organization.name}
+          salaried={stats.salaried}
+          total={stats.total}
+          className="hidden lg:block"
+        />
       </div>
       <span aria-hidden data-hero-end className="block h-px" />
     </section>
