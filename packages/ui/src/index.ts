@@ -17,6 +17,11 @@ export {
 export { SegmentedMeter, type SegmentedMeterProps } from './components/segmented-meter';
 export { CountUp, type CountUpProps } from './components/count-up';
 export { Skeleton } from './components/skeleton';
+export {
+  ProfileAvatar,
+  type ProfileAvatarProps,
+  type ProfileAvatarSize,
+} from './components/profile-avatar';
 export { StatusIndicator, type StatusIndicatorProps } from './components/status-indicator';
 export { Tag, type TagProps } from './components/tag';
 export {

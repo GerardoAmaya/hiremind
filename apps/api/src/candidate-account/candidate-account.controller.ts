@@ -18,6 +18,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
+  CANDIDATE_PHOTO_MAX_BYTES,
   CV_MAX_BYTES,
   candidateAccountApplySchema,
   candidateAccountDeleteRequestSchema,
@@ -34,6 +35,7 @@ import {
   type CandidateDataExport,
   type CandidateInterviewSession,
   type CandidateInvitationResent,
+  type CandidatePhotoUrl,
   CANDIDATE_INTERVIEW_PATH,
   type CandidateProfileInput,
   type CandidateProfileProposal,
@@ -56,6 +58,7 @@ import { CandidateAccountService } from './candidate-account.service.js';
 import { CandidateApplyService } from './candidate-apply.service.js';
 import { clearCandidateSessionCookies } from './candidate-cookies.js';
 
+/** Lo único que se usa del archivo que entrega multer (en memoria): CV o foto. */
 interface UploadedCv {
   mimetype: string;
   buffer: Buffer;
@@ -64,6 +67,17 @@ interface UploadedCv {
 /** Un solo archivo `cv` de hasta CV_MAX_BYTES (413 al pasar) y ningún otro campo. */
 const cvUpload = FileInterceptor('cv', {
   limits: { fileSize: CV_MAX_BYTES, files: 1, fields: 0, parts: 1, headerPairs: 20 },
+});
+
+/** Un solo archivo `photo` (JPEG, PNG o WebP) de hasta 5 MB (413 al pasar) y ningún otro campo. */
+const photoUpload = FileInterceptor('photo', {
+  limits: {
+    fileSize: CANDIDATE_PHOTO_MAX_BYTES,
+    files: 1,
+    fields: 0,
+    parts: 1,
+    headerPairs: 20,
+  },
 });
 
 /** Misma validación que el formulario público: Content-Type Y magic bytes, 5 MB. */
@@ -174,6 +188,42 @@ export class CandidateAccountController {
   async cvUrlLegacy(@CurrentCandidateAccount() accountId: string): Promise<CandidateCvUrl> {
     const language = await this.accounts.legacyCvLanguage(accountId, 'view');
     return this.accounts.cvUrl(accountId, language);
+  }
+
+  // Foto de perfil: solo la ve la propia persona (ninguna ruta de empresa la expone). El guard y el
+  // límite corren antes del interceptor; el servicio valida tipo (magic bytes) y dimensiones.
+  @Post('photo')
+  @HttpCode(200)
+  @RateLimit('candidatePhoto')
+  @UseInterceptors(photoUpload)
+  replacePhoto(
+    @CurrentCandidateAccount() accountId: string,
+    @UploadedFile() file: UploadedCv | undefined,
+  ): Promise<CandidateAccountProfile> {
+    if (file === undefined) throw badRequest('A photo file is required');
+    return this.accounts.replacePhoto(accountId, file.buffer, file.mimetype);
+  }
+
+  @Post('photo/google')
+  @HttpCode(200)
+  @RateLimit('candidatePhoto')
+  importGooglePhoto(
+    @CurrentCandidateAccount() accountId: string,
+  ): Promise<CandidateAccountProfile> {
+    return this.accounts.importGooglePhoto(accountId);
+  }
+
+  @Delete('photo')
+  @HttpCode(200)
+  @RateLimit('candidatePhoto')
+  deletePhoto(@CurrentCandidateAccount() accountId: string): Promise<CandidateAccountProfile> {
+    return this.accounts.deletePhoto(accountId);
+  }
+
+  @Get('photo/url')
+  @RateLimit('candidateAccount')
+  photoUrl(@CurrentCandidateAccount() accountId: string): Promise<CandidatePhotoUrl> {
+    return this.accounts.photoUrl(accountId);
   }
 
   @Post('import')

@@ -29,6 +29,19 @@ describe('buildCsp', () => {
     });
     expect(csp).toContain(`media-src 'self' blob: ${R2_MEDIA_ORIGIN}`);
   });
+
+  it('allows only the signed storage origin for images (candidate photo)', () => {
+    const csp = buildCsp({ nonce: 'abc', isDev: false, connectSrc: [] });
+    expect(csp).toContain("img-src 'self' blob: data:;");
+    const withPhoto = buildCsp({
+      nonce: 'abc',
+      isDev: false,
+      connectSrc: [],
+      imgSrc: mediaOrigins(undefined),
+    });
+    expect(withPhoto).toContain(`img-src 'self' blob: data: ${R2_MEDIA_ORIGIN};`);
+    expect(withPhoto).not.toMatch(/img-src[^;]*(\*;| \* |https:;)/);
+  });
 });
 
 describe('mediaOrigins', () => {

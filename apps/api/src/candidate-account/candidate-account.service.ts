@@ -8,6 +8,7 @@ import {
   CANDIDATE_LOCATION_MAX,
   CANDIDATE_NAME_MAX,
   CANDIDATE_PHONE_PATTERN,
+  CANDIDATE_PHOTO_URL_TTL_SECONDS,
   CANDIDATE_SUMMARY_MAX,
   SIGNED_URL_TTL_SECONDS,
   candidateLinkSchema,
@@ -23,6 +24,8 @@ import {
   type CandidateCvUrl,
   type CandidateDataExport,
   type CandidateInterviewAccess,
+  type CandidatePhoto,
+  type CandidatePhotoUrl,
   type CandidateProfileExtraction,
   type CandidateProfileInput,
   type CandidateProfileProposal,
@@ -42,9 +45,15 @@ import {
 import { InterviewsService } from '../interviews/interviews.service.js';
 import { orgOpenForCandidates } from '../platform/org-policy.service.js';
 import { normalizeEmail } from './guest-application-link.service.js';
-import { candidateAccountCvKey, StorageService } from '../storage/storage.service.js';
+import {
+  candidateAccountCvKey,
+  candidateAccountPhotoKey,
+  StorageService,
+} from '../storage/storage.service.js';
+import { GooglePhotoError, GooglePhotoFetcher, googlePhotoUnavailable } from './google-photo.js';
 import { adoptLegacyCv } from './legacy-cv.js';
 import { extractPdfLinks } from './pdf-links.js';
+import { processProfilePhoto } from './profile-photo.js';
 
 /** Tarea de IA de la importación (cuenta en AiCall sin empresa, con correlationId de la cuenta). */
 export const CANDIDATE_IMPORT_TASK = 'candidate_profile_import';
@@ -75,6 +84,10 @@ const profileSelect = {
   cvs: { select: { language: true, sizeBytes: true, uploadedAt: true } },
   googleSubject: true,
   hasEmailSignIn: true,
+  // La llave de la foto solo se usa en el servidor para firmar la URL (ver view).
+  photoKey: true,
+  photoUpdatedAt: true,
+  googlePictureUrl: true,
   consentVersion: true,
   consentedAt: true,
   emailVerifiedAt: true,
@@ -96,6 +109,9 @@ interface ProfileRow {
   cvs: { language: Locale; sizeBytes: number; uploadedAt: Date }[];
   googleSubject: string | null;
   hasEmailSignIn: boolean;
+  photoKey: string | null;
+  photoUpdatedAt: Date | null;
+  googlePictureUrl: string | null;
   consentVersion: string;
   consentedAt: Date;
   emailVerifiedAt: Date;
@@ -112,7 +128,7 @@ export function cvsOf(rows: ProfileRow['cvs']): CandidateCvs {
   return cvs;
 }
 
-function toProfile(row: ProfileRow): CandidateAccountProfile {
+function toProfile(row: ProfileRow, photo: CandidatePhoto | null): CandidateAccountProfile {
   const methods: CandidateAccountProfile['signInMethods'] = [];
   if (row.googleSubject !== null) methods.push('google');
   if (row.hasEmailSignIn) methods.push('email');
@@ -135,6 +151,9 @@ function toProfile(row: ProfileRow): CandidateAccountProfile {
     cvs,
     // Obsoleto (web anterior durante el despliegue): el CV del idioma de la cuenta o el otro.
     cv: legacy === null ? null : (cvs[legacy] ?? null),
+    photo,
+    // Solo cuentas con Google y una URL guardada en lista blanca (nunca la URL misma).
+    googlePhotoAvailable: row.googleSubject !== null && row.googlePictureUrl !== null,
     signInMethods: methods,
     consentVersion: row.consentVersion,
     createdAt: row.createdAt.toISOString(),
@@ -273,8 +292,27 @@ export class CandidateAccountService {
     private readonly limiter: RateLimiter,
     @Inject(AI_SERVICE) private readonly ai: AiService,
     @Inject(AI_REQUESTS) private readonly requests: AiRequestBuilders,
+    private readonly googlePhotos: GooglePhotoFetcher,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
+
+  /** Perfil para la propia persona: la foto como URL firmada corta (la llave nunca sale). */
+  private async view(row: ProfileRow): Promise<CandidateAccountProfile> {
+    return toProfile(row, await this.photoOf(row));
+  }
+
+  private async photoOf(row: {
+    photoKey: string | null;
+    photoUpdatedAt: Date | null;
+  }): Promise<CandidatePhoto | null> {
+    if (row.photoKey === null || row.photoUpdatedAt === null) return null;
+    const expiresAt = new Date(Date.now() + CANDIDATE_PHOTO_URL_TTL_SECONDS * 1000);
+    return {
+      url: await this.storage.signedGetUrl(row.photoKey, CANDIDATE_PHOTO_URL_TTL_SECONDS),
+      expiresAt: expiresAt.toISOString(),
+      updatedAt: row.photoUpdatedAt.toISOString(),
+    };
+  }
 
   private async row(tx: Tx, accountId: string): Promise<ProfileRow> {
     const row = await tx.candidateAccount.findUnique({
@@ -306,7 +344,7 @@ export class CandidateAccountService {
   }
 
   profile(accountId: string): Promise<CandidateAccountProfile> {
-    return this.withLegacyCv(accountId, async (tx) => toProfile(await this.row(tx, accountId)));
+    return this.withLegacyCv(accountId, async (tx) => this.view(await this.row(tx, accountId)));
   }
 
   updateProfile(accountId: string, input: CandidateProfileInput): Promise<CandidateAccountProfile> {
@@ -325,7 +363,7 @@ export class CandidateAccountService {
         },
         select: profileSelect,
       });
-      return toProfile(row);
+      return this.view(row);
     });
   }
 
@@ -409,7 +447,7 @@ export class CandidateAccountService {
               skipDuplicates: true,
             });
             if (created.count === 1) {
-              return { profile: toProfile(await this.row(tx, accountId)), previous: null };
+              return { profile: await this.view(await this.row(tx, accountId)), previous: null };
             }
             continue;
           }
@@ -419,7 +457,10 @@ export class CandidateAccountService {
           });
           if (swapped.count === 1) {
             await this.clearLegacyCv(tx, accountId, current.key);
-            return { profile: toProfile(await this.row(tx, accountId)), previous: current.key };
+            return {
+              profile: await this.view(await this.row(tx, accountId)),
+              previous: current.key,
+            };
           }
         }
         throw conflict('The CV changed at the same time, try again');
@@ -452,7 +493,7 @@ export class CandidateAccountService {
         where: { candidateAccountId: accountId, language, key },
       });
       await this.clearLegacyCv(tx, accountId, key);
-      return toProfile(await this.row(tx, accountId));
+      return this.view(await this.row(tx, accountId));
     });
   }
 
@@ -463,6 +504,130 @@ export class CandidateAccountService {
     const expiresAt = new Date(Date.now() + SIGNED_URL_TTL_SECONDS * 1000);
     const url = await this.storage.signedGetUrl(key, SIGNED_URL_TTL_SECONDS);
     return { url, expiresAt: expiresAt.toISOString() };
+  }
+
+  // ---------- Foto de perfil (solo la ve la propia persona; nunca se copia a una empresa) ----------
+
+  /** Sube o reemplaza la foto: el servidor la valida, recorta, reduce y reescribe en WebP. */
+  async replacePhoto(
+    accountId: string,
+    input: Uint8Array,
+    declaredType: string,
+  ): Promise<CandidateAccountProfile> {
+    const webp = await processProfilePhoto(input, declaredType);
+    return this.storePhoto(accountId, webp);
+  }
+
+  /**
+   * "Usar mi foto de Google": solo cuentas vinculadas a Google con la URL guardada al entrar (ya en
+   * lista blanca). Se descarga UNA vez (sin redirecciones, con timeout y tope), pasa por el mismo
+   * proceso que una subida y queda en nuestro almacenamiento; nunca se enlaza la URL de Google.
+   */
+  async importGooglePhoto(accountId: string): Promise<CandidateAccountProfile> {
+    const account = await this.db.candidateAccount(accountId, (tx) =>
+      tx.candidateAccount.findUnique({
+        where: { id: accountId },
+        select: { googleSubject: true, googlePictureUrl: true },
+      }),
+    );
+    if (account === null) throw notFound();
+    if (account.googleSubject === null || account.googlePictureUrl === null) {
+      throw conflict('No Google photo is available for this account');
+    }
+    let webp: Uint8Array;
+    try {
+      const fetched = await this.googlePhotos.fetch(account.googlePictureUrl);
+      webp = await processProfilePhoto(fetched.bytes, fetched.contentType);
+    } catch (error) {
+      // Solo el motivo técnico: nunca la URL (identifica a la persona) ni los bytes.
+      const reason = error instanceof GooglePhotoError ? error.reason : errorName(error);
+      this.logger.warn(`Google photo import failed (${reason})`);
+      throw googlePhotoUnavailable();
+    }
+    return this.storePhoto(accountId, webp);
+  }
+
+  /**
+   * Guarda el WebP ya procesado con una llave nueva y cambia la de la cuenta de forma condicional a
+   * la leída (dos cambios a la vez no dejan un objeto huérfano: el que pierde reintenta encima). La
+   * anterior se borra de R2; si algo falla, la nueva también.
+   */
+  private async storePhoto(accountId: string, webp: Uint8Array): Promise<CandidateAccountProfile> {
+    const key = candidateAccountPhotoKey(accountId);
+    await this.storage.put({
+      key,
+      body: webp,
+      contentType: 'image/webp',
+      contentDisposition: 'inline; filename="photo.webp"',
+      // Llave única por versión: el navegador puede guardarla, pero solo en su caché privada.
+      cacheControl: 'private, max-age=86400, immutable',
+    });
+    try {
+      const { profile, previous } = await this.db.candidateAccount(accountId, async (tx) => {
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          const current = await tx.candidateAccount.findUnique({
+            where: { id: accountId },
+            select: { photoKey: true },
+          });
+          if (current === null) throw notFound();
+          const swapped = await tx.candidateAccount.updateMany({
+            where: { id: accountId, photoKey: current.photoKey },
+            data: { photoKey: key, photoUpdatedAt: new Date() },
+          });
+          if (swapped.count === 1) {
+            return {
+              profile: await this.view(await this.row(tx, accountId)),
+              previous: current.photoKey,
+            };
+          }
+        }
+        throw conflict('The photo changed at the same time, try again');
+      });
+      if (previous !== null) {
+        await this.storage.delete(previous).catch(() => {
+          this.logger.warn('Could not delete a replaced candidate photo');
+        });
+      }
+      return profile;
+    } catch (error) {
+      await this.storage.delete(key).catch(() => {
+        this.logger.warn('Could not delete an orphan candidate photo');
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Quita la foto. Primero el archivo (si R2 falla, la llave sigue y la persona puede reintentar);
+   * después la columna, condicional a la llave leída (si otra subida la cambió, la nueva se queda).
+   */
+  async deletePhoto(accountId: string): Promise<CandidateAccountProfile> {
+    const current = await this.db.candidateAccount(accountId, (tx) =>
+      tx.candidateAccount.findUnique({ where: { id: accountId }, select: { photoKey: true } }),
+    );
+    const key = current?.photoKey ?? null;
+    if (key === null) throw notFound();
+    await this.storage.delete(key);
+    return this.db.candidateAccount(accountId, async (tx) => {
+      await tx.candidateAccount.updateMany({
+        where: { id: accountId, photoKey: key },
+        data: { photoKey: null, photoUpdatedAt: null },
+      });
+      return this.view(await this.row(tx, accountId));
+    });
+  }
+
+  /** URL firmada corta de la foto propia (para renovarla cuando la del perfil vence). */
+  async photoUrl(accountId: string): Promise<CandidatePhotoUrl> {
+    const row = await this.db.candidateAccount(accountId, (tx) =>
+      tx.candidateAccount.findUnique({
+        where: { id: accountId },
+        select: { photoKey: true, photoUpdatedAt: true },
+      }),
+    );
+    const photo = row === null ? null : await this.photoOf(row);
+    if (photo === null) throw notFound();
+    return { url: photo.url, expiresAt: photo.expiresAt };
   }
 
   /**
@@ -707,7 +872,8 @@ export class CandidateAccountService {
 
   /**
    * Todo lo guardado de la cuenta: perfil, evidencia del consentimiento (versión y fecha), correo
-   * verificado, los PDF de los CV (español e inglés, URL firmada corta) y las aplicaciones.
+   * verificado, los PDF de los CV (español e inglés, URL firmada corta), la foto de perfil (URL
+   * firmada corta) y las aplicaciones.
    */
   async exportData(accountId: string, now = new Date()): Promise<CandidateDataExport> {
     const [{ row, cvKeys }, applications] = await Promise.all([
@@ -735,16 +901,17 @@ export class CandidateAccountService {
     return {
       exportedAt: now.toISOString(),
       format: 'hiremind-candidate-export@2',
-      profile: toProfile(row),
+      profile: await this.view(row),
       consent: { version: row.consentVersion, acceptedAt: row.consentedAt.toISOString() },
       emailVerifiedAt: row.emailVerifiedAt.toISOString(),
       cvFiles,
+      photoFile: await this.photoOf(row),
       applications,
     };
   }
 
   /**
-   * Borra la cuenta: perfil, CV propios (español e inglés), sesiones, links mágicos y aplicaciones aún pendientes de
+   * Borra la cuenta: perfil, foto, CV propios (español e inglés), sesiones, links mágicos y aplicaciones aún pendientes de
    * confirmar (con su CV). Las aplicaciones ya enviadas siguen en cada empresa bajo sus reglas de
    * borrado y retención (la persona conserva el link de borrado del correo de cada una).
    */
@@ -753,7 +920,7 @@ export class CandidateAccountService {
       const account = await tx.candidateAccount.findUnique({
         where: { id: accountId },
         // cvKey (obsoleta): por si quedó un objeto del CV único sin copiar a CandidateAccountCv.
-        select: { email: true, cvKey: true, cvs: { select: { key: true } } },
+        select: { email: true, cvKey: true, photoKey: true, cvs: { select: { key: true } } },
       });
       if (account === null) throw notFound();
       const pending = await tx.application.findMany({
@@ -776,11 +943,14 @@ export class CandidateAccountService {
       }
     }
     // Primero los archivos (si R2 falla, la cuenta sigue y la persona puede reintentar).
-    const cvKeys = new Set(plan.account.cvs.map((cv) => cv.key));
+    const ownKeys = new Set(plan.account.cvs.map((cv) => cv.key));
     // Solo una llave propia de la cuenta: nunca se borra un objeto de una empresa por error.
     const legacy = plan.account.cvKey;
-    if (legacy?.startsWith(`candidate-accounts/${accountId}/`) === true) cvKeys.add(legacy);
-    for (const key of cvKeys) await this.storage.delete(key);
+    if (legacy?.startsWith(`candidate-accounts/${accountId}/`) === true) ownKeys.add(legacy);
+    // La foto de perfil (llave propia de la cuenta; el CHECK de la base lo garantiza).
+    const photo = plan.account.photoKey;
+    if (photo?.startsWith(`candidate-accounts/${accountId}/`) === true) ownKeys.add(photo);
+    for (const key of ownKeys) await this.storage.delete(key);
     await this.db.candidateAuthFlow(async (tx, ctx) => {
       await ctx.set({ candidateLookupEmail: plan.account.email });
       await tx.candidateMagicLink.deleteMany({ where: { email: plan.account.email } });

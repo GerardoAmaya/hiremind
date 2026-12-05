@@ -153,6 +153,11 @@ import { CandidateAuthController } from './candidate-account/candidate-auth.cont
 import { CandidateAuthService } from './candidate-account/candidate-auth.service.js';
 import { CandidateSessionService } from './candidate-account/candidate-session.service.js';
 import { GuestApplicationLinkService } from './candidate-account/guest-application-link.service.js';
+import {
+  GOOGLE_PHOTO_FETCH,
+  GooglePhotoFetcher,
+  type FetchLike,
+} from './candidate-account/google-photo.js';
 
 export interface AppModuleOverrides extends AiProviderOverrides {
   /** Permite inyectar otro limitador (Redis en F8, o uno sin límites en tests). */
@@ -172,7 +177,12 @@ export interface AppModuleOverrides extends AiProviderOverrides {
   githubUserAuth?: GitHubUserAuth;
   /** F8: verificador de Turnstile de la demo (doble sin red en los tests). */
   turnstile?: TurnstileVerifier;
+  /** fetch de "Usar mi foto de Google" (uno falso, sin red, en los tests). */
+  googlePhotoFetch?: FetchLike;
 }
+
+/** fetch nativo para "Usar mi foto de Google" (la URL ya pasó la lista blanca). */
+const nativeFetch: FetchLike = (input, init) => fetch(input, init);
 
 /** OAuth real de la App si está configurada; si no, un doble (la función queda desactivada). */
 function createGitHubUserAuth(env: ApiEnv): GitHubUserAuth {
@@ -382,6 +392,11 @@ export class AppModule {
         CandidateAccountService,
         CandidateApplyService,
         GuestApplicationLinkService,
+        {
+          provide: GOOGLE_PHOTO_FETCH,
+          useValue: overrides.googlePhotoFetch ?? nativeFetch,
+        },
+        GooglePhotoFetcher,
       ],
     };
   }

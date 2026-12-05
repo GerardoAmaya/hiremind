@@ -48,6 +48,8 @@ export function proxy(request: NextRequest) {
   // Sentry: solo el origen del ingest del DSN válido. Turnstile: su iframe solo con site key.
   const sentry = parseSentryDsn(process.env.NEXT_PUBLIC_SENTRY_DSN);
   const turnstile = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
+  // Orígenes de las URLs firmadas (R2 en producción, el S3 local en desarrollo).
+  const signedOrigins = mediaOrigins(process.env.MEDIA_SRC_ORIGINS);
   const csp = buildCsp({
     nonce,
     isDev: process.env.NODE_ENV === 'development',
@@ -57,7 +59,9 @@ export function proxy(request: NextRequest) {
       sentry?.origin,
       turnstile ? TURNSTILE_ORIGIN : undefined,
     ].filter((url): url is string => Boolean(url)),
-    mediaSrc: mediaOrigins(process.env.MEDIA_SRC_ORIGINS),
+    mediaSrc: signedOrigins,
+    // La foto de perfil del candidato (URL firmada corta, solo para la persona).
+    imgSrc: signedOrigins,
     // 'self' en todas las páginas: la vista previa del código para insertar (Ajustes → Página de
     // empleos) enmarca la página insertable, y una navegación del cliente conserva la CSP del
     // documento con el que se entró. Enmarcar el propio origen no abre nada: todas las páginas

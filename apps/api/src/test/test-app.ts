@@ -8,6 +8,7 @@ import type { AiCallRecorder } from '@hiremind/ai';
 import { AI_CALL_RECORDER, type AiRequestBuilders } from '../ai/ai.providers.js';
 import { AppModule } from '../app.module.js';
 import type { GoogleOidcClient } from '../auth/google/google-oidc.client.js';
+import type { FetchLike } from '../candidate-account/google-photo.js';
 import { configureApp } from '../bootstrap.js';
 import { NoopRateLimiter, type RateLimiter } from '../common/rate-limit/rate-limiter.js';
 import { DbService } from '../db/db.service.js';
@@ -105,6 +106,8 @@ export interface TestAppOptions {
   cloudTasksVerifier?: CloudTasksTokenVerifier;
   /** Turnstile sin red (careers y demo). */
   turnstile?: TurnstileVerifier;
+  /** fetch falso de "Usar mi foto de Google" (sin red). */
+  googlePhotoFetch?: FetchLike;
 }
 
 /** Levanta la API real (mismo pipeline que main.ts) sobre la base de tests. */
@@ -134,6 +137,9 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
           ? {}
           : { cloudTasksVerifier: options.cloudTasksVerifier }),
         ...(options.turnstile === undefined ? {} : { turnstile: options.turnstile }),
+        ...(options.googlePhotoFetch === undefined
+          ? {}
+          : { googlePhotoFetch: options.googlePhotoFetch }),
       }),
     ],
   }).compile();

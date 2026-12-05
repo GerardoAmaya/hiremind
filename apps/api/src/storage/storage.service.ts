@@ -18,6 +18,8 @@ export interface PutObjectInput {
   contentType: string;
   /** Cabecera Content-Disposition con la que se servirá el objeto. */
   contentDisposition?: string;
+  /** Cabecera Cache-Control con la que se servirá el objeto (p. ej. la foto, de llave única). */
+  cacheControl?: string;
 }
 
 /**
@@ -64,6 +66,16 @@ export function candidateAccountCvKey(accountId: string, language: Locale): stri
     throw new Error('Invalid CV language for storage key');
   }
   return `candidate-accounts/${accountId}/${language}-${randomUUID()}.pdf`;
+}
+
+/**
+ * Cuentas de candidato: foto de perfil `candidate-accounts/<accountId>/photo-<uuid>.webp`. Llave
+ * aleatoria por versión (cada cambio crea una nueva y borra la anterior), fuera de toda empresa:
+ * la foto nunca se copia a un tenant.
+ */
+export function candidateAccountPhotoKey(accountId: string): string {
+  if (!UUID.test(accountId)) throw new Error('Invalid account id for storage key');
+  return `candidate-accounts/${accountId}/photo-${randomUUID()}.webp`;
 }
 
 @Injectable()
@@ -121,6 +133,7 @@ export class S3StorageService extends StorageService implements OnModuleInit {
         ...(input.contentDisposition === undefined
           ? {}
           : { ContentDisposition: input.contentDisposition }),
+        ...(input.cacheControl === undefined ? {} : { CacheControl: input.cacheControl }),
       }),
     );
   }

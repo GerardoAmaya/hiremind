@@ -45,6 +45,7 @@ import { CvCard } from './cv-card';
 import { CvImport } from './cv-import';
 import { ImportReview } from './import-review';
 import { LanguageList } from './language-list';
+import { PhotoCard } from './photo-card';
 import { PrivacyPanel } from './privacy-panel';
 import { useUnsavedGuard } from './use-unsaved-guard';
 
@@ -53,7 +54,7 @@ type Review = { proposal: CandidateProfileProposal; file: File } | null;
 type Banner = { tone: 'pass' | 'fail' | 'info'; text: string } | null;
 
 /**
- * "Mi perfil": importar desde CV (propuesta revisable), el CV guardado, el formulario validado con
+ * "Mi perfil": la foto (solo para la persona), importar desde CV (propuesta revisable), el CV guardado, el formulario validado con
  * el mismo esquema que la API y la privacidad. Nada se guarda sin el clic en "Guardar perfil", y
  * salir con cambios sin guardar pide confirmación. `returnTo` (ya saneado): la vacante desde la
  * que llegó, para volver tras subir el CV.
@@ -209,6 +210,8 @@ export function ProfileEditor({ returnTo = null }: { readonly returnTo?: string 
         </h1>
         <p className="max-w-[60ch] text-text-2">{t('lead')}</p>
       </header>
+
+      <PhotoCard profile={profile} onChange={onProfileChange} />
 
       {review ? (
         <ImportReview
