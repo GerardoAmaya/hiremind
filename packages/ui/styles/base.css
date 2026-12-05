@@ -515,15 +515,171 @@
     animation: hm-check-draw 460ms var(--hm-ease-out) 640ms both;
   }
 
-  /* ProcessTrack: riel vertical que une los marcadores de cada paso. */
+  /* ProcessTrack: riel vertical que une los marcadores de cada paso (marcador de 2rem). */
   .hm-process-track > li:not(:last-child)::before {
     content: '';
     position: absolute;
-    top: 2.25rem;
+    top: 2rem;
     bottom: 0;
-    left: calc(1.125rem - 0.5px);
+    left: calc(1rem - 0.5px);
     width: 1px;
     background: var(--hm-control-border);
+    transform-origin: top;
+  }
+
+  /* Tarjeta de vacante: se eleva 2px al pasar o enfocar (solo transform: sin cambio de layout,
+     tampoco en el iframe insertable, que mide el alto del contenido). */
+  .hm-job-card {
+    transition:
+      transform var(--hm-duration-base) var(--hm-ease-out),
+      background-color var(--hm-duration-fast) linear,
+      border-color var(--hm-duration-fast) linear;
+  }
+  .hm-job-card:hover,
+  .hm-job-card:has(:focus-visible) {
+    transform: translateY(-2px);
+  }
+
+  /* El ícono de un botón o enlace avanza un poco al pasar o enfocar (compartir, aplicar).
+     --hm-nudge-x / --hm-nudge-y eligen la dirección. */
+  .hm-nudge svg {
+    transition: transform var(--hm-duration-base) var(--hm-ease-out);
+  }
+  .hm-nudge:hover svg,
+  .hm-nudge:focus-visible svg {
+    transform: translate(var(--hm-nudge-x, 2px), var(--hm-nudge-y, 0));
+  }
+
+  /*
+   * Atajo para aplicar (ApplyRail). En escritorio, una tarjeta fija en la columna derecha que
+   * aparece cuando el formulario ya quedó arriba; en móvil, una barra inferior. Cerrados siguen en
+   * el DOM (sin salto de layout) pero ocultos e inertes; visibility espera a que termine el fundido.
+   */
+  .hm-apply-rail,
+  .hm-apply-bar {
+    transition:
+      opacity var(--hm-duration-base) var(--hm-ease-out),
+      transform 320ms var(--hm-ease-out),
+      visibility 0s linear 0s;
+  }
+  .hm-apply-rail[data-state='closed'],
+  .hm-apply-bar[data-state='closed'] {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      opacity var(--hm-duration-fast) linear,
+      transform var(--hm-duration-fast) linear,
+      visibility 0s linear var(--hm-duration-fast);
+  }
+  .hm-apply-rail[data-state='closed'] {
+    transform: translateY(12px);
+  }
+  .hm-apply-bar[data-state='closed'] {
+    transform: translateY(100%);
+  }
+  /* El filo cian se "escanea" de izquierda a derecha al aparecer: es el mismo panel, plegado. */
+  .hm-apply-rail .hm-apply-rail-edge {
+    transform-origin: left;
+    transition: transform 420ms var(--hm-ease-out) 80ms;
+  }
+  .hm-apply-rail[data-state='closed'] .hm-apply-rail-edge {
+    transform: scaleX(0);
+    transition: none;
+  }
+}
+
+/*
+ * Revelado al entrar en pantalla (ScrollReveal). Solo existe tras hidratar: el script arma los
+ * bloques que aún están debajo del borde, así el HTML del servidor siempre se ve. Solo opacity y
+ * transform (CLS 0). "stagger" revela a los hijos en cascada (chips, etiquetas de stack).
+ */
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-reveal='block'][data-reveal-state='armed'] {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  [data-reveal='block'][data-reveal-state='in'] {
+    transition:
+      opacity 520ms var(--hm-ease-out),
+      transform 640ms var(--hm-ease-out);
+  }
+  [data-reveal='stagger'][data-reveal-state='armed'] > * {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  [data-reveal='stagger'][data-reveal-state='in'] > * {
+    transition:
+      opacity 360ms var(--hm-ease-out),
+      transform 420ms var(--hm-ease-out);
+    transition-delay: calc(var(--hm-reveal-index, 0) * 45ms);
+  }
+  /* Tarjetas en dos columnas: la de la derecha llega un instante después. */
+  @media (min-width: 48rem) {
+    [data-reveal='card']:nth-child(even) {
+      --hm-reveal-index: 1;
+    }
+  }
+  [data-reveal='card'][data-reveal-state='armed'] {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  [data-reveal='card'][data-reveal-state='in'] {
+    transition:
+      opacity 480ms var(--hm-ease-out),
+      transform 600ms var(--hm-ease-out);
+    transition-delay: calc(var(--hm-reveal-index, 0) * 70ms);
+  }
+}
+[data-reveal='stagger'] > :nth-child(2) {
+  --hm-reveal-index: 1;
+}
+[data-reveal='stagger'] > :nth-child(3) {
+  --hm-reveal-index: 2;
+}
+[data-reveal='stagger'] > :nth-child(4) {
+  --hm-reveal-index: 3;
+}
+[data-reveal='stagger'] > :nth-child(5) {
+  --hm-reveal-index: 4;
+}
+[data-reveal='stagger'] > :nth-child(6) {
+  --hm-reveal-index: 5;
+}
+[data-reveal='stagger'] > :nth-child(7) {
+  --hm-reveal-index: 6;
+}
+[data-reveal='stagger'] > :nth-child(8) {
+  --hm-reveal-index: 7;
+}
+[data-reveal='stagger'] > :nth-child(n + 9) {
+  --hm-reveal-index: 8;
+}
+
+/*
+ * ProcessTrack: el tramo entre pasos se dibuja mientras el paso sube por la pantalla (animación
+ * ligada al scroll, sin JS). Cada paso es su propia línea de tiempo; el tramo queda completo
+ * cuando el paso pasó el tercio inferior. Sin soporte o con movimiento reducido: riel fijo.
+ */
+@supports (animation-timeline: view()) {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .hm-process-track > li {
+      view-timeline: --hm-step block;
+    }
+    .hm-process-track > li:not(:last-child)::before {
+      animation: hm-track-draw linear both;
+      animation-timeline: --hm-step;
+      animation-range: entry 0% cover 30%;
+    }
+  }
+}
+
+@keyframes hm-track-draw {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
   }
 }
 
@@ -570,9 +726,23 @@
   .hm-job-card .hm-job-card-arrow,
   .hm-pop-in,
   .hm-sheet-in,
-  .hm-rise-in {
+  .hm-rise-in,
+  .hm-job-card,
+  .hm-nudge svg,
+  .hm-apply-rail,
+  .hm-apply-bar,
+  .hm-apply-rail .hm-apply-rail-edge {
     animation: none !important;
     transition: none !important;
+  }
+  .hm-job-card:hover,
+  .hm-job-card:has(:focus-visible),
+  .hm-nudge:hover svg,
+  .hm-nudge:focus-visible svg,
+  .hm-apply-rail[data-state='closed'],
+  .hm-apply-bar[data-state='closed'],
+  .hm-apply-rail[data-state='closed'] .hm-apply-rail-edge {
+    transform: none;
   }
 }
 

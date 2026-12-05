@@ -410,7 +410,8 @@ export function RoleManifest({ slug, jobs, initial, staleQuery = false }: RoleMa
               </li>
             ) : (
               <ViewTransition key={row.job.id}>
-                <li className="min-w-0">
+                {/* data-reveal: las tarjetas de más abajo aparecen al llegar (ScrollReveal). */}
+                <li data-reveal="card" className="min-w-0">
                   <JobCard
                     slug={slug}
                     job={row.job}

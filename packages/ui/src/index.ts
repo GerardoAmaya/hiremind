@@ -138,6 +138,12 @@ export {
 export { SearchInput, type SearchInputProps } from './components/search-input';
 export { FunnelBars, type FunnelBarsProps, type FunnelStage } from './components/funnel-bars';
 export { ProcessTrack, type ProcessStep, type ProcessTrackProps } from './components/process-track';
+export {
+  REVEAL_ATTR,
+  REVEAL_STATE_ATTR,
+  ScrollReveal,
+  type ScrollRevealProps,
+} from './components/scroll-reveal';
 export { SignalLock, type SignalLockProps } from './components/signal-lock';
 export { FitSignal, type FitSignalProps } from './components/fit-signal';
 export { CopyButton, type CopyButtonProps } from './components/copy-button';

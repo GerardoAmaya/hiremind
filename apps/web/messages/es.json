@@ -5868,6 +5868,12 @@
       "stack": "Tecnologías",
       "applyRegion": "Aplicar a esta vacante"
     },
+    "rail": {
+      "label": "Atajo para aplicar",
+      "apply": "Aplicar",
+      "applyWithProfile": "Aplicar con mi perfil",
+      "hint": "Te lleva de vuelta al formulario. Lo que ya escribiste se queda ahí."
+    },
     "process": {
       "title": "Cómo es el proceso",
       "lede": "Sin sorpresas: estos son los pasos, en orden. Cada uno lo haces desde tu navegador, cuando te quede bien dentro del plazo.",

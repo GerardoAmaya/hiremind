@@ -5868,6 +5868,12 @@
       "stack": "Technologies",
       "applyRegion": "Apply for this role"
     },
+    "rail": {
+      "label": "Apply shortcut",
+      "apply": "Apply",
+      "applyWithProfile": "Apply with my profile",
+      "hint": "Takes you back to the form. Anything you typed stays there."
+    },
     "process": {
       "title": "What the process looks like",
       "lede": "No surprises: these are the steps, in order. You do each one from your browser, whenever it suits you within the deadline.",
