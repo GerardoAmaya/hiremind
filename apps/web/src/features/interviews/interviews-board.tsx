@@ -103,12 +103,20 @@ export function InterviewsBoard({ initialDecision = 'all' }: { initialDecision?:
       <Board
         list={list}
         summary={summary.state.status === 'ready' ? summary.state.data : null}
+        summaryFailed={summary.state.status === 'error'}
+        onRetrySummary={summary.reload}
         lane={lane}
         onLane={setLane}
         decision={decision}
         onDecision={setDecision}
         onChange={(updated) => {
-          list.update(updated);
+          // El filtro corre en la API: una fila que ya no cumple carril o decisión sale de la
+          // vista (si no, quedaría listada bajo un filtro al que no pertenece).
+          const fits =
+            (lane === null || laneOf(updated.status) === lane) &&
+            (decision === 'all' || updated.decision === decision);
+          if (fits) list.update(updated);
+          else list.remove(updated.id);
           refreshSummary();
         }}
       />
@@ -119,6 +127,8 @@ export function InterviewsBoard({ initialDecision = 'all' }: { initialDecision?:
 function Board({
   list,
   summary,
+  summaryFailed,
+  onRetrySummary,
   lane,
   onLane,
   decision,
@@ -127,6 +137,9 @@ function Board({
 }: {
   list: ReturnType<typeof useCursorList<Interview>>;
   summary: InterviewSummary | null;
+  /** El resumen falló: los conteos muestran "—" y se ofrece reintentar (nunca un 0 engañoso). */
+  summaryFailed: boolean;
+  onRetrySummary: () => void;
   lane: LaneId | null;
   onLane: (lane: LaneId | null) => void;
   decision: DecisionFilter;
@@ -187,11 +200,20 @@ function Board({
             id: l.id,
             label: t(`lanes.${l.id}`),
             tone: l.tone,
-            count: countOf(summary, { lane: l.id }) ?? 0,
+            count: countOf(summary, { lane: l.id }),
             detail: l.statuses.map((s) => ts(s)).join(' · '),
           }))}
         />
       </div>
+
+      {summaryFailed ? (
+        <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-text-3">
+          <span>{t('summaryFailed')}</span>
+          <Button variant="ghost" size="sm" onClick={onRetrySummary}>
+            {t('summaryRetry')}
+          </Button>
+        </div>
+      ) : null}
 
       <div aria-live="polite">
         {outcome?.kind === 'ok' ? (
@@ -219,7 +241,9 @@ function Board({
           options={DECISION_FILTERS.map((value) => ({
             value,
             label: value === 'all' ? td('filterAll') : td(`labels.${value}`),
-            detail: td('count', { n: countOf(summary, { decision: value }) ?? 0 }),
+            detail: ((n) => (n === null ? '—' : td('count', { n })))(
+              countOf(summary, { decision: value }),
+            ),
           }))}
         />
       </div>

@@ -788,7 +788,10 @@
       "label": "Buscar candidatos",
       "placeholder": "Nombre o correo",
       "empty": "Ningún candidato coincide con “{q}”.",
-      "clear": "Borrar búsqueda"
+      "clear": "Borrar búsqueda",
+      "searching": "Buscando…",
+      "results": "{count, plural, =0 {Ningún candidato coincide con “{q}”.} one {# candidato coincide con “{q}”.} other {# candidatos coinciden con “{q}”.}}",
+      "resultsMore": "{count} candidatos coinciden con “{q}” hasta ahora; hay más con «Cargar más»."
     }
   },
   "candidateUpload": {
@@ -880,6 +883,8 @@
     "filtered": "{lane}: {n, plural, one {# entrevista} other {# entrevistas}}",
     "all": "{n, plural, one {# entrevista} other {# entrevistas}}",
     "clearFilter": "Quitar filtro",
+    "summaryFailed": "No se pudieron cargar los conteos.",
+    "summaryRetry": "Reintentar",
     "tableCaption": "Entrevistas de la organización",
     "empty": "Todavía no hay entrevistas.",
     "emptyCta": "Invitar al primer candidato",
@@ -4504,6 +4509,7 @@
           "challenge__failed": "Falló la generación del reto",
           "challenge__generated": "Se generó el reto",
           "challenge__generation_cancelled": "Se canceló la generación del reto",
+          "challenge__generation_requested": "Pidió generar el reto",
           "challenge__github_registered": "El candidato registró su usuario de GitHub",
           "challenge__late_push": "Llegó un push fuera de tiempo",
           "challenge__published": "Publicó el reto",
@@ -4519,6 +4525,9 @@
           "github__connected": "Conectó GitHub",
           "github__disconnected": "Desconectó GitHub",
           "github__home_changed": "Cambió el repositorio base de GitHub",
+          "github__installation_deleted": "Se desinstaló la app de GitHub",
+          "github__installation_suspend": "Se suspendió la app de GitHub",
+          "github__installation_unsuspend": "Se reactivó la app de GitHub",
           "github__repo_removed": "Quitó un repositorio de GitHub",
           "github__repo_selected": "Eligió un repositorio de GitHub",
           "grade__failed": "Falló la calificación",
@@ -4559,6 +4568,7 @@
           "platform__user__suspended": "La plataforma suspendió una cuenta",
           "recording__viewed": "Escuchó una grabación",
           "report__adjusted": "Ajustó un puntaje del informe",
+          "report__candidate_feedback_failed": "Falló la retroalimentación al candidato",
           "report__candidate_feedback_ready": "Quedó lista la retroalimentación al candidato",
           "report__created": "Se creó el informe",
           "report__failed": "Falló el informe",
@@ -4570,6 +4580,8 @@
           "round__evaluation_failed": "Falló la evaluación de una ronda",
           "round__evaluation_requested": "Pidió evaluar una ronda",
           "settings__grading__updated": "Cambió la configuración de calificación",
+          "voice_session__completed": "Terminó una ronda de voz",
+          "voice_session__expired": "Venció una sesión de voz sin terminar",
           "voice_session__redeemed": "Se abrió una sesión de voz"
         }
       }
@@ -5946,6 +5958,7 @@
       "language": "Idioma de la entrevista",
       "newTab": "se abre en otra pestaña",
       "showingAll": "{count, plural, one {# vacante} other {# vacantes}}",
+      "capped": "se muestran las {shown} más recientes de {total}",
       "byArea": "por área"
     },
     "categories": {

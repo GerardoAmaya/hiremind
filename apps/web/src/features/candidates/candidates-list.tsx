@@ -36,29 +36,24 @@ function setSearchParam(name: string, value: string | null) {
 }
 
 /**
- * `initialShowArchived` sale de `?archived=1` (la paleta de comandos lo usa) e `initialQuery` de
- * `?q=`. Lista paginada por cursor: cambiar un filtro vuelve a la primera página.
+ * `initialShowArchived` sale de `?archived=1` (la paleta de comandos lo usa). La búsqueda vive
+ * solo en el estado del cliente: es el nombre o correo de una persona y no debe quedar en la URL
+ * (historial ni registros de peticiones). Lista paginada por cursor: cambiar un filtro vuelve a
+ * la primera página.
  */
-export function CandidatesList({
-  initialShowArchived = false,
-  initialQuery = '',
-}: {
-  initialShowArchived?: boolean;
-  initialQuery?: string;
-}) {
+export function CandidatesList({ initialShowArchived = false }: { initialShowArchived?: boolean }) {
   const t = useTranslations('candidates');
   const tl = useTranslations('jobs.levels');
   const { organization } = useSession();
   const dates = useDateFormat();
   const uid = useId();
   const [showArchived, setShowArchived] = useState(initialShowArchived);
-  const [query, setQuery] = useState(initialQuery.slice(0, CANDIDATE_SEARCH_MAX));
-  const [search, setSearch] = useState(query.trim());
+  const [query, setQuery] = useState('');
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setSearch(query.trim());
-      setSearchParam('q', query.trim() || null);
     }, SEARCH_DEBOUNCE_MS);
     return () => {
       window.clearTimeout(timer);
@@ -106,6 +101,17 @@ export function CandidatesList({
             className="min-w-0 flex-1"
           />
         </div>
+        {/* Siempre montado (solo cambia el texto) para que el lector de pantalla anuncie el
+            resultado de cada búsqueda; la tabla se vuelve a montar con cada filtro. */}
+        <p role="status" aria-live="polite" className="label-mono min-h-4 text-text-3">
+          {search === '' || list.resource.status === 'error'
+            ? ''
+            : list.resource.status === 'loading'
+              ? t('search.searching')
+              : list.hasMore
+                ? t('search.resultsMore', { count: list.items.length, q: search })
+                : t('search.results', { count: list.items.length, q: search })}
+        </p>
         <Checkbox
           id="candidates-show-archived"
           label={t('showArchived')}

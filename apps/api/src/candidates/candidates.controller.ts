@@ -14,6 +14,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import {
   candidateInputSchema,
   candidateListQuerySchema,
+  candidateSearchSchema,
   CV_MAX_BYTES,
   type Candidate,
   type CandidateInput,
@@ -69,6 +70,18 @@ export class CandidatesController {
     @Query(new ZodValidationPipe(candidateListQuerySchema)) query: CandidateListQuery,
   ): Promise<Page<CandidateListItem>> {
     return this.candidates.list(query);
+  }
+
+  /**
+   * Búsqueda por nombre o correo con POST: el texto (datos personales de un tercero) viaja en el
+   * cuerpo y no en la URL, que sí queda en los registros de peticiones. Solo lee: responde 200.
+   */
+  @Post('search')
+  @HttpCode(200)
+  search(
+    @Body(new ZodValidationPipe(candidateSearchSchema)) body: CandidateListQuery,
+  ): Promise<Page<CandidateListItem>> {
+    return this.candidates.list(body);
   }
 
   // Antes de ':candidateId' para que "summary" no se tome como id.

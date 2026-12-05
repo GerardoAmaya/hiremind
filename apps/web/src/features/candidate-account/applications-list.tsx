@@ -181,7 +181,8 @@ export function ApplicationsList() {
           {list.loadingMore ? (
             <SkeletonRows rows={1} className="border-x-0 bg-transparent" />
           ) : null}
-          <ListLoadMore list={list} />
+          {/* Tarjetas sueltas (sin borde de lista): el pie va en su propia caja. */}
+          <ListLoadMore list={list} attached={false} />
         </div>
       )}
 
@@ -278,7 +279,7 @@ function ApplicationRow({
       data-row-key={item.id}
       tabIndex={-1}
       className={cn(
-        'relative border bg-panel outline-none focus-visible:outline-2 focus-visible:outline-ring',
+        'relative border bg-panel focus-visible:outline-2 focus-visible:outline-ring',
         rowBorder(item.status, interview),
       )}
     >

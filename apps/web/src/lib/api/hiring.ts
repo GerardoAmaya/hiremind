@@ -130,15 +130,32 @@ export function createHiringApi(client: ApiClient = apiClient) {
       });
     },
 
-    /** Una página de candidatos. Por defecto sin archivados; `includeArchived` los suma. */
+    /**
+     * Una página de candidatos. Por defecto sin archivados; `includeArchived` los suma. Con `q`
+     * va por POST .../search: el nombre o correo buscado no viaja en la URL (ni queda en los
+     * registros de peticiones).
+     */
     listCandidates(
       orgId: string,
       signal?: AbortSignal,
       params: CandidateListParams = {},
     ): Promise<Page<CandidateListItem>> {
+      const q = params.q?.trim();
+      if (q) {
+        return client.json(`${org(orgId)}/candidates/search`, {
+          method: 'POST',
+          body: {
+            q,
+            includeArchived: params.includeArchived === true,
+            ...(params.cursor === undefined ? {} : { cursor: params.cursor }),
+            ...(params.limit === undefined ? {} : { limit: params.limit }),
+          },
+          schema: candidateListSchema,
+          signal,
+        });
+      }
       const qs = toQuery({
         includeArchived: params.includeArchived === true ? 'true' : undefined,
-        q: params.q?.trim(),
         cursor: params.cursor,
         limit: params.limit,
       });

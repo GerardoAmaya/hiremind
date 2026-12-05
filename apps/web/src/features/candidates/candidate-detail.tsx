@@ -467,7 +467,7 @@ function CandidateInterviews({ candidateId }: { candidateId: string }) {
                 key={i.id}
                 data-row-key={i.id}
                 tabIndex={-1}
-                className="space-y-2 py-3 outline-none first:pt-0 last:pb-0 focus-visible:outline-2 focus-visible:outline-ring"
+                className="space-y-2 py-3 first:pt-0 last:pb-0 focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <Link
                   href={`/app/interviews/${i.id}`}

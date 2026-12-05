@@ -61,7 +61,9 @@ export default async function CareersEmbedPage({
               <h1 className="truncate font-condensed text-xl font-semibold leading-tight">
                 {t('title', { org: organization.name })}
               </h1>
-              <p className="label-mono text-text-3">{t('count', { count: jobs.length })}</p>
+              <p className="label-mono text-text-3">
+                {t('count', { count: page.totalJobs ?? jobs.length })}
+              </p>
             </div>
           </div>
           <a

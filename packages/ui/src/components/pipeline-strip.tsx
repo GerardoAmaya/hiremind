@@ -5,7 +5,8 @@ import type { StatusChipTone } from './status-chip';
 export interface PipelineLane {
   readonly id: string;
   readonly label: string;
-  readonly count: number;
+  /** Conteo del carril; null mientras se desconoce (se muestra "—", nunca un 0 engañoso). */
+  readonly count: number | null;
   readonly tone: StatusChipTone;
   /** Detalle corto bajo la etiqueta (qué estados agrupa). */
   readonly detail?: string | undefined;
@@ -19,7 +20,7 @@ export interface PipelineStripProps {
   /** Nombre accesible del grupo de filtros. */
   readonly label: string;
   /** Texto para el medidor de cada carril, p. ej. (lane) => "3 de 10". */
-  readonly shareLabel: (lane: PipelineLane, total: number) => string;
+  readonly shareLabel: (lane: PipelineLane & { count: number }, total: number) => string;
   readonly className?: string | undefined;
 }
 
@@ -51,7 +52,7 @@ export function PipelineStrip({
   shareLabel,
   className,
 }: PipelineStripProps) {
-  const total = lanes.reduce((sum, lane) => sum + lane.count, 0);
+  const total = lanes.reduce((sum, lane) => sum + (lane.count ?? 0), 0);
   return (
     <div
       role="group"
@@ -96,18 +97,32 @@ export function PipelineStrip({
               </span>
             </span>
             <span className="font-condensed text-4xl font-semibold leading-none tabular-nums">
-              {lane.count}
+              {lane.count === null ? (
+                <span aria-hidden className="text-text-3">
+                  —
+                </span>
+              ) : (
+                lane.count
+              )}
             </span>
             {/* Dentro de un botón el medidor sería ruido: se oculta y su lectura va como texto. */}
-            <span aria-hidden className="block">
-              <SegmentedMeter
-                value={total === 0 ? 0 : lane.count / total}
-                segments={12}
-                tone={toneMeter[lane.tone]}
-                label={shareLabel(lane, total)}
-              />
-            </span>
-            <span className="sr-only">{shareLabel(lane, total)}</span>
+            {lane.count === null ? (
+              <span aria-hidden className="block">
+                <SegmentedMeter value={0} segments={12} tone="muted" label="" />
+              </span>
+            ) : (
+              <>
+                <span aria-hidden className="block">
+                  <SegmentedMeter
+                    value={total === 0 ? 0 : lane.count / total}
+                    segments={12}
+                    tone={toneMeter[lane.tone]}
+                    label={shareLabel({ ...lane, count: lane.count }, total)}
+                  />
+                </span>
+                <span className="sr-only">{shareLabel({ ...lane, count: lane.count }, total)}</span>
+              </>
+            )}
             {lane.detail ? (
               <span className="truncate font-mono text-[0.6875rem] text-text-3">{lane.detail}</span>
             ) : null}

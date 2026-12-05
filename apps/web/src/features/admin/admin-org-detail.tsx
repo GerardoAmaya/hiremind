@@ -343,7 +343,7 @@ function OrgActivity({ orgId }: { orgId: string }) {
                       key={a.id}
                       data-row-key={a.id}
                       tabIndex={-1}
-                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                     >
                       <span className="min-w-0 space-y-0.5">
                         {text ? <span className="block text-sm">{text}</span> : null}

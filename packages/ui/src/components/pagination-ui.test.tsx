@@ -23,11 +23,37 @@ describe('LoadMore', () => {
     expect(onLoadMore).toHaveBeenCalledTimes(1);
   });
 
-  it('marks the button busy while loading', () => {
-    render(<LoadMore shown={25} hasMore loading onLoadMore={() => undefined} labels={labels} />);
+  it('marks the button busy while loading but keeps it focusable (no native disabled)', () => {
+    const onLoadMore = vi.fn();
+    render(<LoadMore shown={25} hasMore loading onLoadMore={onLoadMore} labels={labels} />);
     const button = screen.getByRole('button', { name: /Loading/ });
     expect(button.getAttribute('aria-busy')).toBe('true');
-    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    // `disabled` mandaría el foco al <body>; con aria-disabled el foco se queda y el clic se ignora.
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    button.focus();
+    fireEvent.click(button);
+    expect(onLoadMore).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('draws a full box when detached from a bordered list', () => {
+    const { container, rerender } = render(
+      <LoadMore shown={25} hasMore loading={false} onLoadMore={() => undefined} labels={labels} />,
+    );
+    const footer = () => container.querySelector('[data-slot="load-more"]');
+    expect(footer()?.className).toContain('border-t-0');
+    rerender(
+      <LoadMore
+        shown={25}
+        hasMore
+        loading={false}
+        attached={false}
+        onLoadMore={() => undefined}
+        labels={labels}
+      />,
+    );
+    expect(footer()?.className).not.toContain('border-t-0');
   });
 
   it('shows the end state without a button, and nothing for an empty list', () => {

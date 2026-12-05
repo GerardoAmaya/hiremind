@@ -178,7 +178,13 @@ describe('hiring API', () => {
     });
     expect(all.items).toHaveLength(2);
     expect(call(fetch, 0).url).toBe(`/api/v1/orgs/${ORG}/candidates`);
-    expect(call(fetch, 1).url).toBe(`/api/v1/orgs/${ORG}/candidates?includeArchived=true&q=ana`);
+    // La búsqueda va en el cuerpo de un POST: el texto no aparece en la URL.
+    expect(call(fetch, 1).url).toBe(`/api/v1/orgs/${ORG}/candidates/search`);
+    expect(call(fetch, 1).init.method).toBe('POST');
+    expect(JSON.parse(String(call(fetch, 1).init.body))).toEqual({
+      q: 'ana',
+      includeArchived: true,
+    });
   });
 
   it('archives and restores a candidate with POST', async () => {

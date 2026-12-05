@@ -3,6 +3,7 @@ import {
   assertTransition,
   canTransition,
   candidateListQuerySchema,
+  candidateSearchSchema,
   INTERVIEW_LANES,
   interviewListQuerySchema,
   laneStatuses,
@@ -167,11 +168,30 @@ describe('candidateListQuerySchema', () => {
     expect(candidateListQuerySchema.safeParse({ other: 'x' }).success).toBe(false);
   });
 
+  it('no acepta la búsqueda en la query (va en el cuerpo de /search)', () => {
+    expect(candidateListQuerySchema.safeParse({ q: 'ana' }).success).toBe(false);
+  });
+});
+
+describe('candidateSearchSchema', () => {
   it('acepta búsqueda acotada y una vacía no filtra', () => {
-    expect(candidateListQuerySchema.parse({ q: '  ana ' }).q).toBe('ana');
-    expect(candidateListQuerySchema.parse({ q: '   ' }).q).toBeUndefined();
-    expect(candidateListQuerySchema.safeParse({ q: 'x'.repeat(101) }).success).toBe(false);
-    expect(candidateListQuerySchema.safeParse({ q: ['a', 'b'] }).success).toBe(false);
+    expect(candidateSearchSchema.parse({ q: '  ana ' })).toEqual({
+      q: 'ana',
+      includeArchived: false,
+      limit: 25,
+    });
+    expect(candidateSearchSchema.parse({ q: '   ' }).q).toBeUndefined();
+    expect(candidateSearchSchema.safeParse({ q: 'x'.repeat(101) }).success).toBe(false);
+    expect(candidateSearchSchema.safeParse({ q: ['a', 'b'] }).success).toBe(false);
+  });
+
+  it('valida página y filtros en lista blanca', () => {
+    expect(candidateSearchSchema.parse({ includeArchived: true, limit: 100 }).limit).toBe(100);
+    expect(candidateSearchSchema.safeParse({ limit: 101 }).success).toBe(false);
+    expect(candidateSearchSchema.safeParse({ limit: '10' }).success).toBe(false);
+    expect(candidateSearchSchema.safeParse({ includeArchived: 'true' }).success).toBe(false);
+    expect(candidateSearchSchema.safeParse({ cursor: 'nope' }).success).toBe(false);
+    expect(candidateSearchSchema.safeParse({ other: 'x' }).success).toBe(false);
   });
 });
 

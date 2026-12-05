@@ -32,8 +32,9 @@ const initial = <T>(key: string): ListState<T> => ({
 /**
  * Lista paginada por cursor ("Cargar más"). `key` incluye la empresa y los filtros: si cambia, se
  * vuelve a la primera página (el cursor nunca se mezcla con otros filtros). Tras cargar más, el
- * foco pasa a la primera fila nueva (`[data-row-key]`, tabIndex -1) sin mover el scroll, así el
- * botón deshabilitado mientras carga no deja el foco perdido. Un 401 vuelve al login.
+ * foco pasa a la primera fila nueva (`[data-row-key]`, tabIndex -1) sin mover el scroll; si falla,
+ * el foco sigue en el botón (que no se deshabilita al cargar, ver LoadMore) y pasa a "Reintentar".
+ * Un 401 vuelve al login.
  */
 export function useCursorList<T extends { id: string }>(
   key: string,
@@ -53,6 +54,9 @@ export function useCursorList<T extends { id: string }>(
   // Fila a enfocar cuando se pinte la página nueva (ref: no provoca otro render).
   const focusId = useRef<string | null>(null);
   const moreController = useRef<AbortController | null>(null);
+  // Refresco silencioso en curso: ref propia, así "Cargar más" no la pisa y un cambio de filtro
+  // la puede cancelar.
+  const refreshController = useRef<AbortController | null>(null);
   const loadRef = useRef(loadPage);
   const itemsRef = useRef<readonly T[]>([]);
 
@@ -78,6 +82,7 @@ export function useCursorList<T extends { id: string }>(
   useEffect(() => {
     const controller = new AbortController();
     moreController.current?.abort();
+    refreshController.current?.abort();
     loadRef
       .current(undefined, controller.signal)
       .then((page) => {
@@ -96,6 +101,7 @@ export function useCursorList<T extends { id: string }>(
     return () => {
       controller.abort();
       moreController.current?.abort();
+      refreshController.current?.abort();
     };
   }, [key, attempt, fail]);
 
@@ -134,7 +140,11 @@ export function useCursorList<T extends { id: string }>(
         focusId.current = fresh[0]?.id ?? null;
       })
       .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
+        // Cancelada (p. ej. por un refresco): se apaga el "cargando" para no dejar el botón atascado.
+        if (controller.signal.aborted) {
+          setState((s) => (s.key === key ? { ...s, loadingMore: false } : s));
+          return;
+        }
         const code = fail(error);
         setState((s) => (s.key === key ? { ...s, loadingMore: false, moreError: code } : s));
       });
@@ -154,7 +164,8 @@ export function useCursorList<T extends { id: string }>(
     const want = itemsRef.current.length;
     const controller = new AbortController();
     moreController.current?.abort();
-    moreController.current = controller;
+    refreshController.current?.abort();
+    refreshController.current = controller;
     void (async () => {
       const items: T[] = [];
       let cursor: string | undefined;
@@ -166,7 +177,10 @@ export function useCursorList<T extends { id: string }>(
         if (next === null || items.length >= want) break;
         cursor = next;
       }
-      setState((s) => (s.key === key ? { ...s, items, nextCursor: next, moreError: null } : s));
+      if (controller.signal.aborted) return;
+      setState((s) =>
+        s.key === key ? { ...s, items, nextCursor: next, loadingMore: false, moreError: null } : s,
+      );
     })().catch((error: unknown) => {
       if (!controller.signal.aborted) fail(error);
     });

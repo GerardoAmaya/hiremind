@@ -788,7 +788,10 @@
       "label": "Search candidates",
       "placeholder": "Name or email",
       "empty": "No candidate matches “{q}”.",
-      "clear": "Clear search"
+      "clear": "Clear search",
+      "searching": "Searching…",
+      "results": "{count, plural, =0 {No candidate matches “{q}”.} one {# candidate matches “{q}”.} other {# candidates match “{q}”.}}",
+      "resultsMore": "{count} candidates match “{q}” so far; load more to see the rest."
     }
   },
   "candidateUpload": {
@@ -880,6 +883,8 @@
     "filtered": "{lane}: {n, plural, one {# interview} other {# interviews}}",
     "all": "{n, plural, one {# interview} other {# interviews}}",
     "clearFilter": "Clear filter",
+    "summaryFailed": "Couldn't load the counts.",
+    "summaryRetry": "Retry",
     "tableCaption": "Organization interviews",
     "empty": "No interviews yet.",
     "emptyCta": "Invite the first candidate",
@@ -4504,6 +4509,7 @@
           "challenge__failed": "Challenge generation failed",
           "challenge__generated": "The challenge was generated",
           "challenge__generation_cancelled": "Challenge generation was cancelled",
+          "challenge__generation_requested": "Requested challenge generation",
           "challenge__github_registered": "The candidate registered their GitHub user",
           "challenge__late_push": "A late push arrived",
           "challenge__published": "Published the challenge",
@@ -4519,6 +4525,9 @@
           "github__connected": "Connected GitHub",
           "github__disconnected": "Disconnected GitHub",
           "github__home_changed": "Changed the GitHub home repository",
+          "github__installation_deleted": "The GitHub app was uninstalled",
+          "github__installation_suspend": "The GitHub app was suspended",
+          "github__installation_unsuspend": "The GitHub app was reactivated",
           "github__repo_removed": "Removed a GitHub repository",
           "github__repo_selected": "Selected a GitHub repository",
           "grade__failed": "Grading failed",
@@ -4559,6 +4568,7 @@
           "platform__user__suspended": "The platform suspended an account",
           "recording__viewed": "Listened to a recording",
           "report__adjusted": "Adjusted a report score",
+          "report__candidate_feedback_failed": "Candidate feedback failed",
           "report__candidate_feedback_ready": "Candidate feedback is ready",
           "report__created": "The report was created",
           "report__failed": "The report failed",
@@ -4570,6 +4580,8 @@
           "round__evaluation_failed": "A round evaluation failed",
           "round__evaluation_requested": "Asked to evaluate a round",
           "settings__grading__updated": "Changed the grading settings",
+          "voice_session__completed": "A voice round finished",
+          "voice_session__expired": "A voice session expired unfinished",
           "voice_session__redeemed": "A voice session was opened"
         }
       }
@@ -5946,6 +5958,7 @@
       "language": "Interview language",
       "newTab": "opens in a new tab",
       "showingAll": "{count, plural, one {# role} other {# roles}}",
+      "capped": "showing the {shown} most recent of {total}",
       "byArea": "by area"
     },
     "categories": {

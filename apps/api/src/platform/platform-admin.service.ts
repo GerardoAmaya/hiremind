@@ -356,7 +356,6 @@ export class PlatformAdminService {
   // Bitácora
   // -------------------------------------------------------------------------------------------
 
-  /** Entradas de la bitácora (también las usa Personas para el detalle de una cuenta). */
   /**
    * Actividad de la empresa (AuditLog) por página: la más nueva primero, cursor (fecha, id) con
    * comparación de fila (usa el índice organizationId, createdAt, id). 404 si la empresa no existe.
@@ -388,6 +387,7 @@ export class PlatformAdminService {
     };
   }
 
+  /** Entradas de la bitácora (también las usa Personas para el detalle de una cuenta). */
   async auditEntries(
     db: Db,
     query: Pick<PlatformAuditQuery, 'orgId' | 'userId' | 'action' | 'page' | 'pageSize'>,

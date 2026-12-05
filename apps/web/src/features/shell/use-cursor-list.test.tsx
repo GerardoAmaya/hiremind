@@ -98,4 +98,59 @@ describe('useCursorList + ListLoadMore', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Row 1')).toBeTruthy();
   });
+
+  it('keeps keyboard focus on the button when the next page fails (it turns into Retry)', async () => {
+    const load = vi.fn((_filter: string, cursor?: string) =>
+      cursor === undefined
+        ? Promise.resolve({ items: rows(0, 1), nextCursor: 'c1' })
+        : Promise.reject(new Error('network')),
+    );
+    renderWithIntl(<List load={load} />);
+    const button = await screen.findByRole('button', { name: /Load more/ });
+    button.focus();
+    fireEvent.click(button);
+    expect(await screen.findByText('Could not load the next page.')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Retry' }));
+  });
+
+  it('a silent refresh that cancels an in-flight "load more" does not leave it stuck', async () => {
+    function Refreshable({
+      load,
+    }: {
+      load: (cursor?: string, signal?: AbortSignal) => Promise<Page<Row>>;
+    }) {
+      const list = useCursorList('refresh', (cursor, signal) => load(cursor, signal));
+      return list.resource.status === 'ready' ? (
+        <>
+          <button type="button" onClick={list.refresh}>
+            refresh
+          </button>
+          <p>{list.items.map((r) => r.name).join(',')}</p>
+          <ListLoadMore list={list} />
+        </>
+      ) : null;
+    }
+    let firstLoads = 0;
+    const load = vi.fn((cursor?: string, signal?: AbortSignal) => {
+      if (cursor === undefined) {
+        firstLoads += 1;
+        return Promise.resolve({ items: rows(0, 1), nextCursor: 'c1' });
+      }
+      // "Cargar más" cuelga hasta que lo cancelan.
+      return new Promise<Page<Row>>((_resolve, reject) => {
+        signal?.addEventListener('abort', () => {
+          reject(new Error('aborted'));
+        });
+      });
+    });
+    renderWithIntl(<Refreshable load={load} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Load more/ }));
+    expect(await screen.findByRole('button', { name: /Loading/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'refresh' }));
+    await waitFor(() => {
+      expect(firstLoads).toBe(2);
+    });
+    // El pie vuelve a ofrecer "Cargar más" (no se queda cargando para siempre).
+    expect(await screen.findByRole('button', { name: /Load more/ })).toBeTruthy();
+  });
 });

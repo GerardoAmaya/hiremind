@@ -222,9 +222,19 @@ export const publicJobSummarySchema = z.object({
 });
 export type PublicJobSummary = z.infer<typeof publicJobSummarySchema>;
 
+/**
+ * Vacantes que trae la página pública de una empresa (las más recientes). La búsqueda y las facetas
+ * corren en el navegador sobre esta lista; si hay más, `totalJobs` lo dice (nunca se ocultan en
+ * silencio).
+ */
+export const CAREERS_PAGE_JOBS_MAX = 100;
+
 export const publicCareersPageSchema = z.object({
   organization: publicOrganizationSchema,
   jobs: z.array(publicJobSummarySchema),
+  // Total de vacantes publicadas y abiertas (puede superar `jobs`). Opcional: una API anterior
+  // no lo manda y entonces se toma el largo de `jobs`.
+  totalJobs: z.number().int().min(0).optional(),
 });
 export type PublicCareersPage = z.infer<typeof publicCareersPageSchema>;
 

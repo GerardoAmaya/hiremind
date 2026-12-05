@@ -17,11 +17,14 @@ export interface LoadMoreSource {
 export function ListLoadMore({
   list,
   total,
+  attached,
   className,
 }: {
   list: LoadMoreSource;
   /** Total conocido (p. ej. de un resumen) para el medidor y "X de Y". */
   total?: number | undefined;
+  /** false si la lista no tiene borde propio (tarjetas sueltas): el pie lleva caja completa. */
+  attached?: boolean | undefined;
   className?: string | undefined;
 }) {
   const t = useTranslations('common.pagination');
@@ -36,6 +39,7 @@ export function ListLoadMore({
       // Solo `common` (también lo reciben la página de empleos y el área del candidato).
       error={list.moreError ? t('error') : null}
       onLoadMore={list.loadMore}
+      attached={attached}
       className={className}
       labels={{
         more: t('more'),

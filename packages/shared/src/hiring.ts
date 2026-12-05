@@ -5,7 +5,13 @@ import { roundStatusSchema, roundTypeSchema } from './behavioral.js';
 import { challengeTemplateKeySchema } from './challenge.js';
 import { isTemplateAllowed, jobCategorySchema, SUPPORTED_JOB_CATEGORIES } from './roles.js';
 import { jobPostingFields, jobPostingResponseFields } from './job-posting.js';
-import { pageQueryFields, pageSchema } from './pagination.js';
+import {
+  PAGE_LIMIT_DEFAULT,
+  PAGE_LIMIT_MAX,
+  pageCursorSchema,
+  pageQueryFields,
+  pageSchema,
+} from './pagination.js';
 import {
   DEFAULT_EVALUATION_MODE,
   DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
@@ -364,24 +370,42 @@ export type Candidate = z.infer<typeof candidateSchema>;
 /** Largo máximo de la búsqueda por nombre o correo en la lista de candidatos. */
 export const CANDIDATE_SEARCH_MAX = 100;
 
+/** Texto de búsqueda por nombre o correo: acotado; uno vacío no filtra. */
+const candidateSearchText = z
+  .string()
+  .trim()
+  .max(CANDIDATE_SEARCH_MAX)
+  .transform((value) => (value === '' ? undefined : value))
+  .optional();
+
 /**
- * Query de la lista de candidatos (lista blanca): `includeArchived=true|false`, búsqueda `q` por
- * nombre o correo (sin distinguir mayúsculas) y página.
+ * Query de la lista de candidatos (lista blanca): `includeArchived=true|false` y página. La
+ * búsqueda NO va en la query (ver candidateSearchSchema).
  */
 export const candidateListQuerySchema = z.strictObject({
   includeArchived: z
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
-  q: z
-    .string()
-    .trim()
-    .max(CANDIDATE_SEARCH_MAX)
-    .transform((value) => (value === '' ? undefined : value))
-    .optional(),
   ...pageQueryFields,
 });
-export type CandidateListQuery = z.infer<typeof candidateListQuerySchema>;
+
+/**
+ * Búsqueda de candidatos (`POST .../candidates/search`, lista blanca). El texto suele ser el nombre
+ * o el correo de una persona externa: va en el cuerpo para que no quede en los registros de
+ * peticiones (Cloud Run y Vercel guardan la URL completa). Misma paginación que la lista.
+ */
+export const candidateSearchSchema = z.strictObject({
+  q: candidateSearchText,
+  includeArchived: z.boolean().default(false),
+  cursor: pageCursorSchema.optional(),
+  limit: z.number().int().min(1).max(PAGE_LIMIT_MAX).default(PAGE_LIMIT_DEFAULT),
+});
+
+/** Lo que recibe el servicio, venga de la lista (GET) o de la búsqueda (POST). */
+export type CandidateListQuery = z.infer<typeof candidateListQuerySchema> & {
+  readonly q?: string | undefined;
+};
 
 /** Conteos del panel (sin archivados): candidatos y perfiles listos. */
 export const candidateSummarySchema = z.object({

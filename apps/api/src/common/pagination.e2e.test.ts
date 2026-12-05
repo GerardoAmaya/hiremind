@@ -170,14 +170,58 @@ describe('cursor pagination of org lists (e2e)', () => {
       expect(byId.get(candidates[4]?.id ?? '')).toBeNull();
     });
 
+    /** Búsqueda por POST (el texto va en el cuerpo, nunca en la URL). */
+    async function search(client: HttpClient, body: Record<string, unknown>) {
+      const res = await client.post(`${path()}/search`, body);
+      expect(res.status, JSON.stringify(body)).toBe(200);
+      return candidateListSchema.parse(await res.json());
+    }
+
     it('searches by name or email and composes the search with the cursor', async () => {
-      const byName = await getPage(owner.client, `${path()}?q=zoe`, candidateListSchema);
+      const byName = await search(owner.client, { q: 'zoe' });
       expect(byName.items.map((c) => c.id)).toEqual([candidates[4]?.id]);
-      const byEmail = await walk(owner.client, `${path()}?q=paging-`, 2, candidateListSchema);
-      expect(byEmail.ids).toEqual(candidates.map((c) => c.id).reverse());
+      const ids: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const page = await search(owner.client, {
+          q: 'paging-',
+          limit: 2,
+          ...(cursor === null ? {} : { cursor }),
+        });
+        expect(page.items.length).toBeLessThanOrEqual(2);
+        ids.push(...page.items.map((c) => c.id));
+        cursor = page.nextCursor;
+      } while (cursor !== null && ids.length < 50);
+      expect(ids).toEqual(candidates.map((c) => c.id).reverse());
       // Comodines de LIKE sin efecto especial más allá de la búsqueda (consulta parametrizada).
-      const none = await getPage(owner.client, `${path()}?q=%25%25nadie`, candidateListSchema);
+      const none = await search(owner.client, { q: '%%nadie' });
       expect(none.items).toEqual([]);
+    });
+
+    it('keeps the search out of the query string and isolates it per org', async () => {
+      // `q` en la URL ya no se acepta (quedaría en los registros de peticiones).
+      const inQuery = await owner.client.get(`${path()}?q=zoe`);
+      expect(inQuery.status).toBe(400);
+      // Otra empresa no encuentra a los candidatos de esta, ni siquiera por correo exacto.
+      const foreign = await other.client.post(`/v1/orgs/${otherOrgId}/candidates/search`, {
+        q: candidates[4]?.email ?? '',
+      });
+      expect(foreign.status).toBe(200);
+      expect(candidateListSchema.parse(await foreign.json()).items).toEqual([]);
+      // Ni usando la ruta de esta empresa (anti-BOLA).
+      const bola = await other.client.post(`${path()}/search`, { q: 'zoe' });
+      expect([403, 404]).toContain(bola.status);
+      for (const body of [
+        { q: 'x'.repeat(101) },
+        { q: 'zoe', limit: '10' },
+        { q: 'zoe', limit: 101 },
+        { q: 'zoe', cursor: 'nope' },
+        { q: 'zoe', includeArchived: 'true' },
+        { q: 'zoe', other: 1 },
+      ]) {
+        const res = await owner.client.post(`${path()}/search`, body);
+        expect(res.status, JSON.stringify(body)).toBe(400);
+      }
     });
 
     it('hides archived ones by default and the summary counts only active candidates', async () => {
@@ -346,7 +390,6 @@ describe('cursor pagination of org lists (e2e)', () => {
         'interviews?decision=hired',
         'interviews?candidateId=1',
         'jobs?status=open',
-        `candidates?q=${'x'.repeat(101)}`,
       ]) {
         const res = await owner.client.get(`/v1/orgs/${orgId}/${path}`);
         expect(res.status, path).toBe(400);
