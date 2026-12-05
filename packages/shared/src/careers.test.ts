@@ -6,6 +6,8 @@ import {
   CAREERS_CONSENT_VERSION,
   careersSettingsInputSchema,
   orgSlugParamSchema,
+  publicCareersPageSchema,
+  publicJobDetailSchema,
 } from './careers.js';
 
 const valid = {
@@ -78,5 +80,61 @@ describe('careers contracts', () => {
       false,
     );
     expect(applicationListQuerySchema.safeParse({ status: 'NEW' }).success).toBe(true);
+  });
+});
+
+describe('public careers payload (A2 summary fields)', () => {
+  const job = {
+    id: '6f1d3b52-8a39-4a5e-9a0b-2d6c1f0e7a11',
+    title: 'Backend',
+    category: 'ENGINEERING',
+    level: 'MID',
+    language: 'es',
+    stack: [],
+    excerpt: '',
+    postedAt: '2026-12-01T10:00:00.000Z',
+  };
+  const organization = { name: 'Acme', slug: 'acme' };
+
+  it('an older API without process, salary or benefitsSummary still parses (deploy skew)', () => {
+    const page = publicCareersPageSchema.parse({ organization, jobs: [job] });
+    expect(page.jobs[0]).toMatchObject({ process: null, salary: null, workplaceType: null });
+    expect(page.benefitsSummary).toEqual([]);
+  });
+
+  it('accepts the new fields and rejects more than 9 benefits or a zero count', () => {
+    const salary = { min: 1000, max: 2000, currency: 'USD', period: 'MONTH' };
+    const page = publicCareersPageSchema.parse({
+      organization,
+      jobs: [{ ...job, process: 'TECHNICAL_INTERVIEW', salary }],
+      benefitsSummary: [{ label: 'Seguro médico', count: 1 }],
+    });
+    expect(page.jobs[0]?.salary).toEqual(salary);
+    expect(page.jobs[0]?.process).toBe('TECHNICAL_INTERVIEW');
+    const ten = Array.from({ length: 10 }, (_, i) => ({ label: `B${String(i)}`, count: 1 }));
+    expect(
+      publicCareersPageSchema.safeParse({ organization, jobs: [], benefitsSummary: ten }).success,
+    ).toBe(false);
+    expect(
+      publicCareersPageSchema.safeParse({
+        organization,
+        jobs: [],
+        benefitsSummary: [{ label: 'x', count: 0 }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('the detail still requires its process mode', () => {
+    const base: Partial<typeof job> = { ...job };
+    delete base.excerpt;
+    const detail = { organization, consentVersion: CAREERS_CONSENT_VERSION };
+    expect(
+      publicJobDetailSchema.safeParse({ ...detail, job: { ...base, description: 'x' } }).success,
+    ).toBe(false);
+    const parsed = publicJobDetailSchema.parse({
+      ...detail,
+      job: { ...base, description: 'x', process: 'CHALLENGE' },
+    });
+    expect(parsed.job.salary).toBeNull();
   });
 });

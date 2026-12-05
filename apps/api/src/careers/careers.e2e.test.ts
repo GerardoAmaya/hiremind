@@ -165,6 +165,7 @@ describe('public careers page and applications (e2e)', () => {
         industry: null,
         logoVersion: null,
       });
+      expect(page.benefitsSummary).toEqual([]);
       const ids = page.jobs.map((j) => j.id);
       expect(ids).toContain(publicJob.id);
       expect(ids).not.toContain(draft.id);
@@ -183,6 +184,8 @@ describe('public careers page and applications (e2e)', () => {
           'workplaceType',
           'employmentType',
           'location',
+          'process',
+          'salary',
         ].sort(),
       );
       const raw = JSON.stringify(page);

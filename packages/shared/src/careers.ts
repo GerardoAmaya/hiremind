@@ -205,6 +205,17 @@ export type PublicOrganization = z.infer<typeof publicOrganizationSchema>;
 
 const publicLocationSchema = z.object({ country: countryCodeSchema, city: z.string().nullable() });
 
+/**
+ * Salario público de una vacante. Solo sale de la API si la empresa marcó "mostrar salario" (la
+ * misma regla para la lista, el detalle y el insertable: publicSalaryOf en la API); si no, null.
+ */
+export const publicSalarySchema = z.object({
+  min: z.number(),
+  max: z.number(),
+  currency: currencyCodeSchema,
+  period: salaryPeriodSchema,
+});
+
 /** Solo datos pensados para publicar: nada de pesos, preguntas, personas ni reclutadores. */
 export const publicJobSummarySchema = z.object({
   id: z.uuid(),
@@ -219,6 +230,12 @@ export const publicJobSummarySchema = z.object({
   workplaceType: workplaceTypeSchema.nullable().default(null),
   employmentType: employmentTypeSchema.nullable().default(null),
   location: publicLocationSchema.nullable().default(null),
+  // Resumen público para las filas (fase A2). Con default: una API anterior no los manda y la
+  // página sigue funcionando durante un despliegue (sin modo, sin salario).
+  /** Qué sigue a la conversación por voz (reto o entrevista técnica). */
+  process: evaluationModeSchema.nullable().default(null),
+  /** Solo si la vacante marcó "mostrar salario"; si no, null (nunca sale de la API). */
+  salary: publicSalarySchema.nullable().default(null),
 });
 export type PublicJobSummary = z.infer<typeof publicJobSummarySchema>;
 
@@ -229,12 +246,28 @@ export type PublicJobSummary = z.infer<typeof publicJobSummarySchema>;
  */
 export const CAREERS_PAGE_JOBS_MAX = 100;
 
+/** Beneficios distintos que resume la página de la empresa (los más repetidos). */
+export const CAREERS_BENEFITS_SUMMARY_MAX = 9;
+
+/**
+ * Un beneficio de las vacantes de la página: la etiqueta (normalizada: sin espacios de más, y la
+ * primera forma escrita cuando difieren en mayúsculas) y en cuántas vacantes aparece.
+ */
+export const benefitSummarySchema = z.object({
+  label: z.string(),
+  count: z.number().int().positive(),
+});
+export type BenefitSummary = z.infer<typeof benefitSummarySchema>;
+
 export const publicCareersPageSchema = z.object({
   organization: publicOrganizationSchema,
   jobs: z.array(publicJobSummarySchema),
   // Total de vacantes publicadas y abiertas (puede superar `jobs`). Opcional: una API anterior
   // no lo manda y entonces se toma el largo de `jobs`.
   totalJobs: z.number().int().min(0).optional(),
+  // Beneficios de las vacantes de `jobs`, de más a menos repetido (hasta 9). Con default: una API
+  // anterior no lo manda y la sección de beneficios simplemente no se pinta.
+  benefitsSummary: z.array(benefitSummarySchema).max(CAREERS_BENEFITS_SUMMARY_MAX).default([]),
 });
 export type PublicCareersPage = z.infer<typeof publicCareersPageSchema>;
 
@@ -244,16 +277,6 @@ export const publicJobDetailSchema = z.object({
     description: z.string(),
     /** Qué sigue a la conversación por voz (para explicar el proceso; no es dato interno). */
     process: evaluationModeSchema,
-    /** Solo si la empresa marcó "mostrar salario"; si no, null (nunca sale de la API). */
-    salary: z
-      .object({
-        min: z.number(),
-        max: z.number(),
-        currency: currencyCodeSchema,
-        period: salaryPeriodSchema,
-      })
-      .nullable()
-      .default(null),
     responsibilities: z.array(z.string()).default([]),
     requirements: z.array(z.string()).default([]),
     benefits: z.array(z.string()).default([]),

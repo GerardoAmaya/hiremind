@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_PROFILE } from '../test/fake-ai.js';
-import { careersCaptchaMode, excerpt } from './careers-public.service.js';
+import { publicSalaryOf } from '../jobs/job-posting.js';
+import { careersCaptchaMode, excerpt, summarizeBenefits } from './careers-public.service.js';
 import { computeFit, normalizeSkill } from './fit.js';
 
 describe('careersCaptchaMode', () => {
@@ -41,6 +42,65 @@ describe('careersCaptchaMode', () => {
         CAREERS_TURNSTILE_BYPASS: false,
       }),
     ).toBe('reject');
+  });
+});
+
+describe('summarizeBenefits', () => {
+  it('counts " Seguro médico " and "seguro médico" as one label, keeping the first casing', () => {
+    const summary = summarizeBenefits([
+      { benefits: [' Seguro médico ', 'Horario flexible'] },
+      { benefits: ['seguro médico'] },
+      { benefits: ['SEGURO   MÉDICO', 'Bono anual'] },
+    ]);
+    expect(summary).toEqual([
+      { label: 'Seguro médico', count: 3 },
+      { label: 'Horario flexible', count: 1 },
+      { label: 'Bono anual', count: 1 },
+    ]);
+  });
+
+  it('counts a benefit once per job even if the job repeats it, and skips blanks', () => {
+    expect(summarizeBenefits([{ benefits: ['Bono', 'bono ', '   ', ''] }])).toEqual([
+      { label: 'Bono', count: 1 },
+    ]);
+  });
+
+  it('sorts by count (ties in order of appearance) and caps at 9', () => {
+    const labels = Array.from({ length: 12 }, (_, i) => `Beneficio ${String(i)}`);
+    const summary = summarizeBenefits([
+      { benefits: labels },
+      { benefits: ['Beneficio 11', 'Beneficio 5'] },
+      { benefits: ['beneficio 11'] },
+    ]);
+    expect(summary).toHaveLength(9);
+    expect(summary.slice(0, 3)).toEqual([
+      { label: 'Beneficio 11', count: 3 },
+      { label: 'Beneficio 5', count: 2 },
+      { label: 'Beneficio 0', count: 1 },
+    ]);
+    expect(summary.every((item) => item.count > 0)).toBe(true);
+  });
+
+  it('is empty without jobs or benefits', () => {
+    expect(summarizeBenefits([])).toEqual([]);
+    expect(summarizeBenefits([{ benefits: [] }])).toEqual([]);
+  });
+});
+
+describe('publicSalaryOf (the one public salary rule)', () => {
+  const row = {
+    showSalary: true,
+    salaryMin: 1800,
+    salaryMax: 2600,
+    salaryCurrency: 'USD',
+    salaryPeriod: 'MONTH' as const,
+  };
+
+  it('only returns the salary when the job opted in and the range is complete', () => {
+    expect(publicSalaryOf(row)).toEqual({ min: 1800, max: 2600, currency: 'USD', period: 'MONTH' });
+    expect(publicSalaryOf({ ...row, showSalary: false })).toBeNull();
+    expect(publicSalaryOf({ ...row, salaryMax: null })).toBeNull();
+    expect(publicSalaryOf({ ...row, salaryCurrency: 'DOGE' })).toBeNull();
   });
 });
 

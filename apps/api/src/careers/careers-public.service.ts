@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   APPLICATION_CONFIRM_TTL_SECONDS,
+  CAREERS_BENEFITS_SUMMARY_MAX,
   CAREERS_PAGE_JOBS_MAX,
   CAREERS_CONSENT_VERSION,
   CAREERS_SITEMAP_PAGE_SIZE,
@@ -12,6 +13,7 @@ import {
   type ApiEnv,
   type ApplicationConfirmed,
   type ApplicationForm,
+  type BenefitSummary,
   type CareersEvent,
   type PublicCareersPage,
   type PublicJobDetail,
@@ -34,7 +36,7 @@ import { applicationConfirmationEmail } from '../email/templates.js';
 import { JobQueue } from '../queue/job-queue.js';
 import { RetentionService } from '../report/retention.service.js';
 import { applicationCvKey, StorageService } from '../storage/storage.service.js';
-import { locationOf, salaryOf } from '../jobs/job-posting.js';
+import { locationOf, PUBLIC_SALARY_SELECT, publicSalaryOf } from '../jobs/job-posting.js';
 import { GuestApplicationLinkService } from '../candidate-account/guest-application-link.service.js';
 import {
   CareersMetricsService,
@@ -79,6 +81,44 @@ export function excerpt(description: string, max = PUBLIC_JOB_EXCERPT_MAX): stri
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
+/**
+ * Normaliza un beneficio para compararlo: espacios recortados y colapsados (la etiqueta visible) y,
+ * para la clave, en minúsculas y en forma NFC (" Seguro  médico " y "seguro médico" son el mismo).
+ */
+function benefitKey(label: string): { label: string; key: string } {
+  const clean = label.replace(/\s+/g, ' ').trim();
+  return { label: clean, key: clean.normalize('NFC').toLocaleLowerCase('es') };
+}
+
+/**
+ * Beneficios de las vacantes de la página: cada etiqueta distinta (sin distinguir mayúsculas ni
+ * espacios; se muestra como se escribió la primera vez) con en cuántas vacantes aparece, de más a
+ * menos repetida (empates en el orden en que aparecieron) y hasta `max`. Pura: se prueba sola.
+ */
+export function summarizeBenefits(
+  jobs: readonly { readonly benefits: readonly string[] }[],
+  max = CAREERS_BENEFITS_SUMMARY_MAX,
+): BenefitSummary[] {
+  const found = new Map<string, { label: string; count: number; order: number }>();
+  for (const job of jobs) {
+    // Una vacante cuenta una vez cada beneficio aunque lo repita.
+    const seen = new Set<string>();
+    for (const raw of job.benefits) {
+      const { label, key } = benefitKey(raw);
+      if (key === '' || seen.has(key)) continue;
+      seen.add(key);
+      const entry = found.get(key);
+      if (entry === undefined) found.set(key, { label, count: 1, order: found.size });
+      else entry.count += 1;
+    }
+  }
+  return [...found.values()]
+    .sort((a, b) => b.count - a.count || a.order - b.order)
+    .slice(0, max)
+    .map(({ label, count }) => ({ label, count }));
+}
+
+/** Columnas de una vacante pública (lista y detalle). El salario solo pasa por publicSalaryOf. */
 const publicJobSelect = {
   id: true,
   title: true,
@@ -93,7 +133,12 @@ const publicJobSelect = {
   employmentType: true,
   locationCountry: true,
   locationCity: true,
+  evaluationMode: true,
+  ...PUBLIC_SALARY_SELECT,
 } as const;
+
+/** Lista: además, los beneficios (solo para el resumen de la página; no salen por vacante). */
+const publicListSelect = { ...publicJobSelect, benefits: true } as const;
 
 interface PublicJobRow {
   id: string;
@@ -109,6 +154,12 @@ interface PublicJobRow {
   employmentType: PublicJobSummary['employmentType'];
   locationCountry: string | null;
   locationCity: string | null;
+  evaluationMode: NonNullable<PublicJobSummary['process']>;
+  showSalary: boolean;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  salaryCurrency: string | null;
+  salaryPeriod: NonNullable<PublicJobSummary['salary']>['period'] | null;
 }
 
 /** Campos públicos comunes a la lista y al detalle (sin el extracto). */
@@ -126,6 +177,9 @@ function toPublicBase(row: PublicJobRow): Omit<PublicJobSummary, 'excerpt'> {
     workplaceType: row.workplaceType,
     employmentType: row.employmentType,
     location: locationOf(row),
+    process: row.evaluationMode,
+    // El salario solo sale de la API si la empresa lo marcó como público (regla única).
+    salary: publicSalaryOf(row),
   };
 }
 
@@ -133,15 +187,9 @@ function toSummary(row: PublicJobRow): PublicJobSummary {
   return { ...toPublicBase(row), excerpt: excerpt(row.description) };
 }
 
-/** Datos del salario y de las listas: solo en el detalle, y el salario solo si se publica. */
+/** Listas de la publicación: solo en el detalle. */
 const publicDetailSelect = {
   ...publicJobSelect,
-  evaluationMode: true,
-  salaryMin: true,
-  salaryMax: true,
-  salaryCurrency: true,
-  salaryPeriod: true,
-  showSalary: true,
   responsibilities: true,
   requirements: true,
   benefits: true,
@@ -197,7 +245,7 @@ export class CareersPublicService {
     return this.db.asOrg(org.id, async (tx) => {
       const jobs = await tx.job.findMany({
         where: PUBLIC_WHERE,
-        select: publicJobSelect,
+        select: publicListSelect,
         orderBy: { updatedAt: 'desc' },
         take: CAREERS_PAGE_JOBS_MAX,
       });
@@ -210,6 +258,7 @@ export class CareersPublicService {
         organization: await this.publicOrganization(tx, org),
         jobs: jobs.map(toSummary),
         totalJobs,
+        benefitsSummary: summarizeBenefits(jobs),
       };
     });
   }
@@ -270,8 +319,6 @@ export class CareersPublicService {
         ...toPublicBase(row),
         description: row.description,
         process: row.evaluationMode,
-        // El salario solo sale de la API si la empresa lo marcó como público.
-        salary: row.showSalary ? salaryOf(row) : null,
         responsibilities: row.responsibilities,
         requirements: row.requirements,
         benefits: row.benefits,
