@@ -1,13 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { audit } from '../audit/audit.js';
+import { normalizeEmail } from '../common/normalize-email.js';
 import { DbService } from '../db/db.service.js';
 
 const errorName = (error: unknown) => (error instanceof Error ? error.name : 'UnknownError');
 
-/** Mismo criterio que la base (lower(btrim(email))): mayúsculas y espacios no cuentan. */
-export function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
-}
+// Re-exportado: los servicios de la cuenta ya lo importan desde aquí.
+export { normalizeEmail };
 
 /**
  * Vincula a la cuenta de candidato las aplicaciones que la persona hizo como invitado con el MISMO
@@ -28,8 +27,11 @@ export class GuestApplicationLinkService {
   /**
    * Tras entrar: vincula todas las aplicaciones como invitado del correo verificado de la cuenta.
    * Devuelve cuántas quedaron vinculadas en esta llamada.
+   * `signedInEmail`: el correo que el proveedor verificó EN ESTE inicio de sesión (Google). Si no
+   * coincide con el de la cuenta (cuenta hallada por `sub` y la persona cambió de correo en
+   * Google), no se vincula nada: el correo guardado no se verificó ahora.
    */
-  async linkForAccount(accountId: string): Promise<number> {
+  async linkForAccount(accountId: string, signedInEmail?: string): Promise<number> {
     const account = await this.db.candidateAccount(accountId, (tx) =>
       tx.candidateAccount.findUnique({
         where: { id: accountId },
@@ -38,6 +40,7 @@ export class GuestApplicationLinkService {
     );
     if (account === null) return 0;
     const email = normalizeEmail(account.email);
+    if (signedInEmail !== undefined && normalizeEmail(signedInEmail) !== email) return 0;
     const found = await this.db.guestApplicationsForEmail(email);
     let linked = 0;
     for (const app of found) {
@@ -47,9 +50,9 @@ export class GuestApplicationLinkService {
   }
 
   /** Igual que linkForAccount, pero sin fallar: entrar nunca se rompe por el vínculo. */
-  async linkForAccountSafely(accountId: string): Promise<void> {
+  async linkForAccountSafely(accountId: string, signedInEmail?: string): Promise<void> {
     try {
-      await this.linkForAccount(accountId);
+      await this.linkForAccount(accountId, signedInEmail);
     } catch (error) {
       this.logger.warn(`Could not link guest applications (${errorName(error)})`);
     }

@@ -344,15 +344,19 @@ export type CandidateApplicationStatus = z.infer<typeof candidateApplicationStat
 
 /**
  * Estado de la entrevista de una aplicación invitada, visto desde la cuenta (nunca el token):
- * - available: se puede entrar ya con "Ir a la entrevista";
+ * - available: se puede entrar ya con "Ir a la entrevista" (incluye GRADING: la defensa sigue);
+ * - in_review: el candidato ya terminó su parte y la empresa evalúa (EVALUATING);
  * - completed: la entrevista terminó;
- * - expired:   el link venció (se puede pedir uno nuevo mientras la entrevista siga abierta);
+ * - expired:   el link venció pero la entrevista sigue abierta: se puede pedir uno nuevo;
+ * - ended:     la entrevista quedó vencida (estado EXPIRED, terminal): ya no se puede reenviar;
  * - closed:    cancelada, con borrado pedido o la empresa ya no recibe candidatos.
  */
 export const candidateInterviewAccessSchema = z.enum([
   'available',
+  'in_review',
   'completed',
   'expired',
+  'ended',
   'closed',
 ]);
 export type CandidateInterviewAccess = z.infer<typeof candidateInterviewAccessSchema>;

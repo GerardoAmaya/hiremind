@@ -20,6 +20,7 @@ import {
   TokenService,
 } from '../auth/token.service.js';
 import { unauthorized } from '../common/api-error.js';
+import { normalizeEmail } from '../common/normalize-email.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { orgOpenForCandidates } from '../platform/org-policy.service.js';
 
@@ -193,9 +194,14 @@ export function accountInterviewState(
     return 'closed';
   }
   if (interview.status === 'COMPLETED') return 'completed';
-  if (interview.status === 'EXPIRED') return 'expired';
+  // EXPIRED es terminal: ni se entra ni se puede reenviar (rotateLink lo rechaza).
+  if (interview.status === 'EXPIRED') return 'ended';
   if (isTerminalStatus(interview.status)) return 'closed';
-  return interview.linkExpiresAt > now ? 'available' : 'expired';
+  // Link vencido de una entrevista abierta: el reenvío todavía la renueva.
+  if (interview.linkExpiresAt <= now) return 'expired';
+  // EVALUATING: el candidato ya terminó su parte. GRADING sigue disponible (luego viene la defensa).
+  if (interview.status === 'EVALUATING') return 'in_review';
+  return 'available';
 }
 
 /** Resultado de "Ir a la entrevista": la sesión hm_cs o por qué no se puede entrar. */
@@ -285,15 +291,25 @@ export class CandidatePortalService {
         where: { id: interviewId },
         select: { ...interviewSelect, dataPurgedAt: true, candidate: { select: { email: true } } },
       });
-      if (interview?.candidate.email.trim().toLowerCase() !== verifiedEmail) return null;
+      if (
+        interview === null ||
+        normalizeEmail(interview.candidate.email) !== normalizeEmail(verifiedEmail)
+      ) {
+        return null;
+      }
       const org = await tx.organization.findUnique({
         where: { id: organizationId },
         select: { suspendedAt: true, isDemo: true, demoExpiresAt: true },
       });
       if (!orgOpenForCandidates(org, now)) return { state: 'closed' as const, interview };
       const state = accountInterviewState(interview, now);
-      // Link vencido de una entrevista sin empezar: queda EXPIRED, igual que en el canje.
-      if (state === 'expired') await checkAccess(tx, interview, now);
+      if (state === 'expired') {
+        // Link vencido de una entrevista sin empezar: queda EXPIRED, igual que en el canje, y
+        // entonces ya no se puede reenviar (ended). Empezada, sigue renovable con un reenvío.
+        await checkAccess(tx, interview, now);
+        const ended = canTransition(interview.status, 'EXPIRED');
+        return { state: ended ? ('ended' as const) : state, interview };
+      }
       return { state, interview };
     });
     if (found === null) return { kind: 'not_found' };

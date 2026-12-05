@@ -44,7 +44,10 @@ import { RateLimit, RateLimitGuard } from '../common/rate-limit/rate-limit.guard
 import { UuidParamPipe } from '../common/uuid-param.pipe.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { API_ENV } from '../config.js';
-import { setInterviewSessionCookie } from '../candidate-portal/candidate-portal.controller.js';
+import {
+  clearInterviewSessionCookie,
+  setInterviewSessionCookie,
+} from '../candidate-portal/candidate-portal.controller.js';
 import { CandidateAccountGuard, CurrentCandidateAccount } from './candidate-account.guard.js';
 import { CandidateAccountService } from './candidate-account.service.js';
 import { CandidateApplyService } from './candidate-apply.service.js';
@@ -200,6 +203,7 @@ export class CandidateAccountController {
   ): Promise<void> {
     await this.accounts.deleteAccount(accountId, body.confirmEmail);
     clearCandidateSessionCookies(res, this.env);
+    clearInterviewSessionCookie(res, this.env);
   }
 }
 

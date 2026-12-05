@@ -54,6 +54,20 @@ export function setInterviewSessionCookie(
 }
 
 /**
+ * Borra la cookie hm_cs con las mismas opciones con que se fijó. Al cerrar sesión o borrar la cuenta
+ * de candidato: una entrevista abierta desde "Mis aplicaciones" no queda viva en un equipo
+ * compartido (el JWT es sin estado; sin la cookie, el navegador ya no la presenta).
+ */
+export function clearInterviewSessionCookie(res: Response, env: ApiEnv): void {
+  res.clearCookie(CANDIDATE_SESSION_COOKIE, {
+    httpOnly: true,
+    secure: env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: CANDIDATE_COOKIE_PATH,
+  });
+}
+
+/**
  * Verifica la cookie hm_cs (JWT con audiencia de candidato) y fija el contexto de empresa de esa
  * única entrevista. La validez contra la base (link vigente, estado) la revisa el servicio.
  */

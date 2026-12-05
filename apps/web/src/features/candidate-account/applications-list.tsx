@@ -60,10 +60,23 @@ function openFailure(error: unknown): OpenState {
 /** Mensaje e ícono del bloque de invitación según el estado de la entrevista. */
 const INTERVIEW_COPY = {
   available: { icon: 'mic', tone: 'text-pass', text: 'interviewReady' },
+  in_review: { icon: 'loader', tone: 'text-candidate', text: 'interviewInReview' },
   expired: { icon: 'clock', tone: 'text-amber-text', text: 'interviewExpired' },
+  ended: { icon: 'clock', tone: 'text-text-3', text: 'interviewEnded' },
   completed: { icon: 'check', tone: 'text-pass', text: 'interviewCompleted' },
   closed: { icon: 'warning', tone: 'text-text-3', text: 'interviewClosed' },
 } as const satisfies Record<CandidateInterviewAccess, { icon: string; tone: string; text: string }>;
+
+/**
+ * Marco de la fila: verde solo cuando hay algo que hacer ya (entrar o esperar el correo), ámbar si
+ * el link se puede renovar y neutro cuando la entrevista terminó o se cerró.
+ */
+function rowBorder(status: CandidateApplicationStatus, interview: CandidateInterviewAccess | null) {
+  if (status !== 'INVITED') return 'border-border';
+  if (interview === null || interview === 'available') return 'border-pass/50';
+  if (interview === 'expired') return 'border-amber/40';
+  return 'border-border';
+}
 
 /**
  * "Mis aplicaciones": solo el avance de cada una (enviada, en revisión, invitación o cerrada);
@@ -226,22 +239,40 @@ function ApplicationRow({
   const titleId = `application-${item.id}`;
   const [resend, setResend] = useState<ResendState>('idle');
   const [open, setOpen] = useState<OpenState>('idle');
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const interview = item.status === 'INVITED' ? item.interview : null;
-  // Sin estado conocido (o link vencido) se ofrece reenviar; terminada o cerrada, ya no.
+  // Se ofrece reenviar sin estado conocido, con la entrevista lista o con un link renovable;
+  // nunca si terminó, está en evaluación, venció del todo (ended) o se cerró.
   const canResend = interview === null || interview === 'available' || interview === 'expired';
   const copy = interview === null ? null : INTERVIEW_COPY[interview];
 
+  // Si abrir falla, el botón se deshabilita o desaparece al recargar: el foco va al mensaje de la
+  // fila (si no, cae a <body> y el teclado pierde su lugar). Igual si el reenvío queda cerrado.
+  useEffect(() => {
+    if (open === 'unavailable' || open === 'rate' || open === 'failed' || resend === 'closed') {
+      statusRef.current?.focus();
+    }
+  }, [open, resend]);
+
   const resendInvitation = async () => {
+    // Un mensaje viejo de "Ir a la entrevista" no debe tapar el resultado de este reenvío.
+    setOpen((current) => (current === 'unavailable' ? current : 'idle'));
     setResend('sending');
     try {
       await candidateAccountApi.resendInvitation(item.id);
       setResend('sent');
+      // Link renovado en el servidor: recargar para que aparezca "Ir a la entrevista".
+      if (interview !== 'available') onStale();
     } catch (error) {
-      setResend(resendFailure(error));
+      const failure = resendFailure(error);
+      setResend(failure);
+      // 409: la entrevista ya no admite reenvío (terminó o venció del todo): refrescar su estado.
+      if (failure === 'closed') onStale();
     }
   };
 
   const openInterview = async () => {
+    setResend((current) => (current === 'rate' || current === 'failed' ? 'idle' : current));
     setOpen('opening');
     try {
       const session = await candidateAccountApi.openInterview(item.id);
@@ -257,10 +288,7 @@ function ApplicationRow({
   return (
     <li
       aria-labelledby={titleId}
-      className={cn(
-        'relative border bg-panel',
-        item.status === 'INVITED' ? 'border-pass/50' : 'border-border',
-      )}
+      className={cn('relative border bg-panel', rowBorder(item.status, interview))}
     >
       <div className="flex flex-wrap items-start justify-between gap-4 px-5 pb-4 pt-5">
         <div className="min-w-0 space-y-1">
@@ -361,7 +389,12 @@ function ApplicationRow({
               ) : null}
             </div>
           </div>
-          <p role="status" className="empty:hidden">
+          <p
+            ref={statusRef}
+            role="status"
+            tabIndex={-1}
+            className="focus-visible:outline-offset-2 empty:sr-only"
+          >
             {open === 'unavailable' ? (
               <span className="text-sm text-text-3">{t('interviewUnavailable')}</span>
             ) : open === 'rate' ? (

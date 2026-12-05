@@ -421,8 +421,9 @@ export class CandidateAuthService {
       if (!identity.emailVerified) return { kind: 'error', code: 'google_unverified' };
 
       const issued = await this.resolveGoogle(identity, oauth);
-      // Google confirmó el correo (email_verified): vincula sus aplicaciones como invitado.
-      await this.guestLinks.linkForAccountSafely(issued.session.account.id);
+      // Google confirmó el correo (email_verified): vincula sus aplicaciones como invitado, solo
+      // si ese correo verificado ahora es el de la cuenta.
+      await this.guestLinks.linkForAccountSafely(issued.session.account.id, identity.email);
       return {
         kind: 'session',
         issued,

@@ -1260,7 +1260,7 @@
         },
         "orgs": {
           "title": "What stays with each company",
-          "body": "When you apply, the company receives a copy of your name, email, links and CV. That copy follows its retention rules; you can delete it from My applications or from the link in each application email. Applications you sent as a guest with this same email, once confirmed, also show up in My applications (status only)."
+          "body": "When you apply, the company receives a copy of your name, email, links and CV. That copy follows its retention rules; you can delete it from My applications or from the link in each application email. Applications you sent as a guest with this same email, once confirmed, also show up in My applications, where you can see their status, join the interview or delete your data at that company."
         }
       }
     }
@@ -6413,12 +6413,14 @@
       "resendFailed": "We could not resend the invitation. Try again.",
       "resendRate": "You already asked for several links today. Check your inbox (and spam) or come back tomorrow.",
       "resendClosed": "This interview is over or the company closed it.",
-      "interviewReady": "Your interview is ready. Go straight in with your account, no need to find the email.",
+      "interviewReady": "Go straight in with your account, no need to find the email.",
       "goToInterview": "Go to interview",
       "openingInterview": "Opening the interview",
       "interviewExpired": "Your interview link expired. Ask for a new one and we will email it to you.",
       "interviewCompleted": "You completed the interview. The company will review your results.",
-      "interviewClosed": "This interview is no longer available.",
+      "interviewClosed": "The company closed this process or your data was deleted.",
+      "interviewInReview": "You finished your part. The company is evaluating your results.",
+      "interviewEnded": "The interview expired before it was completed. If you are still interested, contact the company.",
       "interviewUnavailable": "The interview is no longer available. We refreshed its status.",
       "interviewRate": "You opened the interview many times in a short while. Wait a few minutes and try again.",
       "interviewFailed": "We could not open the interview. Try again.",
@@ -6426,7 +6428,9 @@
         "available": "Ready",
         "completed": "Completed",
         "expired": "Link expired",
-        "closed": "Unavailable"
+        "closed": "Unavailable",
+        "in_review": "In review",
+        "ended": "Expired"
       }
     },
     "apply": {

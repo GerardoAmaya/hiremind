@@ -29,6 +29,7 @@ import {
 } from '@hiremind/shared';
 import type { CookieOptions, Request, Response } from 'express';
 import { readCookie } from '../auth/cookies.js';
+import { clearInterviewSessionCookie } from '../candidate-portal/candidate-portal.controller.js';
 import { badRequest, unauthorized } from '../common/api-error.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit/rate-limit.guard.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
@@ -127,6 +128,8 @@ export class CandidateAuthController {
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
     await this.auth.logout(readCookie(req.cookies, CANDIDATE_ACCOUNT_COOKIES.refresh));
     clearCandidateSessionCookies(res, this.env);
+    // Salir también cierra la entrevista abierta en este navegador (equipos compartidos).
+    clearInterviewSessionCookie(res, this.env);
   }
 
   @Get('me')

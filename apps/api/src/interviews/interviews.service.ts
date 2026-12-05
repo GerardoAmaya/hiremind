@@ -15,6 +15,7 @@ import { audit } from '../audit/audit.js';
 import type { AuthContext } from '../auth/guards.js';
 import { generateOpaqueToken, hashToken } from '../auth/token.service.js';
 import { ApiError, candidateArchived, conflict, notFound } from '../common/api-error.js';
+import { normalizeEmail } from '../common/normalize-email.js';
 import { API_ENV } from '../config.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { EmailService } from '../email/email.service.js';
@@ -427,7 +428,14 @@ export class InterviewsService {
         where: { id: interviewId },
         select: { candidate: { select: { email: true } } },
       });
-      if (owner?.candidate.email !== verifiedEmail) throw interviewNotFound();
+      // Correo normalizado en ambos lados (aplicaciones de invitado vinculadas pueden traer
+      // mayúsculas o espacios guardados por otra vía).
+      if (
+        owner === null ||
+        normalizeEmail(owner.candidate.email) !== normalizeEmail(verifiedEmail)
+      ) {
+        throw interviewNotFound();
+      }
       return this.rotateLink(tx, { organizationId, actorId: null }, interviewId, link, {
         via: 'candidate_account',
       });

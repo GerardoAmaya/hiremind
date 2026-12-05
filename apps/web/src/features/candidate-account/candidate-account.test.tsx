@@ -426,7 +426,7 @@ describe('ApplicationsList direct interview access', () => {
       { method: 'POST', path: OPEN_PATH, status: 200, body: { status: 'ready', url: '/i' } },
     ]);
     renderWithIntl(<ApplicationsList />);
-    expect(await screen.findByText(/Your interview is ready/)).toBeTruthy();
+    expect(await screen.findByText(/Go straight in with your account/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Go to interview/ }));
     await waitFor(() => {
       expect(router.push).toHaveBeenCalledWith('/i');
@@ -447,6 +447,8 @@ describe('ApplicationsList direct interview access', () => {
             application('INVITED', 'completed'),
             { ...application('INVITED', 'expired'), id: UUID(21) },
             { ...application('INVITED', 'closed'), id: UUID(22) },
+            { ...application('INVITED', 'ended'), id: UUID(23) },
+            { ...application('INVITED', 'in_review'), id: UUID(24) },
           ],
         },
       },
@@ -454,10 +456,76 @@ describe('ApplicationsList direct interview access', () => {
     renderWithIntl(<ApplicationsList />);
     expect(await screen.findByText(/You completed the interview/)).toBeTruthy();
     expect(screen.getByText(/Your interview link expired/)).toBeTruthy();
-    expect(screen.getByText(/This interview is no longer available/)).toBeTruthy();
+    expect(screen.getByText(/The company closed this process/)).toBeTruthy();
+    expect(screen.getByText(/The interview expired before it was completed/)).toBeTruthy();
+    expect(screen.getByText(/The company is evaluating your results/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Go to interview/ })).toBeNull();
-    // Solo el link vencido ofrece pedir uno nuevo.
-    expect(screen.getAllByRole('button', { name: /Resend invitation/ })).toHaveLength(1);
+    // Solo el link renovable ofrece pedir uno nuevo; una entrevista EXPIRED (ended) no.
+    const resend = screen.getAllByRole('button', { name: /Resend invitation/ });
+    expect(resend).toHaveLength(1);
+    expect(resend[0]?.closest('li')?.textContent).toMatch(/Your interview link expired/);
+    // Solo el link renovable lleva marco ámbar; las terminadas, neutro.
+    const rows = screen.getAllByRole('listitem').filter((li) => li.hasAttribute('aria-labelledby'));
+    expect(rows.map((li) => li.className.match(/border-(pass\/50|amber\/40|border)/)?.[1])).toEqual(
+      ['border', 'amber/40', 'border', 'border', 'border'],
+    );
+  });
+
+  it('after renewing an expired link, reloads the row so the interview can be opened', async () => {
+    const fetchMock = mockFetch([
+      {
+        method: 'GET',
+        path: '/candidate-account/applications',
+        status: 200,
+        body: { items: [application('INVITED', 'expired')] },
+      },
+      {
+        method: 'GET',
+        path: '/candidate-account/applications',
+        status: 200,
+        body: { items: [application('INVITED', 'available')] },
+      },
+      {
+        method: 'POST',
+        path: `/candidate-account/applications/${UUID(20)}/resend-invitation`,
+        status: 202,
+        body: { status: 'sent' },
+      },
+    ]);
+    renderWithIntl(<ApplicationsList />);
+    fireEvent.click(await screen.findByRole('button', { name: /Resend invitation/ }));
+    expect(await screen.findByRole('button', { name: /Go to interview/ })).toBeTruthy();
+    expect(screen.getByText(/We sent a new link to your email/)).toBeTruthy();
+    expect(callsTo(fetchMock, 'GET', '/candidate-account/applications')).toBe(2);
+  });
+
+  it('a later successful resend replaces an earlier open error', async () => {
+    mockFetch([
+      {
+        method: 'GET',
+        path: '/candidate-account/applications',
+        status: 200,
+        body: { items: [application('INVITED', 'available')] },
+      },
+      {
+        method: 'POST',
+        path: OPEN_PATH,
+        status: 429,
+        body: { error: 'rate_limited', message: 'x' },
+      },
+      {
+        method: 'POST',
+        path: `/candidate-account/applications/${UUID(20)}/resend-invitation`,
+        status: 202,
+        body: { status: 'sent' },
+      },
+    ]);
+    renderWithIntl(<ApplicationsList />);
+    fireEvent.click(await screen.findByRole('button', { name: /Go to interview/ }));
+    expect(await screen.findByText(/You opened the interview many times/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Resend invitation/ }));
+    expect(await screen.findByText(/We sent a new link to your email/)).toBeTruthy();
+    expect(screen.queryByText(/You opened the interview many times/)).toBeNull();
   });
 
   it('refreshes the row when the interview stopped being usable', async () => {
@@ -485,6 +553,10 @@ describe('ApplicationsList direct interview access', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Go to interview/ }));
     expect(await screen.findByText(/The interview is no longer available/)).toBeTruthy();
     expect(await screen.findByText(/You completed the interview/)).toBeTruthy();
+    // El botón desapareció: el foco queda en el mensaje de la fila, no en <body>.
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toMatch(/The interview is no longer available/);
+    });
     expect(router.push).not.toHaveBeenCalled();
     expect(callsTo(fetchMock, 'GET', '/candidate-account/applications')).toBe(2);
   });

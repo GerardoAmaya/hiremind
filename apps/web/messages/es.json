@@ -1260,7 +1260,7 @@
         },
         "orgs": {
           "title": "Lo que queda en cada empresa",
-          "body": "Al aplicar, la empresa recibe una copia de tu nombre, correo, enlaces y CV. Esa copia sigue sus reglas de retención; puedes borrarla desde Mis aplicaciones o desde el link del correo de cada aplicación. Las aplicaciones que enviaste como invitado con este mismo correo, una vez confirmadas, también aparecen en Mis aplicaciones (solo su estado)."
+          "body": "Al aplicar, la empresa recibe una copia de tu nombre, correo, enlaces y CV. Esa copia sigue sus reglas de retención; puedes borrarla desde Mis aplicaciones o desde el link del correo de cada aplicación. Las aplicaciones que enviaste como invitado con este mismo correo, una vez confirmadas, también aparecen en Mis aplicaciones, donde ves su estado, entras a la entrevista o borras tus datos en esa empresa."
         }
       }
     }
@@ -6413,12 +6413,14 @@
       "resendFailed": "No pudimos reenviar la invitación. Inténtalo de nuevo.",
       "resendRate": "Ya pediste varios links hoy. Revisa tu correo (también spam) o vuelve mañana.",
       "resendClosed": "Esta entrevista ya terminó o la empresa la cerró.",
-      "interviewReady": "Tu entrevista está lista. Entra directo con tu cuenta, sin buscar el correo.",
+      "interviewReady": "Entra directo con tu cuenta, sin buscar el correo.",
       "goToInterview": "Ir a la entrevista",
       "openingInterview": "Abriendo la entrevista",
       "interviewExpired": "El link de tu entrevista venció. Pide uno nuevo y te llegará por correo.",
       "interviewCompleted": "Completaste la entrevista. La empresa revisará tus resultados.",
-      "interviewClosed": "Esta entrevista ya no está disponible.",
+      "interviewClosed": "La empresa cerró este proceso o tus datos se borraron.",
+      "interviewInReview": "Terminaste tu parte. La empresa está evaluando tus resultados.",
+      "interviewEnded": "La entrevista venció sin completarse. Si aún te interesa, contacta a la empresa.",
       "interviewUnavailable": "La entrevista ya no está disponible. Actualizamos su estado.",
       "interviewRate": "Abriste la entrevista muchas veces en poco tiempo. Espera unos minutos e inténtalo de nuevo.",
       "interviewFailed": "No pudimos abrir la entrevista. Inténtalo de nuevo.",
@@ -6426,7 +6428,9 @@
         "available": "Lista",
         "completed": "Completada",
         "expired": "Link vencido",
-        "closed": "No disponible"
+        "closed": "No disponible",
+        "in_review": "En evaluación",
+        "ended": "Vencida"
       }
     },
     "apply": {

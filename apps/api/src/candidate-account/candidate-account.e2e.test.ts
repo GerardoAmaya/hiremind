@@ -1215,7 +1215,7 @@ describe('candidate accounts (e2e)', () => {
       expect(inv.client.cookies.has(CANDIDATE_SESSION_COOKIE)).toBe(false);
     });
 
-    it('refuses an expired link and marks the interview EXPIRED', async () => {
+    it('refuses an expired link and marks the interview EXPIRED (ended, not resendable)', async () => {
       const inv = await invitedApplication('Expired Interview Job');
       await sql(
         `UPDATE "Interview" SET "linkExpiresAt" = now() - interval '1 minute' WHERE id = $1`,
@@ -1229,11 +1229,89 @@ describe('candidate accounts (e2e)', () => {
         inv.interviewId,
       ]);
       expect(rows[0]?.status).toBe('EXPIRED');
+      // Terminal: la lista ya no lo ofrece como reenviable y el reenvío lo rechaza.
+      expect(await interviewState(inv.client, inv.applicationId)).toBe('ended');
+      const resendPath = inv.path.replace('interview-session', 'resend-invitation');
+      expect((await inv.client.post(resendPath)).status).toBe(409);
+    });
+
+    it('an expired link on an interview still open is renewed by resend', async () => {
+      const inv = await invitedApplication('Renewable Interview Job');
+      // Ya empezada (ronda conductual): no puede pasar a EXPIRED, el reenvío la renueva.
+      await sql(
+        `UPDATE "Interview" SET status = 'BEHAVIORAL', "linkExpiresAt" = now() - interval '1 minute'
+         WHERE id = $1`,
+        [inv.interviewId],
+      );
       expect(await interviewState(inv.client, inv.applicationId)).toBe('expired');
+      expect((await inv.client.post(inv.path)).status).toBe(409);
+      const rows = await sql<{ status: string }>('SELECT status FROM "Interview" WHERE id = $1', [
+        inv.interviewId,
+      ]);
+      expect(rows[0]?.status).toBe('BEHAVIORAL');
+      expect(await interviewState(inv.client, inv.applicationId)).toBe('expired');
+
+      const resendPath = inv.path.replace('interview-session', 'resend-invitation');
+      expect((await inv.client.post(resendPath)).status).toBe(202);
+      expect(await interviewState(inv.client, inv.applicationId)).toBe('available');
+      expect((await inv.client.post(inv.path)).status).toBe(200);
+      expect((await inv.client.get('/v1/candidate/interview')).status).toBe(200);
+    });
+
+    it('resend and open accept a linked application stored with mixed case and spaces', async () => {
+      const inv = await invitedApplication('Mixed Case Interview Job');
+      const stored = `  ${inv.email.toUpperCase()} `;
+      await sql('UPDATE "Application" SET email = $1 WHERE id = $2', [stored, inv.applicationId]);
+      await sql(
+        `UPDATE "Candidate" SET email = $1
+         WHERE id = (SELECT "candidateId" FROM "Interview" WHERE id = $2)`,
+        [stored, inv.interviewId],
+      );
+      expect(await interviewState(inv.client, inv.applicationId)).toBe('available');
+      const resendPath = inv.path.replace('interview-session', 'resend-invitation');
+      expect((await inv.client.post(resendPath)).status).toBe(202);
+      expect((await inv.client.post(inv.path)).status).toBe(200);
+    });
+
+    it('signing out or deleting the account also clears the interview session cookie', async () => {
+      const expectCleared = (res: Response) => {
+        const cleared = res.headers
+          .getSetCookie()
+          .find((line) => line.startsWith(`${CANDIDATE_SESSION_COOKIE}=;`));
+        expect(cleared).toBeDefined();
+        expect(cleared).toContain('Path=/api/v1/candidate');
+        expect(cleared).toMatch(/Expires=Thu, 01 Jan 1970/);
+      };
+
+      const out = await invitedApplication('Logout Interview Job');
+      expect((await out.client.post(out.path)).status).toBe(200);
+      expect((await out.client.get('/v1/candidate/interview')).status).toBe(200);
+      const logout = await out.client.post('/v1/candidate-auth/logout');
+      expect(logout.status).toBe(204);
+      expectCleared(logout);
+      expect(out.client.cookies.has(CANDIDATE_SESSION_COOKIE)).toBe(false);
+      expect((await out.client.get('/v1/candidate/interview')).status).toBe(401);
+
+      const del = await invitedApplication('Delete Interview Job');
+      expect((await del.client.post(del.path)).status).toBe(200);
+      const deleted = await del.client.post('/v1/candidate-account/delete', {
+        confirmEmail: del.email,
+      });
+      expect(deleted.status).toBe(204);
+      expectCleared(deleted);
+      expect(del.client.cookies.has(CANDIDATE_SESSION_COOKIE)).toBe(false);
+      expect((await del.client.get('/v1/candidate/interview')).status).toBe(401);
     });
 
     it('refuses completed, cancelled and deletion-requested interviews', async () => {
       const inv = await invitedApplication('Closed Interview Job');
+      // Calificando el reto: la defensa sigue, se puede entrar. Evaluando: ya terminó su parte.
+      await sql(`UPDATE "Interview" SET status = 'GRADING' WHERE id = $1`, [inv.interviewId]);
+      expect(await interviewState(inv.client, inv.applicationId)).toBe('available');
+      await sql(`UPDATE "Interview" SET status = 'EVALUATING' WHERE id = $1`, [inv.interviewId]);
+      expect(await interviewState(inv.client, inv.applicationId)).toBe('in_review');
+      expect((await inv.client.post(inv.path)).status).toBe(409);
+
       await sql(`UPDATE "Interview" SET status = 'COMPLETED' WHERE id = $1`, [inv.interviewId]);
       expect(await interviewState(inv.client, inv.applicationId)).toBe('completed');
       expect((await inv.client.post(inv.path)).status).toBe(409);
@@ -1629,6 +1707,30 @@ describe('candidate accounts (e2e)', () => {
         await (await client.get('/v1/candidate-account/applications')).json(),
       );
       expect(list.items.map((i) => i.jobTitle)).toEqual(['Account Backend']);
+
+      // Cuenta hallada por `sub` con otro correo verificado ahora en Google (la persona cambió de
+      // correo): el correo guardado no se verificó en este inicio de sesión, no se vincula nada.
+      await sql(
+        'UPDATE "Application" SET "candidateAccountId" = NULL WHERE "jobId" = $1 AND email = $2',
+        [job.id, email],
+      );
+      const changed = new HttpClient(t.baseUrl);
+      const url3 = await start(changed, '');
+      expect(
+        await callback(changed, {
+          state: url3.searchParams.get('state') ?? '',
+          code: google.issueCode({ sub, email: uniqueEmail('g-changed') }),
+        }),
+      ).toBe('/candidate/profile');
+      expect(await linked()).toBeNull();
+      // Con el correo de la cuenta verificado otra vez, sí.
+      const again = new HttpClient(t.baseUrl);
+      const url4 = await start(again, '');
+      await callback(again, {
+        state: url4.searchParams.get('state') ?? '',
+        code: google.issueCode({ sub, email }),
+      });
+      expect(await linked()).not.toBeNull();
     });
   });
 

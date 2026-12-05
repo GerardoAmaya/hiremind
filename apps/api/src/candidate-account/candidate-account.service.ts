@@ -557,7 +557,9 @@ export class CandidateAccountService {
       });
       return account === null || app === null ? null : { account, app };
     });
-    if (found === null || found.app.email !== found.account.email) throw notFound();
+    if (found === null || normalizeEmail(found.app.email) !== normalizeEmail(found.account.email)) {
+      throw notFound();
+    }
     if (found.app.status !== 'INVITED' || found.app.interviewId === null) {
       throw conflict('The application has no open interview');
     }

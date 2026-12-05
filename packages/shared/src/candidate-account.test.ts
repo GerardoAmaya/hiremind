@@ -137,7 +137,15 @@ describe('candidate account contract', () => {
       jobId: '0190f5a8-7b3c-7d4e-8f00-000000000002',
       submittedAt: '2026-12-04T10:00:00.000Z',
     };
-    for (const interview of ['available', 'completed', 'expired', 'closed', null]) {
+    for (const interview of [
+      'available',
+      'in_review',
+      'completed',
+      'expired',
+      'ended',
+      'closed',
+      null,
+    ]) {
       expect(candidateApplicationSchema.safeParse({ ...base, interview }).success).toBe(true);
     }
     expect(candidateApplicationSchema.safeParse({ ...base, interview: 'token' }).success).toBe(
