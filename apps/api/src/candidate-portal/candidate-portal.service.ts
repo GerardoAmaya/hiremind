@@ -6,6 +6,7 @@ import {
   type BehavioralRoundSummary,
   type CandidateChallengeSummary,
   type CandidateInterview,
+  type CandidateInterviewAccess,
   type ConsentRequest,
 } from '@hiremind/shared';
 import { audit } from '../audit/audit.js';
@@ -19,6 +20,7 @@ import {
   TokenService,
 } from '../auth/token.service.js';
 import { unauthorized } from '../common/api-error.js';
+import { normalizeEmail } from '../common/normalize-email.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { orgOpenForCandidates } from '../platform/org-policy.service.js';
 
@@ -175,6 +177,58 @@ export interface CandidateSession {
   expiresAt: Date;
 }
 
+/**
+ * Estado de la entrevista visto desde la cuenta de candidato (sin efectos: no marca EXPIRED).
+ * `available` solo si sigue abierta, el link no venció y nadie pidió borrar sus datos.
+ */
+export function accountInterviewState(
+  interview: {
+    status: CandidateInterview['status'];
+    linkExpiresAt: Date;
+    dataDeletionRequestedAt: Date | null;
+    dataPurgedAt: Date | null;
+  },
+  now: Date,
+): CandidateInterviewAccess {
+  if (interview.dataDeletionRequestedAt !== null || interview.dataPurgedAt !== null) {
+    return 'closed';
+  }
+  if (interview.status === 'COMPLETED') return 'completed';
+  // EXPIRED es terminal: ni se entra ni se puede reenviar (rotateLink lo rechaza).
+  if (interview.status === 'EXPIRED') return 'ended';
+  if (isTerminalStatus(interview.status)) return 'closed';
+  // Link vencido de una entrevista abierta: el reenvío todavía la renueva.
+  if (interview.linkExpiresAt <= now) return 'expired';
+  // EVALUATING: el candidato ya terminó su parte. GRADING sigue disponible (luego viene la defensa).
+  if (interview.status === 'EVALUATING') return 'in_review';
+  return 'available';
+}
+
+/** Resultado de "Ir a la entrevista": la sesión hm_cs o por qué no se puede entrar. */
+export type AccountInterviewSession =
+  | { kind: 'ok'; token: string; expiresAt: Date }
+  | { kind: 'not_found' }
+  | { kind: 'unavailable'; state: Exclude<CandidateInterviewAccess, 'available'> };
+
+/** Firma la sesión hm_cs de una entrevista: nunca dura más que el link ni que el tope. */
+async function signSession(
+  tokens: TokenService,
+  interview: { id: string; organizationId: string; magicLinkHash: string; linkExpiresAt: Date },
+  now: Date,
+): Promise<{ token: string; expiresAt: Date }> {
+  const maxExpiry = new Date(now.getTime() + CANDIDATE_SESSION_MAX_SECONDS * 1000);
+  const expiresAt = interview.linkExpiresAt < maxExpiry ? interview.linkExpiresAt : maxExpiry;
+  const token = await tokens.signCandidate(
+    {
+      interviewId: interview.id,
+      orgId: interview.organizationId,
+      linkHashPrefix: linkHashPrefix(interview.magicLinkHash),
+    },
+    expiresAt,
+  );
+  return { token, expiresAt };
+}
+
 @Injectable()
 export class CandidatePortalService {
   constructor(
@@ -214,18 +268,53 @@ export class CandidatePortalService {
     });
     if (result === null) throw invalidLink();
 
-    const maxExpiry = new Date(now.getTime() + CANDIDATE_SESSION_MAX_SECONDS * 1000);
-    const expiresAt =
-      result.interview.linkExpiresAt < maxExpiry ? result.interview.linkExpiresAt : maxExpiry;
-    const token = await this.tokens.signCandidate(
-      {
-        interviewId: result.interview.id,
-        orgId: result.interview.organizationId,
-        linkHashPrefix: linkHashPrefix(magicLinkHash),
-      },
-      expiresAt,
-    );
+    const { token, expiresAt } = await signSession(this.tokens, result.interview, now);
     return { view: result.view, token, expiresAt };
+  }
+
+  /**
+   * "Ir a la entrevista" desde la cuenta de candidato: emite la MISMA sesión hm_cs que el canje
+   * del link, ligada al link vigente (un reenvío posterior la invalida igual), sin conocer ni
+   * exponer el token crudo. El llamador ya comprobó que la cuenta es dueña de la aplicación; aquí
+   * se exige además que el candidato de la entrevista tenga el correo verificado de la cuenta, que
+   * la empresa siga abierta y que la entrevista sea usable (abierta, link vigente, sin borrado
+   * pedido). Más estricto que el link: una entrevista cerrada nunca entra por aquí.
+   */
+  async sessionForAccount(
+    organizationId: string,
+    interviewId: string,
+    verifiedEmail: string,
+    now = new Date(),
+  ): Promise<AccountInterviewSession> {
+    const found = await this.db.asOrg(organizationId, async (tx) => {
+      const interview = await tx.interview.findUnique({
+        where: { id: interviewId },
+        select: { ...interviewSelect, dataPurgedAt: true, candidate: { select: { email: true } } },
+      });
+      if (
+        interview === null ||
+        normalizeEmail(interview.candidate.email) !== normalizeEmail(verifiedEmail)
+      ) {
+        return null;
+      }
+      const org = await tx.organization.findUnique({
+        where: { id: organizationId },
+        select: { suspendedAt: true, isDemo: true, demoExpiresAt: true },
+      });
+      if (!orgOpenForCandidates(org, now)) return { state: 'closed' as const, interview };
+      const state = accountInterviewState(interview, now);
+      if (state === 'expired') {
+        // Link vencido de una entrevista sin empezar: queda EXPIRED, igual que en el canje, y
+        // entonces ya no se puede reenviar (ended). Empezada, sigue renovable con un reenvío.
+        await checkAccess(tx, interview, now);
+        const ended = canTransition(interview.status, 'EXPIRED');
+        return { state: ended ? ('ended' as const) : state, interview };
+      }
+      return { state, interview };
+    });
+    if (found === null) return { kind: 'not_found' };
+    if (found.state !== 'available') return { kind: 'unavailable', state: found.state };
+    return { kind: 'ok', ...(await signSession(this.tokens, found.interview, now)) };
   }
 
   async view(claims: CandidateClaims): Promise<CandidateInterviewView> {

@@ -40,6 +40,8 @@ export interface CareersSweepResult {
   files: number;
   profilesQueued: number;
   failed: number;
+  /** Cuentas de candidato: links mágicos y refresh tokens vencidos borrados. */
+  candidateAuthPurged?: number;
 }
 
 const errorName = (error: unknown) => (error instanceof Error ? error.name : 'UnknownError');
@@ -108,6 +110,13 @@ export class CareersSweepService implements OnModuleInit, OnModuleDestroy {
         result.failed += 1;
         this.logger.warn(`Careers sweep failed for one organization (${errorName(error)})`);
       }
+    }
+    try {
+      const swept = await this.db.sweepCandidateAuth();
+      result.candidateAuthPurged = swept.links + swept.tokens;
+    } catch (error) {
+      result.failed += 1;
+      this.logger.warn(`Candidate auth sweep failed (${errorName(error)})`);
     }
     if (result.purged + result.profilesQueued + result.failed > 0) {
       this.logger.log(

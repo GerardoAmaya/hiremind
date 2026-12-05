@@ -106,6 +106,10 @@ const apiEnvObject = z.object({
   // Tope global de gasto mensual en IA de pago (USD) y cuota diaria de llamadas por empresa.
   AI_MONTHLY_BUDGET_USD: z.coerce.number().min(0).max(1000).default(5),
   AI_DAILY_CALLS_PER_ORG: z.coerce.number().int().min(0).max(10_000).default(50),
+  // Cuentas de candidato · "Importar desde CV" (IA desde el público, siempre en Gemini gratis):
+  // tope global de llamadas por día UTC y por cuenta. 0 apaga la importación (falla controlada).
+  CANDIDATE_AI_IMPORTS_PER_DAY: z.coerce.number().int().min(0).max(10_000).default(100),
+  CANDIDATE_AI_IMPORTS_PER_ACCOUNT_PER_DAY: z.coerce.number().int().min(0).max(50).default(3),
 
   // F3 · Rutas internas gateway de voz -> API (firma HMAC). Mínimo 32 caracteres.
   INTERNAL_API_SECRET: z.string().min(32),

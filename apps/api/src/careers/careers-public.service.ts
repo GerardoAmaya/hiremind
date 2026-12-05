@@ -32,6 +32,7 @@ import { JobQueue } from '../queue/job-queue.js';
 import { RetentionService } from '../report/retention.service.js';
 import { applicationCvKey, StorageService } from '../storage/storage.service.js';
 import { locationOf, salaryOf } from '../jobs/job-posting.js';
+import { GuestApplicationLinkService } from '../candidate-account/guest-application-link.service.js';
 import { profileOf } from './careers-profile.js';
 
 /** Correos de confirmación por dirección y hora (anti email-bombing). Excedido = respuesta neutra. */
@@ -166,6 +167,7 @@ export class CareersPublicService {
     private readonly limiter: RateLimiter,
     private readonly turnstile: TurnstileVerifier,
     private readonly retention: RetentionService,
+    private readonly guestLinks: GuestApplicationLinkService,
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
@@ -258,7 +260,8 @@ export class CareersPublicService {
     };
   }
 
-  private async assertCaptcha(token: string | undefined, ip: string): Promise<void> {
+  /** Turnstile del formulario (también lo usa "Aplicar con mi perfil": la cuenta no lo salta). */
+  async assertCaptcha(token: string | undefined, ip: string): Promise<void> {
     const mode = careersCaptchaMode(this.env);
     if (mode === 'bypass') return;
     const secret = this.env.TURNSTILE_SECRET_KEY;
@@ -342,13 +345,19 @@ export class CareersPublicService {
       mailLocale = existing.locale;
     } else {
       if (existing !== null) {
-        // Pendiente vencida que la purga aún no tomó: se reemplaza por la nueva.
-        if (existing.cvKey !== null) await this.storage.delete(existing.cvKey);
-        await this.db.asOrg(org.id, (tx) =>
+        // Pendiente vencida que la purga aún no tomó: se reemplaza por la nueva. Primero la fila
+        // (condicional) y solo después su CV: si otra petición la tocó, el objeto no se borra.
+        const removed = await this.db.asOrg(org.id, (tx) =>
           tx.application.deleteMany({
             where: { id: existing.id, status: 'PENDING_CONFIRMATION' },
           }),
         );
+        if (removed.count !== 1) return;
+        if (existing.cvKey !== null) {
+          await this.storage.delete(existing.cvKey).catch(() => {
+            this.logger.warn('Could not delete a replaced pending application CV');
+          });
+        }
       }
       const key = applicationCvKey(org.id);
       await this.storage.put({
@@ -437,9 +446,17 @@ export class CareersPublicService {
       });
       if (app?.status !== 'PENDING_CONFIRMATION' || app.confirmExpiresAt <= now) return null;
       await ctx.set({ orgId: app.organizationId, lookupHash: undefined });
-      return this.attachCandidate(tx, app, now);
+      const attached = await this.attachCandidate(tx, app, now);
+      return attached === null ? null : { ...attached, email: app.email };
     });
     if (outcome === null) throw invalidLink();
+    // Correo recién verificado por el link: si ya hay una cuenta de candidato con ese correo, la
+    // aplicación aparece en su "Mis aplicaciones". Nunca rompe la confirmación.
+    await this.guestLinks.linkConfirmedApplicationSafely(
+      outcome.organizationId,
+      outcome.applicationId,
+      outcome.email,
+    );
 
     if (outcome.orphanKey !== null) {
       await this.storage.delete(outcome.orphanKey).catch(() => {
@@ -455,7 +472,11 @@ export class CareersPublicService {
     };
   }
 
-  private async attachCandidate(
+  /**
+   * Confirma la aplicación dentro de la transacción de la empresa y crea o vincula su candidato.
+   * Lo usan el link del correo y "Aplicar con mi perfil" (correo ya verificado por la cuenta).
+   */
+  async attachCandidate(
     tx: Tx,
     app: {
       id: string;
@@ -583,8 +604,14 @@ export class CareersPublicService {
       });
     });
     if (found === null) throw invalidLink();
-    const { organizationId, email } = found;
+    await this.deleteDataFor(found.organizationId, found.email);
+  }
 
+  /**
+   * Borrado de los datos de un correo en UNA empresa (el mismo del link del correo). Lo usa también
+   * "Mis aplicaciones" de la cuenta de candidato, con la empresa y el correo ya verificados.
+   */
+  async deleteDataFor(organizationId: string, email: string): Promise<void> {
     const plan = await this.db.asOrg(organizationId, async (tx) => {
       const apps = await tx.application.findMany({
         where: { email },

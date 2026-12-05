@@ -1,0 +1,60 @@
+import { randomUUID } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import { CANDIDATE_REFRESH_TTL_SECONDS, type CandidateSession } from '@hiremind/shared';
+import { generateOpaqueToken, hashToken, TokenService } from '../auth/token.service.js';
+import { unauthorized } from '../common/api-error.js';
+import type { Tx } from '../db/db.service.js';
+
+export interface IssuedCandidateSession {
+  accessToken: string;
+  refreshToken: string;
+  refreshTokenId: string;
+  session: CandidateSession;
+}
+
+/**
+ * Sesiones del reino de candidatos (espejo de SessionService de empresa). Requiere que la
+ * transacción ya tenga app.current_candidate_account fijado con la cuenta.
+ */
+@Injectable()
+export class CandidateSessionService {
+  constructor(private readonly tokens: TokenService) {}
+
+  async describe(tx: Tx, accountId: string): Promise<CandidateSession> {
+    const account = await tx.candidateAccount.findUnique({
+      where: { id: accountId },
+      select: { id: true, email: true, name: true, locale: true, cvKey: true },
+    });
+    if (account === null) throw unauthorized();
+    return {
+      account: {
+        id: account.id,
+        email: account.email,
+        name: account.name,
+        locale: account.locale,
+        hasCv: account.cvKey !== null,
+      },
+    };
+  }
+
+  /** Crea un refresh token (familia nueva o rotación) y firma el access token del candidato. */
+  async issue(
+    tx: Tx,
+    params: { accountId: string; familyId?: string },
+  ): Promise<IssuedCandidateSession> {
+    const session = await this.describe(tx, params.accountId);
+    const refreshToken = generateOpaqueToken();
+    const refreshTokenId = randomUUID();
+    await tx.candidateRefreshToken.create({
+      data: {
+        id: refreshTokenId,
+        tokenHash: hashToken(refreshToken),
+        familyId: params.familyId ?? randomUUID(),
+        candidateAccountId: params.accountId,
+        expiresAt: new Date(Date.now() + CANDIDATE_REFRESH_TTL_SECONDS * 1000),
+      },
+    });
+    const accessToken = await this.tokens.signCandidateAccount(params.accountId);
+    return { accessToken, refreshToken, refreshTokenId, session };
+  }
+}

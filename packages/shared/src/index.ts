@@ -23,4 +23,5 @@ export * from './demo.js';
 export * from './report-share.js';
 export * from './job-posting.js';
 export * from './careers.js';
+export * from './candidate-account.js';
 export * from './sentry-scrub.js';

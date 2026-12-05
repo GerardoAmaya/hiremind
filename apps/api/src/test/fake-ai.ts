@@ -9,6 +9,7 @@ import {
 } from '@hiremind/ai';
 import {
   behavioralEvaluationSchema,
+  candidateProfileExtractionSchema,
   candidateProfileSchema,
   generatedAccountingCaseSchema,
   generatedAuditCaseSchema,
@@ -21,6 +22,7 @@ import {
   jobDraftSchema,
   type BehavioralEvaluation,
   type CandidateProfile,
+  type CandidateProfileExtraction,
   type GeneratedAccountingCase,
   type GeneratedAuditCase,
   type GeneratedChallenge,
@@ -110,6 +112,14 @@ export const fakeAiRequests: AiRequestBuilders = {
     user: 'test',
     document: { mimeType: 'application/pdf', data: pdf },
     schema: candidateProfileSchema,
+  }),
+  candidateProfileImport: ({ pdf }): StructuredRequest<CandidateProfileExtraction> => ({
+    task: 'candidate_profile_import',
+    promptRef: 'test-candidate-account-profile@1',
+    system: 'test',
+    user: 'test',
+    document: { mimeType: 'application/pdf', data: pdf },
+    schema: candidateProfileExtractionSchema,
   }),
   jobDraft: (input): StructuredRequest<JobDraft> => ({
     task: 'job_draft',

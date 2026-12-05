@@ -1,0 +1,662 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { AiError, type AiService } from '@hiremind/ai';
+import {
+  CANDIDATE_HEADLINE_MAX,
+  CANDIDATE_LANGUAGE_MAX,
+  CANDIDATE_LANGUAGES_MAX,
+  CANDIDATE_LINKS_MAX,
+  CANDIDATE_LOCATION_MAX,
+  CANDIDATE_NAME_MAX,
+  CANDIDATE_PHONE_PATTERN,
+  CANDIDATE_SUMMARY_MAX,
+  SIGNED_URL_TTL_SECONDS,
+  candidateLinkSchema,
+  candidateProfileExtractionSchema,
+  type ApiEnv,
+  type ApplicationStatus,
+  type CandidateAccountProfile,
+  type CandidateApplication,
+  type CandidateApplicationStatus,
+  type CandidateCvUrl,
+  type CandidateDataExport,
+  type CandidateInterviewAccess,
+  type CandidateProfileExtraction,
+  type CandidateProfileInput,
+  type CandidateProfileProposal,
+} from '@hiremind/shared';
+import { AI_REQUESTS, AI_SERVICE, type AiRequestBuilders } from '../ai/ai.providers.js';
+import { hashToken } from '../auth/token.service.js';
+import { CareersPublicService } from '../careers/careers-public.service.js';
+import { ApiError, badRequest, conflict, notFound } from '../common/api-error.js';
+import { RateLimiter, type RateLimitRule } from '../common/rate-limit/rate-limiter.js';
+import { API_ENV } from '../config.js';
+import { DbService, type Tx } from '../db/db.service.js';
+import {
+  accountInterviewState,
+  CandidatePortalService,
+} from '../candidate-portal/candidate-portal.service.js';
+import { InterviewsService } from '../interviews/interviews.service.js';
+import { orgOpenForCandidates } from '../platform/org-policy.service.js';
+import { normalizeEmail } from './guest-application-link.service.js';
+import { candidateAccountCvKey, StorageService } from '../storage/storage.service.js';
+
+/** Tarea de IA de la importación (cuenta en AiCall sin empresa, con correlationId de la cuenta). */
+export const CANDIDATE_IMPORT_TASK = 'candidate_profile_import';
+export const importCorrelationId = (accountId: string) => `candidate-account:${accountId}`;
+
+/** Reenvíos del link de entrevista por aplicación y día (además del límite por cuenta del guard). */
+export const RESEND_INVITATION_RULE: RateLimitRule = { limit: 3, windowSeconds: 24 * 60 * 60 };
+
+const PUBLIC_JOB_WHERE = { published: true, status: 'OPEN' } as const;
+
+const errorName = (error: unknown) => (error instanceof Error ? error.name : 'UnknownError');
+
+const importLimitReached = () =>
+  new ApiError(429, 'quota_exceeded', 'Daily import limit reached, try again tomorrow');
+
+const profileSelect = {
+  id: true,
+  email: true,
+  name: true,
+  phone: true,
+  location: true,
+  headline: true,
+  summary: true,
+  links: true,
+  languages: true,
+  locale: true,
+  cvKey: true,
+  cvSizeBytes: true,
+  cvUploadedAt: true,
+  googleSubject: true,
+  hasEmailSignIn: true,
+  consentVersion: true,
+  consentedAt: true,
+  emailVerifiedAt: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+interface ProfileRow {
+  id: string;
+  email: string;
+  name: string;
+  phone: string | null;
+  location: string | null;
+  headline: string | null;
+  summary: string | null;
+  links: string[];
+  languages: string[];
+  locale: CandidateAccountProfile['locale'];
+  cvKey: string | null;
+  cvSizeBytes: number | null;
+  cvUploadedAt: Date | null;
+  googleSubject: string | null;
+  hasEmailSignIn: boolean;
+  consentVersion: string;
+  consentedAt: Date;
+  emailVerifiedAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+function toProfile(row: ProfileRow): CandidateAccountProfile {
+  const methods: CandidateAccountProfile['signInMethods'] = [];
+  if (row.googleSubject !== null) methods.push('google');
+  if (row.hasEmailSignIn) methods.push('email');
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    phone: row.phone,
+    location: row.location,
+    headline: row.headline,
+    summary: row.summary,
+    links: row.links,
+    languages: row.languages,
+    locale: row.locale,
+    cv:
+      row.cvKey !== null && row.cvSizeBytes !== null
+        ? {
+            sizeBytes: row.cvSizeBytes,
+            uploadedAt: (row.cvUploadedAt ?? row.updatedAt).toISOString(),
+          }
+        : null,
+    signInMethods: methods,
+    consentVersion: row.consentVersion,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+/** Lo único que el candidato ve de su aplicación: el avance (nunca notas, puntajes ni motivos). */
+export function candidateStatus(status: ApplicationStatus): CandidateApplicationStatus {
+  switch (status) {
+    case 'PENDING_CONFIRMATION':
+    case 'NEW':
+      return 'SUBMITTED';
+    case 'REVIEWED':
+      return 'IN_REVIEW';
+    case 'INVITED':
+      return 'INVITED';
+    case 'REJECTED':
+      return 'NOT_SELECTED';
+  }
+}
+
+export const candidateApplicationSelect = {
+  id: true,
+  organizationId: true,
+  status: true,
+  jobId: true,
+  interviewId: true,
+  createdAt: true,
+  jobTitleSnapshot: true,
+  organizationNameSnapshot: true,
+  organizationSlugSnapshot: true,
+} as const;
+
+interface CandidateApplicationRow {
+  id: string;
+  organizationId: string;
+  status: ApplicationStatus;
+  jobId: string;
+  interviewId: string | null;
+  createdAt: Date;
+  jobTitleSnapshot: string | null;
+  organizationNameSnapshot: string | null;
+  organizationSlugSnapshot: string | null;
+}
+
+/**
+ * `stillPublic`: la empresa conserva ese slug y la vacante sigue publicada. Si no, el slug va null
+ * para que la UI no enlace a una página que da 404.
+ */
+export function toCandidateApplication(
+  row: CandidateApplicationRow,
+  stillPublic = true,
+  interview: CandidateInterviewAccess | null = null,
+): CandidateApplication {
+  const status = candidateStatus(row.status);
+  return {
+    id: row.id,
+    status,
+    // Solo con invitación: una aplicación sin entrevista nunca muestra un estado de entrevista.
+    interview: status === 'INVITED' && row.interviewId !== null ? (interview ?? 'closed') : null,
+    jobId: row.jobId,
+    jobTitle: row.jobTitleSnapshot ?? '',
+    organizationName: row.organizationNameSnapshot ?? '',
+    organizationSlug: stillPublic ? row.organizationSlugSnapshot : null,
+    submittedAt: row.createdAt.toISOString(),
+  };
+}
+
+// eslint-disable-next-line no-control-regex -- se quitan justo los caracteres de control.
+const LINE_CONTROL = /[\u0000-\u001F\u007F]/g;
+// eslint-disable-next-line no-control-regex -- se quitan justo los caracteres de control.
+const TEXT_CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
+
+function line(value: string, max: number): string | null {
+  const clean = value.replace(LINE_CONTROL, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim();
+  return clean.length > 0 ? clean : null;
+}
+
+/**
+ * Recorta la salida de la IA (ya validada con Zod) a los topes del perfil: lo que no cumple el
+ * formato se descarta (links no http(s), teléfonos raros). Nunca se visita ningún link.
+ */
+export function sanitizeProposal(
+  raw: CandidateProfileExtraction,
+  promptRef: string,
+): CandidateProfileProposal {
+  const phone = line(raw.phone, 32);
+  const summary = raw.summary.replace(TEXT_CONTROL, ' ').trim().slice(0, CANDIDATE_SUMMARY_MAX);
+  const links: string[] = [];
+  for (const candidate of raw.links) {
+    const parsed = candidateLinkSchema.safeParse(candidate.trim());
+    if (parsed.success && !links.includes(parsed.data)) links.push(parsed.data);
+    if (links.length >= CANDIDATE_LINKS_MAX) break;
+  }
+  const languages: string[] = [];
+  for (const language of raw.languages) {
+    const value = line(language, CANDIDATE_LANGUAGE_MAX);
+    if (value === null) continue;
+    if (languages.some((l) => l.toLowerCase() === value.toLowerCase())) continue;
+    languages.push(value);
+    if (languages.length >= CANDIDATE_LANGUAGES_MAX) break;
+  }
+  const name = line(raw.name, CANDIDATE_NAME_MAX);
+  return {
+    name: name !== null && name.length >= 2 ? name : null,
+    headline: line(raw.headline, CANDIDATE_HEADLINE_MAX),
+    summary: summary.length > 0 ? summary : null,
+    location: line(raw.location, CANDIDATE_LOCATION_MAX),
+    phone: phone !== null && CANDIDATE_PHONE_PATTERN.test(phone) ? phone : null,
+    links,
+    languages,
+    promptRef,
+  };
+}
+
+function startOfUtcDay(now: Date): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
+/**
+ * "Mi perfil", CV, importación con IA, "Mis aplicaciones" y privacidad de la cuenta de candidato.
+ * Toda consulta corre en DbService.candidateAccount (RLS: solo las filas de la cuenta).
+ */
+@Injectable()
+export class CandidateAccountService {
+  private readonly logger = new Logger('CandidateAccount');
+
+  constructor(
+    private readonly db: DbService,
+    private readonly storage: StorageService,
+    private readonly careers: CareersPublicService,
+    private readonly interviews: InterviewsService,
+    private readonly portal: CandidatePortalService,
+    private readonly limiter: RateLimiter,
+    @Inject(AI_SERVICE) private readonly ai: AiService,
+    @Inject(AI_REQUESTS) private readonly requests: AiRequestBuilders,
+    @Inject(API_ENV) private readonly env: ApiEnv,
+  ) {}
+
+  private async row(tx: Tx, accountId: string): Promise<ProfileRow> {
+    const row = await tx.candidateAccount.findUnique({
+      where: { id: accountId },
+      select: profileSelect,
+    });
+    if (row === null) throw notFound();
+    return row;
+  }
+
+  profile(accountId: string): Promise<CandidateAccountProfile> {
+    return this.db.candidateAccount(accountId, async (tx) =>
+      toProfile(await this.row(tx, accountId)),
+    );
+  }
+
+  updateProfile(accountId: string, input: CandidateProfileInput): Promise<CandidateAccountProfile> {
+    return this.db.candidateAccount(accountId, async (tx) => {
+      const row = await tx.candidateAccount.update({
+        where: { id: accountId },
+        data: {
+          name: input.name,
+          phone: input.phone,
+          location: input.location,
+          headline: input.headline,
+          summary: input.summary,
+          links: input.links,
+          languages: input.languages,
+          locale: input.locale,
+        },
+        select: profileSelect,
+      });
+      return toProfile(row);
+    });
+  }
+
+  /**
+   * Reemplaza el CV (PDF ya validado por tipo, firma y tamaño). El anterior se borra de R2. El
+   * cambio es condicional a la llave leída: con dos subidas a la vez, la que pierde no pisa a la
+   * otra (su objeto quedaría huérfano en R2 y sobreviviría al borrado de la cuenta); reintenta
+   * sobre la llave nueva y la que reemplazó se borra.
+   */
+  async replaceCv(accountId: string, bytes: Uint8Array): Promise<CandidateAccountProfile> {
+    const key = candidateAccountCvKey(accountId);
+    await this.storage.put({
+      key,
+      body: bytes,
+      contentType: 'application/pdf',
+      contentDisposition: 'inline; filename="cv.pdf"',
+    });
+    try {
+      const { profile, previous } = await this.db.candidateAccount(accountId, async (tx) => {
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          const current = await this.row(tx, accountId);
+          const swapped = await tx.candidateAccount.updateMany({
+            where: { id: accountId, cvKey: current.cvKey },
+            data: { cvKey: key, cvSizeBytes: bytes.byteLength, cvUploadedAt: new Date() },
+          });
+          if (swapped.count === 1) {
+            return { profile: toProfile(await this.row(tx, accountId)), previous: current.cvKey };
+          }
+        }
+        throw conflict('The CV changed at the same time, try again');
+      });
+      if (previous !== null) {
+        await this.storage.delete(previous).catch(() => {
+          this.logger.warn('Could not delete a replaced candidate CV');
+        });
+      }
+      return profile;
+    } catch (error) {
+      await this.storage.delete(key).catch(() => {
+        this.logger.warn('Could not delete an orphan candidate CV');
+      });
+      throw error;
+    }
+  }
+
+  /** URL firmada corta del CV propio (la llave nunca sale del servidor). */
+  async cvUrl(accountId: string): Promise<CandidateCvUrl> {
+    const key = await this.db.candidateAccount(accountId, async (tx) => {
+      const row = await tx.candidateAccount.findUnique({
+        where: { id: accountId },
+        select: { cvKey: true },
+      });
+      return row?.cvKey ?? null;
+    });
+    if (key === null) throw notFound();
+    const expiresAt = new Date(Date.now() + SIGNED_URL_TTL_SECONDS * 1000);
+    const url = await this.storage.signedGetUrl(key, SIGNED_URL_TTL_SECONDS);
+    return { url, expiresAt: expiresAt.toISOString() };
+  }
+
+  /**
+   * "Importar desde CV": propone campos con IA y NO guarda nada (ni el PDF). Antes de gastar IA
+   * reserva el cupo de forma atómica (tope global diario y tope por persona, por el hash del correo
+   * verificado): cuenta solicitudes, no intentos, y una solicitud fallida también gasta su cupo.
+   * El límite por IP lo aplica el guard. La salida se valida con Zod; inválida o caída = 503.
+   */
+  async importFromCv(
+    accountId: string,
+    pdf: Uint8Array,
+    now = new Date(),
+  ): Promise<CandidateProfileProposal> {
+    const perDay = this.env.CANDIDATE_AI_IMPORTS_PER_DAY;
+    const perAccount = this.env.CANDIDATE_AI_IMPORTS_PER_ACCOUNT_PER_DAY;
+    if (perDay <= 0 || perAccount <= 0) throw importLimitReached();
+    const account = await this.db.candidateAccount(accountId, (tx) =>
+      tx.candidateAccount.findUnique({ where: { id: accountId }, select: { email: true } }),
+    );
+    if (account === null) throw notFound();
+    const reserved = await this.db.reserveCandidateImport({
+      emailHash: hashToken(account.email),
+      since: startOfUtcDay(now),
+      task: CANDIDATE_IMPORT_TASK,
+      perDay,
+      perPerson: perAccount,
+    });
+    if (!reserved) throw importLimitReached();
+    const correlationId = importCorrelationId(accountId);
+
+    const request = this.requests.candidateProfileImport({ pdf });
+    let result: unknown;
+    try {
+      result = await this.ai.run(request, { organizationId: null, correlationId });
+    } catch (error) {
+      this.logger.warn(`Candidate profile import failed (${errorName(error)})`);
+      if (error instanceof AiError) {
+        throw new ApiError(503, 'ai_unavailable', 'AI is temporarily unavailable, try again later');
+      }
+      throw error;
+    }
+    const parsed = candidateProfileExtractionSchema.safeParse(result);
+    if (!parsed.success) {
+      throw new ApiError(503, 'ai_unavailable', 'AI is temporarily unavailable, try again later');
+    }
+    return sanitizeProposal(parsed.data, request.promptRef);
+  }
+
+  async applications(accountId: string, now = new Date()): Promise<CandidateApplication[]> {
+    const { rows, email } = await this.db.candidateAccount(accountId, async (tx) => {
+      const account = await tx.candidateAccount.findUnique({
+        where: { id: accountId },
+        select: { email: true },
+      });
+      if (account === null) throw notFound();
+      const found = await tx.application.findMany({
+        where: { candidateAccountId: accountId },
+        orderBy: { createdAt: 'desc' },
+        take: 200,
+        select: candidateApplicationSelect,
+      });
+      return { rows: found, email: normalizeEmail(account.email) };
+    });
+    const linkable = await this.stillPublic(rows);
+    const interviews = await this.interviewStates(rows, email, now);
+    return rows.map((row) =>
+      toCandidateApplication(row, linkable.has(row.id), interviews.get(row.id) ?? null),
+    );
+  }
+
+  /**
+   * Estado de la entrevista de cada aplicación invitada (sin tokens ni efectos), por empresa con su
+   * RLS. Una entrevista de otro correo, de una empresa suspendida o que ya no existe se ve como
+   * `closed`: nunca se ofrece entrar. Devuelve el estado por id de aplicación.
+   */
+  private async interviewStates(
+    rows: CandidateApplicationRow[],
+    verifiedEmail: string,
+    now: Date,
+  ): Promise<Map<string, CandidateInterviewAccess>> {
+    const byOrg = new Map<string, CandidateApplicationRow[]>();
+    for (const row of rows) {
+      if (row.status !== 'INVITED' || row.interviewId === null) continue;
+      byOrg.set(row.organizationId, [...(byOrg.get(row.organizationId) ?? []), row]);
+    }
+    const states = new Map<string, CandidateInterviewAccess>();
+    for (const [organizationId, group] of byOrg) {
+      const { open, interviews } = await this.db.asOrg(organizationId, async (tx) => {
+        const org = await tx.organization.findUnique({
+          where: { id: organizationId },
+          select: { suspendedAt: true, isDemo: true, demoExpiresAt: true },
+        });
+        const found = await tx.interview.findMany({
+          where: { id: { in: group.map((r) => r.interviewId ?? '') } },
+          select: {
+            id: true,
+            status: true,
+            linkExpiresAt: true,
+            dataDeletionRequestedAt: true,
+            dataPurgedAt: true,
+            candidate: { select: { email: true } },
+          },
+        });
+        return { open: orgOpenForCandidates(org, now), interviews: found };
+      });
+      const byId = new Map(interviews.map((i) => [i.id, i]));
+      for (const row of group) {
+        const interview = byId.get(row.interviewId ?? '');
+        const own =
+          interview !== undefined && normalizeEmail(interview.candidate.email) === verifiedEmail;
+        states.set(row.id, open && own ? accountInterviewState(interview, now) : 'closed');
+      }
+    }
+    return states;
+  }
+
+  /**
+   * "Ir a la entrevista" desde "Mis aplicaciones": emite la sesión de entrevista (hm_cs) igual que
+   * el link del correo, sin exponer el token. Anti-BOLA: la aplicación se busca con RLS de la cuenta
+   * (una ajena es el mismo 404) y su correo y el del candidato de la entrevista deben ser el correo
+   * verificado de la cuenta. 409 si la entrevista ya no es usable (terminada, vencida o cerrada).
+   */
+  async openInterview(
+    accountId: string,
+    applicationId: string,
+    now = new Date(),
+  ): Promise<{ token: string; expiresAt: Date }> {
+    const found = await this.db.candidateAccount(accountId, async (tx) => {
+      const account = await tx.candidateAccount.findUnique({
+        where: { id: accountId },
+        select: { email: true },
+      });
+      const app = await tx.application.findFirst({
+        where: { id: applicationId, candidateAccountId: accountId },
+        select: { organizationId: true, email: true, status: true, interviewId: true },
+      });
+      return account === null || app === null ? null : { account, app };
+    });
+    const email = found === null ? null : normalizeEmail(found.account.email);
+    if (found === null || normalizeEmail(found.app.email) !== email) throw notFound();
+    if (found.app.status !== 'INVITED' || found.app.interviewId === null) {
+      throw conflict('The application has no open interview');
+    }
+    const session = await this.portal.sessionForAccount(
+      found.app.organizationId,
+      found.app.interviewId,
+      email,
+      now,
+    );
+    if (session.kind === 'not_found') throw notFound();
+    if (session.kind === 'unavailable') throw conflict(`The interview is ${session.state}`);
+    return { token: session.token, expiresAt: session.expiresAt };
+  }
+
+  /**
+   * Aplicaciones cuya vacante aún se puede enlazar: el slug del snapshot sigue siendo de esa empresa
+   * (no cambió ni está suspendida) y la vacante sigue publicada y abierta. Devuelve ids de
+   * aplicación. Una consulta por par empresa-slug distinto.
+   */
+  private async stillPublic(rows: CandidateApplicationRow[]): Promise<Set<string>> {
+    const groups = new Map<string, { organizationId: string; slug: string; rows: typeof rows }>();
+    for (const row of rows) {
+      if (row.organizationSlugSnapshot === null) continue;
+      const id = `${row.organizationId}|${row.organizationSlugSnapshot}`;
+      const group = groups.get(id) ?? {
+        organizationId: row.organizationId,
+        slug: row.organizationSlugSnapshot,
+        rows: [],
+      };
+      group.rows.push(row);
+      groups.set(id, group);
+    }
+    const linkable = new Set<string>();
+    for (const group of groups.values()) {
+      const org = await this.db.careersOrgBySlug(group.slug);
+      if (org?.id !== group.organizationId) continue;
+      const jobs = await this.db.asOrg(group.organizationId, (tx) =>
+        tx.job.findMany({
+          where: { id: { in: group.rows.map((r) => r.jobId) }, ...PUBLIC_JOB_WHERE },
+          select: { id: true },
+        }),
+      );
+      const open = new Set(jobs.map((job) => job.id));
+      for (const row of group.rows) if (open.has(row.jobId)) linkable.add(row.id);
+    }
+    return linkable;
+  }
+
+  /**
+   * "Reenviar invitación" desde "Mis aplicaciones": un link de entrevista nuevo (el anterior deja
+   * de servir) al correo verificado de la cuenta, con el mismo correo que manda la empresa.
+   * Anti-BOLA: la aplicación se busca con RLS de la cuenta (una ajena es el mismo 404).
+   */
+  async resendInvitation(accountId: string, applicationId: string): Promise<void> {
+    const found = await this.db.candidateAccount(accountId, async (tx) => {
+      const account = await tx.candidateAccount.findUnique({
+        where: { id: accountId },
+        select: { email: true },
+      });
+      const app = await tx.application.findFirst({
+        where: { id: applicationId, candidateAccountId: accountId },
+        select: { organizationId: true, email: true, status: true, interviewId: true },
+      });
+      return account === null || app === null ? null : { account, app };
+    });
+    if (found === null || normalizeEmail(found.app.email) !== normalizeEmail(found.account.email)) {
+      throw notFound();
+    }
+    if (found.app.status !== 'INVITED' || found.app.interviewId === null) {
+      throw conflict('The application has no open interview');
+    }
+    const limit = await this.limiter.hit(
+      `candidateResendInvitation:${applicationId}`,
+      RESEND_INVITATION_RULE,
+    );
+    if (!limit.allowed) throw new ApiError(429, 'rate_limited', 'Too many requests');
+    await this.interviews.resendForCandidate(
+      found.app.organizationId,
+      found.app.interviewId,
+      found.account.email,
+    );
+  }
+
+  /**
+   * Borra los datos de la persona en la empresa de UNA de sus aplicaciones, con el mismo mecanismo
+   * que el link del correo (aplicaciones, CV, perfil y purga de entrevistas). Anti-BOLA: la
+   * aplicación se busca con RLS de la cuenta; una ajena es el mismo 404 que una inexistente.
+   */
+  async deleteDataAt(accountId: string, applicationId: string): Promise<void> {
+    const found = await this.db.candidateAccount(accountId, (tx) =>
+      tx.application.findFirst({
+        where: { id: applicationId, candidateAccountId: accountId },
+        select: { organizationId: true, email: true },
+      }),
+    );
+    if (found === null) throw notFound();
+    await this.careers.deleteDataFor(found.organizationId, found.email);
+  }
+
+  /**
+   * Todo lo guardado de la cuenta: perfil, evidencia del consentimiento (versión y fecha), correo
+   * verificado, el PDF del CV (URL firmada corta) y las aplicaciones.
+   */
+  async exportData(accountId: string, now = new Date()): Promise<CandidateDataExport> {
+    const [row, applications] = await Promise.all([
+      this.db.candidateAccount(accountId, (tx) => this.row(tx, accountId)),
+      this.applications(accountId),
+    ]);
+    const cvFile =
+      row.cvKey === null
+        ? null
+        : {
+            url: await this.storage.signedGetUrl(row.cvKey, SIGNED_URL_TTL_SECONDS),
+            expiresAt: new Date(now.getTime() + SIGNED_URL_TTL_SECONDS * 1000).toISOString(),
+          };
+    return {
+      exportedAt: now.toISOString(),
+      format: 'hiremind-candidate-export@1',
+      profile: toProfile(row),
+      consent: { version: row.consentVersion, acceptedAt: row.consentedAt.toISOString() },
+      emailVerifiedAt: row.emailVerifiedAt.toISOString(),
+      cvFile,
+      applications,
+    };
+  }
+
+  /**
+   * Borra la cuenta: perfil, CV propio, sesiones, links mágicos y aplicaciones aún pendientes de
+   * confirmar (con su CV). Las aplicaciones ya enviadas siguen en cada empresa bajo sus reglas de
+   * borrado y retención (la persona conserva el link de borrado del correo de cada una).
+   */
+  async deleteAccount(accountId: string, confirmEmail: string): Promise<void> {
+    const plan = await this.db.candidateAccount(accountId, async (tx) => {
+      const account = await tx.candidateAccount.findUnique({
+        where: { id: accountId },
+        select: { email: true, cvKey: true },
+      });
+      if (account === null) throw notFound();
+      const pending = await tx.application.findMany({
+        where: { candidateAccountId: accountId, status: 'PENDING_CONFIRMATION' },
+        select: { id: true, organizationId: true, cvKey: true },
+      });
+      return { account, pending };
+    });
+    if (plan.account.email !== confirmEmail)
+      throw badRequest('The confirmation email does not match');
+
+    for (const app of plan.pending) {
+      await this.db.asOrg(app.organizationId, (tx) =>
+        tx.application.deleteMany({ where: { id: app.id, status: 'PENDING_CONFIRMATION' } }),
+      );
+      if (app.cvKey !== null) {
+        await this.storage.delete(app.cvKey).catch(() => {
+          this.logger.warn('Could not delete a pending application CV');
+        });
+      }
+    }
+    // Primero el archivo (si R2 falla, la cuenta sigue y la persona puede reintentar).
+    if (plan.account.cvKey !== null) await this.storage.delete(plan.account.cvKey);
+    await this.db.candidateAuthFlow(async (tx, ctx) => {
+      await ctx.set({ candidateLookupEmail: plan.account.email });
+      await tx.candidateMagicLink.deleteMany({ where: { email: plan.account.email } });
+      await ctx.set({ candidateLookupEmail: undefined, candidateAccountId: accountId });
+      // Cascada: refresh tokens. Application.candidateAccountId queda NULL (FK SET NULL).
+      await tx.candidateAccount.delete({ where: { id: accountId } });
+    });
+  }
+}

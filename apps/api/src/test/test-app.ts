@@ -52,6 +52,8 @@ export function testEnv(overrides: Partial<ApiEnv> = {}): ApiEnv {
     EMAIL_FROM: 'HireMind <no-reply@hiremind.test>',
     AI_MONTHLY_BUDGET_USD: 5,
     AI_DAILY_CALLS_PER_ORG: 50,
+    CANDIDATE_AI_IMPORTS_PER_DAY: 100,
+    CANDIDATE_AI_IMPORTS_PER_ACCOUNT_PER_DAY: 3,
     INTERNAL_API_SECRET: TEST_INTERNAL_SECRET,
     ORG_VOICE_MINUTES_PER_DAY: 60,
     RUNNER_MODE: 'fake',

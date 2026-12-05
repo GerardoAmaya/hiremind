@@ -22,16 +22,29 @@ export const PROCESS_STEPS: Record<EvaluationMode, readonly ProcessStepKey[]> = 
 /**
  * Cómo es el proceso para esta vacante (server component, sin JS): el candidato sabe qué le
  * espera antes de aplicar. El contenido cambia según la vacante use reto o entrevista técnica.
+ * Con sesión de candidato (`account`), el primer paso no pide confirmar el correo: ya está
+ * verificado y la aplicación llega directo a la empresa.
  */
-export async function HiringProcess({ mode, org }: { mode: EvaluationMode; org: string }) {
+export async function HiringProcess({
+  mode,
+  org,
+  account = false,
+}: {
+  mode: EvaluationMode;
+  org: string;
+  account?: boolean;
+}) {
   const t = await getTranslations('careers.process');
-  const steps: ProcessStep[] = PROCESS_STEPS[mode].map((key) => ({
-    id: key,
-    title: t(`steps.${key}.title`, { org }),
-    detail: t(`steps.${key}.detail`, { org }),
-    meta: t(`steps.${key}.meta`),
-    icon: <Icon name={STEP_ICON[key]} size={16} />,
-  }));
+  const steps: ProcessStep[] = PROCESS_STEPS[mode].map((key) => {
+    const copy = key === 'apply' && account ? 'applyAccount' : key;
+    return {
+      id: key,
+      title: t(`steps.${copy}.title`, { org }),
+      detail: t(`steps.${copy}.detail`, { org }),
+      meta: t(`steps.${copy}.meta`),
+      icon: <Icon name={STEP_ICON[key]} size={16} />,
+    };
+  });
   return (
     <section aria-labelledby="job-process" className="space-y-5">
       <div className="space-y-2">

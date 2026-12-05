@@ -17,9 +17,14 @@ import {
   Icon,
   Notice,
   SegmentedMeter,
+  Skeleton,
   TextArea,
   TextField,
 } from '@hiremind/ui';
+import { AccountApplyPanel } from '@/features/candidate-account/account-apply-panel';
+import { signInHref } from '@/lib/candidate/paths';
+import { useCandidateSession } from '@/lib/candidate/session';
+import { careersPath } from '@/lib/api/careers';
 import { formatBytes, validateCvFile, type CvFileError, CV_MAX_MB } from '@/lib/hiring/cv-file';
 import { getTurnstileToken } from '@/lib/demo/turnstile';
 import { uploadApplication, type ApplyOutcome } from '@/lib/careers/upload';
@@ -31,6 +36,60 @@ export interface ApplyPanelProps {
   readonly orgName: string;
   readonly consentVersion: string;
   readonly turnstileSiteKey?: string | undefined;
+  /** El servidor vio la pista de sesión de candidato (hm_cah): vale la pena consultar /me. */
+  readonly accountHint?: boolean;
+}
+
+/**
+ * Panel de aplicación: con sesión de candidato, "Aplicar con mi perfil" (y la opción de aplicar sin
+ * cuenta); sin sesión, el formulario de invitado de siempre con un acceso a "Entrar". La cuenta es
+ * opcional: el flujo de invitado no cambia.
+ */
+export function ApplyPanel({ accountHint = false, ...props }: ApplyPanelProps) {
+  const session = useCandidateSession(accountHint);
+  const [mode, setMode] = useState<'account' | 'guest'>('account');
+
+  if (session.status === 'loading') {
+    return (
+      <div className="relative border border-candidate/45 bg-panel" aria-busy>
+        <span aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-candidate" />
+        <div className="space-y-5 px-6 py-7">
+          <Skeleton className="h-7 w-2/3" />
+          <Skeleton className="h-20 w-full" />
+          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-10 w-full" />
+        </div>
+      </div>
+    );
+  }
+  if (session.status === 'signed-in' && mode === 'account') {
+    return (
+      <AccountApplyPanel
+        session={session.session}
+        {...props}
+        onGuest={() => {
+          setMode('guest');
+        }}
+      />
+    );
+  }
+  return (
+    <GuestApplyPanel
+      {...props}
+      {...(session.status === 'signed-in'
+        ? {
+            onUseAccount: () => {
+              setMode('account');
+            },
+          }
+        : {})}
+    />
+  );
+}
+
+interface GuestApplyPanelProps extends ApplyPanelProps {
+  /** Con sesión de candidato: volver a "Aplicar con mi perfil". */
+  readonly onUseAccount?: () => void;
 }
 
 type FieldErrors = Partial<
@@ -45,14 +104,16 @@ type Phase =
  * de la subida y termina en "revisa tu correo". Turnstile corre solo al enviar y solo pide
  * interacción si hace falta.
  */
-export function ApplyPanel({
+function GuestApplyPanel({
   slug,
   jobId,
   jobTitle,
   orgName,
   consentVersion,
   turnstileSiteKey,
-}: ApplyPanelProps) {
+  onUseAccount,
+}: GuestApplyPanelProps) {
+  const tc = useTranslations('candidateAccount.apply');
   const t = useTranslations('careers.apply');
   const locale = useLocale() as Locale;
   const reduce = useReducedMotion();
@@ -211,6 +272,29 @@ export function ApplyPanel({
             </h2>
             <p className="text-sm text-text-3">{t('subtitle', { title: jobTitle })}</p>
           </header>
+
+          {/* La cuenta es opcional: un acceso discreto, el formulario de invitado sigue igual. */}
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-l-2 border-candidate/50 pl-3 text-sm text-text-2">
+            {onUseAccount ? (
+              <button
+                type="button"
+                onClick={onUseAccount}
+                className="text-candidate underline-offset-4 hover:underline"
+              >
+                {tc('useAccount')}
+              </button>
+            ) : (
+              <>
+                {tc('haveAccount')}
+                <Link
+                  href={signInHref(careersPath(slug, jobId))}
+                  className="text-candidate underline-offset-4 hover:underline"
+                >
+                  {tc('signInToApply')}
+                </Link>
+              </>
+            )}
+          </p>
 
           <fieldset className="space-y-4" disabled={sending}>
             <legend className="mb-3 text-sm font-medium text-candidate">{t('sectionYou')}</legend>

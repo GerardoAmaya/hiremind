@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { loginRedirectFor } from './lib/auth/redirect';
+import { candidateSignInRedirectFor } from './lib/candidate/paths';
 import { buildCsp, mediaOrigins } from './lib/csp';
 import { TURNSTILE_ORIGIN } from './lib/demo/turnstile';
 import { apiRequestHeaders } from './lib/edge-headers';
@@ -22,6 +23,13 @@ export function proxy(request: NextRequest) {
   );
   if (loginUrl) {
     return NextResponse.redirect(new URL(loginUrl, request.url));
+  }
+  // Cuenta de candidato: otro reino, otras cookies (hm_ca / pista hm_cah), otra página de entrada.
+  const candidateSignIn = candidateSignInRedirectFor(request.nextUrl.pathname, (name) =>
+    request.cookies.has(name),
+  );
+  if (candidateSignIn) {
+    return NextResponse.redirect(new URL(candidateSignIn, request.url));
   }
 
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');

@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  ArrowRight,
   ArrowUpRight,
   Banknote,
   Briefcase,
@@ -45,6 +46,7 @@ import { cn } from '../cn';
  */
 const ICONS = {
   arrowLeft: ArrowLeft,
+  arrowRight: ArrowRight,
   arrowUpRight: ArrowUpRight,
   salary: Banknote,
   briefcase: Briefcase,

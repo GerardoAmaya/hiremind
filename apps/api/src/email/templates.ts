@@ -16,11 +16,11 @@ export function escapeHtml(value: string): string {
 }
 
 // Un salto de línea en el asunto permitiría inyectar cabeceras: se colapsa a espacios.
-function oneLine(value: string): string {
+export function oneLine(value: string): string {
   return value.replace(/[\r\n\t]+/g, ' ').trim();
 }
 
-function formatDate(date: Date, language: Locale): string {
+export function formatDate(date: Date, language: Locale): string {
   return new Intl.DateTimeFormat(language === 'es' ? 'es' : 'en', {
     dateStyle: 'long',
     timeStyle: 'short',
@@ -28,7 +28,7 @@ function formatDate(date: Date, language: Locale): string {
   }).format(date);
 }
 
-function layout(
+export function layout(
   paragraphs: string[],
   cta: { label: string; url: string } | null,
   footer: string,

@@ -17,6 +17,7 @@ import {
   buildHrGradeRequest,
   buildProductGradeRequest,
   buildCvProfileRequest,
+  buildCandidateAccountProfileRequest,
   buildHrCaseGenRequest,
   buildOrgRepoChallengeRequest,
   buildOrgRepoStoryTestsRequest,
@@ -50,6 +51,7 @@ import type {
   BehavioralEvaluation,
   BugReportMatchOutput,
   CandidateProfile,
+  CandidateProfileExtraction,
   CodeReviewOutput,
   DefenseBankOutput,
   DefenseEvaluation,
@@ -86,6 +88,8 @@ export const AI_CALL_RECORDER = Symbol('AI_CALL_RECORDER');
  */
 export interface AiRequestBuilders {
   cvProfile(input: { pdf: Uint8Array }): StructuredRequest<CandidateProfile>;
+  /** Cuentas de candidato: propuesta de perfil propio desde su CV (la persona la revisa). */
+  candidateProfileImport(input: { pdf: Uint8Array }): StructuredRequest<CandidateProfileExtraction>;
   jobDraft(input: JobDraftRequest): StructuredRequest<JobDraft>;
   behavioralEval(input: BehavioralEvalInput): StructuredRequest<BehavioralEvaluation>;
   challengeGen(input: ChallengeGenInput): StructuredRequest<GeneratedChallenge>;
@@ -132,6 +136,9 @@ export function createUnconfiguredAiService(): AiService {
 export function createUnconfiguredAiRequests(): AiRequestBuilders {
   return {
     cvProfile: () => {
+      throw notConfigured();
+    },
+    candidateProfileImport: () => {
       throw notConfigured();
     },
     jobDraft: () => {
@@ -215,8 +222,10 @@ export class PrismaAiCallRecorder implements AiCallRecorder {
       correlationId: call.correlationId?.slice(0, 80) ?? null,
     };
     if (call.organizationId === null) {
+      // createMany: sin RETURNING. La política de lectura de AiCall no deja ver filas sin empresa
+      // (solo el agregado del tope global), así que un create con RETURNING sería rechazado.
       await this.db.withoutOrg((tx) =>
-        tx.aiCall.create({ data: { ...data, organizationId: null } }),
+        tx.aiCall.createMany({ data: [{ ...data, organizationId: null }] }),
       );
       return;
     }
@@ -289,6 +298,7 @@ export function createConfiguredAiService(env: ApiEnv, recorder: AiCallRecorder)
 
 export const aiRequestBuilders: AiRequestBuilders = {
   cvProfile: (input) => buildCvProfileRequest(input),
+  candidateProfileImport: (input) => buildCandidateAccountProfileRequest(input),
   jobDraft: (input) => buildJobDraftRequest(input),
   behavioralEval: (input) => buildBehavioralEvalRequest(input),
   challengeGen: (input) => buildChallengeGenRequest(input),

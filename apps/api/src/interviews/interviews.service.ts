@@ -15,6 +15,7 @@ import { audit } from '../audit/audit.js';
 import type { AuthContext } from '../auth/guards.js';
 import { generateOpaqueToken, hashToken } from '../auth/token.service.js';
 import { ApiError, candidateArchived, conflict, notFound } from '../common/api-error.js';
+import { normalizeEmail } from '../common/normalize-email.js';
 import { API_ENV } from '../config.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { EmailService } from '../email/email.service.js';
@@ -402,37 +403,78 @@ export class InterviewsService {
   /** Nuevo magic link (el anterior deja de funcionar al cambiar el hash) y nuevo correo. */
   async resend(auth: AuthContext, interviewId: string): Promise<IssuedInterview> {
     const link = newMagicLink();
-    const { interview, mail } = await this.db.tenant(async (tx) => {
-      const current = await tx.interview.findUnique({
-        where: { id: interviewId },
-        select: { status: true },
-      });
-      if (current === null) throw interviewNotFound();
-      if (isTerminalStatus(current.status)) throw conflict('The interview is closed');
-      const updated = await tx.interview.updateMany({
-        where: { id: interviewId, status: current.status },
-        data: { magicLinkHash: link.hash, linkExpiresAt: link.expiresAt },
-      });
-      if (updated.count !== 1) throw conflict('The interview changed, try again');
-      await audit(tx, {
-        organizationId: auth.orgId,
-        actorId: auth.userId,
-        action: 'interview.link_resent',
-        targetType: 'Interview',
-        targetId: interviewId,
-        after: { linkExpiresAt: link.expiresAt.toISOString() },
-      });
-      const row = await tx.interview.findUniqueOrThrow({
-        where: { id: interviewId },
-        include: interviewInclude,
-      });
-      return { interview: toInterview(row), mail: await loadInvitationMail(tx, interviewId) };
-    });
-
+    const { interview, mail } = await this.db.tenant((tx) =>
+      this.rotateLink(tx, { organizationId: auth.orgId, actorId: auth.userId }, interviewId, link),
+    );
     const magicLink = this.magicLinkUrl(link.token);
     const demo = await this.policy.isDemo(auth.orgId);
     await this.sendInvitation(mail, magicLink, link.expiresAt, demo);
     return { interview, magicLink, demo };
+  }
+
+  /**
+   * Reenvío pedido por el propio candidato desde su cuenta ("Mis aplicaciones"): mismo link nuevo
+   * y mismo correo que el reenvío del reclutador, pero SOLO al correo del candidato de esa
+   * entrevista, que debe coincidir con el correo verificado de la cuenta (si no, 404).
+   */
+  async resendForCandidate(
+    organizationId: string,
+    interviewId: string,
+    verifiedEmail: string,
+  ): Promise<void> {
+    const link = newMagicLink();
+    const { mail } = await this.db.asOrg(organizationId, async (tx) => {
+      const owner = await tx.interview.findUnique({
+        where: { id: interviewId },
+        select: { candidate: { select: { email: true } } },
+      });
+      // Correo normalizado en ambos lados (aplicaciones de invitado vinculadas pueden traer
+      // mayúsculas o espacios guardados por otra vía).
+      if (
+        owner === null ||
+        normalizeEmail(owner.candidate.email) !== normalizeEmail(verifiedEmail)
+      ) {
+        throw interviewNotFound();
+      }
+      return this.rotateLink(tx, { organizationId, actorId: null }, interviewId, link, {
+        via: 'candidate_account',
+      });
+    });
+    const demo = await this.policy.isDemo(organizationId);
+    await this.sendInvitation(mail, this.magicLinkUrl(link.token), link.expiresAt, demo);
+  }
+
+  private async rotateLink(
+    tx: Tx,
+    actor: { organizationId: string; actorId: string | null },
+    interviewId: string,
+    link: ReturnType<typeof newMagicLink>,
+    extra: Record<string, string> = {},
+  ): Promise<{ interview: Interview; mail: InvitationMail }> {
+    const current = await tx.interview.findUnique({
+      where: { id: interviewId },
+      select: { status: true },
+    });
+    if (current === null) throw interviewNotFound();
+    if (isTerminalStatus(current.status)) throw conflict('The interview is closed');
+    const updated = await tx.interview.updateMany({
+      where: { id: interviewId, status: current.status },
+      data: { magicLinkHash: link.hash, linkExpiresAt: link.expiresAt },
+    });
+    if (updated.count !== 1) throw conflict('The interview changed, try again');
+    await audit(tx, {
+      organizationId: actor.organizationId,
+      actorId: actor.actorId,
+      action: 'interview.link_resent',
+      targetType: 'Interview',
+      targetId: interviewId,
+      after: { linkExpiresAt: link.expiresAt.toISOString(), ...extra },
+    });
+    const row = await tx.interview.findUniqueOrThrow({
+      where: { id: interviewId },
+      include: interviewInclude,
+    });
+    return { interview: toInterview(row), mail: await loadInvitationMail(tx, interviewId) };
   }
 
   /**

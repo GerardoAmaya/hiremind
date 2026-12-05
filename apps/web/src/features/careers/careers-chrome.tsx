@@ -1,15 +1,21 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
+import { CandidateMenu } from '@/features/candidate-account/candidate-menu';
+import { hasCandidateSessionHint } from '@/lib/candidate/server';
 import { LocaleSwitch } from '@/features/auth/locale-switch';
 import { ThemePreferenceSwitch } from '@/features/theme/theme-preference';
+import { CareersFooter } from './careers-footer';
 
 /**
  * Marco de la página pública de empleos: barra mínima (la empresa es la protagonista, HireMind
- * firma discreto), idioma y tema, y un pie con la política de datos. Sin navegación de consola.
+ * firma discreto), idioma, tema y la entrada a la cuenta de candidato, y un pie con la política de
+ * datos (su texto cambia en el área de la cuenta). Sin navegación de consola.
  */
 export async function CareersChrome({ children }: { children: ReactNode }) {
   const t = await getTranslations('careers.chrome');
+  // Pista de sesión (sin secreto): solo decide si vale la pena consultar /me en el cliente.
+  const hint = await hasCandidateSessionHint();
   return (
     <div className="flex min-h-screen flex-col">
       <a
@@ -29,9 +35,10 @@ export async function CareersChrome({ children }: { children: ReactNode }) {
               HireMind AI
             </Link>
           </p>
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <ThemePreferenceSwitch />
             <LocaleSwitch />
+            <CandidateMenu hint={hint} />
           </div>
         </div>
       </header>
@@ -40,13 +47,7 @@ export async function CareersChrome({ children }: { children: ReactNode }) {
       </main>
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm text-text-3 sm:px-8">
-          <span>{t('footer')}</span>
-          <Link
-            href="/privacy"
-            className="underline-offset-4 hover:text-foreground hover:underline"
-          >
-            {t('privacy')}
-          </Link>
+          <CareersFooter />
         </div>
       </footer>
     </div>

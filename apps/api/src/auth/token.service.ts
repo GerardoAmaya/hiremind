@@ -1,6 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { ACCESS_TOKEN_TTL_SECONDS, type ApiEnv } from '@hiremind/shared';
+import {
+  ACCESS_TOKEN_TTL_SECONDS,
+  CANDIDATE_ACCESS_TTL_SECONDS,
+  type ApiEnv,
+} from '@hiremind/shared';
 import { jwtVerify, SignJWT } from 'jose';
 import { z } from 'zod';
 import { API_ENV } from '../config.js';
@@ -9,16 +13,23 @@ const ISSUER = 'hiremind-api';
 const AUDIENCE = 'hiremind';
 // Audiencia propia: un token de candidato nunca sirve como access token de empresa, ni al revés.
 const CANDIDATE_AUDIENCE = 'hiremind-candidate';
+// Cuentas de candidato: otra audiencia más. Ni el access token de empresa ni la sesión de
+// entrevista (hm_cs) sirven aquí, y este token no sirve en ninguno de esos reinos.
+const CANDIDATE_ACCOUNT_AUDIENCE = 'hiremind-candidate-account';
 
 /**
  * Tokens de un solo propósito (cookies de la entrada con Google). Cada propósito tiene su propia
  * audiencia y un claim `pur`: nunca se confunden con un access token ni entre sí.
  */
 // F4.6: github_install = cookie de estado de la instalación de la GitHub App (empresa + usuario).
-export type PurposeToken = 'google_oauth' | 'google_pending' | 'github_install';
+// candidate_google_oauth = transacción OIDC de la entrada con Google de una cuenta de candidato.
+export type PurposeToken =
+  'google_oauth' | 'google_pending' | 'github_install' | 'candidate_google_oauth';
 const purposeAudience = (purpose: PurposeToken) => `hiremind-${purpose}`;
 
 const accessClaimsSchema = z.object({ sub: z.uuid(), org: z.uuid() });
+// `knd` explícito: aunque alguien reutilizara la audiencia, el tipo de sujeto no se confunde.
+const candidateAccountClaimsSchema = z.object({ sub: z.uuid(), knd: z.literal('candidate') });
 const candidateClaimsSchema = z.object({
   sub: z.uuid(),
   org: z.uuid(),
@@ -76,6 +87,34 @@ export class TokenService {
       .setIssuedAt()
       .setExpirationTime(`${String(ACCESS_TOKEN_TTL_SECONDS)}s`)
       .sign(this.key);
+  }
+
+  /** Access token de una cuenta de candidato (cookie hm_ca, 15 min). */
+  signCandidateAccount(accountId: string): Promise<string> {
+    return new SignJWT({ knd: 'candidate' })
+      .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+      .setSubject(accountId)
+      .setIssuer(ISSUER)
+      .setAudience(CANDIDATE_ACCOUNT_AUDIENCE)
+      .setIssuedAt()
+      .setExpirationTime(`${String(CANDIDATE_ACCESS_TTL_SECONDS)}s`)
+      .sign(this.key);
+  }
+
+  /** Devuelve el id de la cuenta si firma, audiencia, emisor, expiración y claims son válidos. */
+  async verifyCandidateAccount(token: string): Promise<string | null> {
+    if (token.length > 4096) return null;
+    try {
+      const { payload } = await jwtVerify(token, this.key, {
+        algorithms: ['HS256'],
+        issuer: ISSUER,
+        audience: CANDIDATE_ACCOUNT_AUDIENCE,
+      });
+      const claims = candidateAccountClaimsSchema.safeParse(payload);
+      return claims.success ? claims.data.sub : null;
+    } catch {
+      return null;
+    }
   }
 
   signCandidate(claims: CandidateClaims, expiresAt: Date): Promise<string> {

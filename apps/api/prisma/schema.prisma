@@ -11,6 +11,8 @@
 // (TechnicalQuestionSet) para la entrevista técnica por voz.
 // Careers: página pública de empleos (Job.published, slug de la empresa) y aplicaciones
 // (Application) confirmadas por correo antes de crear el candidato (Candidate.source).
+// Cuentas de candidato (opcionales): reino propio, sin empresa (CandidateAccount, sus refresh
+// tokens y links mágicos). RLS por la cuenta autenticada (app.current_candidate_account).
 // Toda tabla de una empresa lleva organizationId: filtro en la extensión de Prisma + RLS en PostgreSQL.
 
 generator client {
@@ -488,19 +490,99 @@ model Application {
   reviewedAt        DateTime?         @db.Timestamptz(3)
   decidedAt         DateTime?         @db.Timestamptz(3)
   decidedById       String?           @db.Uuid
+  // Cuentas de candidato: aplicación hecha con "Aplicar con mi perfil". La cuenta solo LEE el
+  // estado (RLS); al borrarse la cuenta queda NULL y la aplicación sigue las reglas de la empresa.
+  candidateAccountId       String?    @db.Uuid
+  // Lo que la persona vio al aplicar (para "Mis aplicaciones" sin leer Job ni Organization).
+  jobTitleSnapshot         String?
+  organizationNameSnapshot String?
+  organizationSlugSnapshot String?
   createdAt         DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime          @updatedAt @db.Timestamptz(3)
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  job          Job          @relation(fields: [organizationId, jobId], references: [organizationId, id], onDelete: Cascade)
-  candidate    Candidate?   @relation(fields: [organizationId, candidateId], references: [organizationId, id], onDelete: Cascade)
-  interview    Interview?   @relation(fields: [organizationId, interviewId], references: [organizationId, id], onDelete: Cascade)
+  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  job              Job               @relation(fields: [organizationId, jobId], references: [organizationId, id], onDelete: Cascade)
+  candidate        Candidate?        @relation(fields: [organizationId, candidateId], references: [organizationId, id], onDelete: Cascade)
+  interview        Interview?        @relation(fields: [organizationId, interviewId], references: [organizationId, id], onDelete: Cascade)
+  candidateAccount CandidateAccount? @relation(fields: [candidateAccountId], references: [id], onDelete: SetNull)
 
   @@unique([organizationId, jobId, email])
   @@unique([organizationId, id])
   @@index([organizationId, status, createdAt])
   @@index([organizationId, candidateId])
   @@index([status, confirmExpiresAt])
+  @@index([candidateAccountId, createdAt])
+}
+
+// ---------- Cuentas de candidato (opcionales) ----------
+
+// Cuenta propia del aspirante, SIN empresa: un reino de autenticación aparte del de User. Se entra
+// con Google (sub verificado) o con un link mágico (correo verificado); sin contraseñas.
+// El CV vive en R2 con llave aleatoria propia; al aplicar se COPIA a una llave de la empresa.
+model CandidateAccount {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  // En minúsculas; verificado siempre (Google con email_verified o link mágico).
+  email           String    @unique
+  emailVerifiedAt DateTime  @db.Timestamptz(3)
+  googleSubject   String?   @unique
+  // Entró alguna vez con link mágico (solo para mostrar los métodos de entrada).
+  hasEmailSignIn  Boolean   @default(false)
+  name            String
+  phone           String?
+  location        String?
+  headline        String?
+  summary         String?
+  links           String[]  @default([])
+  languages       String[]  @default([])
+  locale          Locale    @default(es)
+  cvKey           String?
+  cvSizeBytes     Int?
+  cvUploadedAt    DateTime? @db.Timestamptz(3)
+  consentVersion  String
+  consentedAt     DateTime  @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+
+  refreshTokens CandidateRefreshToken[]
+  applications  Application[]
+}
+
+// Refresh token del candidato: solo el SHA-256; una familia agrupa las rotaciones de una sesión.
+model CandidateRefreshToken {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  tokenHash          String    @unique
+  familyId           String    @db.Uuid
+  candidateAccountId String    @db.Uuid
+  expiresAt          DateTime  @db.Timestamptz(3)
+  revokedAt          DateTime? @db.Timestamptz(3)
+  replacedById       String?   @unique @db.Uuid
+  createdAt          DateTime  @default(now()) @db.Timestamptz(3)
+
+  candidateAccount CandidateAccount       @relation(fields: [candidateAccountId], references: [id], onDelete: Cascade)
+  replacedBy       CandidateRefreshToken? @relation("CandidateRotation", fields: [replacedById], references: [id], onDelete: SetNull)
+  replaces         CandidateRefreshToken? @relation("CandidateRotation")
+
+  @@index([familyId])
+  @@index([candidateAccountId])
+  @@index([expiresAt])
+}
+
+// Link mágico de entrada: un solo uso, vence en minutos, solo el SHA-256 del token. Guarda la
+// versión del aviso aceptado (pesa si la cuenta se crea al canjearlo) y el destino ya saneado.
+model CandidateMagicLink {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  tokenHash      String    @unique
+  email          String
+  locale         Locale    @default(es)
+  // null = se pidió sin la casilla del aviso (cuenta existente); el canje lo exige si es nueva.
+  consentVersion String?
+  returnTo       String?
+  expiresAt      DateTime  @db.Timestamptz(3)
+  consumedAt     DateTime? @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([email])
+  @@index([expiresAt])
 }
 
 // ---------- Careers polish: publicación de vacantes y marca de la empresa ----------
@@ -551,6 +633,18 @@ model CareersProfile {
   updatedAt       DateTime     @updatedAt @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+// Reserva atómica de "Importar desde CV" (IA): una fila por importación, ANTES de llamar a la IA,
+// bajo un advisory lock. Cuenta solicitudes (no intentos ni filas de AiCall) y va por el hash del
+// correo verificado, así borrar la cuenta y volver a entrar no reinicia la cuota del día.
+model CandidateImportReservation {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  emailHash String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@index([emailHash, createdAt])
 }
 
 // ---------- F3: rondas, voz y evaluaciones ----------

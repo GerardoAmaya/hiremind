@@ -52,6 +52,15 @@ export function brandingLogoKey(orgId: string, extension: 'png' | 'jpg' | 'webp'
   return `${orgId}/branding/${randomUUID()}.${extension}`;
 }
 
+/**
+ * Cuentas de candidato: CV propio de la cuenta `candidate-accounts/<accountId>/<uuid>.pdf`. Fuera
+ * de toda empresa; al aplicar se COPIA a una llave de la empresa (nunca se comparte la llave).
+ */
+export function candidateAccountCvKey(accountId: string): string {
+  if (!UUID.test(accountId)) throw new Error('Invalid account id for storage key');
+  return `candidate-accounts/${accountId}/${randomUUID()}.pdf`;
+}
+
 @Injectable()
 export class S3StorageService extends StorageService implements OnModuleInit {
   private readonly logger = new Logger('Storage');

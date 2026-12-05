@@ -1232,6 +1232,37 @@
         "title": "Registros sin datos personales",
         "body": "Los registros técnicos no guardan tu nombre, correo, voz ni respuestas."
       }
+    },
+    "account": {
+      "title": "Cuenta de candidato",
+      "version": "Versión del aviso: {version}",
+      "lede": "La cuenta es opcional. Si la creas en la página de empleos de una empresa, esto es lo que guarda HireMind y cómo lo tratamos.",
+      "items": {
+        "stores": {
+          "title": "Qué guarda",
+          "body": "Tu correo verificado, cómo entras (Google o link por correo), los datos que escribes en tu perfil (nombre, titular, ubicación, teléfono, resumen, enlaces e idiomas), tu CV en PDF y la versión de este aviso con la fecha en que lo aceptaste."
+        },
+        "retention": {
+          "title": "Hasta cuándo",
+          "body": "Hasta que borres la cuenta. No vence sola ni la ve ninguna empresa hasta que aplicas a una de sus vacantes."
+        },
+        "ai": {
+          "title": "Importar desde CV con IA",
+          "body": "Solo si lo pides: la IA lee tu PDF y te propone campos. Nada se guarda solo, ni la propuesta ni el PDF. Hay un número limitado de importaciones por día."
+        },
+        "export": {
+          "title": "Descargar tus datos",
+          "body": "Desde Mi perfil descargas un JSON con tu perfil, el consentimiento, tus aplicaciones y un link temporal a tu CV."
+        },
+        "delete": {
+          "title": "Borrar la cuenta",
+          "body": "Borra tu perfil, tu CV, tus sesiones y las aplicaciones que aún no llegaron a ninguna empresa."
+        },
+        "orgs": {
+          "title": "Lo que queda en cada empresa",
+          "body": "Al aplicar, la empresa recibe una copia de tu nombre, correo, enlaces y CV. Esa copia sigue sus reglas de retención; puedes borrarla desde Mis aplicaciones o desde el link del correo de cada aplicación. Las aplicaciones que enviaste como invitado con este mismo correo, una vez confirmadas, también aparecen en Mis aplicaciones, donde ves su estado, entras a la entrevista o borras tus datos en esa empresa."
+        }
+      }
     }
   },
   "behavioral": {
@@ -5724,7 +5755,8 @@
       "skip": "Saltar al contenido",
       "poweredBy": "Proceso de selección con",
       "footer": "Tus datos se usan solo para este proceso y puedes borrarlos cuando quieras.",
-      "privacy": "Política de datos"
+      "privacy": "Política de datos",
+      "footerAccount": "Tu cuenta y tu CV se guardan hasta que la borres. Cada empresa conserva sus aplicaciones según sus reglas."
     },
     "page": {
       "metaTitle": "Empleos en {org}",
@@ -5811,6 +5843,11 @@
           "title": "{org} revisa y decide",
           "detail": "El equipo de {org} revisa un informe con la evidencia de cada paso y te contacta con su decisión.",
           "meta": "Lo decide una persona"
+        },
+        "applyAccount": {
+          "title": "Aplica con tu perfil",
+          "detail": "Tu correo ya está verificado: la aplicación llega a {org} en cuanto la envías, sin confirmar nada.",
+          "meta": "1 min"
         }
       }
     },
@@ -6123,5 +6160,306 @@
     "logoPrompt": "Suelta una imagen aquí o elige un archivo",
     "logoUploading": "Subiendo logo…",
     "aboutPlaceholder": "Qué hace tu empresa y por qué a la gente le gusta trabajar ahí."
+  },
+  "candidateAccount": {
+    "menu": {
+      "signIn": "Entrar",
+      "open": "menú de la cuenta",
+      "signedInAs": "Sesión iniciada como",
+      "profile": "Mi perfil",
+      "applications": "Mis aplicaciones",
+      "signOut": "Salir"
+    },
+    "signIn": {
+      "metaTitle": "Entrar a tu cuenta de candidato",
+      "title": "Tu perfil, listo para cada vacante",
+      "lead": "Guarda tus datos y tu CV una vez. Después aplicas con un clic y sigues cada proceso desde un solo lugar.",
+      "perks": {
+        "apply": {
+          "title": "Aplica con tu perfil",
+          "body": "Tu nombre, tu correo y tu CV ya van en la aplicación: solo confirmas."
+        },
+        "track": {
+          "title": "Sigue cada aplicación",
+          "body": "Ves si está enviada, en revisión o si te invitaron a entrevista."
+        },
+        "control": {
+          "title": "Tus datos, bajo tu control",
+          "body": "Descárgalos o borra la cuenta cuando quieras."
+        }
+      },
+      "optional": "La cuenta es opcional: también puedes aplicar sin ella desde cada vacante.",
+      "panelTitle": "Entra o crea tu cuenta",
+      "panelLead": "Sin contraseñas: con Google o con un link a tu correo.",
+      "deleted": "Borramos tu cuenta, tu perfil y tu CV.",
+      "errors": {
+        "email": "Escribe un correo válido.",
+        "google": {
+          "google_state": "La entrada con Google venció. Vuelve a intentarlo.",
+          "google_failed": "Google no respondió. Inténtalo de nuevo o entra con tu correo.",
+          "google_unverified": "Tu correo de Google no está verificado. Entra con el link por correo.",
+          "google_cancelled": "Cancelaste la entrada con Google.",
+          "google_disabled": "La entrada con Google no está disponible ahora. Usa tu correo.",
+          "consent_required": "Para crear tu cuenta con Google, marca primero la casilla de la política de datos."
+        }
+      },
+      "consent": "Acepto la política de datos de las cuentas de candidato",
+      "consentDetail": "Solo hace falta para crear la cuenta. Guardamos tu perfil y tu CV hasta que la borres.",
+      "consentLink": "Leer la política de datos",
+      "google": "Continuar con Google",
+      "or": "o con tu correo",
+      "email": "Correo",
+      "emailHint": "Te enviamos un link para entrar. Sirve una sola vez.",
+      "failures": {
+        "rate": "Demasiados intentos seguidos. Espera unos minutos.",
+        "network": "No pudimos enviar el link. Revisa tu conexión e inténtalo de nuevo."
+      },
+      "submit": "Enviarme el link",
+      "sending": "Enviando",
+      "sentTitle": "Revisa tu correo",
+      "sentBody": "Enviamos un link a <strong>{email}</strong>. Ábrelo para entrar a tu cuenta.",
+      "sentStep1": "El link vence en 15 minutos y solo funciona una vez.",
+      "sentStep2": "Al abrirlo vuelves a donde estabas.",
+      "sentSpam": "¿No llegó en unos minutos? Revisa la carpeta de spam o pide otro.",
+      "sentRetry": "Usar otro correo"
+    },
+    "verify": {
+      "metaTitle": "Entrar a tu cuenta",
+      "title": "Entra a tu cuenta",
+      "body": "Confirma para abrir tu cuenta de candidato en este navegador.",
+      "action": "Entrar a mi cuenta",
+      "working": "Entrando",
+      "failed": "No pudimos completar la entrada. Revisa tu conexión e inténtalo de nuevo.",
+      "invalidTitle": "Este link ya no sirve",
+      "invalidBody": "Los links vencen a los 15 minutos y solo funcionan una vez. Pide uno nuevo.",
+      "retry": "Pedir otro link",
+      "as": "Vas a entrar como <strong>{email}</strong>.",
+      "asLoading": "Comprobando el link",
+      "notMe": "¿No es tu correo? No entres: alguien pudo enviarte su link. Pide uno para tu correo.",
+      "notMeAction": "No soy yo",
+      "consentNeeded": "Es una cuenta nueva: acepta la política de datos para crearla.",
+      "consentError": "Marca la casilla para crear tu cuenta."
+    },
+    "shell": {
+      "nav": "Tu cuenta",
+      "profile": "Mi perfil",
+      "applications": "Mis aplicaciones",
+      "signOut": "Salir",
+      "signingOut": "Saliendo"
+    },
+    "profile": {
+      "metaTitle": "Mi perfil",
+      "title": "Mi perfil",
+      "lead": "Lo que guardes aquí se usa al aplicar con tu perfil. Una empresa solo lo ve cuando aplicas a una de sus vacantes.",
+      "loading": "Cargando tu perfil",
+      "loadFailed": "No pudimos cargar tu perfil. Recarga la página.",
+      "formTitle": "Datos del perfil",
+      "sectionBasics": "Datos básicos",
+      "sectionLinks": "Enlaces e idiomas",
+      "fields": {
+        "name": "Nombre completo",
+        "headline": "Titular",
+        "location": "Ubicación",
+        "phone": "Teléfono (opcional)",
+        "summary": "Resumen",
+        "links": "Enlaces",
+        "languages": "Idiomas"
+      },
+      "headlineHint": "Tu rol actual o el que buscas, en una línea.",
+      "locationHint": "Ciudad y país. Nunca tu dirección.",
+      "summaryHint": "Unas líneas sobre tu experiencia.",
+      "linksHint": "GitHub, portafolio o LinkedIn. Hasta {max}. Solo los mostramos: nunca los visitamos.",
+      "linkRemove": "Quitar {token}",
+      "linkRejected": "No son enlaces válidos (deben empezar con https://): {tokens}",
+      "linkAdded": "{n, plural, one {# enlace agregado} other {# enlaces agregados}}",
+      "linkClear": "Quitar todos",
+      "languages": "Idiomas",
+      "languagesHint": "Por ejemplo: Español (nativo), Inglés (C1). Hasta {max}.",
+      "languagePlaceholder": "Inglés (C1)",
+      "languageAdd": "Agregar",
+      "languageRemove": "Quitar {language}",
+      "locale": "Idioma de los correos",
+      "localeEs": "Español",
+      "localeEn": "English",
+      "email": "Correo de la cuenta",
+      "signInMethods": "Entras con",
+      "methodGoogle": "Google",
+      "methodEmail": "Link por correo",
+      "unsaved": "Tienes cambios sin guardar.",
+      "upToDate": "Todo guardado.",
+      "save": "Guardar perfil",
+      "saving": "Guardando",
+      "saved": "Perfil guardado.",
+      "saveFailed": "No pudimos guardar el perfil. Inténtalo de nuevo.",
+      "errors": {
+        "name": "Escribe tu nombre (al menos 2 caracteres).",
+        "headline": "El titular es demasiado largo.",
+        "location": "La ubicación es demasiado larga.",
+        "phone": "Usa solo dígitos, espacios, +, guiones o paréntesis.",
+        "summary": "El resumen es demasiado largo.",
+        "links": "Revisa los enlaces: hasta {max}, cada uno con https://.",
+        "languages": "Revisa los idiomas: sin repetidos, hasta {max}."
+      },
+      "backToJob": "Volver a la vacante",
+      "leaveTitle": "¿Salir sin guardar?",
+      "leaveBody": "Tienes cambios en tu perfil que aún no guardaste. Si sales, se pierden.",
+      "leaveConfirm": "Salir sin guardar",
+      "leaveCancel": "Seguir editando"
+    },
+    "importer": {
+      "title": "Importar desde CV (PDF)",
+      "body": "Leemos tu CV con IA y te proponemos los campos. Tú revisas y decides qué usar: nada se guarda solo.",
+      "hint": "¿No tienes CV a mano? Descarga tu perfil de LinkedIn como PDF (Perfil → Más → Guardar en PDF) y súbelo aquí.",
+      "choose": "Importar desde CV (PDF)",
+      "reading": "Leyendo {file}",
+      "readingDetail": "Suele tardar unos segundos.",
+      "failures": {
+        "quota": "Llegaste al límite de importaciones de hoy. Puedes completar el perfil a mano.",
+        "rate": "Demasiados intentos seguidos. Espera un rato e inténtalo de nuevo.",
+        "unavailable": "La lectura con IA no está disponible ahora. Inténtalo más tarde o completa el perfil a mano.",
+        "file": "El archivo no es un PDF válido.",
+        "network": "No pudimos leer el CV. Inténtalo de nuevo."
+      },
+      "reviewTitle": "Revisa la propuesta",
+      "foundCount": "{n, plural, one {# campo encontrado} other {# campos encontrados}}",
+      "reviewLead": "Marca lo que quieras usar y edítalo si hace falta. Al pasarlo al formulario todavía no se guarda nada.",
+      "now": "Ahora",
+      "empty": "(vacío)",
+      "notFound": "No aparece en el PDF",
+      "proposedFor": "Propuesta para {field}",
+      "onePerLine": "Uno por línea.",
+      "useAsCv": "Usar también este PDF como mi CV",
+      "useAsCvDetail": "Reemplaza el CV guardado en tu cuenta.",
+      "aiNote": "Propuesta generada con IA a partir de tu PDF. Puede equivocarse: revísala antes de guardar.",
+      "apply": "Pasar al formulario",
+      "discard": "Descartar propuesta",
+      "applied": "Pasamos {n, plural, one {# campo} other {# campos}} al formulario. Revisa y guarda: aún no se guardó nada.",
+      "appliedWithCv": "Pasamos {n, plural, one {# campo} other {# campos}} al formulario y guardamos el PDF como tu CV. Revisa y guarda el perfil.",
+      "appliedCvFailed": "Pasamos {n, plural, one {# campo} other {# campos}} al formulario, pero no pudimos guardar el PDF como CV. Súbelo de nuevo abajo."
+    },
+    "cv": {
+      "title": "Tu CV",
+      "none": "Aún no subiste tu CV. Lo necesitas para aplicar con tu perfil.",
+      "current": "PDF de {size}, subido el {date}",
+      "view": "Ver CV",
+      "replace": "Reemplazar CV",
+      "upload": "Subir CV",
+      "prompt": "Arrastra tu PDF aquí o haz clic para elegirlo",
+      "hint": "Solo PDF, hasta {max} MB.",
+      "uploading": "Subiendo tu CV",
+      "uploaded": "CV actualizado.",
+      "failed": "No pudimos subir el CV. Inténtalo de nuevo.",
+      "viewFailed": "No pudimos abrir el CV. Inténtalo de nuevo.",
+      "uploadOnly": "O sube solo el PDF, sin importar datos"
+    },
+    "privacy": {
+      "title": "Tus datos",
+      "lead": "Puedes descargar todo lo que guardamos en tu cuenta o borrarla cuando quieras.",
+      "consent": "Aceptaste la política de datos ({version}).",
+      "policy": "Leer la política",
+      "export": "Descargar mis datos (JSON)",
+      "exporting": "Preparando",
+      "exportFailed": "No pudimos preparar la descarga. Inténtalo de nuevo.",
+      "delete": "Borrar mi cuenta",
+      "deleteTitle": "¿Borrar tu cuenta?",
+      "deleteBody1": "Borramos tu perfil, tu CV y las aplicaciones que aún no llegaron a ninguna empresa. Tu sesión se cierra.",
+      "deleteBody2": "Las aplicaciones que ya enviaste quedan en cada empresa y siguen sus reglas de retención. Para borrarlas, usa “Borrar mis datos en esta empresa” en Mis aplicaciones antes de borrar la cuenta, o el link del correo de cada aplicación.",
+      "deleteConfirmLabel": "Escribe tu correo para confirmar",
+      "deleteConfirm": "Borrar cuenta",
+      "deleteCancel": "Cancelar",
+      "deleteMismatch": "El correo no coincide con el de tu cuenta.",
+      "deleteFailed": "No pudimos borrar la cuenta. Inténtalo de nuevo."
+    },
+    "applications": {
+      "metaTitle": "Mis aplicaciones",
+      "title": "Mis aplicaciones",
+      "lead": "El estado de cada vacante a la que aplicaste con este correo, con tu perfil o como invitado.",
+      "loading": "Cargando tus aplicaciones",
+      "loadFailed": "No pudimos cargar tus aplicaciones.",
+      "retry": "Reintentar",
+      "emptyTitle": "Aún no hay aplicaciones",
+      "emptyBody": "Cuando apliques con tu perfil desde la página de empleos de una empresa, verás aquí cómo avanza. Las aplicaciones que confirmaste como invitado con este mismo correo también aparecen aquí.",
+      "submitted": "enviada el {date}",
+      "status": {
+        "SUBMITTED": "Enviada",
+        "IN_REVIEW": "En revisión",
+        "INVITED": "Invitación",
+        "NOT_SELECTED": "Cerrada"
+      },
+      "trackLabel": "Avance de la aplicación",
+      "steps": {
+        "sent": "Envío",
+        "review": "Revisión",
+        "invite": "Entrevista"
+      },
+      "stepCurrent": "(paso actual)",
+      "stepDone": "(completado)",
+      "stepPending": "(pendiente)",
+      "invited": "Te enviamos la invitación por correo. Ábrela desde ese link para empezar la entrevista. ¿No la encuentras? Pide un link nuevo.",
+      "notSelected": "La empresa siguió con otras personas para esta vacante.",
+      "viewJob": "Ver vacante",
+      "jobGone": "La vacante ya no está publicada.",
+      "deleteData": "Borrar mis datos en esta empresa",
+      "deleteTitle": "¿Borrar tus datos en {org}?",
+      "deleteBody": "{org} deja de tener tu CV, tu perfil y esta aplicación. No se puede deshacer.",
+      "deleteConfirm": "Borrar datos",
+      "deleteCancel": "Cancelar",
+      "deleted": "Pedimos el borrado de tus datos en {org}.",
+      "deleteFailed": "No pudimos pedir el borrado. Inténtalo de nuevo.",
+      "privacyNote": "Solo ves el estado. Las notas y evaluaciones de cada empresa no se comparten.",
+      "resend": "Reenviar invitación",
+      "resending": "Enviando",
+      "resent": "Te enviamos un link nuevo a tu correo. El anterior ya no sirve.",
+      "resendFailed": "No pudimos reenviar la invitación. Inténtalo de nuevo.",
+      "resendRate": "Ya pediste varios links hoy. Revisa tu correo (también spam) o vuelve mañana.",
+      "resendClosed": "Esta entrevista ya terminó o la empresa la cerró.",
+      "interviewReady": "Entra directo con tu cuenta, sin buscar el correo.",
+      "goToInterview": "Ir a la entrevista",
+      "openingInterview": "Abriendo la entrevista",
+      "interviewExpired": "El link de tu entrevista venció. Pide uno nuevo y te llegará por correo.",
+      "interviewCompleted": "Completaste la entrevista. La empresa revisará tus resultados.",
+      "interviewClosed": "La empresa cerró este proceso o tus datos se borraron.",
+      "interviewInReview": "Terminaste tu parte. La empresa está evaluando tus resultados.",
+      "interviewEnded": "La entrevista venció sin completarse. Si aún te interesa, contacta a la empresa.",
+      "interviewUnavailable": "La entrevista ya no está disponible. Actualizamos su estado.",
+      "interviewRate": "Abriste la entrevista muchas veces en poco tiempo. Espera unos minutos e inténtalo de nuevo.",
+      "interviewFailed": "No pudimos abrir la entrevista. Inténtalo de nuevo.",
+      "interviewState": {
+        "available": "Lista",
+        "completed": "Completada",
+        "expired": "Link vencido",
+        "closed": "No disponible",
+        "in_review": "En evaluación",
+        "ended": "Vencida"
+      }
+    },
+    "apply": {
+      "title": "Aplicar con mi perfil",
+      "asYou": "Aplicas como",
+      "cvReady": "CV guardado en tu perfil",
+      "cvMissing": "Tu perfil no tiene CV.",
+      "editProfile": "Editar perfil",
+      "uploadCv": "Subir CV",
+      "failures": {
+        "captcha": "No pudimos verificar que eres una persona. Vuelve a intentarlo.",
+        "rate": "Demasiados intentos seguidos. Espera unos minutos.",
+        "gone": "Esta vacante ya no recibe aplicaciones.",
+        "invalid": "Revisa tu perfil: necesita un nombre y un CV.",
+        "session": "Tu sesión venció. Vuelve a entrar para aplicar con tu perfil.",
+        "network": "No pudimos enviar la aplicación. Revisa tu conexión e inténtalo de nuevo."
+      },
+      "submit": "Aplicar con mi perfil",
+      "noConfirm": "Tu correo ya está verificado: no hace falta confirmar.",
+      "guest": "Aplicar sin cuenta",
+      "sentTitle": "Aplicación enviada",
+      "sentBody": "Tu aplicación a <strong>{title}</strong> ya está en la bandeja de {org}.",
+      "alreadyTitle": "Ya aplicaste a esta vacante",
+      "alreadyBody": "Sigue su estado en Mis aplicaciones.",
+      "toApplications": "Ver mis aplicaciones",
+      "useAccount": "Aplicar con mi perfil",
+      "haveAccount": "¿Tienes cuenta de candidato?",
+      "signInToApply": "Entra y aplica con tu perfil",
+      "signInAgain": "Volver a entrar"
+    }
   }
 }
