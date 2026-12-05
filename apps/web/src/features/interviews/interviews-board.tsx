@@ -33,12 +33,12 @@ import {
   laneOf,
   type LaneId,
 } from '@/lib/hiring/status';
-import { DecisionActions, DecisionChip } from './decision-controls';
+import { DecisionActions, DecisionChip, type DecisionAction } from './decision-controls';
 import { DevLink } from './dev-link-notice';
 
 type Pending = { kind: 'cancel' | 'resend'; interview: Interview };
 type Outcome =
-  | { kind: 'ok'; action: 'cancel' | 'resend' | 'discarded' | 'undone'; interview: Interview }
+  | { kind: 'ok'; action: 'cancel' | 'resend' | DecisionAction; interview: Interview }
   | { kind: 'error'; code: ApiErrorCode };
 
 /** `initialDecision` sale de `?decision=` (ya validado en lista blanca por la página). */
@@ -154,9 +154,7 @@ function Board({
               ? t('cancelled', { name: outcome.interview.candidateName })
               : outcome.action === 'resend'
                 ? t('resent', { name: outcome.interview.candidateName })
-                : outcome.action === 'discarded'
-                  ? td('discarded', { name: outcome.interview.candidateName })
-                  : td('undone', { name: outcome.interview.candidateName })}
+                : td(outcome.action, { name: outcome.interview.candidateName })}
             <DevLink raw={outcome.interview.devOnlyMagicLink} />
           </Notice>
         ) : outcome?.kind === 'error' ? (
@@ -303,6 +301,7 @@ function Board({
                   ) : null}
                   <DecisionActions
                     interview={i}
+                    density="compact"
                     onChange={(updated, action) => {
                       onChange(updated);
                       setOutcome({ kind: 'ok', action, interview: updated });

@@ -584,6 +584,23 @@ function FailedView({
   const t = useTranslations('jobChallenge');
   const tl = useTranslations('jobChallenge.live');
   const entries = useGenerationLog(detail);
+  // Generación cortada a propósito al pasar la vacante a entrevista técnica por voz: no hubo
+  // intento ni validación ni gasto de IA, así que no se presenta como una falla.
+  if (detail.failureReason === 'technical_interview_mode') {
+    return (
+      <div className="space-y-4">
+        <div className="space-y-1">
+          <p className="font-condensed text-2xl font-semibold">{t('stopped.title')}</p>
+          <p className="max-w-prose text-sm text-text-2">{t('stopped.body')}</p>
+        </div>
+        <SourceSummary source={detail.source} />
+        {sourcePicker}
+        <Button onClick={onRegenerate} loading={busy}>
+          {busy ? t('regenerating') : t('stopped.action')}
+        </Button>
+      </div>
+    );
+  }
   return (
     <div className="space-y-4">
       <div className="space-y-1">

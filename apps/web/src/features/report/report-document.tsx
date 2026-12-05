@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import type { ReportDocumentView } from '@/lib/report/document';
 import { CellBar, cn, HudFrame, Tag, VerdictScale } from '@hiremind/ui';
+import { DecisionChip } from '@/features/interviews/decision-chip';
 import { useDateFormat } from '@/features/shell/format';
 import { formatScore, partKeysFor, VERDICT_TONE, verdictBands } from '@/lib/report/report';
 import { FindingList, Justification } from './report-findings';
@@ -71,6 +72,19 @@ export function ReportDocument({
             </span>
           ) : null}
         </p>
+        {/* Sin decisión (o un enlace que no la incluye) no se pinta: "Sin decisión" en un enlace
+            reenviado se leería como un resultado. */}
+        {report.decision === undefined || report.decision === 'PENDING' ? null : (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="label-mono text-text-3">{t('decision')}</span>
+            <DecisionChip decision={report.decision} />
+            {report.decidedAt ? (
+              <span className="font-mono text-xs text-text-3">
+                {t('decidedOn', { at: dates.date(report.decidedAt) })}
+              </span>
+            ) : null}
+          </p>
+        )}
       </header>
 
       <HudFrame className="grid grid-cols-1 gap-0 md:grid-cols-2 print:grid-cols-2 print:break-inside-avoid">

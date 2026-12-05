@@ -40,6 +40,8 @@ export function compareItem(
     candidateId: UUID(850 + n),
     candidateName: name,
     interviewStatus: 'COMPLETED',
+    decision: 'PENDING',
+    decidedAt: null,
     score,
     computedScore: score,
     verdict: score === null ? null : score >= 70 ? 'HIRE' : 'NO_HIRE',
@@ -93,8 +95,20 @@ export function compareItem(
 /** Cinco candidatos ya ordenados por puntaje (como los devuelve la API). */
 export function comparisonData(count = 5): JobCandidateComparison {
   const items = [
-    compareItem(1, 'Grace', 84, { behavioral: 90, tests: 80, review: 85, defense: 82 }),
-    compareItem(2, 'Ada', 72.4, { behavioral: 80, tests: 74, review: 66.7, defense: 70 }),
+    compareItem(
+      1,
+      'Grace',
+      84,
+      { behavioral: 90, tests: 80, review: 85, defense: 82 },
+      { decision: 'HIRED', decidedAt: '2026-12-02T15:00:00.000Z' },
+    ),
+    compareItem(
+      2,
+      'Ada',
+      72.4,
+      { behavioral: 80, tests: 74, review: 66.7, defense: 70 },
+      { decision: 'ADVANCED', decidedAt: '2026-12-01T15:00:00.000Z' },
+    ),
     compareItem(3, 'Linus', 61, { behavioral: 55, tests: 70, review: 60, defense: null }),
     compareItem(4, 'Barbara', 58, { behavioral: 60, tests: 50, review: 62, defense: 60 }),
     compareItem(

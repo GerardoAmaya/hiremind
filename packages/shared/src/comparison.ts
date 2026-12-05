@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { interviewStatusSchema, jobLevelSchema } from './hiring.js';
+import { hiringDecisionSchema, interviewStatusSchema, jobLevelSchema } from './hiring.js';
 import { reportPartSchema, resolvedEvidenceSchema, verdictSchema } from './report.js';
 
 const isoDate = z.iso.datetime();
@@ -53,6 +53,9 @@ export const jobCandidateCompareItemSchema = z.object({
   candidateId: z.uuid(),
   candidateName: z.string(),
   interviewStatus: interviewStatusSchema,
+  /** Decisión de contratación vigente (sin el motivo interno: la comparación no lo muestra). */
+  decision: hiringDecisionSchema.default('PENDING'),
+  decidedAt: isoDate.nullable().default(null),
   /** Total vigente (con ajustes) y del sistema. 0-100, 1 decimal. */
   score: score100.nullable(),
   computedScore: score100.nullable(),

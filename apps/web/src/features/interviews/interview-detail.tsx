@@ -19,7 +19,7 @@ import { ReportSection } from '@/features/report/report-section';
 import { TECHNICAL_ANCHOR, TechnicalSection } from '@/features/technical/technical-section';
 import { REPORT_ANCHOR } from '@/lib/report/report';
 import { BEHAVIORAL_ANCHOR, BehavioralSection } from './behavioral-section';
-import { DecisionActions, DecisionChip } from './decision-controls';
+import { DecisionActions, DecisionChip, type DecisionAction } from './decision-controls';
 
 /**
  * Detalle de una entrevista para la empresa: la cabecera sale de GET /interviews/:id (mismo
@@ -34,7 +34,7 @@ export function InterviewDetail({ interviewId }: { interviewId: string }) {
   const dates = useDateFormat();
   const { organization } = useSession();
   const [outcome, setOutcome] = useState<
-    { kind: 'ok'; action: 'discarded' | 'undone' } | { kind: 'error'; code: ApiErrorCode } | null
+    { kind: 'ok'; action: DecisionAction } | { kind: 'error'; code: ApiErrorCode } | null
   >(null);
   const { state, reload, replace } = useResource(
     `interview:${organization.id}:${interviewId}`,
@@ -104,6 +104,7 @@ export function InterviewDetail({ interviewId }: { interviewId: string }) {
                   <DecisionChip decision={interview.decision} />
                   <DecisionActions
                     interview={interview}
+                    showHint
                     onChange={(updated, action) => {
                       // La respuesta trae la cabecera; candidato, vacante y rondas no cambian.
                       replace({ ...interview, ...updated });
@@ -124,11 +125,7 @@ export function InterviewDetail({ interviewId }: { interviewId: string }) {
             />
             <div aria-live="polite" className="-mt-4 space-y-3 empty:hidden">
               {outcome?.kind === 'ok' ? (
-                <Notice tone="pass">
-                  {outcome.action === 'discarded'
-                    ? td('discarded', { name: interview.candidateName })
-                    : td('undone', { name: interview.candidateName })}
-                </Notice>
+                <Notice tone="pass">{td(outcome.action, { name: interview.candidateName })}</Notice>
               ) : outcome?.kind === 'error' ? (
                 <Notice tone="fail">{apiErrorText(outcome.code)}</Notice>
               ) : null}

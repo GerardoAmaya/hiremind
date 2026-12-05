@@ -110,9 +110,17 @@ function setup(options: Parameters<typeof createTestApp>[0] = {}) {
   return state;
 }
 
-async function createShare(s: State, interviewId: string, expiresInDays = 7) {
+async function createShare(
+  s: State,
+  interviewId: string,
+  expiresInDays = 7,
+  extra: { includeDecision?: boolean } = {},
+) {
   return reportShareCreatedSchema.parse(
-    await json(await s.owner.post(sharesUrl(s.orgId, interviewId), { expiresInDays }), 201),
+    await json(
+      await s.owner.post(sharesUrl(s.orgId, interviewId), { expiresInDays, ...extra }),
+      201,
+    ),
   );
 }
 
@@ -154,6 +162,8 @@ describe('report share links (e2e)', () => {
     expect(Object.keys(body).sort()).toEqual(
       [
         'candidate',
+        'decidedAt',
+        'decision',
         'expiresAt',
         'generatedAt',
         'job',
@@ -171,6 +181,7 @@ describe('report share links (e2e)', () => {
       ].sort(),
     );
     expect(Object.keys(view.candidate)).toEqual(['name']);
+    expect(view).toMatchObject({ decision: 'PENDING', decidedAt: null });
     expect(JSON.stringify(body)).not.toMatch(/@example\.test|aiCallIds|promptRef|cvKey|email/);
     expect(view.parts.length).toBeGreaterThan(0);
     expect(view.organizationName).toMatch(/^Share Org/);
@@ -188,6 +199,78 @@ describe('report share links (e2e)', () => {
     expect(list.items).toHaveLength(1);
     expect(list.items[0]).toMatchObject({ id: created.id, status: 'active', viewCount: 1 });
     expect(JSON.stringify(list)).not.toContain(created.token);
+  });
+
+  it('a link created without includeDecision never reveals the hiring decision', async () => {
+    const { interviewId } = await completedProduct(s);
+    const created = await createShare(s, interviewId, 7);
+    expect(created.includeDecision).toBe(false);
+    for (const decision of ['REJECTED', 'PENDING', 'HIRED'] as const) {
+      await json(
+        await s.owner.post(`/v1/orgs/${s.orgId}/interviews/${interviewId}/decision`, {
+          decision,
+          ...(decision === 'PENDING' ? {} : { reason: 'nota interna' }),
+        }),
+      );
+      const anon = new HttpClient(s.t.baseUrl);
+      const body = await json<Record<string, unknown>>(
+        await anon.post(VIEW, { token: created.token }),
+      );
+      expect(sharedReportViewSchema.parse(body)).toMatchObject({
+        decision: 'PENDING',
+        decidedAt: null,
+      });
+      expect(JSON.stringify(body)).not.toContain('nota interna');
+    }
+    const [row] = await sql<{ includeDecision: boolean }>(
+      `SELECT "includeDecision" FROM "ReportShare" WHERE id = $1`,
+      [created.id],
+    );
+    expect(row?.includeDecision).toBe(false);
+  });
+
+  it('shows the hiring decision and its date, never the internal reason or who decided', async () => {
+    const { interviewId } = await completedProduct(s);
+    const created = await createShare(s, interviewId, 7, { includeDecision: true });
+    expect(created.includeDecision).toBe(true);
+    const listed = reportShareListSchema.parse(
+      await json(await s.owner.get(sharesUrl(s.orgId, interviewId))),
+    );
+    expect(listed.items[0]).toMatchObject({ id: created.id, includeDecision: true });
+    const SECRET = 'motivo-interno-que-no-sale-xyz';
+    await json(
+      await s.owner.post(`/v1/orgs/${s.orgId}/interviews/${interviewId}/decision`, {
+        decision: 'HIRED',
+        reason: SECRET,
+      }),
+    );
+    const anon = new HttpClient(s.t.baseUrl);
+    const body = await json<Record<string, unknown>>(
+      await anon.post(VIEW, { token: created.token }),
+    );
+    const view = sharedReportViewSchema.parse(body);
+    expect(view.decision).toBe('HIRED');
+    expect(view.decidedAt).not.toBeNull();
+    const raw = JSON.stringify(body);
+    expect(raw).not.toContain(SECRET);
+    expect(raw).not.toMatch(/decisionReason|decidedBy/);
+    const [decider] = await sql<{ decidedById: string }>(
+      `SELECT "decidedById" FROM "Interview" WHERE id = $1`,
+      [interviewId],
+    );
+    expect(decider?.decidedById).toBeTruthy();
+    expect(raw).not.toContain(decider?.decidedById ?? 'none');
+
+    // Deshacer: vuelve a "sin decisión" y sin fecha.
+    await json(
+      await s.owner.post(`/v1/orgs/${s.orgId}/interviews/${interviewId}/decision`, {
+        decision: 'PENDING',
+      }),
+    );
+    const undone = sharedReportViewSchema.parse(
+      await json(await anon.post(VIEW, { token: created.token })),
+    );
+    expect(undone).toMatchObject({ decision: 'PENDING', decidedAt: null });
   });
 
   it('expired, revoked, unknown and malformed tokens get the same generic 404', async () => {
@@ -248,6 +331,7 @@ describe('report share links (e2e)', () => {
       { expiresInDays: '7' },
       {},
       { expiresInDays: 7, x: 1 },
+      { expiresInDays: 7, includeDecision: 'yes' },
     ]) {
       expect((await s.owner.post(url, body)).status).toBe(400);
     }

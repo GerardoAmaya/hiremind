@@ -18,11 +18,21 @@ export function createReportShareApi(client: ApiClient = apiClient) {
   const base = (orgId: string, interviewId: string) =>
     `/orgs/${seg(orgId)}/interviews/${seg(interviewId)}/report/shares`;
   return {
-    /** 201 con el token (única vez que viaja). 409 si el informe no está listo o hay tope. */
-    create(orgId: string, interviewId: string, expiresInDays: ReportShareTtl) {
+    /**
+     * 201 con el token (única vez que viaja). 409 si el informe no está listo o hay tope.
+     * `includeDecision`: la página pública muestra la decisión (etiqueta y fecha); por defecto no.
+     */
+    create(
+      orgId: string,
+      interviewId: string,
+      expiresInDays: ReportShareTtl,
+      options: { includeDecision?: boolean } = {},
+    ) {
       return client.json(base(orgId, interviewId), {
         method: 'POST',
-        body: { expiresInDays },
+        body: options.includeDecision
+          ? { expiresInDays, includeDecision: true }
+          : { expiresInDays },
         schema: reportShareCreatedSchema,
       });
     },

@@ -53,7 +53,9 @@
     "demo_live_round_used": "Ya usaste tu ronda en vivo. Puedes ver la grabación de ejemplo.",
     "captcha_failed": "No pudimos verificar que eres una persona. Vuelve a intentarlo.",
     "account_suspended": "Tu cuenta está suspendida. Contacta al soporte de HireMind.",
-    "candidate_archived": "Este candidato está archivado. Restáuralo para invitarlo a una entrevista."
+    "candidate_archived": "Este candidato está archivado. Restáuralo para invitarlo a una entrevista.",
+    "decision_not_allowed": "Esa decisión no aplica ahora: solo se contrata con la evaluación terminada y no se avanza una entrevista cancelada o vencida.",
+    "challenge_not_applicable": "Esta vacante usa entrevista técnica por voz: no tiene reto de código."
   },
   "shell": {
     "panelLabel": "Estado del sistema de identidad",
@@ -741,6 +743,10 @@
       "copy": "Copiar link",
       "copied": "Link copiado",
       "copyFailed": "No se pudo copiar el link"
+    },
+    "noChallenge": {
+      "title": "Sin reto de código",
+      "body": "Esta vacante evalúa con una entrevista técnica por voz, así que no se genera reto de código (ni historias de usuario ni tests ocultos) y no se gasta IA en él. El modo de evaluación se elige al crear la vacante."
     }
   },
   "candidates": {
@@ -1942,6 +1948,11 @@
       "reviewLevelOwnStories": "HU de tu equipo · tests de la IA",
       "levelOwnTests": "Reto propio nivel 2: {n, plural, one {tu HU} other {tus # HU}} y tus tests ocultos, sin IA. Una corrida en el sandbox comprueba que el reporte JUnit cubre cada criterio.",
       "reviewLevelOwnTests": "HU y tests de tu equipo"
+    },
+    "stopped": {
+      "title": "Generación detenida",
+      "body": "La vacante pasó a entrevista técnica por voz y la generación se detuvo antes de empezar: no se gastó IA. Si la vacante vuelve a usar reto, puedes generarlo.",
+      "action": "Generar reto"
     }
   },
   "candidateChallenge": {
@@ -3195,7 +3206,7 @@
       "region": "Matriz de comparación (se desplaza en horizontal)",
       "caption": "Comparación de {n} candidatos: cada fila es un atributo y cada columna un candidato. La marca Mejor señala el valor más alto de la fila.",
       "attribute": "Atributo",
-      "verdict": "Veredicto",
+      "verdict": "Veredicto IA",
       "noVerdict": "Sin veredicto",
       "score": "Puntaje ponderado",
       "scoreDetail": "Con los pesos de la vacante",
@@ -3212,6 +3223,8 @@
       "narrativeMissing": "Sin narrativa (la IA no estuvo disponible)",
       "more": "+{n} más en el informe",
       "status": "Estado",
+      "decision": "Decisión",
+      "decidedAt": "el {at}",
       "review": "Requiere revisión",
       "purged": "Datos borrados",
       "openReport": "Abrir informe",
@@ -3229,8 +3242,9 @@
       "sortBy": "Ordenar por {column}",
       "name": "Candidato",
       "score": "Final",
-      "verdict": "Veredicto",
+      "verdict": "Veredicto IA",
       "noVerdict": "Sin veredicto",
+      "decision": "Decisión",
       "direction": {
         "ascending": "ascendente",
         "descending": "descendente"
@@ -3247,7 +3261,8 @@
     "columns": {
       "name": "Candidato",
       "score": "Final",
-      "verdict": "Veredicto"
+      "verdict": "Veredicto IA",
+      "decision": "Decisión"
     },
     "caption": "Candidatos de esta vacante, ordenados por {column}, {direction}.",
     "direction": {
@@ -3551,9 +3566,11 @@
       "noScore": "Sin puntaje",
       "scoreAria": "Puntaje ponderado: {score} de 100",
       "renormalized": "Faltó {parts}: el total se calculó con las partes disponibles.",
-      "verdict": "Veredicto",
+      "verdict": "Veredicto IA",
       "noVerdict": "Sin veredicto",
       "review": "Requiere revisión humana",
+      "decision": "Decisión",
+      "decidedOn": "el {at}",
       "scaleAria": "Escala de veredictos con el puntaje {score}",
       "parts": "Desglose por etapa",
       "partsCaption": "Peso y puntaje de cada etapa de la entrevista",
@@ -3572,6 +3589,11 @@
       "justification": "Justificación",
       "noNarrative": "Este informe no tiene justificación escrita.",
       "footer": "Informe de solo lectura generado por HireMind AI"
+    },
+    "includeDecision": {
+      "label": "Mostrar la decisión de contratación",
+      "detail": "Quien abra el enlace verá la etiqueta y la fecha de la decisión (Avanzado, Contratado o Descartado). Nunca el motivo ni quién decidió.",
+      "tag": "Con decisión"
     }
   },
   "githubSettings": {
@@ -5722,7 +5744,7 @@
     "column": "Decisión",
     "labels": {
       "PENDING": "Sin decisión",
-      "ADVANCED": "Avanza",
+      "ADVANCED": "Avanzado",
       "REJECTED": "Descartado",
       "HIRED": "Contratado"
     },
@@ -5747,11 +5769,26 @@
     "undoBody": "La entrevista vuelve a quedar sin decisión.",
     "undoBodyCancelled": "La entrevista vuelve a quedar sin decisión, pero sigue cancelada: para continuar, envía una invitación nueva.",
     "undoConfirm": "Deshacer",
+    "advance": "Avanzar",
+    "advanceFor": "Avanzar a {name}",
+    "advanceTitle": "¿Avanzar a {name} a la siguiente etapa?",
+    "advanceBody": "Queda marcado como avanzado en esta vacante. El candidato no recibe ningún aviso y puedes deshacerlo después.",
+    "advanceConfirm": "Sí, avanzar",
+    "hire": "Contratar",
+    "hireFor": "Contratar a {name}",
+    "hireTitle": "¿Contratar a {name} para esta vacante?",
+    "hireBody": "Registra la contratación con la evaluación ya terminada. El candidato no recibe ningún aviso desde HireMind; puedes deshacerlo después.",
+    "hireConfirm": "Sí, contratar",
+    "undoDecisionFor": "Deshacer la decisión sobre {name}",
+    "undoDecisionTitle": "¿Deshacer la decisión sobre {name}?",
+    "advanced": "{name} avanza a la siguiente etapa.",
+    "hired": "{name} quedó contratado para esta vacante.",
     "back": "Volver",
     "discarded": "{name} quedó descartado para esta vacante.",
-    "undone": "Se deshizo el descarte de {name}.",
+    "undone": "Se deshizo la decisión sobre {name}.",
     "decidedAt": "Decisión del {at}",
-    "reasonInline": "Motivo: {reason}"
+    "reasonInline": "Motivo: {reason}",
+    "hireAvailableWhenCompleted": "Contratar se habilita cuando termine la evaluación."
   },
   "careers": {
     "chrome": {

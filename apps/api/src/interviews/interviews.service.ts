@@ -1,9 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   assertTransition,
+  decisionAllowed,
   isTerminalStatus,
   MAGIC_LINK_TTL_SECONDS,
   type ApiEnv,
+  type HiringDecision,
   type Interview,
   type InterviewDecision,
   type InterviewDetail,
@@ -14,7 +16,13 @@ import {
 import { audit } from '../audit/audit.js';
 import type { AuthContext } from '../auth/guards.js';
 import { generateOpaqueToken, hashToken } from '../auth/token.service.js';
-import { ApiError, candidateArchived, conflict, notFound } from '../common/api-error.js';
+import {
+  ApiError,
+  candidateArchived,
+  conflict,
+  decisionNotAllowed,
+  notFound,
+} from '../common/api-error.js';
 import { normalizeEmail } from '../common/normalize-email.js';
 import { API_ENV } from '../config.js';
 import { DbService, type Tx } from '../db/db.service.js';
@@ -24,6 +32,15 @@ import { candidateInvitationEmail, candidateRejectionEmail } from '../email/temp
 import { OrgPolicyService } from '../platform/org-policy.service.js';
 
 const interviewNotFound = () => notFound('Interview not found');
+
+/** Mensaje del 409 decision_not_allowed (en inglés, sin datos del candidato). */
+function decisionRuleMessage(from: HiringDecision, to: HiringDecision): string {
+  if (from === 'HIRED' || from === 'REJECTED') {
+    return 'Undo the current decision before setting another one';
+  }
+  if (to === 'HIRED') return 'A candidate can be hired only after the evaluation is completed';
+  return 'The interview has not started, or it was cancelled or expired; it cannot advance';
+}
 
 const interviewInclude = {
   job: { select: { title: true } },
@@ -332,8 +349,11 @@ export class InterviewsService {
 
   /**
    * Decisión de contratación. REJECTED ("descartar") cancela la entrevista si sigue en curso;
-   * PENDING ("deshacer") limpia la decisión pero no reabre una entrevista ya cerrada. El motivo es
-   * una nota interna: no va a la auditoría (solo si existe) ni al correo del candidato.
+   * PENDING ("deshacer") limpia la decisión pero no reabre una entrevista ya cerrada. Las
+   * transiciones siguen decisionAllowed (409 decision_not_allowed): desde HIRED o REJECTED solo se
+   * deshace; avanzar exige un proceso empezado y vivo; contratar, la evaluación terminada. Si el
+   * cliente manda `expectedDecision` y ya no coincide (otro reclutador decidió antes), 409. El motivo
+   * es una nota interna: no va a la auditoría (solo si existe) ni al correo del candidato.
    */
   async decide(
     auth: AuthContext,
@@ -346,17 +366,30 @@ export class InterviewsService {
         select: { status: true, decision: true },
       });
       if (current === null) throw interviewNotFound();
+      // Pestaña vieja: decidir sobre una decisión distinta de la que se veía no es seguro.
+      if (input.expectedDecision !== undefined && input.expectedDecision !== current.decision) {
+        throw conflict('The interview changed, try again');
+      }
       if (current.decision === input.decision) {
         throw conflict('The interview already has this decision');
+      }
+      // Reglas compartidas con la web (packages/shared decisionAllowed).
+      if (!decisionAllowed(current.decision, input.decision, current.status)) {
+        throw decisionNotAllowed(decisionRuleMessage(current.decision, input.decision));
       }
       const cancels = input.decision === 'REJECTED' && !isTerminalStatus(current.status);
       if (cancels) await this.cancelInTx(tx, auth, interviewId, current.status);
 
       const pending = input.decision === 'PENDING';
       const reason = input.reason === undefined || input.reason === '' ? null : input.reason;
-      // Condicionado a la decisión leída: dos reclutadores a la vez no se pisan.
+      // Condicionado a la decisión (y al estado, si no se canceló aquí) leídos: dos reclutadores a
+      // la vez no se pisan y una regla de estado no se salta por una carrera.
       const updated = await tx.interview.updateMany({
-        where: { id: interviewId, decision: current.decision },
+        where: {
+          id: interviewId,
+          decision: current.decision,
+          ...(cancels ? {} : { status: current.status }),
+        },
         data: {
           decision: input.decision,
           decisionReason: pending ? null : reason,

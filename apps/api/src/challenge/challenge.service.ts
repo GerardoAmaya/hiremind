@@ -26,7 +26,13 @@ import { OrgPolicyService } from '../platform/org-policy.service.js';
 import { AiQuotaService } from '../ai/ai.providers.js';
 import { audit } from '../audit/audit.js';
 import type { AuthContext } from '../auth/guards.js';
-import { ApiError, badRequest, conflict, notFound } from '../common/api-error.js';
+import {
+  ApiError,
+  badRequest,
+  challengeNotApplicable,
+  conflict,
+  notFound,
+} from '../common/api-error.js';
 import { API_ENV } from '../config.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -305,6 +311,8 @@ export class ChallengeService implements OnModuleInit {
   ): Promise<ChallengeDetailWithRoles> {
     // F8: la demo trae sus retos ya publicados; generar uno gastaría IA y runner.
     await this.policy.assertNotDemo(auth.orgId);
+    // Modo TECHNICAL_INTERVIEW: sin reto de código. Se corta antes de la cuota y de la IA.
+    await this.assertChallengeMode(jobId);
     await this.quota.assertAvailable(auth.orgId);
     const now = new Date();
     // F4.6: el repo de la empresa se fija (HEAD + hiremind.yml validado) ANTES de la transacción:
@@ -328,9 +336,11 @@ export class ChallengeService implements OnModuleInit {
     const result = await this.db.tenant(async (tx) => {
       const job = await tx.job.findUnique({
         where: { id: jobId },
-        select: { template: true, category: true },
+        select: { template: true, category: true, evaluationMode: true },
       });
       if (job === null) throw notFound('Job not found');
+      // Se repite dentro de la transacción: el modo pudo cambiar mientras se fijaba el repo.
+      if (job.evaluationMode === 'TECHNICAL_INTERVIEW') throw challengeNotApplicable();
       // Vacantes viejas o editadas a mano: la combinación se vuelve a comprobar antes de gastar IA.
       if (
         !SUPPORTED_JOB_CATEGORIES.includes(job.category) ||
@@ -440,9 +450,26 @@ export class ChallengeService implements OnModuleInit {
     return result.detail;
   }
 
+  /** 404 si la vacante no existe; 409 challenge_not_applicable si usa entrevista técnica por voz. */
+  private async assertChallengeMode(jobId: string): Promise<void> {
+    const job = await this.db.tenant((tx) =>
+      tx.job.findUnique({ where: { id: jobId }, select: { evaluationMode: true } }),
+    );
+    if (job === null) throw notFound('Job not found');
+    if (job.evaluationMode === 'TECHNICAL_INTERVIEW') throw challengeNotApplicable();
+  }
+
   /** READY_FOR_REVIEW -> PUBLISHED (decisión del reclutador). */
   async publish(auth: AuthContext, jobId: string): Promise<ChallengeDetailWithRoles> {
     return this.db.tenant(async (tx) => {
+      // Modo TECHNICAL_INTERVIEW: un reto generado antes del cambio de modo se guarda, pero no se
+      // publica (la vacante no lo usa).
+      const job = await tx.job.findUnique({
+        where: { id: jobId },
+        select: { evaluationMode: true },
+      });
+      if (job === null) throw notFound('Challenge not found');
+      if (job.evaluationMode === 'TECHNICAL_INTERVIEW') throw challengeNotApplicable();
       const challenge = await tx.challenge.findUnique({
         where: { jobId },
         select: { id: true, status: true },

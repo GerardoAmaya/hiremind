@@ -177,6 +177,29 @@ describe('JobChallengePanel', () => {
     expect(screen.getByRole('button', { name: 'Regenerate' })).toBeTruthy();
   });
 
+  it('a generation stopped by the switch to technical interview is not shown as a failure', async () => {
+    mockFetch([
+      {
+        method: 'GET',
+        path: PATH,
+        status: 200,
+        body: challengeDetail({
+          status: 'FAILED',
+          attempt: 0,
+          failureReason: 'technical_interview_mode',
+          validation: [],
+        }),
+      },
+    ]);
+    renderPanel();
+    expect(await screen.findByText('Generation stopped')).toBeTruthy();
+    expect(screen.getByText(/no AI was spent/)).toBeTruthy();
+    expect(screen.queryByText('Generation failed.')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Regenerate' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Generate challenge' })).toBeTruthy();
+  });
+
   it('sends the recruiter to login when the session is gone', async () => {
     mockFetch([
       { method: 'GET', path: PATH, status: 401, body: { error: 'unauthorized', message: 'x' } },

@@ -138,6 +138,35 @@ export async function lockChallenge(tx: Tx, challengeId: string): Promise<void> 
   await tx.$queryRaw`SELECT 1 FROM "Challenge" WHERE "id" = ${challengeId}::uuid FOR UPDATE`;
 }
 
+/** failureReason de una generación cortada porque la vacante usa entrevista técnica por voz. */
+export const TECHNICAL_INTERVIEW_SKIP_REASON = 'technical_interview_mode';
+
+/**
+ * Modo TECHNICAL_INTERVIEW: corta una generación pendiente (GENERATING -> FAILED) dentro de la
+ * transacción del llamador, sin borrar nada de lo ya generado. La tarea encolada que llegue después
+ * ve el estado y no llama a la IA. Devuelve true si cortó algo.
+ */
+export async function cancelPendingGeneration(
+  tx: Tx,
+  params: { organizationId: string; challengeId: string; actorId: string | null },
+): Promise<boolean> {
+  await lockChallenge(tx, params.challengeId);
+  const updated = await tx.challenge.updateMany({
+    where: { id: params.challengeId, status: 'GENERATING' },
+    data: { status: 'FAILED', failureReason: TECHNICAL_INTERVIEW_SKIP_REASON },
+  });
+  if (updated.count !== 1) return false;
+  await audit(tx, {
+    organizationId: params.organizationId,
+    actorId: params.actorId,
+    action: 'challenge.generation_cancelled',
+    targetType: 'Challenge',
+    targetId: params.challengeId,
+    after: { reason: TECHNICAL_INTERVIEW_SKIP_REASON },
+  });
+  return true;
+}
+
 /**
  * Siguiente intento tras un fallo (validación semántica o del runner), dentro de la transacción
  * del llamador y con el reto bloqueado. Devuelve la generación a encolar, o null si quedó FAILED.
@@ -307,12 +336,23 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
               language: true,
               challengeMinutes: true,
               aiAllowed: true,
+              evaluationMode: true,
             },
           },
         },
       });
       // Borrado, reencolado viejo o ya resuelto: nada que hacer.
       if (row === null || row.generation !== job.generation || row.status !== 'GENERATING') {
+        return null;
+      }
+      // Modo TECHNICAL_INTERVIEW: la vacante cambió de modo después de encolar. Se vuelve a mirar
+      // al correr y se corta sin llamar a la IA (ahorra tokens de pago).
+      if (row.job.evaluationMode === 'TECHNICAL_INTERVIEW') {
+        await cancelPendingGeneration(tx, {
+          organizationId: job.organizationId,
+          challengeId: job.challengeId,
+          actorId: null,
+        });
         return null;
       }
       const source = challengeTemplateSourceSchema.parse(row.templateSource);

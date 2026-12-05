@@ -4,7 +4,9 @@ import {
   canTransition,
   candidateListQuerySchema,
   DECISION_REASON_MAX,
+  decisionAllowed,
   interviewDecisionInputSchema,
+  interviewStatusSchema,
   InvalidTransitionError,
   jobInputSchema,
   hiringErrorResponseSchema,
@@ -159,5 +161,54 @@ describe('candidateListQuerySchema', () => {
     });
     expect(candidateListQuerySchema.safeParse({ includeArchived: '1' }).success).toBe(false);
     expect(candidateListQuerySchema.safeParse({ other: 'x' }).success).toBe(false);
+  });
+});
+
+describe('decisionAllowed', () => {
+  const statuses = interviewStatusSchema.options;
+  const decisions = ['PENDING', 'ADVANCED', 'HIRED', 'REJECTED'] as const;
+
+  it('never allows setting the decision the interview already has', () => {
+    for (const status of statuses) {
+      for (const d of decisions) expect(decisionAllowed(d, d, status)).toBe(false);
+    }
+  });
+
+  it('undoing is allowed from any decision and status', () => {
+    for (const status of statuses) {
+      expect(decisionAllowed('ADVANCED', 'PENDING', status)).toBe(true);
+      expect(decisionAllowed('HIRED', 'PENDING', status)).toBe(true);
+      expect(decisionAllowed('REJECTED', 'PENDING', status)).toBe(true);
+    }
+  });
+
+  it('a hired or discarded interview only allows undo', () => {
+    for (const status of statuses) {
+      expect(decisionAllowed('HIRED', 'REJECTED', status)).toBe(false);
+      expect(decisionAllowed('HIRED', 'ADVANCED', status)).toBe(false);
+      expect(decisionAllowed('REJECTED', 'HIRED', status)).toBe(false);
+      expect(decisionAllowed('REJECTED', 'ADVANCED', status)).toBe(false);
+    }
+  });
+
+  it('discarding is allowed from pending or advanced in any status', () => {
+    for (const status of statuses) {
+      expect(decisionAllowed('PENDING', 'REJECTED', status)).toBe(true);
+      expect(decisionAllowed('ADVANCED', 'REJECTED', status)).toBe(true);
+    }
+  });
+
+  it('hiring needs the evaluation completed, from pending or advanced', () => {
+    expect(statuses.filter((s) => decisionAllowed('PENDING', 'HIRED', s))).toEqual(['COMPLETED']);
+    expect(statuses.filter((s) => decisionAllowed('ADVANCED', 'HIRED', s))).toEqual(['COMPLETED']);
+  });
+
+  it('advancing needs a started, live process and no decision yet', () => {
+    expect(statuses.filter((s) => !decisionAllowed('PENDING', 'ADVANCED', s)).sort()).toEqual([
+      'CANCELLED',
+      'CONSENTED',
+      'EXPIRED',
+      'INVITED',
+    ]);
   });
 });

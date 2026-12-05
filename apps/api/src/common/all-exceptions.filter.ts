@@ -48,6 +48,8 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   ai_unavailable: 'AI is temporarily unavailable',
   validation_failed: 'Validation failed',
   candidate_archived: 'The candidate is archived',
+  decision_not_allowed: 'This decision is not allowed now',
+  challenge_not_applicable: 'This job has no code challenge',
   internal: 'Internal server error',
 };
 

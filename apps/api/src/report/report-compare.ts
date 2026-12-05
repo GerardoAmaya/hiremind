@@ -14,6 +14,8 @@ import { storedParts } from './report-data.js';
 export interface CompareSourceRow {
   id: string;
   status: JobCandidateCompareItem['interviewStatus'];
+  decision: JobCandidateCompareItem['decision'];
+  decidedAt: Date | null;
   dataPurgedAt: Date | null;
   candidate: { id: string; name: string };
   report: {
@@ -58,6 +60,8 @@ export function toCompareItem(row: CompareSourceRow): JobCandidateCompareItem {
     candidateId: row.candidate.id,
     candidateName: row.candidate.name,
     interviewStatus: row.status,
+    decision: row.decision,
+    decidedAt: row.decision === 'PENDING' ? null : (row.decidedAt?.toISOString() ?? null),
     score: row.report.score,
     computedScore: row.report.computedScore,
     verdict: verdictOrNull(row.report.verdict),

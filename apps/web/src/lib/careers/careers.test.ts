@@ -270,6 +270,10 @@ describe('posting format helpers', () => {
     expect(
       formatSalaryRange({ min: 50, max: 50, currency: 'EUR', period: 'YEAR' }, 'en'),
     ).toContain('50');
+    // Español: los montos de 4 cifras también llevan separador de miles.
+    const es = formatSalaryRange({ min: 9000, max: 12500, currency: 'USD', period: 'MONTH' }, 'es');
+    expect(es).toContain('9.000');
+    expect(es).toContain('12.500');
   });
 
   it('only builds same-origin logo paths from valid slugs and versions', () => {

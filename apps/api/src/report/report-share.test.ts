@@ -11,6 +11,7 @@ const row = (extra: Partial<Parameters<typeof toReportShare>[0]> = {}) => ({
   revokedAt: null,
   lastViewedAt: null,
   viewCount: 0,
+  includeDecision: false,
   ...extra,
 });
 
@@ -28,7 +29,16 @@ describe('toReportShare (pure)', () => {
     const share = toReportShare(row({ viewCount: 3, lastViewedAt: now }), now);
     expect(reportShareSchema.parse(share)).toEqual(share);
     expect(Object.keys(share).sort()).toEqual(
-      ['createdAt', 'expiresAt', 'id', 'lastViewedAt', 'revokedAt', 'status', 'viewCount'].sort(),
+      [
+        'createdAt',
+        'expiresAt',
+        'id',
+        'includeDecision',
+        'lastViewedAt',
+        'revokedAt',
+        'status',
+        'viewCount',
+      ].sort(),
     );
   });
 });

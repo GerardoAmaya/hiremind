@@ -15,6 +15,7 @@ import {
   Tag,
 } from '@hiremind/ui';
 import { useApiErrorText } from '@/features/auth/use-form';
+import { DecisionChip } from '@/features/interviews/decision-chip';
 import { useResource } from '@/features/shell/use-resource';
 import { reportApi } from '@/lib/api/report';
 import {
@@ -154,6 +155,9 @@ export function ComparisonTable({ data }: { data: JobComparison }) {
               {header('name', t('columns.name'), 'left')}
               {header('score', t('columns.score'))}
               {header('verdict', t('columns.verdict'), 'left')}
+              <th scope="col" className="hidden px-4 py-1.5 text-left font-normal sm:table-cell">
+                <span className="label-mono text-text-3">{t('columns.decision')}</span>
+              </th>
               {keys.map((key) => header(key, tp(key)))}
             </tr>
           </thead>
@@ -234,6 +238,9 @@ function Row({
           )}
           {row.needsHumanReview ? <Tag tone="amber">{t('review')}</Tag> : null}
         </span>
+      </td>
+      <td className="hidden px-4 py-3 sm:table-cell">
+        <DecisionChip decision={row.decision} />
       </td>
       {keys.map((key) => {
         const score = row.parts.find((p) => p.key === key)?.score ?? null;

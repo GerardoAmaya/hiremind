@@ -67,12 +67,25 @@ export const aiErrorCodeSchema = z.enum(['quota_exceeded', 'ai_unavailable']);
 /** 409 `candidate_archived`: el candidato está archivado y no admite entrevistas nuevas. */
 export const candidateErrorCodeSchema = z.enum(['candidate_archived']);
 export type CandidateErrorCode = z.infer<typeof candidateErrorCodeSchema>;
+/**
+ * Reglas del proceso (409):
+ * - `decision_not_allowed`: la decisión no aplica a la decisión actual o al estado de la entrevista
+ *   (ver decisionAllowed).
+ * - `challenge_not_applicable`: la vacante usa entrevista técnica por voz; no se genera ni publica
+ *   reto de código (ahorra tokens de IA de pago).
+ */
+export const processRuleErrorCodeSchema = z.enum([
+  'decision_not_allowed',
+  'challenge_not_applicable',
+]);
+export type ProcessRuleErrorCode = z.infer<typeof processRuleErrorCodeSchema>;
 export const hiringErrorCodeSchema = z.enum([
   ...errorCodeSchema.options,
   ...aiErrorCodeSchema.options,
   // F4: dato bien formado pero rechazado por una verificación externa (usuario de GitHub inexistente).
   'validation_failed',
   ...candidateErrorCodeSchema.options,
+  ...processRuleErrorCodeSchema.options,
 ]);
 export type HiringErrorCode = z.infer<typeof hiringErrorCodeSchema>;
 export const hiringErrorResponseSchema = z.object({
@@ -389,6 +402,11 @@ export const interviewDecisionInputSchema = z
       .optional(),
     /** Solo con REJECTED: correo breve y respetuoso al candidato (sin el motivo). */
     notifyCandidate: z.boolean().default(false),
+    /**
+     * Decisión que el cliente veía al pedir el cambio (opcional). Si ya no coincide con la actual
+     * (otro reclutador decidió antes), la API responde 409 en vez de actuar sobre otra decisión.
+     */
+    expectedDecision: hiringDecisionSchema.optional(),
   })
   .refine((input) => input.decision !== 'PENDING' || !input.reason, {
     path: ['reason'],
@@ -501,6 +519,38 @@ const NEXT: Record<InterviewStatus, readonly InterviewStatus[]> = {
 
 export function isTerminalStatus(status: InterviewStatus): boolean {
   return TERMINAL.includes(status);
+}
+
+/** Estados en los que el candidato aún no ha hecho nada evaluable: no tiene sentido "avanzar". */
+const NOT_STARTED: readonly InterviewStatus[] = ['INVITED', 'CONSENTED'];
+/** Estados en los que el proceso se detuvo: ya no se puede avanzar. */
+const STOPPED: readonly InterviewStatus[] = ['CANCELLED', 'EXPIRED'];
+
+/**
+ * Reglas de la decisión de contratación (la API las aplica y la web las usa para mostrar u ocultar
+ * botones). Dependen de la decisión actual (`from`), la pedida (`to`) y el estado de la entrevista:
+ * - Desde HIRED o REJECTED solo se puede deshacer (PENDING): para cambiar de opinión primero se
+ *   deshace. Así una pestaña vieja no convierte una contratación en un descarte (con correo).
+ * - PENDING (deshacer): desde cualquier decisión distinta de PENDING.
+ * - REJECTED (descartar): desde PENDING o ADVANCED, en cualquier estado.
+ * - ADVANCED (avanzar): solo desde PENDING, cuando el candidato ya empezó (no INVITED ni
+ *   CONSENTED) y el proceso no se detuvo (ni CANCELLED ni EXPIRED); p. ej. tras una buena ronda
+ *   conductual.
+ * - HIRED (contratar): desde PENDING o ADVANCED, solo con la evaluación terminada (COMPLETED).
+ */
+export function decisionAllowed(
+  from: HiringDecision,
+  to: HiringDecision,
+  status: InterviewStatus,
+): boolean {
+  if (from === to) return false;
+  if (to === 'PENDING') return true;
+  if (from === 'HIRED' || from === 'REJECTED') return false;
+  if (to === 'HIRED') return status === 'COMPLETED';
+  if (to === 'ADVANCED') {
+    return from === 'PENDING' && !NOT_STARTED.includes(status) && !STOPPED.includes(status);
+  }
+  return true;
 }
 
 export function canTransition(from: InterviewStatus, to: InterviewStatus): boolean {
