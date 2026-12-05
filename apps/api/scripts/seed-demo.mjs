@@ -551,6 +551,23 @@ const POSTINGS = {
 };
 
 /** ¿Los datos de publicación de la vacante ya coinciden con los de la semilla? */
+/**
+ * Todas las filas de una lista paginada por cursor (`{ items, nextCursor }`), con tope de páginas:
+ * el seed busca por título o correo para no duplicar al volver a correr.
+ */
+async function listAll(client, path) {
+  const items = [];
+  let cursor = null;
+  for (let page = 0; page < 50; page += 1) {
+    const query = `limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+    const body = (await client.expect('GET', `${path}?${query}`, [200])).body;
+    items.push(...body.items);
+    cursor = body.nextCursor ?? null;
+    if (cursor === null) break;
+  }
+  return items;
+}
+
 function postingMatches(job, posting) {
   return Object.entries(posting).every(
     ([field, value]) => JSON.stringify(job[field] ?? null) === JSON.stringify(value),
@@ -610,7 +627,7 @@ async function main() {
   }
 
   // 3. Vacantes (por título).
-  const existingJobs = (await owner.expect('GET', `${org}/jobs`, [200])).body.items;
+  const existingJobs = await listAll(owner, `${org}/jobs`);
   const jobs = {};
   for (const job of JOBS) {
     const found = existingJobs.find((j) => j.title === job.input.title);
@@ -657,8 +674,8 @@ async function main() {
   }
 
   // 4. Candidatos (por email) con su CV.
-  const existingCandidates = (await owner.expect('GET', `${org}/candidates`, [200])).body.items;
-  const interviews = (await owner.expect('GET', `${org}/interviews`, [200])).body.items;
+  const existingCandidates = await listAll(owner, `${org}/candidates`);
+  const interviews = await listAll(owner, `${org}/interviews`);
   const summary = [];
   for (const [index, c] of CANDIDATES.entries()) {
     const email = alias(OWNER_EMAIL, c.tag);
