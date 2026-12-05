@@ -34,6 +34,7 @@
   --color-brand-text: var(--hm-brand-text, var(--hm-amber-text));
   --color-brand-mark: var(--hm-brand-mark, var(--hm-amber-mark));
   --color-on-brand: var(--hm-on-brand, var(--hm-on-amber));
+  --color-brand-hover: var(--hm-brand-hover, var(--hm-amber));
   --color-candidate: var(--hm-cyan);
   --color-pass: var(--hm-pass);
   --color-fail: var(--hm-fail);

@@ -107,6 +107,33 @@ describe('public careers payload (A2 summary fields)', () => {
     expect(page.benefitsSummary).toEqual([]);
   });
 
+  it('a broken brand or NULL perks fall back to amber and no perks instead of failing', () => {
+    const page = publicCareersPageSchema.parse({
+      organization: {
+        ...organization,
+        perks: null,
+        // Una API anterior sin brandHover: tokens incompletos.
+        brand: {
+          dark: {
+            brand: '#ffb224',
+            brandText: '#ffb224',
+            brandMark: '#ffb224',
+            onBrand: '#0b0c0e',
+          },
+          light: {
+            brand: '#bd8100',
+            brandText: '#8a5800',
+            brandMark: '#a87200',
+            onBrand: '#0b0c0e',
+          },
+        },
+      },
+      jobs: [],
+    });
+    expect(page.organization.perks).toEqual([]);
+    expect(page.organization.brand).toBeNull();
+  });
+
   it('accepts the new fields and rejects more than 9 benefits or a zero count', () => {
     const salary = { min: 1000, max: 2000, currency: 'USD', period: 'MONTH' };
     const page = publicCareersPageSchema.parse({
@@ -216,6 +243,9 @@ describe('careersBrandInputSchema (phase B)', () => {
     for (const headquarters of [
       { city: '<img src=x>', country: 'SV' },
       { city: 'San Salvador', country: 'ZZ' },
+      // Una letra fuera del plano básico: 2 unidades UTF-16 pero 1 carácter (el CHECK pide 2).
+      { city: '𝔸', country: 'SV' },
+      { city: '𠀀', country: 'SV' },
     ]) {
       expect(careersBrandInputSchema.safeParse({ ...base, headquarters }).success).toBe(false);
     }

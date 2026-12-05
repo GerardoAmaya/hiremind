@@ -1,7 +1,7 @@
 import { BRAND_HEX_PATTERN, type BrandTheme, type BrandTokens } from '@hiremind/shared';
 
 /**
- * CSS del color de marca de una empresa en careers (fase B). Redefine las cuatro variables del
+ * CSS del color de marca de una empresa en careers (fase B). Redefine las cinco variables del
  * scope [data-careers-brand] (ver packages/ui/styles/careers.css) con los tokens AA que derivó la
  * API, uno por tema, con los mismos selectores de tema que tokens.css (data-theme vive en <html>):
  * oscuro por defecto, claro fijo, sistema con prefers-color-scheme e impresión siempre clara.
@@ -14,11 +14,11 @@ export function brandCss(tokens: BrandTokens | null | undefined): string | null 
   if (tokens == null) return null;
   const block = (theme: BrandTheme | undefined): string | null => {
     if (theme == null) return null;
-    const values = [theme.brand, theme.brandText, theme.brandMark, theme.onBrand];
+    const values = [theme.brand, theme.brandText, theme.brandMark, theme.onBrand, theme.brandHover];
     if (!values.every((value) => typeof value === 'string' && BRAND_HEX_PATTERN.test(value))) {
       return null;
     }
-    return `--hm-brand:${theme.brand};--hm-brand-text:${theme.brandText};--hm-brand-mark:${theme.brandMark};--hm-on-brand:${theme.onBrand}`;
+    return `--hm-brand:${theme.brand};--hm-brand-text:${theme.brandText};--hm-brand-mark:${theme.brandMark};--hm-on-brand:${theme.onBrand};--hm-brand-hover:${theme.brandHover}`;
   };
   const dark = block(tokens.dark);
   const light = block(tokens.light);

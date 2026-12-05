@@ -43,6 +43,7 @@ import {
   ReorderControls,
   SaveIndicator,
   SelectField,
+  TextArea,
   TextField,
   type SaveState,
 } from '@hiremind/ui';
@@ -260,6 +261,45 @@ export function CareersBrandSettings({
     locked: t('stateLocked'),
   };
 
+  // Vista previa (oscuro y claro): se pinta dos veces, una visible por breakpoint (la otra queda en
+  // display:none, fuera del árbol de accesibilidad), para que en móvil quede junto al color.
+  const renderPreview = (headingId: string) => (
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <h3 id={headingId} className="label-mono text-text-3">
+          {t('preview')}
+        </h3>
+        <a
+          href={careersPath(settings.slug)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 text-sm text-text-2 hover:text-foreground"
+        >
+          <Icon name="external" size={14} />
+          {t('openPage')}
+          <span className="sr-only">{t('newTab')}</span>
+        </a>
+      </div>
+      {(['dark', 'light'] as const).map((theme) => (
+        <BrandPreview
+          key={theme}
+          theme={theme}
+          tokens={derivation.tokens?.[theme] ?? null}
+          orgName={orgName}
+          logo={logo}
+          tagline={draft.tagline.trim()}
+          labels={{
+            theme: theme === 'dark' ? t('themeDark') : t('themeLight'),
+            cta: t('previewCta'),
+            row: t('previewRow'),
+            rowMeta: t('previewRowMeta'),
+            link: t('previewLink'),
+          }}
+        />
+      ))}
+    </>
+  );
+
   return (
     <section aria-labelledby={`${uid}-title`} className="space-y-6">
       <div className="space-y-2 border-t border-border pt-6">
@@ -338,6 +378,7 @@ export function CareersBrandSettings({
                 </Notice>
               ) : null}
             </div>
+            <div className="space-y-3 lg:hidden">{renderPreview(`${uid}-preview-sm`)}</div>
             {derivation.tokens !== null ? (
               <DerivedTokens
                 dark={derivation.tokens.dark}
@@ -365,8 +406,21 @@ export function CareersBrandSettings({
               maxLength={CAREERS_TAGLINE_MAX}
               autoComplete="off"
               value={draft.tagline}
+              // El contador se lee junto a la ayuda al enfocar (aria-describedby), sin anunciar
+              // cada tecla; el error, si lo hay, va primero.
+              aria-describedby={[
+                errors[fieldId('tagline')] ? `${fieldId('tagline')}-error` : null,
+                `${fieldId('tagline')}-hint`,
+                `${fieldId('tagline')}-count`,
+              ]
+                .filter(Boolean)
+                .join(' ')}
               trailing={
-                <span className="font-mono text-xs tabular-nums text-text-3">
+                <span
+                  id={`${fieldId('tagline')}-count`}
+                  className="shrink-0 pr-3 font-mono text-xs tabular-nums text-text-3"
+                >
+                  <span className="sr-only">{t('taglineCount')} </span>
                   {draft.tagline.length}/{CAREERS_TAGLINE_MAX}
                 </span>
               }
@@ -474,18 +528,23 @@ export function CareersBrandSettings({
                           ? { error: errors[fieldId(`value-${String(index)}-title`)] ?? '' }
                           : {})}
                       />
-                      <TextField
+                      <TextArea
                         id={fieldId(`value-${String(index)}-text`)}
                         label={t('valueText', { n: index + 1 })}
                         maxLength={CAREERS_VALUE_TEXT_MAX}
-                        autoComplete="off"
+                        rows={3}
                         value={value.text}
                         onChange={(event) => {
                           edit(
                             {
                               values: draft.values.map((item) =>
                                 item.key === value.key
-                                  ? { ...item, text: event.target.value }
+                                  ? {
+                                      ...item,
+                                      // Una sola línea (lineText): el área solo deja ver el texto
+                                      // largo; Enter o un pegado con saltos se vuelven espacios.
+                                      text: event.target.value.replace(/[\r\n]+/g, ' '),
+                                    }
                                   : item,
                               ),
                             },
@@ -629,42 +688,12 @@ export function CareersBrandSettings({
           <div aria-live="polite">{failure ? <Notice tone="fail">{failure}</Notice> : null}</div>
         </form>
 
+        {/* Desde lg, columna fija a la derecha; en móvil va justo debajo del color (arriba). */}
         <aside
           aria-labelledby={`${uid}-preview`}
-          className="space-y-3 lg:sticky lg:top-24 lg:self-start"
+          className="hidden space-y-3 lg:sticky lg:top-24 lg:block lg:self-start"
         >
-          <div className="flex items-center justify-between gap-3">
-            <h3 id={`${uid}-preview`} className="label-mono text-text-3">
-              {t('preview')}
-            </h3>
-            <a
-              href={careersPath(settings.slug)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-sm text-text-2 hover:text-foreground"
-            >
-              <Icon name="external" size={14} />
-              {t('openPage')}
-              <span className="sr-only">{t('newTab')}</span>
-            </a>
-          </div>
-          {(['dark', 'light'] as const).map((theme) => (
-            <BrandPreview
-              key={theme}
-              theme={theme}
-              tokens={derivation.tokens?.[theme] ?? null}
-              orgName={orgName}
-              logo={logo}
-              tagline={draft.tagline.trim()}
-              labels={{
-                theme: theme === 'dark' ? t('themeDark') : t('themeLight'),
-                cta: t('previewCta'),
-                row: t('previewRow'),
-                rowMeta: t('previewRowMeta'),
-                link: t('previewLink'),
-              }}
-            />
-          ))}
+          {renderPreview(`${uid}-preview`)}
         </aside>
       </div>
     </section>

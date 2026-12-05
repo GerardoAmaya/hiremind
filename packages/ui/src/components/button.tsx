@@ -8,8 +8,9 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         primary: 'bg-primary text-primary-foreground hover:bg-primary/90',
-        // Acento de la empresa (solo careers, dentro de [data-careers-brand]); sin marca, ámbar.
-        brand: 'bg-brand text-on-brand hover:bg-brand/90',
+        // Acento de la empresa (solo careers, dentro de [data-careers-brand]); sin marca, ámbar. El
+        // hover es un relleno sólido derivado (brandHover), no alfa: el texto no baja de AA.
+        brand: 'bg-brand text-on-brand hover:bg-brand-hover',
         outline:
           'border border-border bg-transparent text-foreground hover:border-amber hover:text-amber-text',
         ghost: 'text-text-2 hover:bg-panel-raised hover:text-foreground',

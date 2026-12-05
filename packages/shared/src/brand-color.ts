@@ -9,6 +9,8 @@ import { z } from 'zod';
  * - brandText: texto y enlaces en el acento (>= 4.5:1 contra el fondo y el panel).
  * - brandMark: reglas, subrayados y marcas finas, UI no textual (>= 3:1 contra fondo y panel).
  * - onBrand: texto sobre el relleno (>= 4.5:1).
+ * - brandHover: relleno sólido del botón al pasar el cursor; se aleja de onBrand, así el texto
+ *   nunca baja de 4.5:1 (un relleno con alfa, como bg-brand/90, sí lo bajaba sobre el fondo).
  *
  * Se conservan el tono y el croma (OKLCH) y solo se mueve la luminosidad L, en pasos de 0.01: más
  * clara en el tema oscuro, más oscura en el claro. Si el relleno tuviera que moverse más de 0.35 el
@@ -38,6 +40,8 @@ export const BRAND_UI_CONTRAST = 3;
 /** Cuánto puede moverse L en el relleno antes de que el color deje de reconocerse. */
 export const BRAND_MAX_SHIFT = 0.35;
 const STEP = 0.01;
+/** Cuánto se mueve L en el relleno al pasar el cursor (visible, sin cambiar de color). */
+export const BRAND_HOVER_SHIFT = 0.05;
 
 const brandHexSchema = z.string().regex(BRAND_HEX_PATTERN);
 export const brandThemeSchema = z.object({
@@ -45,6 +49,7 @@ export const brandThemeSchema = z.object({
   brandText: brandHexSchema,
   brandMark: brandHexSchema,
   onBrand: brandHexSchema,
+  brandHover: brandHexSchema,
 });
 export type BrandTheme = z.infer<typeof brandThemeSchema>;
 export const brandTokensSchema = z.object({ dark: brandThemeSchema, light: brandThemeSchema });
@@ -178,6 +183,22 @@ function searchL(
   return null;
 }
 
+/**
+ * Relleno del botón al pasar el cursor: L se aleja del texto onBrand (más oscuro bajo texto blanco,
+ * más claro bajo texto oscuro), así el contraste del texto solo sube. Si el relleno ya está en el
+ * extremo y no cambia, se prueba el otro sentido mientras el texto siga en 4.5:1; si tampoco, el
+ * mismo relleno (nunca un tono que baje el contraste).
+ */
+function hoverOf(brand: string, onBrand: string): string {
+  const origin = rgbToOklch(hexToRgb(brand));
+  const away = onBrand === ON_LIGHT_TEXT ? -1 : 1;
+  for (const direction of [away, -away]) {
+    const hex = oklchToHex({ ...origin, l: origin.l + direction * BRAND_HOVER_SHIFT });
+    if (hex !== brand && contrastRatio(onBrand, hex) >= BRAND_TEXT_CONTRAST) return hex;
+  }
+  return brand;
+}
+
 const meets = (hex: string, backgrounds: readonly string[], target: number) =>
   backgrounds.every((background) => contrastRatio(hex, background) >= target);
 
@@ -218,7 +239,13 @@ function deriveTheme(
   }
   if (shift > BRAND_MAX_SHIFT) return null;
   return {
-    tokens: { brand, brandText: text.hex, brandMark: mark.hex, onBrand },
+    tokens: {
+      brand,
+      brandText: text.hex,
+      brandMark: mark.hex,
+      onBrand,
+      brandHover: hoverOf(brand, onBrand),
+    },
     adjusted: brand !== source || text.hex !== source || mark.hex !== source,
   };
 }

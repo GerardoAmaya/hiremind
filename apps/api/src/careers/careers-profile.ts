@@ -54,7 +54,9 @@ interface BrandRow {
   hqCity: string | null;
   hqCountry: string | null;
   careersValues: Prisma.JsonValue;
-  careersPerks: string[];
+  // Prisma tipa la lista como string[], pero la columna admite NULL (las listas de Prisma no
+  // llevan NOT NULL): se trata como posible null al leer.
+  careersPerks: string[] | null;
   socialLinks: Prisma.JsonValue;
 }
 
@@ -91,7 +93,9 @@ export function brandOf(row: BrandRow | null): CareersBrand {
     headquarters:
       row.hqCity !== null && country.success ? { city: row.hqCity, country: country.data } : null,
     values,
-    perks: row.careersPerks,
+    perks: Array.isArray(row.careersPerks)
+      ? row.careersPerks.filter((perk): perk is string => typeof perk === 'string')
+      : [],
     socialLinks,
   };
 }

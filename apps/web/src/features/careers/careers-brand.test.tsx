@@ -79,6 +79,8 @@ describe('BrandStyle / brandCss', () => {
       "@media (prefers-color-scheme: light){[data-theme='system'] [data-careers-brand]",
     );
     expect(markup).toContain('@media print{[data-theme] [data-careers-brand]');
+    // Hover sólido derivado (nunca alfa sobre el fondo, que bajaba el texto de AA).
+    expect(markup).toContain(`--hm-brand-hover:${tokens.dark.brandHover}`);
     expect(markup).not.toContain('style=');
   });
 
@@ -91,6 +93,7 @@ describe('BrandStyle / brandCss', () => {
     for (const bad of [
       { ...tokens, dark: { ...tokens.dark, brand: evil } },
       { ...tokens, light: { ...tokens.light, onBrand: evil } },
+      { ...tokens, dark: { ...tokens.dark, brandHover: evil } },
       { ...tokens, dark: { ...tokens.dark, brandText: '#FFB224' } },
     ]) {
       expect(brandCss(bad)).toBeNull();

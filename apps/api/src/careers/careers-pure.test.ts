@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_PROFILE } from '../test/fake-ai.js';
 import { publicSalaryOf } from '../jobs/job-posting.js';
+import { brandOf } from './careers-profile.js';
 import { careersCaptchaMode, excerpt, summarizeBenefits } from './careers-public.service.js';
 import { computeFit, normalizeSkill } from './fit.js';
 
@@ -132,5 +133,28 @@ describe('computeFit', () => {
   it('gives no signal without a profile', () => {
     expect(computeFit({ stack: ['Go'], level: 'MID' }, null)).toBeNull();
     expect(computeFit({ stack: [], level: 'JUNIOR' }, SAMPLE_PROFILE)?.seniority).toBe('above');
+  });
+});
+
+describe('brandOf (re-validates the stored brand on read)', () => {
+  const row = {
+    brandColor: '#0057ff',
+    careersTagline: null,
+    responseSlaDays: null,
+    foundedYear: null,
+    hqCity: null,
+    hqCountry: null,
+    careersValues: [],
+    careersPerks: ['Remoto'],
+    socialLinks: {},
+  };
+
+  it('a NULL perks column (manual fix, backfill) reads as an empty list, never null', () => {
+    expect(brandOf({ ...row, careersPerks: null }).perks).toEqual([]);
+    expect(brandOf(row).perks).toEqual(['Remoto']);
+  });
+
+  it('drops a color that is not lowercase #rrggbb', () => {
+    expect(brandOf({ ...row, brandColor: 'red;}' }).brandColor).toBeNull();
   });
 });

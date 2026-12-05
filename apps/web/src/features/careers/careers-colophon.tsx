@@ -14,6 +14,12 @@ import { Folio } from './folio';
 import { OnListPage } from './masthead-state';
 import { ShareBar } from './share-bar';
 
+// Bajo sm los botones de cierre ocupan el ancho y su texto se parte en líneas: con whitespace-nowrap
+// y overflow-hidden del botón, "Crea tu perfil y aplica en un clic" se cortaba por ambos lados a
+// 390 px (y la flecha desaparecía).
+const WRAP_SM =
+  'max-sm:h-auto max-sm:min-h-12 max-sm:w-full max-sm:whitespace-normal max-sm:py-3 max-sm:text-center';
+
 /** Perfil de candidato si hay pista de sesión; si no, "Entrar" (que crea la cuenta). */
 export function candidateProfileHref(hint: boolean): string {
   return hint ? '/candidate/profile' : CANDIDATE_SIGN_IN_PATH;
@@ -62,7 +68,7 @@ export async function CareersColophon({
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <Link
               href={candidateProfileHref(hint)}
-              className={cn(buttonVariants({ variant: 'brand', size: 'lg' }), 'hm-nudge')}
+              className={cn(buttonVariants({ variant: 'brand', size: 'lg' }), 'hm-nudge', WRAP_SM)}
             >
               {t('closing.profile')}
               <Icon name="arrowRight" />
@@ -72,7 +78,11 @@ export async function CareersColophon({
                 href={website}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
-                className={cn(buttonVariants({ variant: 'ghost', size: 'lg' }), 'hm-nudge')}
+                className={cn(
+                  buttonVariants({ variant: 'ghost', size: 'lg' }),
+                  'hm-nudge',
+                  WRAP_SM,
+                )}
               >
                 {t('closing.website', { host: websiteHost(website) })}
                 <Icon name="external" />

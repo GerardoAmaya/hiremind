@@ -41,6 +41,9 @@ export async function CompanyHero({
   const rest = aboutRest(organization.about, statement).replace(/\s+/g, ' ').trim();
   // Con lema, el "sobre nosotros" completo va debajo: dos líneas bastan (el resto, en #empresa).
   const restLines = statement.source === 'tagline' ? 'line-clamp-2' : 'line-clamp-3';
+  // El lema lo escribe la empresa y ya tiene tope (120 caracteres): nunca se corta con "…". Solo
+  // la frase derivada del "sobre nosotros" se limita a 3 líneas en móvil.
+  const statementClamp = statement.source === 'tagline' ? null : 'max-lg:line-clamp-3';
   const kicker =
     stats.newestPostedAt !== null
       ? t('kickerUpdated', {
@@ -78,7 +81,12 @@ export async function CompanyHero({
             </h1>
           </div>
           {statement.text !== '' ? (
-            <p className="mt-6 max-w-[44ch] border-l-2 border-brand-mark pl-5 text-pretty text-statement text-foreground max-lg:line-clamp-3 lg:mt-8 lg-short:mt-5">
+            <p
+              className={cn(
+                'mt-6 max-w-[44ch] border-l-2 border-brand-mark pl-5 text-pretty text-statement text-foreground lg:mt-8 lg-short:mt-5',
+                statementClamp,
+              )}
+            >
               {statement.text}
             </p>
           ) : null}

@@ -6576,6 +6576,7 @@
       "story": "What you say",
       "tagline": "Tagline",
       "taglineHelp": "One line about what you do. Up to 120 characters, no line breaks.",
+      "taglineCount": "Characters used:",
       "sla": "Days to respond",
       "slaHelp": "Shown as a public commitment (business days, 1 to 30). Keep it.",
       "slaInvalid": "Enter a whole number from 1 to 30.",

@@ -274,7 +274,13 @@ const socialLinkInput = (network: SocialNetwork) =>
 const currentYear = () => new Date().getUTCFullYear();
 
 export const careersHeadquartersSchema = z.strictObject({
-  city: citySchema,
+  // Mínimo en puntos de código, como el char_length del CHECK en Postgres: .min(2) cuenta unidades
+  // UTF-16, así una sola letra fuera del plano básico ('𝔸') pasaba aquí y el CHECK la rechazaba
+  // con un 500 en vez de un 400 controlado. Cada carácter astral se cuenta como uno.
+  city: citySchema.refine(
+    (city) => city.replace(/[\u{10000}-\u{10FFFF}]/gu, '_').length >= 2,
+    'invalid city',
+  ),
   country: countryCodeSchema,
 });
 export type CareersHeadquarters = z.infer<typeof careersHeadquartersSchema>;
@@ -383,14 +389,16 @@ export const publicOrganizationSchema = z.object({
   industry: z.string().nullable().default(null),
   logoVersion: z.string().regex(LOGO_VERSION_PATTERN).nullable().default(null),
   // Marca fase B (opcional, con default). `brand` son los tokens ya derivados del color con
-  // contraste AA (deriveBrandTokens en la API); null = el ámbar del sistema.
+  // contraste AA (deriveBrandTokens en la API); null = el ámbar del sistema. `brand` y `perks`
+  // con catch: un valor roto (una API anterior sin brandHover, perks NULL) deja el ámbar o la
+  // lista vacía en vez de tumbar la página entera (el layout lo trataría como 404).
   tagline: z.string().nullable().default(null),
-  brand: brandTokensSchema.nullable().default(null),
+  brand: brandTokensSchema.nullable().catch(null),
   responseSlaDays: z.number().int().nullable().default(null),
   foundedYear: z.number().int().nullable().default(null),
   headquarters: z.object({ city: z.string(), country: countryCodeSchema }).nullable().default(null),
   values: z.array(z.object({ title: z.string(), text: z.string() })).default([]),
-  perks: z.array(z.string()).default([]),
+  perks: z.array(z.string()).catch([]),
   socialLinks: socialLinksSchema.default({}),
 });
 export type PublicOrganization = z.infer<typeof publicOrganizationSchema>;

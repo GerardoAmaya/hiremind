@@ -164,6 +164,7 @@ describe('careers brand layer (phase B, e2e)', () => {
       expect(contrastRatio(tokens.brandText, bg)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(tokens.brandText, panel)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(tokens.onBrand, tokens.brand)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(tokens.onBrand, tokens.brandHover)).toBeGreaterThanOrEqual(4.5);
     }
     const detail = (await (
       await anon.get(`/v1/careers/${slug}/jobs/${jobId}`)
@@ -191,6 +192,8 @@ describe('careers brand layer (phase B, e2e)', () => {
       { ...BRAND, responseSlaDays: 45 },
       { ...BRAND, foundedYear: new Date().getUTCFullYear() + 1 },
       { ...BRAND, headquarters: { city: '<script>', country: 'SV' } },
+      // Una sola letra astral: 2 unidades UTF-16 pero 1 carácter para el CHECK (antes daba 500).
+      { ...BRAND, headquarters: { city: '𝔸', country: 'SV' } },
       { ...BRAND, socialLinks: { linkedin: 'https://evil.example/linkedin' } },
       { ...BRAND, socialLinks: { github: 'http://github.com/a' } },
       { ...BRAND, socialLinks: { facebook: 'https://facebook.com/a' } },

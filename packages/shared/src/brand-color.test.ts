@@ -22,6 +22,8 @@ function expectAccessible(tokens: BrandTokens): void {
     }
     expect(contrastRatio(t.brand, page)).toBeGreaterThanOrEqual(BRAND_UI_CONTRAST);
     expect(contrastRatio(t.onBrand, t.brand)).toBeGreaterThanOrEqual(BRAND_TEXT_CONTRAST);
+    // El hover es un relleno sólido: el texto sigue en AA al pasar el cursor.
+    expect(contrastRatio(t.onBrand, t.brandHover)).toBeGreaterThanOrEqual(BRAND_TEXT_CONTRAST);
     for (const value of Object.values(t)) expect(value).toMatch(BRAND_HEX_PATTERN);
   }
   expect(brandTokensSchema.safeParse(tokens).success).toBe(true);
@@ -45,16 +47,33 @@ describe('contrastRatio', () => {
 });
 
 describe('deriveBrandTokens', () => {
+  it('hover fills keep AA text for colors that failed with an alpha hover (#3377cc, #e11d48)', () => {
+    for (const hex of ['#3377cc', '#e11d48']) {
+      const tokens = deriveBrandTokens(hex);
+      expect(tokens).not.toBeNull();
+      if (tokens === null) continue;
+      for (const theme of ['dark', 'light'] as const) {
+        const t = tokens[theme];
+        expect(t.brandHover).not.toBe(t.brand);
+        expect(contrastRatio(t.onBrand, t.brandHover)).toBeGreaterThanOrEqual(
+          contrastRatio(t.onBrand, t.brand),
+        );
+      }
+    }
+  });
+
   it('the system amber yields the system amber tokens (dark exact, light within tolerance)', () => {
     const tokens = deriveBrandTokens('#ffb224');
     expect(tokens).not.toBeNull();
     if (tokens === null) return;
-    expect(tokens.dark).toEqual({
+    expect(tokens.dark).toMatchObject({
       brand: '#ffb224',
       brandText: '#ffb224',
       brandMark: '#ffb224',
       onBrand: '#0b0c0e',
     });
+    // Texto oscuro: el hover aclara el relleno (nunca lo acerca al texto).
+    expect(tokens.dark.brandHover).not.toBe('#ffb224');
     // En claro, el sistema usa #8a5800 (texto) y #a87200 (marcas): el mínimo que pasa queda cerca.
     expect(channelDistance(tokens.light.brandText, '#8a5800')).toBeLessThanOrEqual(24);
     expect(channelDistance(tokens.light.brandMark, '#a87200')).toBeLessThanOrEqual(24);

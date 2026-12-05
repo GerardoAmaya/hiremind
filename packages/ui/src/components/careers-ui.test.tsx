@@ -382,6 +382,7 @@ describe('careers redesign components', () => {
       brandText: '#3677ff',
       brandMark: '#0057ff',
       onBrand: '#ffffff',
+      brandHover: '#0045d6',
     };
     const html = renderToStaticMarkup(
       <BrandScope theme="dark" tokens={tokens}>

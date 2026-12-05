@@ -6576,6 +6576,7 @@
       "story": "Lo que dices",
       "tagline": "Frase principal",
       "taglineHelp": "Una línea que diga qué hacen. Máximo 120 caracteres, sin saltos de línea.",
+      "taglineCount": "Caracteres usados:",
       "sla": "Días para responder",
       "slaHelp": "Se muestra como compromiso público (días hábiles, de 1 a 30). Cúmplelo.",
       "slaInvalid": "Escribe un número entero de 1 a 30.",

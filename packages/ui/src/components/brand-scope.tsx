@@ -9,6 +9,7 @@ export interface BrandScopeTokens {
   readonly brandText: string;
   readonly brandMark: string;
   readonly onBrand: string;
+  readonly brandHover: string;
 }
 
 const HEX = /^#[0-9a-f]{6}$/;
@@ -17,6 +18,7 @@ const VARS = [
   ['--hm-brand-text', 'brandText'],
   ['--hm-brand-mark', 'brandMark'],
   ['--hm-on-brand', 'onBrand'],
+  ['--hm-brand-hover', 'brandHover'],
 ] as const;
 
 export interface BrandScopeProps {
