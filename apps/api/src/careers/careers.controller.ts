@@ -22,6 +22,7 @@ import {
   applicationFormSchema,
   applicationListQuerySchema,
   applicationTokenRequestSchema,
+  careersBrandInputSchema,
   careersEventSchema,
   careersMetricsQuerySchema,
   careersProfileInputSchema,
@@ -41,6 +42,7 @@ import {
   type ApplicationReceived,
   type ApplicationSummary,
   type ApplicationTokenRequest,
+  type CareersBrandValues,
   type CareersEvent,
   type CareersMetrics,
   type CareersMetricsQuery,
@@ -348,6 +350,19 @@ export class CareersSettingsController {
     @Body(new ZodValidationPipe(careersProfileInputSchema)) body: CareersProfileValues,
   ): Promise<CareersSettings> {
     await this.profile.updateProfile(auth, body);
+    return this.applications.careersSettings(auth);
+  }
+
+  /** Marca fase B (solo OWNER, con límite por empresa). Lista blanca estricta en el contrato. */
+  @Put('careers/brand')
+  @Roles('OWNER')
+  @UseGuards(RateLimitGuard)
+  @RateLimit('careersBrand')
+  async updateBrand(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(careersBrandInputSchema)) body: CareersBrandValues,
+  ): Promise<CareersSettings> {
+    await this.profile.updateBrand(auth, body);
     return this.applications.careersSettings(auth);
   }
 

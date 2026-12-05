@@ -1,12 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
-import type { CareersProfileValues } from '@hiremind/shared';
+import type { CareersBrandValues, CareersProfileValues } from '@hiremind/shared';
 import { audit } from '../audit/audit.js';
 import type { AuthContext } from '../auth/guards.js';
 import { demoFeatureDisabled } from '../common/api-error.js';
 import { DbService } from '../db/db.service.js';
 import { OrgPolicyService } from '../platform/org-policy.service.js';
 import { brandingLogoKey, StorageService } from '../storage/storage.service.js';
+import { brandColumns } from './careers-profile.js';
 import { sanitizeLogo } from './logo-image.js';
 
 const EXTENSION = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' } as const;
@@ -51,6 +52,40 @@ export class CareersProfileService {
           website: input.website !== null,
           size: input.size,
           industry: input.industry !== null,
+        },
+      });
+    });
+  }
+
+  /**
+   * Marca fase B (color, lema, compromiso de respuesta, datos, valores, beneficios y redes). Se
+   * reemplaza completa: lo que no viene queda vacío. La auditoría guarda qué campos quedaron con
+   * valor y el color (público y sin datos personales), nunca los textos.
+   */
+  async updateBrand(auth: AuthContext, input: CareersBrandValues): Promise<void> {
+    if (await this.policy.isDemo(auth.orgId)) throw demoFeatureDisabled();
+    const data = brandColumns(input);
+    await this.db.tenant(async (tx) => {
+      await tx.careersProfile.upsert({
+        where: { organizationId: auth.orgId },
+        create: { organizationId: auth.orgId, ...data },
+        update: data,
+      });
+      await audit(tx, {
+        organizationId: auth.orgId,
+        actorId: auth.userId,
+        action: 'careers.brand_updated',
+        targetType: 'Organization',
+        targetId: auth.orgId,
+        after: {
+          brandColor: input.brandColor,
+          tagline: input.tagline !== null,
+          responseSlaDays: input.responseSlaDays,
+          foundedYear: input.foundedYear,
+          headquarters: input.headquarters !== null,
+          values: input.values.length,
+          perks: input.perks.length,
+          socialLinks: Object.keys(input.socialLinks),
         },
       });
     });

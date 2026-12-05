@@ -4,10 +4,15 @@ import {
   applicationListQuerySchema,
   applicationTokenRequestSchema,
   CAREERS_CONSENT_VERSION,
+  CAREERS_PERKS_MAX,
+  CAREERS_TAGLINE_MAX,
+  CAREERS_VALUES_MAX,
+  careersBrandInputSchema,
   careersSettingsInputSchema,
   orgSlugParamSchema,
   publicCareersPageSchema,
   publicJobDetailSchema,
+  safeSocialLink,
 } from './careers.js';
 
 const valid = {
@@ -136,5 +141,141 @@ describe('public careers payload (A2 summary fields)', () => {
       job: { ...base, description: 'x', process: 'CHALLENGE' },
     });
     expect(parsed.job.salary).toBeNull();
+  });
+});
+
+describe('careersBrandInputSchema (phase B)', () => {
+  const base = {
+    brandColor: null,
+    tagline: null,
+    responseSlaDays: null,
+    foundedYear: null,
+    headquarters: null,
+    values: [],
+    perks: [],
+    socialLinks: {},
+  };
+
+  it('accepts an empty brand and normalizes the color', () => {
+    expect(careersBrandInputSchema.parse(base)).toEqual({ ...base, socialLinks: {} });
+    const parsed = careersBrandInputSchema.parse({ ...base, brandColor: ' #0057FF ' });
+    expect(parsed.brandColor).toBe('#0057ff');
+    expect(careersBrandInputSchema.parse({ ...base, brandColor: '' }).brandColor).toBeNull();
+  });
+
+  it('refuses CSS-injection and malformed colors', () => {
+    for (const brandColor of ['#000;}body{display:none', '#fff', 'red', '#12345g', 'url(x)']) {
+      expect(careersBrandInputSchema.safeParse({ ...base, brandColor }).success).toBe(false);
+    }
+  });
+
+  it('is strict: unknown keys are refused at every level', () => {
+    expect(careersBrandInputSchema.safeParse({ ...base, isDemo: true }).success).toBe(false);
+    expect(
+      careersBrandInputSchema.safeParse({
+        ...base,
+        socialLinks: { facebook: 'https://facebook.com/a' },
+      }).success,
+    ).toBe(false);
+    expect(
+      careersBrandInputSchema.safeParse({
+        ...base,
+        headquarters: { city: 'San Salvador', country: 'SV', lat: 1 },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('bounds the tagline, SLA days and founded year', () => {
+    const ok = careersBrandInputSchema.parse({
+      ...base,
+      tagline: '  Software contable para PyMEs  ',
+      responseSlaDays: 5,
+      foundedYear: 2015,
+    });
+    expect(ok.tagline).toBe('Software contable para PyMEs');
+    for (const patch of [
+      { tagline: 'x'.repeat(CAREERS_TAGLINE_MAX + 1) },
+      { tagline: 'a\nb' },
+      { responseSlaDays: 0 },
+      { responseSlaDays: 31 },
+      { responseSlaDays: 2.5 },
+      { foundedYear: 1799 },
+      { foundedYear: new Date().getUTCFullYear() + 1 },
+    ]) {
+      expect(careersBrandInputSchema.safeParse({ ...base, ...patch }).success).toBe(false);
+    }
+  });
+
+  it('validates headquarters with the city whitelist and ISO countries', () => {
+    expect(
+      careersBrandInputSchema.parse({
+        ...base,
+        headquarters: { city: 'San Salvador', country: 'SV' },
+      }).headquarters,
+    ).toEqual({ city: 'San Salvador', country: 'SV' });
+    for (const headquarters of [
+      { city: '<img src=x>', country: 'SV' },
+      { city: 'San Salvador', country: 'ZZ' },
+    ]) {
+      expect(careersBrandInputSchema.safeParse({ ...base, headquarters }).success).toBe(false);
+    }
+  });
+
+  it('caps values and perks; perks are trimmed and deduplicated case-insensitively', () => {
+    const parsed = careersBrandInputSchema.parse({
+      ...base,
+      values: [{ title: 'Claridad', text: 'Decimos lo que pensamos.' }],
+      perks: [' Seguro médico ', 'seguro médico', '', 'Horario flexible'],
+    });
+    expect(parsed.perks).toEqual(['Seguro médico', 'Horario flexible']);
+    expect(
+      careersBrandInputSchema.safeParse({
+        ...base,
+        values: Array.from({ length: CAREERS_VALUES_MAX + 1 }, () => ({ title: 'a', text: '' })),
+      }).success,
+    ).toBe(false);
+    expect(
+      careersBrandInputSchema.safeParse({ ...base, values: [{ title: '', text: 'x' }] }).success,
+    ).toBe(false);
+    expect(
+      careersBrandInputSchema.safeParse({
+        ...base,
+        perks: Array.from({ length: CAREERS_PERKS_MAX + 1 }, (_, i) => `perk ${String(i)}`),
+      }).success,
+    ).toBe(false);
+  });
+
+  it('social links: https only, per-network host allowlist, no credentials or ports', () => {
+    const parsed = careersBrandInputSchema.parse({
+      ...base,
+      socialLinks: {
+        linkedin: 'https://www.linkedin.com/company/techteam',
+        github: 'https://github.com/techteam',
+        x: 'https://twitter.com/techteam',
+        instagram: '',
+      },
+    });
+    expect(parsed.socialLinks).toEqual({
+      linkedin: 'https://www.linkedin.com/company/techteam',
+      github: 'https://github.com/techteam',
+      x: 'https://twitter.com/techteam',
+    });
+    for (const socialLinks of [
+      { linkedin: 'http://linkedin.com/company/a' },
+      { linkedin: 'https://evil.com/linkedin.com' },
+      { linkedin: 'https://linkedin.com.evil.com/a' },
+      { github: 'https://user:pass@github.com/a' },
+      { github: 'https://github.com:8443/a' },
+      { x: 'javascript:alert(1)' },
+      { instagram: 'https://github.com/a' },
+    ]) {
+      expect(careersBrandInputSchema.safeParse({ ...base, socialLinks }).success).toBe(false);
+    }
+  });
+
+  it('safeSocialLink re-checks a stored value before it is rendered', () => {
+    expect(safeSocialLink('github', 'https://github.com/a')).toBe('https://github.com/a');
+    expect(safeSocialLink('github', 'https://gist.github.com/a')).toBeNull();
+    expect(safeSocialLink('x', 42)).toBeNull();
   });
 });
