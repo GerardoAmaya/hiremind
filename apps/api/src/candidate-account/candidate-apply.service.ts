@@ -20,6 +20,7 @@ import { accountApplicationReceiptEmail } from '../email/candidate-account-templ
 import { EmailService } from '../email/email.service.js';
 import { applicationCvKey, StorageService } from '../storage/storage.service.js';
 import { candidateApplicationSelect, toCandidateApplication } from './candidate-account.service.js';
+import { adoptLegacyCv } from './legacy-cv.js';
 
 /** Aplicaciones con la cuenta por hora (además del límite por IP de careersApply y Turnstile). */
 export const ACCOUNT_APPLY_RULE: RateLimitRule = { limit: 10, windowSeconds: 60 * 60 };
@@ -74,8 +75,10 @@ export class CandidateApplyService {
     const limit = await this.limiter.hit(`careersApplyAccount:${accountId}`, ACCOUNT_APPLY_RULE);
     if (!limit.allowed) throw tooManyRequestsError();
 
-    const account = await this.db.candidateAccount(accountId, (tx) =>
-      tx.candidateAccount.findUnique({
+    // Antes de elegir el CV se reconcilia el CV único obsoleto (ver adoptLegacyCv).
+    const { account, stale } = await this.db.candidateAccount(accountId, async (tx) => ({
+      stale: (await adoptLegacyCv(tx, accountId)) ?? [],
+      account: await tx.candidateAccount.findUnique({
         where: { id: accountId },
         select: {
           name: true,
@@ -84,7 +87,12 @@ export class CandidateApplyService {
           cvs: { select: { language: true, key: true, sizeBytes: true } },
         },
       }),
-    );
+    }));
+    for (const key of stale) {
+      await this.storage.delete(key).catch(() => {
+        this.logger.warn('Could not delete a superseded candidate CV');
+      });
+    }
     if (account === null) throw notFound();
     if (account.cvs.length === 0) throw badRequest('A CV is required to apply with your profile');
     const cvLanguage = chooseCvLanguage(

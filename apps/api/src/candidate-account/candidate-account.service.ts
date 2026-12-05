@@ -43,6 +43,7 @@ import { InterviewsService } from '../interviews/interviews.service.js';
 import { orgOpenForCandidates } from '../platform/org-policy.service.js';
 import { normalizeEmail } from './guest-application-link.service.js';
 import { candidateAccountCvKey, StorageService } from '../storage/storage.service.js';
+import { adoptLegacyCv } from './legacy-cv.js';
 import { extractPdfLinks } from './pdf-links.js';
 
 /** Tarea de IA de la importación (cuenta en AiCall sin empresa, con correlationId de la cuenta). */
@@ -284,10 +285,28 @@ export class CandidateAccountService {
     return row;
   }
 
+  /**
+   * Transacción de la cuenta que antes reconcilia el CV único obsoleto (ver adoptLegacyCv). Las
+   * llaves que quedan sin referencia se borran de R2 solo si la transacción se confirmó.
+   */
+  private async withLegacyCv<T>(accountId: string, run: (tx: Tx) => Promise<T>): Promise<T> {
+    const stale: string[] = [];
+    const result = await this.db.candidateAccount(accountId, async (tx) => {
+      const keys = await adoptLegacyCv(tx, accountId);
+      if (keys === null) throw notFound();
+      stale.push(...keys);
+      return run(tx);
+    });
+    for (const key of stale) {
+      await this.storage.delete(key).catch(() => {
+        this.logger.warn('Could not delete a superseded candidate CV');
+      });
+    }
+    return result;
+  }
+
   profile(accountId: string): Promise<CandidateAccountProfile> {
-    return this.db.candidateAccount(accountId, async (tx) =>
-      toProfile(await this.row(tx, accountId)),
-    );
+    return this.withLegacyCv(accountId, async (tx) => toProfile(await this.row(tx, accountId)));
   }
 
   updateProfile(accountId: string, input: CandidateProfileInput): Promise<CandidateAccountProfile> {
@@ -312,7 +331,7 @@ export class CandidateAccountService {
 
   /** Llave de R2 del CV de ese idioma (solo para uso interno del servidor). */
   private async cvKeyOf(accountId: string, language: Locale): Promise<string | null> {
-    const row = await this.db.candidateAccount(accountId, (tx) =>
+    const row = await this.withLegacyCv(accountId, (tx) =>
       tx.candidateAccountCv.findUnique({
         where: { candidateAccountId_language: { candidateAccountId: accountId, language } },
         select: { key: true },
@@ -366,8 +385,8 @@ export class CandidateAccountService {
       contentDisposition: 'inline; filename="cv.pdf"',
     });
     try {
-      const { profile, previous } = await this.db.candidateAccount(accountId, async (tx) => {
-        await this.row(tx, accountId);
+      // withLegacyCv ya responde 404 si la cuenta no existe.
+      const { profile, previous } = await this.withLegacyCv(accountId, async (tx) => {
         const where = { candidateAccountId_language: { candidateAccountId: accountId, language } };
         for (let attempt = 0; attempt < 3; attempt += 1) {
           const uploadedAt = new Date();
@@ -692,7 +711,7 @@ export class CandidateAccountService {
    */
   async exportData(accountId: string, now = new Date()): Promise<CandidateDataExport> {
     const [{ row, cvKeys }, applications] = await Promise.all([
-      this.db.candidateAccount(accountId, async (tx) => ({
+      this.withLegacyCv(accountId, async (tx) => ({
         row: await this.row(tx, accountId),
         cvKeys: await tx.candidateAccountCv.findMany({
           where: { candidateAccountId: accountId },

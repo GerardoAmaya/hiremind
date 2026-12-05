@@ -203,30 +203,49 @@ export function cvLanguagesOf(cvs: CandidateCvs): Locale[] {
   return CANDIDATE_CV_LANGUAGES.filter((language) => cvs[language] !== undefined);
 }
 
-export const candidateAccountProfileSchema = z.object({
-  id: z.uuid(),
-  email: z.string(),
-  name: z.string(),
-  phone: z.string().nullable(),
-  location: z.string().nullable(),
-  headline: z.string().nullable(),
-  summary: z.string().nullable(),
-  links: z.array(z.string()),
-  languages: z.array(z.string()),
-  locale: localeSchema,
-  /** CV por idioma (español e inglés). */
-  cvs: candidateCvsSchema,
-  /**
-   * Obsoleto (compatibilidad con la web anterior durante el despliegue): el CV del idioma de la
-   * cuenta o, si falta, el otro. Usar `cvs`. Se quitará después.
-   */
-  cv: candidateCvInfoSchema.nullable().optional(),
-  /** Cómo entra la persona (solo para mostrarlo; no es un secreto). */
-  signInMethods: z.array(z.enum(['google', 'email'])),
-  consentVersion: z.string(),
-  createdAt: isoDate,
-  updatedAt: isoDate,
-});
+/**
+ * Una API anterior (durante un despliegue la web nueva sale antes) no manda `cvs`: se arma desde
+ * el `cv` heredado en el idioma de la cuenta para que el perfil siga cargando.
+ */
+function withLegacyCvs(raw: unknown): unknown {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return raw;
+  const record = raw as Record<string, unknown>;
+  if (record.cvs !== undefined) return raw;
+  const locale = localeSchema.safeParse(record.locale);
+  const legacy = candidateCvInfoSchema.safeParse(record.cv);
+  return {
+    ...record,
+    cvs: locale.success && legacy.success ? { [locale.data]: legacy.data } : {},
+  };
+}
+
+export const candidateAccountProfileSchema = z.preprocess(
+  withLegacyCvs,
+  z.object({
+    id: z.uuid(),
+    email: z.string(),
+    name: z.string(),
+    phone: z.string().nullable(),
+    location: z.string().nullable(),
+    headline: z.string().nullable(),
+    summary: z.string().nullable(),
+    links: z.array(z.string()),
+    languages: z.array(z.string()),
+    locale: localeSchema,
+    /** CV por idioma (español e inglés). */
+    cvs: candidateCvsSchema,
+    /**
+     * Obsoleto (compatibilidad con la web anterior durante el despliegue): el CV del idioma de la
+     * cuenta o, si falta, el otro. Usar `cvs`. Se quitará después.
+     */
+    cv: candidateCvInfoSchema.nullable().optional(),
+    /** Cómo entra la persona (solo para mostrarlo; no es un secreto). */
+    signInMethods: z.array(z.enum(['google', 'email'])),
+    consentVersion: z.string(),
+    createdAt: isoDate,
+    updatedAt: isoDate,
+  }),
+);
 export type CandidateAccountProfile = z.infer<typeof candidateAccountProfileSchema>;
 
 export const candidateSessionSchema = z.object({

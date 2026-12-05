@@ -762,6 +762,85 @@ describe('candidate accounts (e2e)', () => {
     });
   });
 
+  describe('legacy single CV written by the previous API revision (deploy window / rollback)', () => {
+    /** Lo que hace la versión anterior al reemplazar: escribe solo cvKey y borra el objeto previo. */
+    async function oldRevisionUpload(id: string, text: string, previous?: string): Promise<string> {
+      const key = `candidate-accounts/${id}/${randomUUID()}.pdf`;
+      await storage().put({ key, body: tinyPdf(text), contentType: 'application/pdf' });
+      await sql(
+        `UPDATE "CandidateAccount" SET "cvKey" = $2, "cvSizeBytes" = $3, "cvUploadedAt" = now()
+         WHERE id = $1`,
+        [id, key, tinyPdf(text).byteLength],
+      );
+      if (previous !== undefined) await storage().delete(previous);
+      return key;
+    }
+
+    it('adopts a newer legacy CV over the backfilled one and drops the stale key', async () => {
+      const { client, email } = await signIn();
+      await client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      expect((await uploadCv(client, tinyPdf('NEW-REV'), 'es')).status).toBe(200);
+      const backfilled = (await cvKeys(email)).es ?? '';
+      const id = await accountId(email);
+      // Como tras el relleno: cvKey apunta al mismo objeto que el CV en español.
+      await sql(`UPDATE "CandidateAccount" SET "cvKey" = $2, "cvSizeBytes" = 10 WHERE id = $1`, [
+        id,
+        backfilled,
+      ]);
+      const legacyKey = await oldRevisionUpload(id, 'OLD-REV', backfilled);
+
+      const profile = candidateAccountProfileSchema.parse(
+        await (await client.get('/v1/candidate-account/profile')).json(),
+      );
+      expect(profile.cvs.es?.sizeBytes).toBe(tinyPdf('OLD-REV').byteLength);
+      expect(await cvKeys(email)).toEqual({ es: legacyKey });
+      expect((await client.get('/v1/candidate-account/cv/es/url')).status).toBe(200);
+      const applied = await applyWith(client);
+      expect(applied.status).toBe(201);
+      expect(await orgCvText(email)).toContain('OLD-REV');
+    });
+
+    it('adopts a legacy CV into the empty slot of the account language when applying', async () => {
+      const { client, email } = await signIn();
+      await client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      const id = await accountId(email);
+      const legacyKey = await oldRevisionUpload(id, 'ONLY-OLD');
+      const lateJob = await createJob(owner.client, orgId, { title: 'Legacy CV Job' });
+      await owner.client.post(`/v1/orgs/${orgId}/jobs/${lateJob.id}/publish`, { published: true });
+      const applied = await applyWith(client, lateJob.id);
+      expect(applied.status).toBe(201);
+      expect(await cvKeys(email)).toEqual({ es: legacyKey });
+      expect(await orgCvText(email)).toContain('ONLY-OLD');
+    });
+
+    it('never adopts an older legacy CV or a key that is not the account own', async () => {
+      const { client, email } = await signIn();
+      await client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      const id = await accountId(email);
+      expect((await uploadCv(client, tinyPdf('CURRENT'), 'es')).status).toBe(200);
+      await sql(
+        `UPDATE "CandidateAccount" SET "cvKey" = $2, "cvSizeBytes" = 10,
+         "cvUploadedAt" = now() - interval '1 day' WHERE id = $1`,
+        [id, `candidate-accounts/${id}/${randomUUID()}.pdf`],
+      );
+      const current = await cvKeys(email);
+      await client.get('/v1/candidate-account/profile');
+      expect(await cvKeys(email)).toEqual(current);
+
+      await sql(
+        `UPDATE "CandidateAccount" SET "cvKey" = $2, "cvUploadedAt" = now() WHERE id = $1`,
+        [id, `${orgId}/candidates/${randomUUID()}.pdf`],
+      );
+      await client.get('/v1/candidate-account/profile');
+      expect(await cvKeys(email)).toEqual(current);
+      await sql(
+        `UPDATE "CandidateAccount" SET "cvKey" = NULL, "cvSizeBytes" = NULL, "cvUploadedAt" = NULL
+         WHERE id = $1`,
+        [id],
+      );
+    });
+  });
+
   describe('concurrent CV uploads', () => {
     it('leave exactly one CV object for the account', async () => {
       const { client, email } = await signIn();

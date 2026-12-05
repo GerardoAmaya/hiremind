@@ -4,6 +4,7 @@ import {
   CANDIDATE_ACCOUNT_CONSENT_VERSION,
   CANDIDATE_INTERVIEW_PATH,
   candidateAccountApplySchema,
+  candidateAccountProfileSchema,
   candidateApplicationSchema,
   candidateInterviewSessionSchema,
   candidateProfileProposalSchema,
@@ -193,6 +194,36 @@ describe('candidate account contract', () => {
     for (const cvLanguage of ['fr', 'EN', '', 'es,en', 1, null]) {
       expect(candidateAccountApplySchema.safeParse({ ...apply, cvLanguage }).success).toBe(false);
     }
+  });
+
+  it('builds the per-language CVs from the legacy CV of an older API profile', () => {
+    const cv = { sizeBytes: 10, uploadedAt: '2026-12-01T00:00:00.000Z' };
+    const profile = {
+      id: '00000000-0000-4000-8000-000000000001',
+      email: 'ana@example.com',
+      name: 'Ana',
+      phone: null,
+      location: null,
+      headline: null,
+      summary: null,
+      links: [],
+      languages: [],
+      locale: 'en',
+      signInMethods: ['email'],
+      consentVersion: 'careers-2026-12',
+      createdAt: cv.uploadedAt,
+      updatedAt: cv.uploadedAt,
+    };
+    expect(candidateAccountProfileSchema.parse({ ...profile, cv }).cvs).toEqual({ en: cv });
+    expect(candidateAccountProfileSchema.parse({ ...profile, cv: null }).cvs).toEqual({});
+    expect(candidateAccountProfileSchema.parse(profile).cvs).toEqual({});
+    // Si la API ya manda cvs, manda cvs.
+    expect(candidateAccountProfileSchema.parse({ ...profile, cv, cvs: { es: cv } }).cvs).toEqual({
+      es: cv,
+    });
+    expect(
+      candidateAccountProfileSchema.safeParse({ ...profile, cvs: { fr: cv, es: 1 } }).success,
+    ).toBe(false);
   });
 
   it('tolerates a proposal without the document language (older API)', () => {
