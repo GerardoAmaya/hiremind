@@ -46,7 +46,7 @@ export async function HiringProcess({
     };
   });
   return (
-    <section aria-labelledby="job-process" className="space-y-5">
+    <section aria-labelledby="job-process" data-reveal="block" className="space-y-4">
       <div className="space-y-2">
         <h2 id="job-process" className="font-condensed text-2xl font-medium">
           {t('title')}

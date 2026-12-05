@@ -6,16 +6,20 @@ import { useState } from 'react';
 import { interviewStatusSchema, type PlatformOrgDetail } from '@hiremind/shared';
 import {
   Button,
+  cn,
   DataTable,
   Notice,
   PageHeader,
   SegmentedMeter,
   Skeleton,
+  SkeletonRows,
   StatusChip,
   type DataColumn,
 } from '@hiremind/ui';
 import { useDateFormat } from '@/features/shell/format';
+import { ListLoadMore } from '@/features/shell/list-load-more';
 import { LoadState } from '@/features/shell/load-state';
+import { useCursorList } from '@/features/shell/use-cursor-list';
 import { useResource } from '@/features/shell/use-resource';
 import { adminApi } from '@/lib/api/admin';
 import { AuditEntries } from './audit-entries';
@@ -272,36 +276,7 @@ function DetailBody({
         <AuditEntries entries={detail.platformAudit} showOrg={false} empty={t('audit.empty')} />
       </section>
 
-      <section aria-labelledby="admin-org-activity" className="space-y-3">
-        <h2 id="admin-org-activity" className="label-mono text-text-3">
-          {t('activity.title')}
-        </h2>
-        {detail.recentActivity.length === 0 ? (
-          <p className="border border-dashed border-border p-5 text-sm text-text-3">
-            {t('activity.empty')}
-          </p>
-        ) : (
-          <ol className="divide-y divide-border border border-border bg-panel">
-            {detail.recentActivity.map((a) => (
-              <li
-                key={a.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5"
-              >
-                <span className="min-w-0">
-                  <code className="font-mono text-xs">{a.action}</code>
-                  {a.targetType ? (
-                    <span className="ml-2 font-mono text-xs text-text-3">{a.targetType}</span>
-                  ) : null}
-                </span>
-                <span className="flex items-center gap-3 font-mono text-xs text-text-3">
-                  <span>{t(`activity.actor.${a.actorKind}`)}</span>
-                  <span>{dates.dateTime(a.createdAt)}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      <OrgActivity orgId={org.id} />
 
       <SuspendDialog
         mode={dialog ?? 'suspend'}
@@ -317,5 +292,90 @@ function DetailBody({
         }}
       />
     </div>
+  );
+}
+
+/** Códigos de acción en lista blanca para buscar su texto (a.b_c -> a__b_c en los mensajes). */
+const ACTION_CODE = /^[a-z_]+(\.[a-z_]+)*$/;
+
+/**
+ * Actividad de la empresa (AuditLog), paginada por cursor con "Cargar más". Cada acción conocida
+ * se lee en lenguaje natural y el código queda debajo en mono; una desconocida muestra el código.
+ */
+function OrgActivity({ orgId }: { orgId: string }) {
+  const t = useTranslations('admin.detail.activity');
+  const dates = useDateFormat();
+  const list = useCursorList(`admin:org-activity:${orgId}`, (cursor, signal) =>
+    adminApi.orgActivity(orgId, { cursor }, signal),
+  );
+  const label = (action: string): string | null => {
+    if (!ACTION_CODE.test(action)) return null;
+    // Clave dinámica: el código viene de la API; t.has evita mostrar una clave inexistente.
+    const key = `actions.${action.replaceAll('.', '__')}` as Parameters<typeof t>[0];
+    return t.has(key) ? t(key) : null;
+  };
+  return (
+    <section aria-labelledby="admin-org-activity" className="space-y-3">
+      <h2 id="admin-org-activity" className="label-mono text-text-3">
+        {t('title')}
+      </h2>
+      <LoadState
+        resource={list.resource}
+        onRetry={list.reload}
+        loadingLabel={t('title')}
+        skeleton={<SkeletonRows rows={4} className="border-y" />}
+      >
+        {(items) =>
+          items.length === 0 ? (
+            <p className="border border-dashed border-border p-5 text-sm text-text-3">
+              {t('empty')}
+            </p>
+          ) : (
+            <div>
+              <ol
+                aria-label={t('caption')}
+                className="divide-y divide-border border border-border bg-panel"
+              >
+                {items.map((a) => {
+                  const text = label(a.action);
+                  return (
+                    <li
+                      key={a.id}
+                      data-row-key={a.id}
+                      tabIndex={-1}
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                    >
+                      <span className="min-w-0 space-y-0.5">
+                        {text ? <span className="block text-sm">{text}</span> : null}
+                        <span className="flex flex-wrap items-center gap-2">
+                          <code
+                            className={cn(
+                              'font-mono text-xs',
+                              text ? 'text-text-3' : 'text-foreground',
+                            )}
+                          >
+                            {text ? <span className="sr-only">{t('code')}: </span> : null}
+                            {a.action}
+                          </code>
+                          {a.targetType ? (
+                            <span className="font-mono text-xs text-text-3">{a.targetType}</span>
+                          ) : null}
+                        </span>
+                      </span>
+                      <span className="flex items-center gap-3 font-mono text-xs text-text-3">
+                        <span>{t(`actor.${a.actorKind}`)}</span>
+                        <time dateTime={a.createdAt}>{dates.dateTime(a.createdAt)}</time>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+              {list.loadingMore ? <SkeletonRows rows={3} className="border-b" /> : null}
+              <ListLoadMore list={list} />
+            </div>
+          )
+        }
+      </LoadState>
+    </section>
   );
 }

@@ -18,8 +18,10 @@ import {
   type CareersProfileInput,
   type CareersSettings,
   type Job,
+  type Page,
 } from '@hiremind/shared';
 import { apiClient, type ApiClient } from './client';
+import { toQuery, type PageParams } from './page-query';
 
 const seg = encodeURIComponent;
 
@@ -56,20 +58,22 @@ export function createCareersApi(client: ApiClient = apiClient) {
     },
 
     // ---------- Empresa ----------
-    async listApplications(
+    /** Una página de la bandeja; los filtros viajan con el cursor (si cambian, sin cursor). */
+    listApplications(
       orgId: string,
-      query: Partial<ApplicationListQuery> = {},
+      query: Partial<Pick<ApplicationListQuery, 'jobId' | 'status'>> & PageParams = {},
       signal?: AbortSignal,
-    ): Promise<Application[]> {
-      const params = new URLSearchParams();
-      if (query.jobId) params.set('jobId', query.jobId);
-      if (query.status) params.set('status', query.status);
-      const qs = params.size > 0 ? `?${params.toString()}` : '';
-      const list = await client.json(`${org(orgId)}/applications${qs}`, {
+    ): Promise<Page<Application>> {
+      const qs = toQuery({
+        jobId: query.jobId,
+        status: query.status,
+        cursor: query.cursor,
+        limit: query.limit,
+      });
+      return client.json(`${org(orgId)}/applications${qs}`, {
         schema: applicationListSchema,
         signal,
       });
-      return list.items;
     },
     summary(orgId: string, signal?: AbortSignal): Promise<ApplicationSummary> {
       return client.json(`${org(orgId)}/applications/summary`, {

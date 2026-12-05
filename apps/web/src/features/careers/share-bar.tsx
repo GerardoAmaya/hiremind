@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { buttonVariants, CopyButton, Icon } from '@hiremind/ui';
+import { buttonVariants, cn, CopyButton, Icon } from '@hiremind/ui';
 import { shareLinks } from '@/lib/careers/posting';
 
 export interface ShareBarProps {
@@ -12,7 +12,11 @@ export interface ShareBarProps {
 }
 
 // Los enlaces usan la misma variante del sistema que "Copiar link": los tres botones se ven iguales.
-const linkClass = buttonVariants({ variant: 'outline', size: 'sm' });
+// hm-nudge: el ícono avanza un poco al pasar o enfocar (sale hacia otra pestaña).
+const linkClass = cn(
+  buttonVariants({ variant: 'outline', size: 'sm' }),
+  'hm-nudge [--hm-nudge-x:1px] [--hm-nudge-y:-1px]',
+);
 
 /**
  * Compartir el puesto: enlaces simples a LinkedIn y WhatsApp (sin scripts de terceros ni
@@ -22,7 +26,7 @@ export function ShareBar({ url, title, org }: ShareBarProps) {
   const t = useTranslations('careers.share');
   const links = shareLinks(url, t('message', { title, org }));
   return (
-    <section aria-labelledby="job-share" className="space-y-3">
+    <section aria-labelledby="job-share" data-reveal="block" className="space-y-3">
       <h2 id="job-share" className="text-sm text-text-3">
         {t('title')}
       </h2>

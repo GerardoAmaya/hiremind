@@ -10,6 +10,7 @@ import {
   type PipeTransform,
   Post,
   Put,
+  Query,
   Req,
   Res,
   UploadedFile,
@@ -22,6 +23,7 @@ import {
   CV_MAX_BYTES,
   candidateAccountApplySchema,
   candidateAccountDeleteRequestSchema,
+  candidateApplicationListQuerySchema,
   candidateCvLanguageSchema,
   candidateProfileInputSchema,
   orgSlugParamSchema,
@@ -31,6 +33,7 @@ import {
   type CandidateAccountDeleteRequest,
   type CandidateAccountProfile,
   type CandidateApplication,
+  type CandidateApplicationListQuery,
   type CandidateCvUrl,
   type CandidateDataExport,
   type CandidateInterviewSession,
@@ -40,6 +43,7 @@ import {
   type CandidateProfileInput,
   type CandidateProfileProposal,
   type Locale,
+  type Page,
 } from '@hiremind/shared';
 import type { Request, Response } from 'express';
 import { assertPdf } from '../candidates/pdf.js';
@@ -239,10 +243,12 @@ export class CandidateAccountController {
 
   @Get('applications')
   @RateLimit('candidateAccount')
-  async applications(
+  applications(
     @CurrentCandidateAccount() accountId: string,
-  ): Promise<{ items: CandidateApplication[] }> {
-    return { items: await this.accounts.applications(accountId) };
+    @Query(new ZodValidationPipe(candidateApplicationListQuerySchema))
+    query: CandidateApplicationListQuery,
+  ): Promise<Page<CandidateApplication>> {
+    return this.accounts.applicationsPage(accountId, query);
   }
 
   @Post('applications/:applicationId/delete-data')

@@ -27,6 +27,12 @@ export interface ButtonProps
   extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   /** Estado de envío: deshabilita, marca aria-busy y muestra una barra de barrido. */
   readonly loading?: boolean;
+  /**
+   * Mientras carga, el botón sigue enfocable (aria-disabled e ignora clics) en vez de usar
+   * `disabled`, que en los navegadores manda el foco al <body>. Para botones que conservan el foco
+   * tras la acción (p. ej. "Cargar más" que pasa a "Reintentar").
+   */
+  readonly keepFocusWhileLoading?: boolean;
 }
 
 export function Button({
@@ -35,16 +41,32 @@ export function Button({
   size,
   type = 'button',
   loading = false,
+  keepFocusWhileLoading = false,
   disabled,
   children,
+  onClick,
   ...props
 }: ButtonProps) {
+  const softDisabled = loading && keepFocusWhileLoading;
   return (
     <button
       type={type}
-      className={cn(buttonVariants({ variant, size }), loading && 'disabled:opacity-90', className)}
-      disabled={disabled || loading}
+      className={cn(
+        buttonVariants({ variant, size }),
+        loading && 'disabled:opacity-90',
+        softDisabled && 'cursor-progress opacity-90',
+        className,
+      )}
+      disabled={disabled || (loading && !keepFocusWhileLoading)}
+      aria-disabled={softDisabled || undefined}
       aria-busy={loading || undefined}
+      onClick={
+        softDisabled
+          ? (event) => {
+              event.preventDefault();
+            }
+          : onClick
+      }
       {...props}
     >
       {children}

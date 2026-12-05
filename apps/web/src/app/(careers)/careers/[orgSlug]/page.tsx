@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { ScrollReveal } from '@hiremind/ui';
 import { CareersBeacon } from '@/features/careers/careers-beacon';
 import { CompanyHero } from '@/features/careers/company-hero';
 import { RoleManifest } from '@/features/careers/role-manifest';
@@ -49,7 +50,8 @@ export default async function CareersPage({
   const t = await getTranslations('careers.page');
   // Filtros de la URL, sin los que no existen en esta lista (link viejo o compartido).
   const initial = reconcileManifestFilters(parseManifestFilters(await searchParams), page.jobs);
-  const count = page.jobs.length;
+  // Total real (la lista trae las más recientes, con tope); una API anterior no lo manda.
+  const count = page.totalJobs ?? page.jobs.length;
 
   return (
     <>
@@ -67,8 +69,10 @@ export default async function CareersPage({
           jobs={page.jobs}
           initial={initial.filters}
           staleQuery={initial.stale}
+          totalJobs={page.totalJobs}
         />
       </section>
+      <ScrollReveal />
     </>
   );
 }

@@ -1,10 +1,13 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Button } from '@hiremind/ui';
+import { Pager } from '@hiremind/ui';
 import { totalPages } from '@/lib/admin/org-query';
 
-/** Paginación de servidor: anterior / siguiente y "página X de Y" anunciada al cambiar. */
+/**
+ * Paginación de servidor de las tablas del panel (página y total conocidos): el Pager del sistema
+ * de diseño con los textos de `admin.pagination`.
+ */
 export function Pagination({
   page,
   pageSize,
@@ -23,36 +26,13 @@ export function Pagination({
   const t = useTranslations('admin.pagination');
   const pages = totalPages(total, pageSize);
   return (
-    <nav
-      aria-label={label}
-      data-tour={tour}
-      className="flex flex-wrap items-center justify-between gap-3"
-    >
-      <p aria-live="polite" className="font-mono text-xs text-text-3">
-        {t('status', { page, pages, total })}
-      </p>
-      <div className="flex gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={page <= 1}
-          onClick={() => {
-            onPage(page - 1);
-          }}
-        >
-          ← {t('prev')}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={page >= pages}
-          onClick={() => {
-            onPage(page + 1);
-          }}
-        >
-          {t('next')} →
-        </Button>
-      </div>
-    </nav>
+    <Pager
+      page={page}
+      pages={pages}
+      onPage={onPage}
+      label={label}
+      tour={tour}
+      labels={{ prev: t('prev'), next: t('next'), status: t('status', { page, pages, total }) }}
+    />
   );
 }

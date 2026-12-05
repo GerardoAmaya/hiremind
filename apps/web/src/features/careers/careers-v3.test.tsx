@@ -76,6 +76,15 @@ describe('RoleManifest filter toolbar', () => {
     expect(screen.getByRole('status').textContent).toBe('3 roles · newest first');
   });
 
+  it('says when the company has more roles than the page lists (never hides them silently)', () => {
+    renderWithIntl(
+      <RoleManifest slug="acme" jobs={JOBS} initial={EMPTY_FILTERS} totalJobs={130} />,
+    );
+    expect(screen.getByRole('status').textContent).toBe(
+      '3 roles · newest first · showing the 3 most recent of 130',
+    );
+  });
+
   it('groups by area only when every area has enough roles, in one stable grid', () => {
     const many = [
       ...[1, 2, 3].map((n) => job(n, { title: `Eng ${String(n)}` })),

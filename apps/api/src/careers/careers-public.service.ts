@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   APPLICATION_CONFIRM_TTL_SECONDS,
+  CAREERS_PAGE_JOBS_MAX,
   CAREERS_CONSENT_VERSION,
   CAREERS_SITEMAP_PAGE_SIZE,
   logoMimeTypeSchema,
@@ -198,9 +199,18 @@ export class CareersPublicService {
         where: PUBLIC_WHERE,
         select: publicJobSelect,
         orderBy: { updatedAt: 'desc' },
-        take: 100,
+        take: CAREERS_PAGE_JOBS_MAX,
       });
-      return { organization: await this.publicOrganization(tx, org), jobs: jobs.map(toSummary) };
+      // Solo se cuenta si la lista llegó al tope: así la página dice cuántas hay en total.
+      const totalJobs =
+        jobs.length < CAREERS_PAGE_JOBS_MAX
+          ? jobs.length
+          : await tx.job.count({ where: PUBLIC_WHERE });
+      return {
+        organization: await this.publicOrganization(tx, org),
+        jobs: jobs.map(toSummary),
+        totalJobs,
+      };
     });
   }
 

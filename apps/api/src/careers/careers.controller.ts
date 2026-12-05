@@ -50,6 +50,7 @@ import {
   type CareersSitemapPage,
   type Job,
   type JobPublishInput,
+  type Page,
   type PublicCareersPage,
   type PublicJobDetail,
 } from '@hiremind/shared';
@@ -259,7 +260,7 @@ export class ApplicationsController {
   @Get()
   list(
     @Query(new ZodValidationPipe(applicationListQuerySchema)) query: ApplicationListQuery,
-  ): Promise<{ items: Application[] }> {
+  ): Promise<Page<Application>> {
     return this.applications.list(query);
   }
 

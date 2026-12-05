@@ -61,7 +61,9 @@ export default async function CareersEmbedPage({
               <h1 className="truncate font-condensed text-xl font-semibold leading-tight">
                 {t('title', { org: organization.name })}
               </h1>
-              <p className="label-mono text-text-3">{t('count', { count: jobs.length })}</p>
+              <p className="label-mono text-text-3">
+                {t('count', { count: page.totalJobs ?? jobs.length })}
+              </p>
             </div>
           </div>
           <a
@@ -91,15 +93,8 @@ export default async function CareersEmbedPage({
         )}
 
         <footer className="flex justify-end pt-1">
-          <a
-            href="/"
-            target="_blank"
-            rel="noopener"
-            className="text-xs text-text-3 underline-offset-4 hover:text-text-2 hover:underline"
-          >
-            {t('poweredBy')}
-            <span className="sr-only"> ({t('newTab')})</span>
-          </a>
+          {/* Crédito sin enlace: el widget vive en el sitio de la empresa. */}
+          <p className="text-xs text-text-3">{t('poweredBy')}</p>
         </footer>
       </main>
     </div>

@@ -78,7 +78,7 @@ export async function PostingSections({ job }: { job: PublicJob }) {
   return (
     <>
       {sections.map((key) => (
-        <section key={key} aria-labelledby={`job-${key}`} className="space-y-4">
+        <section key={key} aria-labelledby={`job-${key}`} data-reveal="block" className="space-y-4">
           <h2 id={`job-${key}`} className="font-condensed text-2xl font-medium">
             {t(key)}
           </h2>

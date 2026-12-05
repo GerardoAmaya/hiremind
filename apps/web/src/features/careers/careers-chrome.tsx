@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { CandidateMenu } from '@/features/candidate-account/candidate-menu';
@@ -26,14 +25,9 @@ export async function CareersChrome({ children }: { children: ReactNode }) {
       </a>
       <header className="border-b border-border/70 bg-background">
         <div className="mx-auto flex min-h-14 max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 sm:px-8">
+          {/* Crédito sin enlace: la página es de la empresa y no debe mandar al candidato a la landing. */}
           <p className="text-sm text-text-3">
-            {t('poweredBy')}{' '}
-            <Link
-              href="/"
-              className="font-medium text-text-2 underline-offset-4 hover:text-foreground hover:underline"
-            >
-              HireMind AI
-            </Link>
+            {t('poweredBy')} <span className="font-medium text-text-2">HireMind AI</span>
           </p>
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <ThemePreferenceSwitch />

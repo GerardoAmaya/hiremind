@@ -1,13 +1,27 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import {
   jobDraftRequestSchema,
   jobInputSchema,
+  jobListQuerySchema,
   jobPatchSchema,
   type Job,
   type JobDraft,
   type JobDraftRequest,
   type JobInput,
+  type JobListQuery,
   type JobPatch,
+  type JobSummary,
+  type Page,
 } from '@hiremind/shared';
 import {
   AuthGuard,
@@ -72,8 +86,14 @@ export class JobsController {
   }
 
   @Get()
-  list(): Promise<{ items: Job[] }> {
-    return this.jobs.list();
+  list(@Query(new ZodValidationPipe(jobListQuerySchema)) query: JobListQuery): Promise<Page<Job>> {
+    return this.jobs.list(query);
+  }
+
+  // Antes de ':jobId' para que "summary" no se tome como id.
+  @Get('summary')
+  summary(): Promise<JobSummary> {
+    return this.jobs.summary();
   }
 
   @Post()

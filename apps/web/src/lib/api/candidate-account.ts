@@ -26,8 +26,10 @@ import {
   type CandidateSession,
   type CandidateVerified,
   type Locale,
+  type Page,
 } from '@hiremind/shared';
 import { createApiClient, type ApiClient } from './client';
+import { toQuery, type PageParams } from './page-query';
 
 const seg = encodeURIComponent;
 
@@ -176,12 +178,13 @@ export function createCandidateAccountApi(client: ApiClient = candidateClient) {
         schema: candidateProfileProposalSchema,
       });
     },
-    async applications(signal?: AbortSignal): Promise<CandidateApplication[]> {
-      const list = await client.json('/candidate-account/applications', {
+    /** "Mis aplicaciones" por página (las más nuevas primero). */
+    applications(signal?: AbortSignal, page: PageParams = {}): Promise<Page<CandidateApplication>> {
+      const qs = toQuery({ cursor: page.cursor, limit: page.limit });
+      return client.json(`/candidate-account/applications${qs}`, {
         schema: candidateApplicationListSchema,
         signal,
       });
-      return list.items;
     },
     deleteDataAt(applicationId: string): Promise<void> {
       return client.send(`/candidate-account/applications/${seg(applicationId)}/delete-data`, {

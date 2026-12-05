@@ -30,6 +30,8 @@ import {
   type CandidateProfileInput,
   type CandidateProfileProposal,
   type Locale,
+  type Page,
+  type PageQuery,
 } from '@hiremind/shared';
 import { AI_REQUESTS, AI_SERVICE, type AiRequestBuilders } from '../ai/ai.providers.js';
 import { hashToken } from '../auth/token.service.js';
@@ -37,6 +39,7 @@ import { CareersPublicService } from '../careers/careers-public.service.js';
 import { ApiError, badRequest, conflict, notFound } from '../common/api-error.js';
 import { RateLimiter, type RateLimitRule } from '../common/rate-limit/rate-limiter.js';
 import { API_ENV } from '../config.js';
+import { keysetAfter, keysetOrder, keysetTake, toPage } from '../common/pagination.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import {
   accountInterviewState,
@@ -64,6 +67,8 @@ export const importCorrelationId = (accountId: string) => `candidate-account:${a
 export const RESEND_INVITATION_RULE: RateLimitRule = { limit: 3, windowSeconds: 24 * 60 * 60 };
 
 const PUBLIC_JOB_WHERE = { published: true, status: 'OPEN' } as const;
+/** Tope de aplicaciones en la exportación de datos (el de siempre: una persona tiene decenas). */
+const APPLICATIONS_EXPORT_MAX = 200;
 
 const errorName = (error: unknown) => (error instanceof Error ? error.name : 'UnknownError');
 
@@ -687,7 +692,20 @@ export class CandidateAccountService {
     return sanitizeProposal(parsed.data, request.promptRef);
   }
 
+  /** Exportación de datos: todas sus aplicaciones hasta el tope de siempre (sin paginar). */
   async applications(accountId: string, now = new Date()): Promise<CandidateApplication[]> {
+    return (await this.applicationsPage(accountId, { limit: APPLICATIONS_EXPORT_MAX }, now)).items;
+  }
+
+  /**
+   * "Mis aplicaciones" por página, las más nuevas primero. La consulta va con la RLS de la cuenta
+   * (solo las suyas); el enriquecimiento por empresa queda acotado a las filas de la página.
+   */
+  async applicationsPage(
+    accountId: string,
+    query: PageQuery,
+    now = new Date(),
+  ): Promise<Page<CandidateApplication>> {
     const { rows, email } = await this.db.candidateAccount(accountId, async (tx) => {
       const account = await tx.candidateAccount.findUnique({
         where: { id: accountId },
@@ -695,18 +713,27 @@ export class CandidateAccountService {
       });
       if (account === null) throw notFound();
       const found = await tx.application.findMany({
-        where: { candidateAccountId: accountId },
-        orderBy: { createdAt: 'desc' },
-        take: 200,
+        where: { AND: [{ candidateAccountId: accountId }, keysetAfter(query.cursor, 'createdAt')] },
+        orderBy: keysetOrder('createdAt'),
+        take: keysetTake(query),
         select: candidateApplicationSelect,
       });
       return { rows: found, email: normalizeEmail(account.email) };
     });
-    const linkable = await this.stillPublic(rows);
-    const interviews = await this.interviewStates(rows, email, now);
-    return rows.map((row) =>
-      toCandidateApplication(row, linkable.has(row.id), interviews.get(row.id) ?? null),
+    const page = toPage(
+      rows,
+      query,
+      (r) => r.createdAt,
+      (r) => r,
     );
+    const linkable = await this.stillPublic(page.items);
+    const interviews = await this.interviewStates(page.items, email, now);
+    return {
+      items: page.items.map((row) =>
+        toCandidateApplication(row, linkable.has(row.id), interviews.get(row.id) ?? null),
+      ),
+      nextCursor: page.nextCursor,
+    };
   }
 
   /**

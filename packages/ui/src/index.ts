@@ -41,6 +41,13 @@ export {
 } from './components/command-palette';
 export { ConfirmDialog, type ConfirmDialogProps } from './components/confirm-dialog';
 export { DataTable, type DataColumn, type DataTableProps } from './components/data-table';
+export {
+  LoadMore,
+  SkeletonRows,
+  type LoadMoreLabels,
+  type LoadMoreProps,
+} from './components/load-more';
+export { Pager, pageCount, type PagerLabels, type PagerProps } from './components/pager';
 export { FileDrop, type FileDropProps } from './components/file-drop';
 export { Kbd } from './components/kbd';
 export { Modal, type ModalProps } from './components/modal';
@@ -143,6 +150,12 @@ export {
 export { SearchInput, type SearchInputProps } from './components/search-input';
 export { FunnelBars, type FunnelBarsProps, type FunnelStage } from './components/funnel-bars';
 export { ProcessTrack, type ProcessStep, type ProcessTrackProps } from './components/process-track';
+export {
+  REVEAL_ATTR,
+  REVEAL_STATE_ATTR,
+  ScrollReveal,
+  type ScrollRevealProps,
+} from './components/scroll-reveal';
 export { SignalLock, type SignalLockProps } from './components/signal-lock';
 export { FitSignal, type FitSignalProps } from './components/fit-signal';
 export { CopyButton, type CopyButtonProps } from './components/copy-button';
