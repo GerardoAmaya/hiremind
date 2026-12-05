@@ -8,7 +8,11 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import type { CandidateApplication, CandidateProfileProposal } from '@hiremind/shared';
+import {
+  CANDIDATE_ACCOUNT_CONSENT_VERSION,
+  type CandidateApplication,
+  type CandidateProfileProposal,
+} from '@hiremind/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApplyPanel } from '@/features/careers/apply-panel';
 import { resetCandidateSession } from '@/lib/candidate/session';
@@ -24,6 +28,7 @@ import { CandidateSignIn } from './candidate-sign-in';
 import { CandidateVerify } from './candidate-verify';
 import { ImportReview } from './import-review';
 import { LanguageList } from './language-list';
+import { PrivacyPanel } from './privacy-panel';
 import { interceptedHref, requestCandidateLeave, useUnsavedGuard } from './use-unsaved-guard';
 
 const router = { replace: vi.fn(), push: vi.fn(), back: vi.fn() };
@@ -428,6 +433,59 @@ describe('CvCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove CV in Spanish' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Remove CV' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
+  });
+});
+
+describe('PrivacyPanel notice version', () => {
+  const profile = {
+    id: UUID(9),
+    email: 'ana@example.test',
+    name: 'Ana Pérez',
+    phone: null,
+    location: null,
+    headline: null,
+    summary: null,
+    links: [],
+    languages: [],
+    locale: 'en' as const,
+    cvs: {},
+    photo: null,
+    googlePhotoAvailable: false,
+    signInMethods: ['email' as const],
+    consentVersion: CANDIDATE_ACCOUNT_CONSENT_VERSION as string,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-01T10:00:00.000Z',
+  };
+
+  it('shows the accepted version without any notice when it is the current one', () => {
+    renderWithIntl(<PrivacyPanel profile={profile} />);
+    expect(
+      screen.getByText(`You accepted the data policy (${CANDIDATE_ACCOUNT_CONSENT_VERSION}).`, {
+        exact: false,
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/newer version of the policy/)).toBeNull();
+  });
+
+  it('only informs about a newer version: no re-consent, nothing blocked', () => {
+    renderWithIntl(
+      <PrivacyPanel profile={{ ...profile, consentVersion: 'candidate-account-2026-12' }} />,
+    );
+    expect(
+      screen.getByText(/You accepted the data policy \(candidate-account-2026-12\)\./),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        new RegExp(`newer version of the policy \\(${CANDIDATE_ACCOUNT_CONSENT_VERSION}\\)`),
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Read the policy' }).getAttribute('href')).toBe(
+      '/privacy#candidate-account',
+    );
+    // Sin casilla ni botón para volver a aceptar: exportar y borrar siguen disponibles.
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Download my data (JSON)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Delete my account' })).toBeTruthy();
   });
 });
 

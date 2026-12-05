@@ -1268,7 +1268,11 @@
       "items": {
         "stores": {
           "title": "Qué guarda",
-          "body": "Tu correo verificado, cómo entras (Google o link por correo), los datos que escribes en tu perfil (nombre, titular, ubicación, teléfono, resumen, enlaces e idiomas), tu CV en PDF y la versión de este aviso con la fecha en que lo aceptaste."
+          "body": "Tu correo verificado, cómo entras (Google o link por correo), los datos que escribes en tu perfil (nombre, titular, ubicación, teléfono, resumen, enlaces e idiomas), tu CV en PDF, tu foto de perfil si agregas una y la versión de este aviso con la fecha en que lo aceptaste."
+        },
+        "photo": {
+          "title": "Foto de perfil (opcional)",
+          "body": "Solo si la agregas. Puedes subir una imagen JPEG, PNG o WebP de hasta {maxMb} MB: la recortamos en cuadrado, la dejamos en {size} × {size} px y guardamos una imagen WebP nueva, sin los metadatos del archivo original (EXIF, ubicación GPS, datos de la cámara). Si entras con Google, guardamos la dirección de tu foto de Google, no la imagen, y solo la copiamos a tu cuenta cuando pulsas «Usar mi foto de Google». La foto es solo para ti: se muestra con links firmados que vencen en {photoMinutes} minutos y ninguna empresa la recibe, ni al aplicar ni en sus informes. La guardamos hasta que la quitas o la cambias (la anterior se borra) o hasta que borras la cuenta."
         },
         "retention": {
           "title": "Hasta cuándo",
@@ -1280,15 +1284,15 @@
         },
         "export": {
           "title": "Descargar tus datos",
-          "body": "Desde Mi perfil descargas un JSON con tu perfil, el consentimiento, tus aplicaciones y un link temporal a tu CV."
+          "body": "Desde Mi perfil descargas un JSON con tu perfil, el consentimiento, tus aplicaciones y links temporales a tu CV y a tu foto de perfil y, si entras con Google, la dirección de tu foto de Google."
         },
         "delete": {
           "title": "Borrar la cuenta",
-          "body": "Borra tu perfil, tu CV, tus sesiones y las aplicaciones que aún no llegaron a ninguna empresa."
+          "body": "Borra tu perfil, tu foto, tu CV, tus sesiones y las aplicaciones que aún no llegaron a ninguna empresa."
         },
         "orgs": {
           "title": "Lo que queda en cada empresa",
-          "body": "Al aplicar, la empresa recibe una copia de tu nombre, correo, enlaces y CV. Esa copia sigue sus reglas de retención; puedes borrarla desde Mis aplicaciones o desde el link del correo de cada aplicación. Las aplicaciones que enviaste como invitado con este mismo correo, una vez confirmadas, también aparecen en Mis aplicaciones, donde ves su estado, entras a la entrevista o borras tus datos en esa empresa."
+          "body": "Al aplicar, la empresa recibe una copia de tu nombre, correo, enlaces y CV, nunca tu foto de perfil. Esa copia sigue sus reglas de retención; puedes borrarla desde Mis aplicaciones o desde el link del correo de cada aplicación. Las aplicaciones que enviaste como invitado con este mismo correo, una vez confirmadas, también aparecen en Mis aplicaciones, donde ves su estado, entras a la entrevista o borras tus datos en esa empresa."
         }
       }
     }
@@ -6624,13 +6628,14 @@
       "title": "Tus datos",
       "lead": "Puedes descargar todo lo que guardamos en tu cuenta o borrarla cuando quieras.",
       "consent": "Aceptaste la política de datos ({version}).",
+      "consentUpdated": "Hay una versión más reciente de la política ({version}). Solo amplía la información; no necesitas volver a aceptarla.",
       "policy": "Leer la política",
       "export": "Descargar mis datos (JSON)",
       "exporting": "Preparando",
       "exportFailed": "No pudimos preparar la descarga. Inténtalo de nuevo.",
       "delete": "Borrar mi cuenta",
       "deleteTitle": "¿Borrar tu cuenta?",
-      "deleteBody1": "Borramos tu perfil, tus CV y las aplicaciones que aún no llegaron a ninguna empresa. Tu sesión se cierra.",
+      "deleteBody1": "Borramos tu perfil, tu foto, tus CV y las aplicaciones que aún no llegaron a ninguna empresa. Tu sesión se cierra.",
       "deleteBody2": "Las aplicaciones que ya enviaste quedan en cada empresa y siguen sus reglas de retención. Para borrarlas, usa “Borrar mis datos en esta empresa” en Mis aplicaciones antes de borrar la cuenta, o el link del correo de cada aplicación.",
       "deleteConfirmLabel": "Escribe tu correo para confirmar",
       "deleteConfirm": "Borrar cuenta",

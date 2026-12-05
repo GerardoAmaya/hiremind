@@ -107,6 +107,17 @@ export const CANDIDATE_OAUTH_TTL_SECONDS = 10 * 60;
  * Límites de rollback: mientras la web envíe una versión, no se revierte la API a una revisión que no
  * la acepte. Cuando se quite una versión de esta lista, no se revierte la web a una revisión que
  * todavía la envíe.
+ *
+ * - 'candidate-account-2026-12': aviso original de las cuentas.
+ * - 'candidate-account-2026-12b': agrega la foto de perfil opcional (solo informativo: no se pide
+ *   volver a aceptar; ver PrivacyPanel en la web).
+ *
+ * Cuándo quitar 'candidate-account-2026-12': en un PR posterior, SOLO de la API, cuando esta versión
+ * lleve al menos 14 días en producción (web y API). Para entonces ninguna pestaña razonable sigue con
+ * la web anterior; las cuentas y los links mágicos ya guardados con la versión vieja no se vuelven a
+ * validar contra esta lista, así que no se rompen. Quitarla antes solo deja con un 400 (o un error al
+ * entrar con Google) a quien tenga abierta una página de la web anterior. Después de quitarla, la
+ * web ya no se revierte en Vercel a una revisión anterior a la que envía 'candidate-account-2026-12b'.
  */
 export const CANDIDATE_ACCOUNT_CONSENT_VERSIONS_ACCEPTED = [
   'candidate-account-2026-12',
@@ -122,7 +133,7 @@ export type CandidateAccountConsentVersion = z.infer<typeof candidateAccountCons
  * aceptadas; cambia solo cuando la API ya acepta la nueva (paso 2 de arriba).
  */
 export const CANDIDATE_ACCOUNT_CONSENT_VERSION =
-  'candidate-account-2026-12' satisfies CandidateAccountConsentVersion;
+  'candidate-account-2026-12b' satisfies CandidateAccountConsentVersion;
 
 /** Códigos que la API pone en /candidate/sign-in?error=... cuando Google no termina. */
 export const candidateAuthErrorCodeSchema = z.enum([
@@ -565,6 +576,11 @@ export const candidateDataExportSchema = z.object({
   cvFiles: z.array(candidateCvFileSchema).max(2),
   /** La foto de perfil (WebP), URL firmada corta; null si no hay. */
   photoFile: candidatePhotoSchema.nullable().default(null),
+  /**
+   * Dirección de la foto de Google que se guarda al entrar con Google (no la imagen); null si no
+   * hay. Campo agregado sin romper el formato @2 (default null para exportaciones anteriores).
+   */
+  googlePhotoUrl: z.url().nullable().default(null),
   applications: z.array(candidateApplicationSchema),
 });
 export type CandidateDataExport = z.infer<typeof candidateDataExportSchema>;
