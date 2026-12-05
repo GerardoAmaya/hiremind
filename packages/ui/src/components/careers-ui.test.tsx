@@ -1,11 +1,15 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BrandMark } from './brand-mark';
 import { CategoryMark } from './category-mark';
 import { CopyButton } from './copy-button';
 import { FitSignal } from './fit-signal';
 import { Icon } from './icons';
 import { LevelTicks } from './level-ticks';
+import { ListInput } from './list-input';
+import { MetaChip } from './meta-chip';
 import { ProcessTrack } from './process-track';
 import { SignalLock } from './signal-lock';
 
@@ -123,5 +127,144 @@ describe('careers components', () => {
       </>,
     );
     expect(html).not.toMatch(/style=/);
+  });
+});
+
+describe('careers polish components', () => {
+  it('BrandMark shows the logo with the company name or a monogram without inline styles', () => {
+    const withLogo = renderToStaticMarkup(
+      <BrandMark name="Acme" src="/api/v1/careers/acme/logo?v=abcdefgh" size="lg" />,
+    );
+    expect(withLogo).toContain('alt="Acme"');
+    expect(withLogo).toContain('loading="eager"');
+    expect(withLogo).not.toContain('style=');
+    render(<BrandMark name="  zeta labs" />);
+    expect(screen.getByRole('img', { name: 'zeta labs' }).textContent).toBe('Z');
+    cleanup();
+    const decorative = renderToStaticMarkup(<BrandMark name="Acme" src="/x.png" decorative />);
+    expect(decorative).toContain('alt=""');
+    expect(decorative).toContain('loading="lazy"');
+  });
+
+  it('MetaChip keeps the field name for screen readers', () => {
+    render(
+      <MetaChip icon="laptop" label="Work mode">
+        Remote
+      </MetaChip>,
+    );
+    expect(screen.getByText('Work mode:').className).toContain('sr-only');
+    expect(screen.getByText('Remote')).toBeTruthy();
+  });
+
+  it('ListInput adds normalized items with Enter, flags invalid ones and removes items', () => {
+    const onChange = vi.fn();
+    const labels = {
+      placeholder: 'Type',
+      add: 'Add',
+      remove: (item: string) => `Remove ${item}`,
+      invalid: 'Too short',
+      duplicate: 'Already there',
+      full: 'Full',
+    };
+    const normalize = (raw: string) => (raw.trim().length >= 2 ? raw.trim() : null);
+    const { rerender } = render(
+      <ListInput
+        id="perks"
+        label="Benefits"
+        values={['Remote']}
+        onChange={onChange}
+        normalize={normalize}
+        max={2}
+        labels={labels}
+      />,
+    );
+    const input = screen.getByLabelText('Benefits', { selector: 'input' });
+    fireEvent.change(input, { target: { value: 'x' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByText('Too short')).toBeTruthy();
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+
+    // Repetido: se queda en el campo con aviso, no se descarta en silencio.
+    fireEvent.change(input, { target: { value: 'Remote' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByText('Already there')).toBeTruthy();
+    expect((input as HTMLInputElement).value).toBe('Remote');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+
+    fireEvent.change(input, { target: { value: '  Health  ' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onChange).toHaveBeenLastCalledWith(['Remote', 'Health']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Remote' }));
+    expect(onChange).toHaveBeenLastCalledWith([]);
+
+    rerender(
+      <ListInput
+        id="perks"
+        label="Benefits"
+        values={['Remote', 'Health']}
+        onChange={onChange}
+        normalize={normalize}
+        max={2}
+        labels={labels}
+      />,
+    );
+    // Lleno: solo lectura (no deshabilitado, para no perder el foco) y con el aviso.
+    const full = screen.getByLabelText('Benefits', { selector: 'input' });
+    expect(full.hasAttribute('disabled')).toBe(false);
+    expect(full.hasAttribute('readonly')).toBe(true);
+    expect(full.getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByText('Full')).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Benefits' }).querySelectorAll('li')).toHaveLength(2);
+  });
+
+  it('ListInput keeps keyboard focus when removing items and when reaching the limit', () => {
+    const labels = {
+      placeholder: 'Type',
+      add: 'Add',
+      remove: (item: string) => `Remove ${item}`,
+      invalid: 'Too short',
+      duplicate: 'Already there',
+      full: 'Full',
+    };
+    function Harness() {
+      const [values, setValues] = useState<string[]>(['One', 'Two', 'Three']);
+      return (
+        <ListInput
+          id="list"
+          label="Items"
+          values={values}
+          onChange={setValues}
+          normalize={(raw) => raw.trim() || null}
+          max={4}
+          labels={labels}
+        />
+      );
+    }
+    render(<Harness />);
+    const removeButton = (item: string) => screen.getByRole('button', { name: `Remove ${item}` });
+
+    // Quitar uno del medio: el foco pasa al siguiente.
+    removeButton('Two').focus();
+    fireEvent.click(removeButton('Two'));
+    expect(document.activeElement).toBe(removeButton('Three'));
+    // Quitar el último: el foco pasa al anterior.
+    fireEvent.click(removeButton('Three'));
+    expect(document.activeElement).toBe(removeButton('One'));
+    // Quitar el único: el foco va al campo.
+    fireEvent.click(removeButton('One'));
+    const input = screen.getByLabelText('Items', { selector: 'input' });
+    expect(document.activeElement).toBe(input);
+
+    // Llegar al tope con el foco en el campo: sigue en el campo.
+    for (const item of ['A', 'B', 'C', 'D']) {
+      fireEvent.change(input, { target: { value: item } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+    }
+    expect(screen.getByRole('list', { name: 'Items' }).querySelectorAll('li')).toHaveLength(4);
+    expect(document.activeElement).toBe(input);
+    expect(document.activeElement).not.toBe(document.body);
   });
 });

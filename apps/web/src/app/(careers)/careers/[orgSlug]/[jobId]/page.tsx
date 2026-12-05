@@ -2,16 +2,25 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { ViewTransition } from 'react';
-import { CategoryMark, Icon, LevelTicks, Tag } from '@hiremind/ui';
+import { BrandMark, CategoryMark, Icon, LevelTicks, Tag } from '@hiremind/ui';
 import { publicEnv } from '@/env';
 import { ApplyPanel } from '@/features/careers/apply-panel';
 import { HiringProcess } from '@/features/careers/hiring-process';
+import {
+  PostingChips,
+  PostingSections,
+  SalaryReadout,
+} from '@/features/careers/job-posting-details';
+import { ShareBar } from '@/features/careers/share-bar';
 import { careersPath } from '@/lib/api/careers';
 import { CATEGORY_CODE, LEVEL_STEP } from '@/lib/careers/filters';
 import { fetchPublicJob } from '@/lib/careers/server';
 import { jobPostingJsonLd } from '@/lib/careers/json-ld';
+import { ogImages } from '@/lib/careers/og-routes';
+import { logoPath } from '@/lib/careers/posting';
+import { siteUrl } from '@/lib/site';
 
 export async function generateMetadata({
   params,
@@ -23,12 +32,20 @@ export async function generateMetadata({
   const title = t('metaTitle', { title: detail.job.title, org: detail.organization.name });
   const description = detail.job.description.replace(/\s+/g, ' ').trim().slice(0, 160);
   const url = careersPath(detail.organization.slug, detail.job.id);
+  const to = await getTranslations('careers.og');
+  // Tarjeta de opengraph-image.tsx en el idioma de la página, con alt traducido; la misma URL
+  // sirve de twitter:image.
+  const images = ogImages(
+    url,
+    await getLocale(),
+    to('jobAlt', { title: detail.job.title, org: detail.organization.name }),
+  );
   return {
     title,
     description,
     alternates: { canonical: url },
-    openGraph: { title, description, type: 'website', url },
-    twitter: { card: 'summary', title, description },
+    openGraph: { title, description, type: 'website', url, ...images.openGraph },
+    twitter: { card: 'summary_large_image', title, description, ...images.twitter },
   };
 }
 
@@ -52,23 +69,34 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
     .split(/\n\s*\n/)
     .map((block) => block.trim())
     .filter(Boolean);
+  const canonical = new URL(careersPath(organization.slug, job.id), siteUrl()).toString();
+  // Sin ubicación, Google for Jobs rechaza el JobPosting: entonces no se emite (ver json-ld.ts).
+  const jsonLd = jobPostingJsonLd(detail);
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        nonce={nonce}
-        // JSON-LD: datos, no código. jobPostingJsonLd escapa "<" para que no cierre el <script>.
-        dangerouslySetInnerHTML={{ __html: jobPostingJsonLd(detail) }}
-      />
+      {jsonLd !== null ? (
+        <script
+          type="application/ld+json"
+          nonce={nonce}
+          // JSON-LD: datos, no código. jobPostingJsonLd escapa "<" para que no cierre el <script>.
+          dangerouslySetInnerHTML={{ __html: jsonLd }}
+        />
+      ) : null}
       <section className="border-b border-border">
         <div className="mx-auto max-w-6xl space-y-6 px-4 pb-10 pt-8 sm:px-8 lg:pb-12 lg:pt-10">
           <Link
             href={careersPath(organization.slug)}
-            className="inline-flex items-center gap-2 text-sm text-text-2 underline-offset-4 hover:text-foreground hover:underline"
+            className="group inline-flex items-center gap-3 text-sm text-text-2 underline-offset-4 hover:text-foreground"
           >
             <Icon name="arrowLeft" />
-            {t('back', { org: organization.name })}
+            <BrandMark
+              name={organization.name}
+              src={logoPath(organization.slug, organization.logoVersion)}
+              size="sm"
+              decorative
+            />
+            <span className="group-hover:underline">{t('back', { org: organization.name })}</span>
           </Link>
           <div className="space-y-5">
             <CategoryMark code={CATEGORY_CODE[job.category]} label={tc(job.category)} />
@@ -77,6 +105,7 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
                 {job.title}
               </h1>
             </ViewTransition>
+            <PostingChips job={job} />
             <dl className="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm">
               <div className="flex items-center gap-3">
                 <dt className="sr-only">{t('level')}</dt>
@@ -105,6 +134,7 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
                 </a>
               </div>
             </dl>
+            <SalaryReadout job={job} org={organization.name} />
           </div>
         </div>
       </section>
@@ -124,6 +154,8 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
             </div>
           </section>
 
+          <PostingSections job={job} />
+
           {job.stack.length > 0 ? (
             <section aria-labelledby="job-stack" className="space-y-4">
               <h2 id="job-stack" className="font-condensed text-2xl font-medium">
@@ -140,6 +172,8 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
           ) : null}
 
           <HiringProcess mode={job.process} org={organization.name} />
+
+          <ShareBar url={canonical} title={job.title} org={organization.name} />
         </div>
 
         <aside

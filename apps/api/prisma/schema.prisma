@@ -95,6 +95,7 @@ model Organization {
   platformAuditLogs     PlatformAuditLog[]
   technicalQuestionSets TechnicalQuestionSet[]
   applications          Application[]
+  careersProfile        CareersProfile?
 }
 
 // Usuario global: puede pertenecer a varias empresas a través de Membership.
@@ -334,6 +335,23 @@ model Job {
   technicalInterviewWeights   Json           @default("{\"behavioral\": 30, \"technical\": 70}")
   // Careers: publicada en la página de empleos. Solo es pública si además está OPEN.
   published                   Boolean        @default(false)
+  // Cuándo pasó a ser pública (fecha de publicación original; las ediciones no la cambian).
+  publishedAt                 DateTime?      @db.Timestamptz(3)
+  // Careers polish: datos de publicación (todos opcionales; CHECK de topes en la migración).
+  workplaceType               WorkplaceType?
+  employmentType              EmploymentType?
+  // País ISO 3166-1 alfa-2 y ciudad opcional (solo con país).
+  locationCountry             String?
+  locationCity                String?
+  // Rango salarial: las 4 columnas juntas o ninguna. Solo se publica con showSalary.
+  salaryMin                   Int?
+  salaryMax                   Int?
+  salaryCurrency              String?
+  salaryPeriod                SalaryPeriod?
+  showSalary                  Boolean        @default(false)
+  responsibilities            String[]       @default([])
+  requirements                String[]       @default([])
+  benefits                    String[]       @default([])
   createdById                 String?        @db.Uuid
   createdAt                   DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt                   DateTime       @updatedAt @db.Timestamptz(3)
@@ -483,6 +501,56 @@ model Application {
   @@index([organizationId, status, createdAt])
   @@index([organizationId, candidateId])
   @@index([status, confirmExpiresAt])
+}
+
+// ---------- Careers polish: publicación de vacantes y marca de la empresa ----------
+
+enum WorkplaceType {
+  REMOTE
+  HYBRID
+  ONSITE
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+}
+
+enum SalaryPeriod {
+  MONTH
+  YEAR
+}
+
+enum CompanySize {
+  SIZE_1_10
+  SIZE_11_50
+  SIZE_51_200
+  SIZE_201_1000
+  SIZE_1001_5000
+  SIZE_5000_PLUS
+}
+
+// Perfil público de la empresa (solo lo edita el OWNER). El logo vive en R2 con llave aleatoria,
+// ya validado (PNG/JPEG/WebP por magic bytes) y sin metadatos; aquí solo su referencia.
+model CareersProfile {
+  organizationId  String       @id @db.Uuid
+  about           String?
+  website         String?
+  size            CompanySize?
+  industry        String?
+  logoKey         String?
+  logoContentType String?
+  logoSizeBytes   Int?
+  logoWidth       Int?
+  logoHeight      Int?
+  // Aleatoria por subida (?v= en la URL pública): invalida cachés sin exponer nada del archivo.
+  logoVersion     String?
+  createdAt       DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 }
 
 // ---------- F3: rondas, voz y evaluaciones ----------

@@ -35,6 +35,7 @@ import { ApiError, badRequest, conflict, notFound } from '../common/api-error.js
 import { DbService, type Tx } from '../db/db.service.js';
 import type { Job as JobRow, Prisma } from '../generated/prisma/client.js';
 import { z } from 'zod';
+import { postingData, postingOf, salaryOf, splitPosting } from './job-posting.js';
 
 const jobNotFound = () => notFound('Job not found');
 
@@ -150,6 +151,7 @@ export function toJob(row: JobWithLock): Job {
       : DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
     evaluationLocked: row._count.interviews > 0,
     published: row.published,
+    ...postingOf(row),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -201,9 +203,12 @@ export class JobsService {
     assertTechnicalQuestions(input.evaluationMode, input.technicalInterviewQuestions);
     return this.db.tenant(async (tx) => {
       await assertPersonas(tx, input.behavioralPersonaId, input.defensePersonaId);
+      // Publicación: location y salary son objetos en el contrato y columnas planas en la tabla.
+      const { posting, rest } = splitPosting(input);
       const row = await tx.job.create({
         data: {
-          ...input,
+          ...rest,
+          ...postingData(posting),
           // Con la entrevista técnica, las preguntas cortas de la ronda conductual sobran.
           technicalQuestions:
             input.evaluationMode === 'TECHNICAL_INTERVIEW' ? 0 : input.technicalQuestions,
@@ -271,8 +276,19 @@ export class JobsService {
       if (evaluationChanged && current._count.interviews > 0) {
         throw conflict('A candidate already started; the evaluation mode and questions are locked');
       }
-      const data: Prisma.JobUncheckedUpdateInput = definedOnly(patch);
+      const { posting, rest } = splitPosting(patch);
+      const data: Prisma.JobUncheckedUpdateInput = {
+        ...definedOnly(rest),
+        ...postingData(definedOnly(posting), salaryOf(current)),
+      };
       if (mode === 'TECHNICAL_INTERVIEW') data.technicalQuestions = 0;
+      // Fecha de publicación (careers): cerrar o volver a borrador termina la publicación; si una
+      // vacante publicada se reabre, vuelve a ser pública hoy. Editar otros campos no la toca.
+      const status = patch.status ?? current.status;
+      if (status !== current.status) {
+        if (status !== 'OPEN') data.publishedAt = null;
+        else if (current.published) data.publishedAt = new Date();
+      }
       const row = await tx.job.update({ where: { id: jobId }, data, include: withLockCount });
       await audit(tx, {
         organizationId: auth.orgId,

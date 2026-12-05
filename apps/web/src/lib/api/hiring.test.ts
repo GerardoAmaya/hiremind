@@ -1,4 +1,10 @@
-import { jobInputSchema, type Candidate, type Interview, type Job } from '@hiremind/shared';
+import {
+  EMPTY_JOB_POSTING,
+  jobInputSchema,
+  type Candidate,
+  type Interview,
+  type Job,
+} from '@hiremind/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { createCandidateApi } from './candidate';
 import { createApiClient } from './client';
@@ -32,6 +38,10 @@ const job: Job = {
   technicalInterviewQuestions: [],
   technicalInterviewWeights: { behavioral: 30, technical: 70 },
   evaluationLocked: false,
+  ...EMPTY_JOB_POSTING,
+  responsibilities: [],
+  requirements: [],
+  benefits: [],
   createdAt: now,
   updatedAt: now,
 };

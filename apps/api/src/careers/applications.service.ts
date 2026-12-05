@@ -17,6 +17,7 @@ import { InterviewsService, type IssuedInterview } from '../interviews/interview
 import { toJob, withLockCount } from '../jobs/jobs.service.js';
 import { OrgPolicyService } from '../platform/org-policy.service.js';
 import { computeFit } from './fit.js';
+import { profileOf } from './careers-profile.js';
 
 const applicationNotFound = () => notFound('Application not found');
 
@@ -241,15 +242,20 @@ export class ApplicationsService {
     return this.db.tenant(async (tx) => {
       const current = await tx.job.findUnique({
         where: { id: jobId },
-        select: { status: true, published: true },
+        select: { status: true, published: true, publishedAt: true },
       });
       if (current === null) throw notFound('Job not found');
       if (published && current.status !== 'OPEN') {
         throw conflict('Only an open job can be published');
       }
+      // publishedAt es la fecha de publicación original (datePosted): se fija la primera vez y
+      // despublicar o editar no la cambia. Al cerrarse la vacante se borra (ver JobsService.update).
       const row = await tx.job.update({
         where: { id: jobId },
-        data: { published },
+        data: {
+          published,
+          ...(published ? { publishedAt: current.publishedAt ?? new Date() } : {}),
+        },
         include: withLockCount,
       });
       if (current.published !== published) {
@@ -272,7 +278,15 @@ export class ApplicationsService {
         select: { slug: true, isDemo: true },
       });
       const publishedJobs = await tx.job.count({ where: { published: true, status: 'OPEN' } });
-      return { slug: org.slug, publishedJobs, available: !org.isDemo };
+      const profile = await tx.careersProfile.findUnique({
+        where: { organizationId: auth.orgId },
+      });
+      return {
+        slug: org.slug,
+        publishedJobs,
+        available: !org.isDemo,
+        profile: profileOf(profile),
+      };
     });
   }
 

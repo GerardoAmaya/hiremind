@@ -2,34 +2,67 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useFormatter, useTranslations } from 'next-intl';
-import { startTransition, useMemo, useState, ViewTransition, type ReactNode } from 'react';
-import type { JobLevel, PublicJobSummary } from '@hiremind/shared';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import {
+  startTransition,
+  useEffect,
+  useMemo,
+  useState,
+  ViewTransition,
+  type ReactNode,
+} from 'react';
+import type { JobLevel, PublicJobSummary, WorkplaceType } from '@hiremind/shared';
 import { Button, CategoryMark, cn, Icon, LevelTicks, SegmentedControl, Tag } from '@hiremind/ui';
 import { careersPath } from '@/lib/api/careers';
-import { CATEGORY_CODE, LEVEL_STEP, type ManifestFilters } from '@/lib/careers/filters';
+import {
+  CATEGORY_CODE,
+  LEVEL_STEP,
+  manifestQuery,
+  WORKPLACE_ICON,
+  type ManifestFilters,
+} from '@/lib/careers/filters';
+import { formatLocation } from '@/lib/careers/posting';
 
 export interface RoleManifestProps {
   readonly slug: string;
   readonly jobs: readonly PublicJobSummary[];
+  /** Filtros iniciales ya reconciliados con la lista (reconcileManifestFilters). */
   readonly initial: ManifestFilters;
+  /** La URL traía un filtro que no existe en la lista: se reemplaza por la limpia al montar. */
+  readonly staleQuery?: boolean;
 }
 
 type LevelFilter = JobLevel | 'ALL';
+type WorkplaceFilter = WorkplaceType | 'ALL';
+const WORKPLACE_ORDER: readonly WorkplaceType[] = ['REMOTE', 'HYBRID', 'ONSITE'];
 
 /**
  * Manifiesto de puestos: una lista de filas ricas (no una rejilla de tarjetas), agrupada por
- * categoría, con filtros instantáneos en el cliente sincronizados con la URL (?category=&level=).
+ * categoría, con filtros instantáneos en el cliente sincronizados con la URL
+ * (?category=&level=&workplace=).
  * Las filas se reordenan con View Transitions de React; sin soporte (o con movimiento reducido)
  * el cambio es directo.
  */
-export function RoleManifest({ slug, jobs, initial }: RoleManifestProps) {
+export function RoleManifest({ slug, jobs, initial, staleQuery = false }: RoleManifestProps) {
   const t = useTranslations('careers.manifest');
   const tc = useTranslations('careers.categories');
   const tl = useTranslations('careers.levels');
+  const tw = useTranslations('careers.posting.workplace');
   const router = useRouter();
   const pathname = usePathname();
   const [filters, setFilters] = useState<ManifestFilters>(initial);
+
+  const replaceUrl = (next: ManifestFilters) => {
+    const qs = manifestQuery(next);
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
+
+  // Un link con un filtro que no existe aquí: la URL vuelve a la que de verdad se muestra.
+  useEffect(() => {
+    if (!staleQuery) return;
+    const qs = manifestQuery(initial);
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [staleQuery, initial, pathname, router]);
 
   const categories = useMemo(() => {
     const counts = new Map<PublicJobSummary['category'], number>();
@@ -37,10 +70,17 @@ export function RoleManifest({ slug, jobs, initial }: RoleManifestProps) {
     return [...counts.entries()];
   }, [jobs]);
 
+  // Solo las modalidades que alguna vacante declara (sin datos, no hay filtro de modalidad).
+  const workplaces = useMemo(
+    () => WORKPLACE_ORDER.filter((type) => jobs.some((job) => job.workplaceType === type)),
+    [jobs],
+  );
+
   const visible = jobs.filter(
     (job) =>
       (filters.category === null || job.category === filters.category) &&
-      (filters.level === null || job.level === filters.level),
+      (filters.level === null || job.level === filters.level) &&
+      (filters.workplace === null || job.workplaceType === filters.workplace),
   );
   const groups = useMemo(() => {
     const map = new Map<PublicJobSummary['category'], PublicJobSummary[]>();
@@ -52,11 +92,7 @@ export function RoleManifest({ slug, jobs, initial }: RoleManifestProps) {
     startTransition(() => {
       setFilters(next);
     });
-    const params = new URLSearchParams();
-    if (next.category) params.set('category', next.category);
-    if (next.level) params.set('level', next.level);
-    const qs = params.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    replaceUrl(next);
   };
 
   if (jobs.length === 0) {
@@ -99,18 +135,37 @@ export function RoleManifest({ slug, jobs, initial }: RoleManifestProps) {
             </FilterChip>
           ))}
         </div>
-        <SegmentedControl<LevelFilter>
-          name="careers-level"
-          legend={t('levelFilter')}
-          hideLegend
-          size="sm"
-          orientation="grid"
-          options={levelOptions}
-          value={filters.level ?? 'ALL'}
-          onChange={(value) => {
-            apply({ ...filters, level: value === 'ALL' ? null : value });
-          }}
-        />
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+          {workplaces.length > 0 ? (
+            <SegmentedControl<WorkplaceFilter>
+              name="careers-workplace"
+              legend={t('workplaceFilter')}
+              hideLegend
+              size="sm"
+              orientation="grid"
+              options={[
+                { value: 'ALL', label: t('allWorkplaces') },
+                ...workplaces.map((value) => ({ value, label: tw(value) })),
+              ]}
+              value={filters.workplace ?? 'ALL'}
+              onChange={(value) => {
+                apply({ ...filters, workplace: value === 'ALL' ? null : value });
+              }}
+            />
+          ) : null}
+          <SegmentedControl<LevelFilter>
+            name="careers-level"
+            legend={t('levelFilter')}
+            hideLegend
+            size="sm"
+            orientation="grid"
+            options={levelOptions}
+            value={filters.level ?? 'ALL'}
+            onChange={(value) => {
+              apply({ ...filters, level: value === 'ALL' ? null : value });
+            }}
+          />
+        </div>
       </div>
 
       <p role="status" className="text-sm text-text-3">
@@ -125,7 +180,7 @@ export function RoleManifest({ slug, jobs, initial }: RoleManifestProps) {
             size="sm"
             className="mt-4"
             onClick={() => {
-              apply({ category: null, level: null });
+              apply({ category: null, level: null, workplace: null });
             }}
           >
             {t('clearFilters')}
@@ -199,8 +254,12 @@ function ManifestRow({
   const t = useTranslations('careers.manifest');
   const tl = useTranslations('careers.levels');
   const tlang = useTranslations('careers.languages');
+  const tp = useTranslations('careers.posting');
+  const locale = useLocale();
   const format = useFormatter();
   const posted = format.dateTime(new Date(job.postedAt), { day: 'numeric', month: 'short' });
+  const location = formatLocation(job.location, locale);
+  const hasFacts = job.workplaceType !== null || job.employmentType !== null || location !== null;
   return (
     <Link
       href={careersPath(slug, job.id)}
@@ -229,6 +288,33 @@ function ManifestRow({
         >
           {job.excerpt}
         </span>
+        {hasFacts ? (
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-text-2">
+            {job.workplaceType !== null ? (
+              <span className="inline-flex items-center gap-1.5">
+                <Icon name={WORKPLACE_ICON[job.workplaceType]} size={14} className="text-text-3" />
+                <span className="sr-only">{tp('workplaceLabel')}: </span>
+                {tp(`workplace.${job.workplaceType}`)}
+              </span>
+            ) : null}
+            {job.employmentType !== null ? (
+              <span className="inline-flex items-center gap-1.5">
+                <Icon name="briefcase" size={14} className="text-text-3" />
+                <span className="sr-only">{tp('employmentLabel')}: </span>
+                {tp(`employment.${job.employmentType}`)}
+              </span>
+            ) : null}
+            {location !== null ? (
+              <span className="inline-flex items-center gap-1.5">
+                <Icon name="mapPin" size={14} className="text-text-3" />
+                <span className="sr-only">{tp('locationLabel')}: </span>
+                {job.workplaceType === 'REMOTE'
+                  ? tp('remoteFrom', { country: location })
+                  : location}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
         {featured && job.stack.length > 0 ? (
           <span className="flex flex-wrap gap-1.5 pt-1">
             {job.stack.slice(0, 6).map((item) => (

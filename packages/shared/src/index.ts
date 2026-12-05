@@ -21,5 +21,6 @@ export * from './comparison.js';
 export * from './platform-admin.js';
 export * from './demo.js';
 export * from './report-share.js';
+export * from './job-posting.js';
 export * from './careers.js';
 export * from './sentry-scrub.js';

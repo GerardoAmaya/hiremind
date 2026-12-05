@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useId, useState, type FormEvent } from 'react';
 import { orgSlugInputSchema, type CareersSettings } from '@hiremind/shared';
@@ -99,6 +100,14 @@ export function CareersLinkPanel() {
             {t('open')}
             <span className="sr-only">{t('newTab')}</span>
           </a>
+          <Link
+            href="/app/settings/careers"
+            className="inline-flex h-8 items-center gap-2 px-3 text-sm text-text-2 hover:text-foreground"
+          >
+            <Icon name="building" />
+            {/* Solo el OWNER edita la marca; el resto ve los ajustes en modo lectura. */}
+            {session.role === 'OWNER' ? t('editBranding') : t('viewBranding')}
+          </Link>
           {session.role === 'OWNER' && !editing ? (
             <Button
               variant="ghost"

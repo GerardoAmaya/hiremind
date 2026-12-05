@@ -29,6 +29,7 @@ import { ApiError, isApiError, type ApiErrorCode } from '@/lib/api/errors';
 import { jobTone } from '@/lib/hiring/status';
 import { ROUND_KEYS } from '@/lib/hiring/weights';
 import { JobComparisonPanel } from '@/features/report/job-comparison';
+import { JobPostingPanel } from './job-posting-panel';
 import { JobTechnicalQuestions } from './job-technical-questions';
 import { JobPublishPanel } from '@/features/careers/job-publish-panel';
 
@@ -233,6 +234,8 @@ function Detail({
               </p>
             )}
           </section>
+
+          <JobPostingPanel orgId={organization.id} job={job} onUpdated={onUpdated} />
 
           <section aria-labelledby="job-weights" className="space-y-3">
             <h2 id="job-weights" className="label-mono text-text-3">

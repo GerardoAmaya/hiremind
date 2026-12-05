@@ -8,6 +8,13 @@ import {
 } from './hiring.js';
 import { jobCategorySchema } from './roles.js';
 import { evaluationModeSchema } from './technical-interview-protocol.js';
+import {
+  countryCodeSchema,
+  currencyCodeSchema,
+  employmentTypeSchema,
+  salaryPeriodSchema,
+  workplaceTypeSchema,
+} from './job-posting.js';
 
 /**
  * Contrato de la página pública de empleos y de las aplicaciones (careers).
@@ -24,11 +31,19 @@ import { evaluationModeSchema } from './technical-interview-protocol.js';
  * - POST /v1/careers/applications/confirm   body applicationTokenRequest -> 200 applicationConfirmed
  *                                                         | 400 (link inválido, usado o vencido)
  * - POST /v1/careers/applications/delete    body applicationTokenRequest -> 202 applicationDeletion
+ * - GET  /v1/careers/:orgSlug/logo?v=          -> 200 image/png|jpeg|webp (logo ya validado y sin
+ *                                                         metadatos; nunca una URL del usuario) | 404
+ * - GET  /v1/careers-sitemap?page=N            -> 200 careersSitemapPage (solo empresas activas no
+ *                                                         demo y vacantes publicadas Y abiertas)
  *
  * Empresa (cookie hm_at, OWNER o RECRUITER salvo que se indique; anti-BOLA por :orgId):
  * - GET  /v1/orgs/:orgId/careers                      -> 200 careersSettings
  * - PUT  /v1/orgs/:orgId/careers   body careersSettingsInput (solo OWNER) -> 200 careersSettings
  *                                                         | 409 slug en uso
+ * - PUT  /v1/orgs/:orgId/careers/profile  body careersProfileInput (solo OWNER) -> 200 careersSettings
+ * - PUT  /v1/orgs/:orgId/careers/logo     multipart `logo` PNG/JPEG/WebP <= 1 MB (solo OWNER)
+ *                                                         -> 200 careersSettings | 413 | 415 | 422
+ * - DELETE /v1/orgs/:orgId/careers/logo   (solo OWNER) -> 200 careersSettings
  * - POST /v1/orgs/:orgId/jobs/:jobId/publish  body jobPublishInput -> 200 job (publicar exige OPEN)
  * - GET  /v1/orgs/:orgId/applications?jobId=&status=  -> 200 applicationList (solo confirmadas)
  * - GET  /v1/orgs/:orgId/applications/summary         -> 200 applicationSummary
@@ -65,7 +80,7 @@ const LINE_CONTROL_CHARS = /[\u0000-\u001F\u007F]/;
  */
 export const ORG_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** Segmentos fijos bajo /careers (confirmar y borrar datos): ninguna empresa puede tomarlos. */
-export const RESERVED_ORG_SLUGS: readonly string[] = ['confirm', 'delete'];
+export const RESERVED_ORG_SLUGS: readonly string[] = ['confirm', 'delete', 'sitemap'];
 export const orgSlugInputSchema = z
   .string()
   .trim()
@@ -83,8 +98,124 @@ export const orgSlugParamSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{1,62}[a-z
 
 // ---------- Público ----------
 
-export const publicOrganizationSchema = z.object({ name: z.string(), slug: z.string() });
+// ---------- Marca de la empresa (perfil público) ----------
+
+export const ORG_ABOUT_MAX = 600;
+export const ORG_WEBSITE_MAX = 200;
+export const ORG_INDUSTRY_MAX = 60;
+/** Logo: solo raster (nunca SVG: puede llevar scripts). Se valida por magic bytes y MIME. */
+export const LOGO_MAX_BYTES = 1024 * 1024;
+export const LOGO_MAX_DIMENSION = 2048;
+export const LOGO_MIN_DIMENSION = 32;
+export const LOGO_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
+export const logoMimeTypeSchema = z.enum(LOGO_MIME_TYPES);
+export type LogoMimeType = z.infer<typeof logoMimeTypeSchema>;
+/** Versión del logo para invalidar cachés (?v=): aleatoria por subida, sin datos del archivo. */
+export const LOGO_VERSION_PATTERN = /^[a-z0-9]{8,32}$/;
+
+/**
+ * Google for Jobs ignora hiringOrganization.logo si la proporción ancho/alto sale de 0.75 a 2.5.
+ * Un logo fuera de rango se sigue mostrando en la página; solo no va en el JSON-LD.
+ */
+export const LOGO_GOOGLE_RATIO = { min: 0.75, max: 2.5 } as const;
+
+export function logoFitsGoogle(width: number | null, height: number | null): boolean {
+  if (width === null || height === null || width <= 0 || height <= 0) return false;
+  const ratio = width / height;
+  return ratio >= LOGO_GOOGLE_RATIO.min && ratio <= LOGO_GOOGLE_RATIO.max;
+}
+
+const logoDimensionSchema = z.number().int().min(LOGO_MIN_DIMENSION).max(LOGO_MAX_DIMENSION);
+
+export const companySizeSchema = z.enum([
+  'SIZE_1_10',
+  'SIZE_11_50',
+  'SIZE_51_200',
+  'SIZE_201_1000',
+  'SIZE_1001_5000',
+  'SIZE_5000_PLUS',
+]);
+export type CompanySize = z.infer<typeof companySizeSchema>;
+export const COMPANY_SIZES = companySizeSchema.options;
+
+/**
+ * Sitio web de la empresa: solo https con dominio (sin credenciales ni puertos raros). Es texto
+ * que se pinta como enlace con rel="noopener noreferrer nofollow"; el servidor NUNCA lo visita.
+ */
+export const orgWebsiteSchema = z
+  .url({ protocol: /^https$/, hostname: z.regexes.domain })
+  .max(ORG_WEBSITE_MAX)
+  .refine(
+    (value) => {
+      const url = new URL(value);
+      return url.username === '' && url.password === '' && url.port === '';
+    },
+    { error: 'invalid website' },
+  );
+
+/** Perfil editable por el OWNER. Lista blanca estricta; '' o null borran el campo. */
+export const careersProfileInputSchema = z.strictObject({
+  about: z
+    .string()
+    .trim()
+    .max(ORG_ABOUT_MAX)
+    .refine((value) => !CONTROL_CHARS.test(value), { error: 'invalid characters' })
+    .nullable()
+    .transform((value) => (value === null || value === '' ? null : value)),
+  website: z
+    .preprocess((value) => (typeof value === 'string' ? value.trim() : value), z.string())
+    .pipe(z.union([z.literal(''), orgWebsiteSchema]))
+    .nullable()
+    .transform((value) => (value === null || value === '' ? null : value)),
+  size: companySizeSchema.nullable(),
+  industry: z
+    .string()
+    .trim()
+    .max(ORG_INDUSTRY_MAX)
+    .refine((value) => !LINE_CONTROL_CHARS.test(value), { error: 'invalid characters' })
+    .nullable()
+    .transform((value) => (value === null || value === '' ? null : value)),
+});
+export type CareersProfileInput = z.input<typeof careersProfileInputSchema>;
+export type CareersProfileValues = z.output<typeof careersProfileInputSchema>;
+
+export const careersProfileSchema = z.object({
+  about: z.string().nullable(),
+  website: z.string().nullable(),
+  size: companySizeSchema.nullable(),
+  industry: z.string().nullable(),
+  logoVersion: z.string().regex(LOGO_VERSION_PATTERN).nullable(),
+  // Dimensiones del logo (ya validadas al subirlo); con default para tolerar una API anterior.
+  logoWidth: logoDimensionSchema.nullable().default(null),
+  logoHeight: logoDimensionSchema.nullable().default(null),
+});
+export type CareersProfile = z.infer<typeof careersProfileSchema>;
+
+export const EMPTY_CAREERS_PROFILE: CareersProfile = {
+  about: null,
+  website: null,
+  size: null,
+  industry: null,
+  logoVersion: null,
+  logoWidth: null,
+  logoHeight: null,
+};
+
+export const publicOrganizationSchema = z.object({
+  name: z.string(),
+  slug: z.string(),
+  // Marca (opcional; con default para tolerar una API anterior durante un despliegue).
+  about: z.string().nullable().default(null),
+  website: z.string().nullable().default(null),
+  size: companySizeSchema.nullable().default(null),
+  industry: z.string().nullable().default(null),
+  logoVersion: z.string().regex(LOGO_VERSION_PATTERN).nullable().default(null),
+  logoWidth: logoDimensionSchema.nullable().default(null),
+  logoHeight: logoDimensionSchema.nullable().default(null),
+});
 export type PublicOrganization = z.infer<typeof publicOrganizationSchema>;
+
+const publicLocationSchema = z.object({ country: countryCodeSchema, city: z.string().nullable() });
 
 /** Solo datos pensados para publicar: nada de pesos, preguntas, personas ni reclutadores. */
 export const publicJobSummarySchema = z.object({
@@ -96,6 +227,10 @@ export const publicJobSummarySchema = z.object({
   stack: z.array(z.string()),
   excerpt: z.string(),
   postedAt: z.iso.datetime(),
+  // Publicación (careers polish): todo opcional.
+  workplaceType: workplaceTypeSchema.nullable().default(null),
+  employmentType: employmentTypeSchema.nullable().default(null),
+  location: publicLocationSchema.nullable().default(null),
 });
 export type PublicJobSummary = z.infer<typeof publicJobSummarySchema>;
 
@@ -111,10 +246,44 @@ export const publicJobDetailSchema = z.object({
     description: z.string(),
     /** Qué sigue a la conversación por voz (para explicar el proceso; no es dato interno). */
     process: evaluationModeSchema,
+    /** Solo si la empresa marcó "mostrar salario"; si no, null (nunca sale de la API). */
+    salary: z
+      .object({
+        min: z.number(),
+        max: z.number(),
+        currency: currencyCodeSchema,
+        period: salaryPeriodSchema,
+      })
+      .nullable()
+      .default(null),
+    responsibilities: z.array(z.string()).default([]),
+    requirements: z.array(z.string()).default([]),
+    benefits: z.array(z.string()).default([]),
   }),
   consentVersion: z.string(),
 });
 export type PublicJobDetail = z.infer<typeof publicJobDetailSchema>;
+
+/** URLs por hoja del sitemap: muy por debajo del tope de 50 000 de los buscadores. */
+export const CAREERS_SITEMAP_PAGE_SIZE = 5000;
+export const careersSitemapQuerySchema = z.strictObject({
+  page: z.coerce.number().int().min(0).max(10_000).default(0),
+});
+
+/**
+ * Una hoja del sitemap de careers: vacantes publicadas Y abiertas de empresas activas no demo,
+ * ordenadas por empresa. `orgs` trae la página de cada empresa cuya primera vacante cae en esta
+ * hoja (así cada empresa aparece una sola vez en todo el sitemap).
+ */
+export const careersSitemapPageSchema = z.object({
+  page: z.number().int().min(0),
+  pageCount: z.number().int().min(0),
+  orgs: z.array(z.object({ slug: orgSlugParamSchema, lastModified: z.iso.datetime() })),
+  jobs: z.array(
+    z.object({ slug: orgSlugParamSchema, jobId: z.uuid(), lastModified: z.iso.datetime() }),
+  ),
+});
+export type CareersSitemapPage = z.infer<typeof careersSitemapPageSchema>;
 
 /** Un campo de texto opcional de multipart: '' cuenta como ausente. */
 const optionalField = <T extends z.ZodType>(schema: T) =>
@@ -197,6 +366,8 @@ export const careersSettingsSchema = z.object({
   publishedJobs: z.number().int().min(0),
   /** false en una empresa demo: la página pública no existe. */
   available: z.boolean(),
+  /** Marca de la página pública (logo, sobre nosotros, sitio, tamaño, industria). */
+  profile: careersProfileSchema.default(EMPTY_CAREERS_PROFILE),
 });
 export type CareersSettings = z.infer<typeof careersSettingsSchema>;
 

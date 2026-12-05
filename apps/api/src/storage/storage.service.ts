@@ -46,6 +46,12 @@ export function applicationCvKey(orgId: string): string {
   return `${orgId}/applications/${randomUUID()}.pdf`;
 }
 
+/** Careers: logo de la empresa `<orgId>/branding/<uuid>.<ext>` (llave aleatoria, extensión fija). */
+export function brandingLogoKey(orgId: string, extension: 'png' | 'jpg' | 'webp'): string {
+  if (!UUID.test(orgId)) throw new Error('Invalid org id for storage key');
+  return `${orgId}/branding/${randomUUID()}.${extension}`;
+}
+
 @Injectable()
 export class S3StorageService extends StorageService implements OnModuleInit {
   private readonly logger = new Logger('Storage');

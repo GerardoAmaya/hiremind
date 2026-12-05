@@ -170,14 +170,9 @@ test.describe('public careers page', () => {
     await v.getByRole('link', { name: new RegExp(title) }).click();
     await v.waitForURL(`**/careers/${slug}/${jobId}`);
     await expect(v.getByRole('heading', { level: 1, name: title })).toBeVisible();
-    const ld = JSON.parse(
-      (await v.locator('script[type="application/ld+json"]').textContent()) ?? '{}',
-    ) as Record<string, unknown>;
-    expect(ld).toMatchObject({
-      '@type': 'JobPosting',
-      title,
-      hiringOrganization: { name: orgName },
-    });
+    // Sin ubicación no hay JobPosting válido para Google: no se emite (careers-polish cubre el
+    // JSON-LD completo de una vacante con ubicación).
+    await expect(v.locator('script[type="application/ld+json"]')).toHaveCount(0);
     expect(await seriousViolations(v), 'job detail').toEqual([]);
     await shot(v, 'job-dark-1440');
 

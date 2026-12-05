@@ -40,6 +40,8 @@
   --hm-shadow-pop: 0 24px 80px -24px rgb(0 0 0 / 0.75);
   /* Velo de capas modales y del foco del recorrido: oscurece en ambos temas */
   --hm-scrim: rgb(11 12 14 / 0.78);
+  /* Placa del logo de una empresa: clara en ambos temas (los logos suelen ser oscuros). */
+  --hm-logo-plate: #ecedee;
 }
 
 /* Paleta clara. Bloque idéntico al de 'system' + claro de abajo (el test lo comprueba). */
@@ -67,6 +69,7 @@
 
   --hm-shadow-pop: 0 24px 60px -28px rgb(20 22 26 / 0.35);
   --hm-scrim: rgb(20 22 26 / 0.45);
+  --hm-logo-plate: #ffffff;
 }
 
 @media (prefers-color-scheme: light) {
@@ -93,6 +96,7 @@
 
     --hm-shadow-pop: 0 24px 60px -28px rgb(20 22 26 / 0.35);
     --hm-scrim: rgb(20 22 26 / 0.45);
+    --hm-logo-plate: #ffffff;
   }
 }
 
@@ -125,6 +129,7 @@
 
     --hm-shadow-pop: none;
     --hm-scrim: rgb(20 22 26 / 0.45);
+    --hm-logo-plate: #ffffff;
   }
 }
 

@@ -12,6 +12,7 @@ import {
   type ApplicationInvited,
   type ApplicationListQuery,
   type ApplicationSummary,
+  type CareersProfileInput,
   type CareersSettings,
   type Job,
 } from '@hiremind/shared';
@@ -98,6 +99,29 @@ export function createCareersApi(client: ApiClient = apiClient) {
       return client.json(`${org(orgId)}/careers`, {
         method: 'PUT',
         body: { slug },
+        schema: careersSettingsSchema,
+      });
+    },
+    /** Marca de la página pública (solo OWNER). */
+    updateProfile(orgId: string, profile: CareersProfileInput): Promise<CareersSettings> {
+      return client.json(`${org(orgId)}/careers/profile`, {
+        method: 'PUT',
+        body: profile,
+        schema: careersSettingsSchema,
+      });
+    },
+    uploadLogo(orgId: string, file: File): Promise<CareersSettings> {
+      const form = new FormData();
+      form.append('logo', file);
+      return client.json(`${org(orgId)}/careers/logo`, {
+        method: 'PUT',
+        body: form,
+        schema: careersSettingsSchema,
+      });
+    },
+    deleteLogo(orgId: string): Promise<CareersSettings> {
+      return client.json(`${org(orgId)}/careers/logo`, {
+        method: 'DELETE',
         schema: careersSettingsSchema,
       });
     },

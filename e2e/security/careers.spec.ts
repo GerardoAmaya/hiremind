@@ -1,6 +1,7 @@
 import { expect, request as playwrightRequest, test } from '@playwright/test';
 import { URLS } from '../support/env.js';
 import { careersLinkFor, minimalPdf, uniqueEmail } from '../support/helpers.js';
+import { logoPng } from '../support/images.js';
 import { evidence, owasp } from './owasp.js';
 import { apiClient, createJob, expectNoLeak, registerOrg, type Org } from './support.js';
 
@@ -9,7 +10,32 @@ import { apiClient, createJob, expectNoLeak, registerOrg, type Org } from './sup
  * del archivo, respuesta neutra ante duplicados, autorización por objeto en la bandeja y
  * cabeceras de las páginas con token.
  */
-const JOB_KEYS = ['category', 'excerpt', 'id', 'language', 'level', 'postedAt', 'stack', 'title'];
+const JOB_KEYS = [
+  'category',
+  'employmentType',
+  'excerpt',
+  'id',
+  'language',
+  'level',
+  'location',
+  'postedAt',
+  'stack',
+  'title',
+  'workplaceType',
+];
+// Marca pública de la empresa: nunca su id, la llave del logo en el bucket ni datos internos.
+// logoWidth/logoHeight: dimensiones del logo público (la web decide si cabe en Google for Jobs).
+const ORG_KEYS = [
+  'about',
+  'industry',
+  'logoHeight',
+  'logoVersion',
+  'logoWidth',
+  'name',
+  'size',
+  'slug',
+  'website',
+];
 
 function applyMultipart(
   email: string,
@@ -55,7 +81,7 @@ test.describe('public careers', () => {
         organization: Record<string, unknown>;
         jobs: Record<string, unknown>[];
       };
-      expect(Object.keys(body.organization).sort()).toEqual(['name', 'slug']);
+      expect(Object.keys(body.organization).sort()).toEqual(ORG_KEYS);
       expect(body.jobs.map((j) => j.title)).toEqual(['Vacante pública de A']);
       for (const job of body.jobs) expect(Object.keys(job).sort()).toEqual(JOB_KEYS);
       expect(JSON.stringify(body)).not.toContain(a.orgId);
@@ -217,6 +243,89 @@ test.describe('public careers', () => {
       evidence(
         'nonce CSP without unsafe-inline styles; no style attributes in SSR; token pages no-referrer/noindex/no-store',
       );
+    },
+  );
+
+  test(
+    'branding: owner-only, whitelisted profile, logo checked by bytes and served inert',
+    owasp('API1:2023', 'API3:2023', 'API5:2023', 'A03:2021', 'A05:2021'),
+    async () => {
+      // Otra empresa no toca la marca de A (anti-BOLA): ni perfil ni logo.
+      const cross = await b.client.put(`/v1/orgs/${a.orgId}/careers/profile`, {
+        data: { about: 'hijack', website: null, size: null, industry: null },
+      });
+      expect([403, 404]).toContain(cross.status());
+      const crossLogo = await b.client.put(`/v1/orgs/${a.orgId}/careers/logo`, {
+        multipart: { logo: { name: 'l.png', mimeType: 'image/png', buffer: logoPng() } },
+      });
+      expect([403, 404]).toContain(crossLogo.status());
+
+      // Lista blanca: claves extra, esquemas peligrosos y puertos fuera.
+      const profile = `/v1/orgs/${a.orgId}/careers/profile`;
+      for (const data of [
+        { about: null, website: 'javascript:alert(1)', size: null, industry: null },
+        { about: null, website: 'https://user:pw@evil.example', size: null, industry: null },
+        { about: null, website: 'https://evil.example:8443', size: null, industry: null },
+        { about: null, website: null, size: 'HUGE', industry: null },
+        { about: null, website: null, size: null, industry: null, logoKey: 'other/branding/x.png' },
+      ]) {
+        const res = await a.client.put(profile, { data });
+        expect(res.status(), JSON.stringify(data)).toBe(400);
+      }
+
+      // SVG (aunque diga ser PNG) y archivos falsificados: rechazados por bytes mágicos.
+      const logoPath = `/v1/orgs/${a.orgId}/careers/logo`;
+      const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>');
+      for (const file of [
+        { name: 'x.svg', mimeType: 'image/svg+xml', buffer: svg },
+        { name: 'x.png', mimeType: 'image/png', buffer: svg },
+        { name: 'x.png', mimeType: 'image/jpeg', buffer: logoPng() },
+      ]) {
+        const res = await a.client.put(logoPath, { multipart: { logo: file } });
+        expect(res.status(), `${file.name} ${file.mimeType}`).toBe(415);
+      }
+      const ok = await a.client.put(logoPath, {
+        multipart: { logo: { name: 'logo.png', mimeType: 'image/png', buffer: logoPng() } },
+      });
+      expect(ok.status(), await ok.text()).toBe(200);
+      expect(await ok.text()).not.toContain('branding/');
+
+      const anon = await apiClient({ origin: null });
+      const logo = await anon.get(`/v1/careers/${a.slug}/logo`);
+      expect(logo.status()).toBe(200);
+      const h = logo.headers();
+      expect(h['content-type']).toBe('image/png');
+      expect(h['x-content-type-options']).toBe('nosniff');
+      expect(h['content-security-policy'] ?? '').toContain("default-src 'none'");
+      expect(h['content-security-policy'] ?? '').toContain('sandbox');
+      // Metadatos del archivo original fuera.
+      expect((await logo.body()).includes(Buffer.from('Secret Person'))).toBe(false);
+      // Empresa sin logo y slugs inválidos: el mismo 404.
+      expect((await anon.get(`/v1/careers/${b.slug}/logo`)).status()).toBe(404);
+      expect((await anon.get('/v1/careers/%3Cscript%3E/logo')).status()).toBe(404);
+      await anon.dispose();
+      evidence(
+        'OWNER-only branding with cross-org 403/404; strict https website; SVG/spoofed logos 415; logo served nosniff + sandbox CSP without metadata',
+      );
+    },
+  );
+
+  test(
+    'sitemap lists only published OPEN jobs and validates its query',
+    owasp('API3:2023', 'API8:2023', 'A01:2021'),
+    async () => {
+      const anon = await apiClient({ origin: null });
+      const res = await anon.get('/v1/careers-sitemap');
+      expect(res.status()).toBe(200);
+      const text = await res.text();
+      expect(text).toContain(jobA);
+      expect(text).not.toContain(hiddenJob);
+      expect(text).not.toContain(a.orgId);
+      for (const query of ['?page=-1', '?page=abc', '?page=1&extra=1']) {
+        expect((await anon.get(`/v1/careers-sitemap${query}`)).status(), query).toBe(400);
+      }
+      await anon.dispose();
+      evidence('sitemap: public rows only, no org ids, strict query whitelist');
     },
   );
 });

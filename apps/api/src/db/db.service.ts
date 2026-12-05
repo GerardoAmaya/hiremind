@@ -260,6 +260,63 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Sitemap de careers: una hoja de vacantes públicas entre empresas. Activa
+   * `app.careers_sitemap_scan` solo en esta transacción; las políticas dejan ver únicamente
+   * empresas activas no demo y vacantes publicadas Y abiertas (y el WHERE lo repite). Devuelve
+   * slug, id y fechas, nunca más columnas. `firstOfOrg` marca la primera vacante de cada empresa
+   * (ahí va la página de la empresa, una sola vez en todo el sitemap). La fecha de la empresa es la
+   * más reciente entre sus vacantes y su marca (CareersProfile.updatedAt, lo único que se lee).
+   */
+  async careersSitemap(
+    page: number,
+    pageSize: number,
+  ): Promise<{
+    total: number;
+    rows: {
+      slug: string;
+      jobId: string;
+      jobUpdatedAt: Date;
+      orgLastModified: Date;
+      firstOfOrg: boolean;
+    }[];
+  }> {
+    const offset = page * pageSize;
+    return tenantStorage.run({ crossTenant: true }, () =>
+      this.client.$transaction(async (tx) => {
+        await applyContext(tx, {});
+        await tx.$executeRaw`SELECT set_config('app.careers_sitemap_scan', 'on', true)`;
+        const [count] = await tx.$queryRaw<{ total: number }[]>`
+          SELECT count(*)::int AS "total" FROM "Job" j
+          JOIN "Organization" o ON o."id" = j."organizationId"
+          WHERE j."published" AND j."status" = 'OPEN' AND o."suspendedAt" IS NULL AND NOT o."isDemo"`;
+        const rows = await tx.$queryRaw<
+          {
+            slug: string;
+            jobId: string;
+            jobUpdatedAt: Date;
+            orgLastModified: Date;
+            firstOfOrg: boolean;
+          }[]
+        >`
+          SELECT o."slug" AS "slug", j."id"::text AS "jobId", j."updatedAt" AS "jobUpdatedAt",
+            GREATEST(max(j."updatedAt") OVER (PARTITION BY o."id"), cp."updatedAt")
+              AS "orgLastModified",
+            (row_number() OVER (PARTITION BY o."id" ORDER BY j."id") = 1) AS "firstOfOrg"
+          FROM "Job" j
+          JOIN "Organization" o ON o."id" = j."organizationId"
+          LEFT JOIN "CareersProfile" cp ON cp."organizationId" = o."id"
+          WHERE j."published" AND j."status" = 'OPEN' AND o."suspendedAt" IS NULL AND NOT o."isDemo"
+          ORDER BY o."slug", j."id"
+          LIMIT ${pageSize}::int OFFSET ${offset}::int`;
+        return {
+          total: count?.total ?? 0,
+          rows: rows.filter((r) => CAREERS_SLUG.test(r.slug) && UUID.test(r.jobId)),
+        };
+      }),
+    );
+  }
+
+  /**
    * Empresas con trabajo del barrido de careers: aplicaciones sin confirmar vencidas o perfiles en
    * cola por cuota. Activa `app.careers_sweep_scan` solo en esta transacción y devuelve ids de
    * empresa, nunca filas. El trabajo va después, empresa por empresa (asOrg).
