@@ -57,6 +57,7 @@ async function loadView(tx: Tx, interviewId: string): Promise<CandidateCase | nu
         select: {
           language: true,
           challengeMinutes: true,
+          evaluationMode: true,
           challenge: {
             select: { type: true, template: true, status: true, roleCase: true, workbookKey: true },
           },
@@ -65,6 +66,8 @@ async function loadView(tx: Tx, interviewId: string): Promise<CandidateCase | nu
     },
   });
   const challenge = interview.job.challenge;
+  // Modo TECHNICAL_INTERVIEW: la vacante no tiene caso aunque quede uno generado antes del cambio.
+  if (interview.job.evaluationMode !== 'CHALLENGE') return null;
   if (challenge?.type !== 'CASE') return null;
   const [behavioral, row] = await Promise.all([
     tx.round.findUnique({

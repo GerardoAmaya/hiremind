@@ -30,6 +30,7 @@ import {
   type AiRequestBuilders,
 } from '../ai/ai.providers.js';
 import { audit } from '../audit/audit.js';
+import { cancelPendingGeneration } from '../challenge/challenge-gen.processor.js';
 import type { AuthContext } from '../auth/guards.js';
 import { ApiError, badRequest, conflict, notFound } from '../common/api-error.js';
 import { DbService, type Tx } from '../db/db.service.js';
@@ -290,6 +291,21 @@ export class JobsService {
         else if (current.published) data.publishedAt = new Date();
       }
       const row = await tx.job.update({ where: { id: jobId }, data, include: withLockCount });
+      // CHALLENGE -> TECHNICAL_INTERVIEW: una generación pendiente se corta (sin IA). Lo ya
+      // generado se conserva (no se borra) y vuelve a servir si la vacante regresa a CHALLENGE.
+      if (mode === 'TECHNICAL_INTERVIEW' && current.evaluationMode !== 'TECHNICAL_INTERVIEW') {
+        const challenge = await tx.challenge.findUnique({
+          where: { jobId },
+          select: { id: true, status: true },
+        });
+        if (challenge?.status === 'GENERATING') {
+          await cancelPendingGeneration(tx, {
+            organizationId: auth.orgId,
+            challengeId: challenge.id,
+            actorId: auth.userId,
+          });
+        }
+      }
       await audit(tx, {
         organizationId: auth.orgId,
         actorId: auth.userId,

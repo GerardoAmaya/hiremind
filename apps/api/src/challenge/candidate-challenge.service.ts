@@ -769,8 +769,14 @@ export class CandidateChallengeService implements OnModuleInit {
   private async assertNotStarted(tx: Tx, interviewId: string): Promise<string> {
     const row = await tx.interview.findUniqueOrThrow({
       where: { id: interviewId },
-      select: { job: { select: { challenge: { select: { id: true, type: true } } } } },
+      select: {
+        job: {
+          select: { evaluationMode: true, challenge: { select: { id: true, type: true } } },
+        },
+      },
     });
+    // Modo TECHNICAL_INTERVIEW: sin ronda de reto ni repo aunque quede un reto de antes del cambio.
+    if (row.job.evaluationMode !== 'CHALLENGE') throw conflict('This job has no challenge');
     if (row.job.challenge?.type !== 'CODE') throw notFound('No challenge for this interview yet');
     const repo = await tx.candidateRepo.findUnique({
       where: { interviewId },

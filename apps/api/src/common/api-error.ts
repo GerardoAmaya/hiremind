@@ -56,3 +56,13 @@ export const candidateArchived = () =>
   new ApiError(409, 'candidate_archived', 'The candidate is archived; restore it to invite again');
 export const captchaFailed = () =>
   new ApiError(400, 'captcha_failed', 'Anti-abuse verification failed');
+// ---------- Reglas del proceso ----------
+export const decisionNotAllowed = (message: string) =>
+  new ApiError(409, 'decision_not_allowed', message);
+/** La vacante usa entrevista técnica por voz: sin reto de código (ni generar ni publicar). */
+export const challengeNotApplicable = () =>
+  new ApiError(
+    409,
+    'challenge_not_applicable',
+    'This job uses a voice technical interview; it has no code challenge',
+  );
