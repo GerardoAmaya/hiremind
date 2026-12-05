@@ -19,6 +19,7 @@ import { CandidateAccountShell } from './account-shell';
 import { ApplicationsList } from './applications-list';
 import { CandidateMenu } from './candidate-menu';
 import { CvCard } from './cv-card';
+import { CvImport } from './cv-import';
 import { CandidateSignIn } from './candidate-sign-in';
 import { CandidateVerify } from './candidate-verify';
 import { ImportReview } from './import-review';
@@ -425,6 +426,28 @@ describe('CvCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove CV in Spanish' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Remove CV' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
+  });
+});
+
+describe('CvImport', () => {
+  it('invites to import when there is no CV yet', () => {
+    renderWithIntl(<CvImport onProposal={vi.fn()} />, 'es');
+    expect(screen.getByRole('heading', { name: 'Importar desde CV (PDF)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Importar desde CV \(PDF\)/ })).toBeTruthy();
+  });
+
+  it('confirms a fresh import and still offers to import again', () => {
+    renderWithIntl(<CvImport onProposal={vi.fn()} status="imported" />, 'es');
+    expect(screen.getByRole('heading', { name: 'Importado con éxito' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Importar de nuevo/ }).hasAttribute('disabled')).toBe(
+      false,
+    );
+  });
+
+  it('says the CV is already on the profile when one is saved', () => {
+    renderWithIntl(<CvImport onProposal={vi.fn()} status="ready" />, 'es');
+    expect(screen.getByRole('heading', { name: 'Tu CV ya está en tu perfil' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Importar de nuevo/ })).toBeTruthy();
   });
 });
 

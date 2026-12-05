@@ -10,10 +10,18 @@ import { CV_MAX_MB, validateCvFile } from '@/lib/hiring/cv-file';
 
 type Failure = 'quota' | 'rate' | 'unavailable' | 'file' | 'network';
 
+/**
+ * Estado del recuadro: `idle` (nunca importó), `imported` (acaba de pasar una propuesta al
+ * formulario en esta visita) o `ready` (ya tiene un CV en su perfil). En los dos últimos el
+ * recuadro confirma y ofrece "Importar de nuevo".
+ */
+export type CvImportStatus = 'idle' | 'imported' | 'ready';
+
 export interface CvImportProps {
   readonly onProposal: (proposal: CandidateProfileProposal, file: File) => void;
   /** Al volver de "Descartar propuesta": el foco regresa al botón de importar. */
   readonly focusOnMount?: boolean;
+  readonly status?: CvImportStatus;
 }
 
 function failureOf(error: unknown): Failure {
@@ -29,12 +37,13 @@ function failureOf(error: unknown): Failure {
  * "Importar desde CV (PDF)": la IA lee el PDF y propone campos; nada se guarda solo (la revisión
  * vive en ImportReview). Incluye el atajo para quien no tiene CV: el PDF del perfil de LinkedIn.
  */
-export function CvImport({ onProposal, focusOnMount = false }: CvImportProps) {
+export function CvImport({ onProposal, focusOnMount = false, status = 'idle' }: CvImportProps) {
   const t = useTranslations('candidateAccount.importer');
   const tc = useTranslations('careers.apply.cvErrors');
   const uid = useId();
   const input = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState<string | null>(null);
+  const done = status !== 'idle';
   const [failure, setFailure] = useState<{ kind: Failure; detail?: string } | null>(null);
 
   useEffect(() => {
@@ -66,16 +75,34 @@ export function CvImport({ onProposal, focusOnMount = false }: CvImportProps) {
     <section
       aria-labelledby={`${uid}-title`}
       aria-busy={reading !== null}
-      className="relative border border-dashed border-candidate/50 px-5 py-5"
+      className={
+        done
+          ? 'relative border border-pass/40 px-5 py-5'
+          : 'relative border border-dashed border-candidate/50 px-5 py-5'
+      }
     >
       <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-[56ch] space-y-2">
-          <h2 id={`${uid}-title`} className="font-condensed text-xl font-medium">
-            {t('title')}
+          <h2
+            id={`${uid}-title`}
+            className="flex items-center gap-2 font-condensed text-xl font-medium"
+          >
+            {done ? <Icon name="check" className="text-pass" /> : null}
+            {status === 'imported'
+              ? t('importedTitle')
+              : status === 'ready'
+                ? t('readyTitle')
+                : t('title')}
           </h2>
-          <p className="text-sm text-text-2">{t('body')}</p>
+          <p className="text-sm text-text-2">
+            {status === 'imported'
+              ? t('importedBody')
+              : status === 'ready'
+                ? t('readyBody')
+                : t('body')}
+          </p>
           <p id={`${uid}-hint`} className="text-sm text-text-3">
-            {t('hint')}
+            {done ? t('againHint') : t('hint')}
           </p>
         </div>
         <div className="shrink-0">
@@ -97,7 +124,7 @@ export function CvImport({ onProposal, focusOnMount = false }: CvImportProps) {
             onClick={() => input.current?.click()}
           >
             <Icon name="upload" />
-            {t('choose')}
+            {done ? t('again') : t('choose')}
           </Button>
         </div>
       </div>

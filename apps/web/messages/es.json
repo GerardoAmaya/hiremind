@@ -6389,6 +6389,12 @@
       "body": "Leemos tu CV con IA y te proponemos los campos. Tú revisas y decides qué usar: nada se guarda solo.",
       "hint": "¿No tienes CV a mano? Descarga tu perfil de LinkedIn como PDF (Perfil → Más → Guardar en PDF) y súbelo aquí.",
       "choose": "Importar desde CV (PDF)",
+      "importedTitle": "Importado con éxito",
+      "importedBody": "Pasamos los datos de tu CV al formulario. Revísalos y guarda los cambios.",
+      "readyTitle": "Tu CV ya está en tu perfil",
+      "readyBody": "Tus datos ya están listos para aplicar con un clic.",
+      "againHint": "¿Actualizaste tu CV? Impórtalo de nuevo para refrescar tus datos; tú decides qué cambiar.",
+      "again": "Importar de nuevo",
       "reading": "Leyendo {file}",
       "readingDetail": "Suele tardar unos segundos.",
       "failures": {

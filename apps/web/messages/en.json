@@ -6389,6 +6389,12 @@
       "body": "We read your CV with AI and propose the fields. You review and decide what to use: nothing is saved on its own.",
       "hint": "No CV at hand? Download your LinkedIn profile as a PDF (Profile → More → Save to PDF) and upload it here.",
       "choose": "Import from CV (PDF)",
+      "importedTitle": "Imported successfully",
+      "importedBody": "We moved your CV details into the form. Review them and save your changes.",
+      "readyTitle": "Your CV is on your profile",
+      "readyBody": "Your details are ready for one-click applications.",
+      "againHint": "Updated your CV? Import it again to refresh your details; you decide what changes.",
+      "again": "Import again",
       "reading": "Reading {file}",
       "readingDetail": "It usually takes a few seconds.",
       "failures": {

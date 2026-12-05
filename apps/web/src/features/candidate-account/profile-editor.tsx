@@ -67,6 +67,8 @@ export function ProfileEditor({ returnTo = null }: { readonly returnTo?: string 
   const [profile, setProfile] = useState<CandidateAccountProfile | null>(null);
   const [form, setForm] = useState<ProfileFormState | null>(null);
   const [saved, setSaved] = useState<ProfileFormState | null>(null);
+  // Pasó una propuesta al formulario en esta visita: el recuadro de importar lo confirma.
+  const [imported, setImported] = useState(false);
   const [errors, setErrors] = useState<ProfileErrors>({});
   const [saving, setSaving] = useState(false);
   const [banner, setBanner] = useState<Banner>(null);
@@ -170,6 +172,7 @@ export function ProfileEditor({ returnTo = null }: { readonly returnTo?: string 
     const { form: next, applied } = applyProposal(form, drafts, selected);
     setForm(next);
     setReview(null);
+    setImported(true);
     let cvFailed = false;
     if (cvLanguage !== null && file) {
       try {
@@ -225,6 +228,13 @@ export function ProfileEditor({ returnTo = null }: { readonly returnTo?: string 
       ) : (
         <CvImport
           focusOnMount={discarded}
+          status={
+            imported
+              ? 'imported'
+              : profile.cvs.es !== undefined || profile.cvs.en !== undefined
+                ? 'ready'
+                : 'idle'
+          }
           onProposal={(proposal, file) => {
             setBanner(null);
             setDiscarded(false);
