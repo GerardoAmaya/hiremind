@@ -1,5 +1,7 @@
 import {
+  INTERVIEW_LANES as SHARED_LANES,
   isTerminalStatus,
+  type InterviewLane,
   type Candidate,
   type HiringDecision,
   type InterviewStatus,
@@ -8,24 +10,22 @@ import {
 
 export type Tone = 'neutral' | 'amber' | 'candidate' | 'pass' | 'fail';
 
-/** Carriles de la franja de entrevistas: agrupan los 11 estados en 5 fases legibles. */
-export const INTERVIEW_LANES = [
-  { id: 'invited', statuses: ['INVITED'], tone: 'amber' },
-  { id: 'consented', statuses: ['CONSENTED'], tone: 'candidate' },
-  {
-    id: 'inProgress',
-    statuses: ['BEHAVIORAL', 'CHALLENGE', 'GRADING', 'DEFENSE', 'TECHNICAL', 'EVALUATING'],
-    tone: 'candidate',
-  },
-  { id: 'completed', statuses: ['COMPLETED'], tone: 'pass' },
-  { id: 'closed', statuses: ['EXPIRED', 'CANCELLED'], tone: 'neutral' },
-] as const satisfies readonly {
-  id: string;
-  statuses: readonly InterviewStatus[];
-  tone: Tone;
-}[];
+/** Tono de cada carril de la franja (los grupos de estados viven en shared: la API filtra igual). */
+const LANE_TONES = {
+  invited: 'amber',
+  consented: 'candidate',
+  inProgress: 'candidate',
+  completed: 'pass',
+  closed: 'neutral',
+} as const satisfies Record<InterviewLane, Tone>;
 
-export type LaneId = (typeof INTERVIEW_LANES)[number]['id'];
+/** Carriles de la franja de entrevistas: agrupan los 11 estados en 5 fases legibles. */
+export const INTERVIEW_LANES = SHARED_LANES.map((lane) => ({
+  ...lane,
+  tone: LANE_TONES[lane.id],
+}));
+
+export type LaneId = InterviewLane;
 
 export function laneOf(status: InterviewStatus): LaneId {
   const lane = INTERVIEW_LANES.find((l) =>
