@@ -45,6 +45,8 @@ export interface ApplyPanelProps {
   readonly jobId: string;
   readonly jobTitle: string;
   readonly orgName: string;
+  /** Idioma de la vacante (elige el CV de "Aplicar con mi perfil"); por defecto el de la página. */
+  readonly jobLanguage?: Locale | undefined;
   readonly consentVersion: string;
   readonly turnstileSiteKey?: string | undefined;
   /** El servidor vio la pista de sesión de candidato (hm_cah): vale la pena consultar /me. */
@@ -80,8 +82,9 @@ export function ApplyPanel(props: ApplyPanelProps) {
   );
 }
 
-function ApplyPanelBody({ accountHint = false, ...props }: ApplyPanelProps) {
+function ApplyPanelBody({ accountHint = false, jobLanguage, ...props }: ApplyPanelProps) {
   const session = useCandidateSession(accountHint);
+  const locale = useLocale() as Locale;
   const [mode, setMode] = useState<'account' | 'guest'>('account');
 
   if (session.status === 'loading') return <PanelSkeleton />;
@@ -91,6 +94,7 @@ function ApplyPanelBody({ accountHint = false, ...props }: ApplyPanelProps) {
         <AccountApplyPanel
           session={session.session}
           {...props}
+          jobLanguage={jobLanguage ?? locale}
           onGuest={() => {
             setMode('guest');
           }}

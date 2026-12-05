@@ -39,6 +39,7 @@ import {
   type ProfileFormState,
   type ProposalValue,
 } from '@/lib/candidate/profile-form';
+import { sessionAccountOf } from '@/lib/candidate/cv-slots';
 import { setCandidateSession } from '@/lib/candidate/session';
 import { CvCard } from './cv-card';
 import { CvImport } from './cv-import';
@@ -60,11 +61,14 @@ type Banner = { tone: 'pass' | 'fail' | 'info'; text: string } | null;
 export function ProfileEditor({ returnTo = null }: { readonly returnTo?: string | null }) {
   const t = useTranslations('candidateAccount.profile');
   const ti = useTranslations('candidateAccount.importer');
+  const tcv = useTranslations('candidateAccount.cv');
   const uid = useId();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [profile, setProfile] = useState<CandidateAccountProfile | null>(null);
   const [form, setForm] = useState<ProfileFormState | null>(null);
   const [saved, setSaved] = useState<ProfileFormState | null>(null);
+  // Pasó una propuesta al formulario en esta visita: el recuadro de importar lo confirma.
+  const [imported, setImported] = useState(false);
   const [errors, setErrors] = useState<ProfileErrors>({});
   const [saving, setSaving] = useState(false);
   const [banner, setBanner] = useState<Banner>(null);
@@ -131,15 +135,7 @@ export function ProfileEditor({ returnTo = null }: { readonly returnTo?: string 
 
   const onProfileChange = (next: CandidateAccountProfile) => {
     setProfile(next);
-    setCandidateSession({
-      account: {
-        id: next.id,
-        email: next.email,
-        name: next.name,
-        locale: next.locale,
-        hasCv: next.cv !== null,
-      },
-    });
+    setCandidateSession({ account: sessionAccountOf(next) });
   };
 
   const onSubmit = async (event: FormEvent) => {
@@ -170,25 +166,29 @@ export function ProfileEditor({ returnTo = null }: { readonly returnTo?: string 
   const onApplyProposal = async (
     drafts: Partial<Record<ProfileField, ProposalValue>>,
     selected: ReadonlySet<ProfileField>,
-    useAsCv: boolean,
+    cvLanguage: Locale | null,
   ) => {
     const file = review?.file;
     const { form: next, applied } = applyProposal(form, drafts, selected);
     setForm(next);
     setReview(null);
+    setImported(true);
     let cvFailed = false;
-    if (useAsCv && file) {
+    if (cvLanguage !== null && file) {
       try {
-        onProfileChange(await candidateAccountApi.replaceCv(file));
+        onProfileChange(await candidateAccountApi.replaceCv(cvLanguage, file));
       } catch {
         cvFailed = true;
       }
     }
+    const slot = cvLanguage === null ? '' : tcv('slotName', { language: cvLanguage });
     setBanner({
       tone: cvFailed ? 'fail' : 'info',
       text: cvFailed
         ? ti('appliedCvFailed', { n: applied })
-        : ti(useAsCv ? 'appliedWithCv' : 'applied', { n: applied }),
+        : cvLanguage !== null
+          ? ti('appliedWithCv', { n: applied, slot })
+          : ti('applied', { n: applied }),
     });
   };
 
@@ -215,8 +215,11 @@ export function ProfileEditor({ returnTo = null }: { readonly returnTo?: string 
           fileName={review.file.name}
           form={form}
           proposal={review.proposal}
-          hasCv={profile.cv !== null}
-          onApply={(drafts, selected, useAsCv) => void onApplyProposal(drafts, selected, useAsCv)}
+          cvs={profile.cvs}
+          accountLocale={profile.locale}
+          onApply={(drafts, selected, cvLanguage) =>
+            void onApplyProposal(drafts, selected, cvLanguage)
+          }
           onDiscard={() => {
             setDiscarded(true);
             setReview(null);
@@ -225,6 +228,13 @@ export function ProfileEditor({ returnTo = null }: { readonly returnTo?: string 
       ) : (
         <CvImport
           focusOnMount={discarded}
+          status={
+            imported
+              ? 'imported'
+              : profile.cvs.es !== undefined || profile.cvs.en !== undefined
+                ? 'ready'
+                : 'idle'
+          }
           onProposal={(proposal, file) => {
             setBanner(null);
             setDiscarded(false);

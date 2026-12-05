@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import {
   AUTH_COOKIES,
   CANDIDATE_ACCOUNT_CONSENT_VERSION,
@@ -13,6 +14,7 @@ import {
   candidateDataExportSchema,
   candidateMagicLinkPreviewSchema,
   candidateProfileProposalSchema,
+  candidateSessionSchema,
   candidateVerifiedSchema,
   type Application,
   type ApplicationInvited,
@@ -28,6 +30,7 @@ import { InMemoryRateLimiter } from '../common/rate-limit/rate-limiter.js';
 import { TurnstileVerifier } from '../demo/turnstile.js';
 import type { MemoryStorageService } from '../storage/storage.service.js';
 import { tinyPdf } from '../test/fake-ai.js';
+import { pdfWithLinks } from '../test/pdf-fixtures.js';
 import { FakeGoogleOidcClient, googleSubject } from '../test/fake-google.js';
 import {
   createCandidate,
@@ -67,6 +70,7 @@ const EXTRACTION = {
   phone: '+503 7000 0000',
   links: ['https://github.com/ana', 'javascript:alert(1)', 'https://ana.dev', 'ftp://x.test'],
   languages: ['Español (nativo)', 'English (C1)', 'english (c1)'],
+  documentLanguage: 'es',
 };
 
 function magicToken(text: string | undefined): string {
@@ -129,8 +133,38 @@ describe('candidate accounts (e2e)', () => {
     return { client, email };
   }
 
-  async function uploadCv(client: HttpClient, bytes = tinyPdf('account cv')) {
-    return client.upload('/v1/candidate-account/cv', cvForm({}, { bytes }));
+  async function uploadCv(
+    client: HttpClient,
+    bytes = tinyPdf('account cv'),
+    language: 'es' | 'en' = 'es',
+  ) {
+    return client.upload(`/v1/candidate-account/cv/${language}`, cvForm({}, { bytes }));
+  }
+
+  async function accountId(email: string): Promise<string> {
+    const [row] = await sql<{ id: string }>('SELECT id FROM "CandidateAccount" WHERE email = $1', [
+      email,
+    ]);
+    return row?.id ?? '';
+  }
+
+  /** Llaves de R2 de los CV de la cuenta por idioma (dueño de la base, sin RLS). */
+  async function cvKeys(email: string): Promise<Partial<Record<'es' | 'en', string>>> {
+    const rows = await sql<{ language: 'es' | 'en'; key: string }>(
+      `SELECT c.language, c.key FROM "CandidateAccountCv" c
+       JOIN "CandidateAccount" a ON a.id = c."candidateAccountId" WHERE a.email = $1`,
+      [email],
+    );
+    return Object.fromEntries(rows.map((row) => [row.language, row.key]));
+  }
+
+  /** Bytes del CV que recibió la empresa (para saber qué CV se copió al aplicar). */
+  async function orgCvText(email: string): Promise<string> {
+    const [cand] = await sql<{ cvKey: string }>(
+      'SELECT "cvKey" FROM "Candidate" WHERE "organizationId" = $1 AND email = $2',
+      [orgId, email],
+    );
+    return Buffer.from(storage().objects.get(cand?.cvKey ?? '')?.body ?? []).toString('latin1');
   }
 
   async function applyWith(client: HttpClient, jobId = job.id, extra: object = {}) {
@@ -520,7 +554,7 @@ describe('candidate accounts (e2e)', () => {
       const initial = candidateAccountProfileSchema.parse(
         await (await client.get('/v1/candidate-account/profile')).json(),
       );
-      expect(initial).toMatchObject({ email, cv: null, signInMethods: ['email'] });
+      expect(initial).toMatchObject({ email, cvs: {}, cv: null, signInMethods: ['email'] });
 
       const res = await client.put('/v1/candidate-account/profile', PROFILE_INPUT);
       expect(res.status).toBe(200);
@@ -562,7 +596,7 @@ describe('candidate accounts (e2e)', () => {
       expect(
         (
           await client.upload(
-            '/v1/candidate-account/cv',
+            '/v1/candidate-account/cv/es',
             cvForm({}, { bytes: tinyPdf(), type: 'text/plain' }),
           )
         ).status,
@@ -574,15 +608,236 @@ describe('candidate accounts (e2e)', () => {
       const before = new Set(storage().objects.keys());
       const first = await uploadCv(client);
       expect(first.status).toBe(200);
-      expect(candidateAccountProfileSchema.parse(await first.json()).cv).not.toBeNull();
+      expect(candidateAccountProfileSchema.parse(await first.json()).cvs.es).toBeDefined();
       const firstKey = [...storage().objects.keys()].find((k) => !before.has(k)) ?? '';
-      expect(firstKey).toMatch(/^candidate-accounts\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.pdf$/);
+      expect(firstKey).toMatch(/^candidate-accounts\/[0-9a-f-]{36}\/es-[0-9a-f-]{36}\.pdf$/);
       await uploadCv(client, tinyPdf('second'));
       expect(storage().objects.has(firstKey)).toBe(false);
 
-      const url = await client.get('/v1/candidate-account/cv/url');
+      const url = await client.get('/v1/candidate-account/cv/es/url');
       expect(url.status).toBe(200);
       expect(((await url.json()) as { url: string }).url).toContain('X-Amz-Expires=300');
+    });
+
+    it('keeps one CV per language: upload, replace, view and delete each one', async () => {
+      const { client, email } = await signIn();
+      const me = async () =>
+        candidateSessionSchema.parse(await (await client.get('/v1/candidate-auth/me')).json())
+          .account;
+      expect(await me()).toMatchObject({ hasCv: false, cvLanguages: [] });
+      expect((await client.get('/v1/candidate-account/cv/en/url')).status).toBe(404);
+      expect((await client.delete('/v1/candidate-account/cv/en')).status).toBe(404);
+
+      const es = await uploadCv(client, tinyPdf('cv es'), 'es');
+      expect(es.status).toBe(200);
+      const en = await uploadCv(client, tinyPdf('cv en'), 'en');
+      const profile = candidateAccountProfileSchema.parse(await en.json());
+      expect(Object.keys(profile.cvs).sort()).toEqual(['en', 'es']);
+      expect(profile.cvs.en?.sizeBytes).toBe(tinyPdf('cv en').byteLength);
+      expect(await me()).toMatchObject({ hasCv: true, cvLanguages: ['es', 'en'] });
+      const first = await cvKeys(email);
+      expect(first.en).toMatch(/\/en-[0-9a-f-]{36}\.pdf$/);
+      expect(first.es).toMatch(/\/es-[0-9a-f-]{36}\.pdf$/);
+      // La llave nunca sale del servidor.
+      expect(JSON.stringify(profile)).not.toContain('candidate-accounts/');
+
+      // Reemplazar el inglés no toca el español.
+      await uploadCv(client, tinyPdf('cv en v2'), 'en');
+      const second = await cvKeys(email);
+      expect(second.es).toBe(first.es);
+      expect(second.en).not.toBe(first.en);
+      expect(storage().objects.has(first.en ?? '')).toBe(false);
+      expect(storage().objects.has(first.es ?? '')).toBe(true);
+      const enUrl = (await (await client.get('/v1/candidate-account/cv/en/url')).json()) as {
+        url: string;
+      };
+      expect(decodeURIComponent(enUrl.url)).toContain(second.en ?? 'x');
+
+      // Borrar el español: fuera de R2 y de la base; el inglés sigue.
+      const removed = await client.delete('/v1/candidate-account/cv/es');
+      expect(removed.status).toBe(200);
+      expect(candidateAccountProfileSchema.parse(await removed.json()).cvs).toEqual({
+        en: expect.objectContaining({ sizeBytes: tinyPdf('cv en v2').byteLength }) as unknown,
+      });
+      expect(storage().objects.has(second.es ?? '')).toBe(false);
+      expect(await cvKeys(email)).toEqual({ en: second.en });
+      expect((await client.delete('/v1/candidate-account/cv/es')).status).toBe(404);
+      expect((await client.get('/v1/candidate-account/cv/es/url')).status).toBe(404);
+      expect(await me()).toMatchObject({ hasCv: true, cvLanguages: ['en'] });
+    });
+
+    it('whitelists the CV language of every route', async () => {
+      const { client } = await signIn();
+      const before = storage().objects.size;
+      for (const language of ['fr', 'EN', 'es-ES', 'en%00', 'es%2Fx']) {
+        expect((await uploadCv(client, tinyPdf(), language as 'es')).status, language).toBe(400);
+        expect((await client.get(`/v1/candidate-account/cv/${language}/url`)).status).toBe(400);
+        expect((await client.delete(`/v1/candidate-account/cv/${language}`)).status).toBe(400);
+      }
+      // ".." lo normaliza el cliente HTTP a otra ruta: nunca 2xx ni escribe nada.
+      for (const traversal of ['..', '%2e%2e']) {
+        const res = await uploadCv(client, tinyPdf(), traversal as 'es');
+        expect(res.status).toBeGreaterThanOrEqual(400);
+      }
+      expect(storage().objects.size).toBe(before);
+    });
+
+    it('keeps the old single-CV routes working during a deploy (account language)', async () => {
+      const { client, email } = await signIn();
+      await client.put('/v1/candidate-account/profile', { ...PROFILE_INPUT, locale: 'en' });
+      const res = await client.upload('/v1/candidate-account/cv', cvForm({}, { bytes: tinyPdf() }));
+      expect(res.status).toBe(200);
+      const profile = candidateAccountProfileSchema.parse(await res.json());
+      expect(Object.keys(profile.cvs)).toEqual(['en']);
+      expect(profile.cv).toEqual(profile.cvs.en);
+      const url = await client.get('/v1/candidate-account/cv/url');
+      expect(url.status).toBe(200);
+      expect(decodeURIComponent(((await url.json()) as { url: string }).url)).toContain(
+        (await cvKeys(email)).en ?? 'x',
+      );
+    });
+  });
+
+  describe('legacy single CV backfill (migration)', () => {
+    // El relleno de la migración 20270402000000_candidate_account_cvs, tal cual está en el archivo.
+    const backfill = (() => {
+      const file = readFileSync(
+        new URL(
+          '../../prisma/migrations/20270402000000_candidate_account_cvs/migration.sql',
+          import.meta.url,
+        ),
+        'utf8',
+      );
+      const match = /INSERT INTO "CandidateAccountCv"[\s\S]*?DO NOTHING;/.exec(file);
+      if (match === null) throw new Error('Backfill statement not found');
+      return match[0];
+    })();
+
+    it('copies the old CV into the CV of the account language and keeps working', async () => {
+      const { client, email } = await signIn();
+      await client.put('/v1/candidate-account/profile', { ...PROFILE_INPUT, locale: 'en' });
+      const id = await accountId(email);
+      const legacyKey = `candidate-accounts/${id}/${randomUUID()}.pdf`;
+      await storage().put({
+        key: legacyKey,
+        body: tinyPdf('legacy'),
+        contentType: 'application/pdf',
+      });
+      await sql(
+        `UPDATE "CandidateAccount" SET "cvKey" = $2, "cvSizeBytes" = $3, "cvUploadedAt" = NULL
+         WHERE id = $1`,
+        [id, legacyKey, tinyPdf('legacy').byteLength],
+      );
+      // Una llave ajena (no debería existir) se salta para no romper el CHECK.
+      const other = await signIn();
+      const otherId = await accountId(other.email);
+      await sql(`UPDATE "CandidateAccount" SET "cvKey" = $2, "cvSizeBytes" = 10 WHERE id = $1`, [
+        otherId,
+        `${orgId}/candidates/${randomUUID()}.pdf`,
+      ]);
+
+      await sql(backfill);
+      await sql(backfill); // idempotente
+
+      expect(await cvKeys(email)).toEqual({ en: legacyKey });
+      expect(await cvKeys(other.email)).toEqual({});
+      const profile = candidateAccountProfileSchema.parse(
+        await (await client.get('/v1/candidate-account/profile')).json(),
+      );
+      expect(profile.cvs.en?.sizeBytes).toBe(tinyPdf('legacy').byteLength);
+      expect(profile.cvs.es).toBeUndefined();
+
+      // Reemplazarlo borra el objeto viejo y vacía las columnas obsoletas.
+      expect((await uploadCv(client, tinyPdf('new en'), 'en')).status).toBe(200);
+      expect(storage().objects.has(legacyKey)).toBe(false);
+      const [legacy] = await sql<{ cvKey: string | null; cvSizeBytes: number | null }>(
+        'SELECT "cvKey", "cvSizeBytes" FROM "CandidateAccount" WHERE id = $1',
+        [id],
+      );
+      expect(legacy).toEqual({ cvKey: null, cvSizeBytes: null });
+      await sql(
+        `UPDATE "CandidateAccount" SET "cvKey" = NULL, "cvSizeBytes" = NULL WHERE id = $1`,
+        [otherId],
+      );
+    });
+  });
+
+  describe('legacy single CV written by the previous API revision (deploy window / rollback)', () => {
+    /** Lo que hace la versión anterior al reemplazar: escribe solo cvKey y borra el objeto previo. */
+    async function oldRevisionUpload(id: string, text: string, previous?: string): Promise<string> {
+      const key = `candidate-accounts/${id}/${randomUUID()}.pdf`;
+      await storage().put({ key, body: tinyPdf(text), contentType: 'application/pdf' });
+      await sql(
+        `UPDATE "CandidateAccount" SET "cvKey" = $2, "cvSizeBytes" = $3, "cvUploadedAt" = now()
+         WHERE id = $1`,
+        [id, key, tinyPdf(text).byteLength],
+      );
+      if (previous !== undefined) await storage().delete(previous);
+      return key;
+    }
+
+    it('adopts a newer legacy CV over the backfilled one and drops the stale key', async () => {
+      const { client, email } = await signIn();
+      await client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      expect((await uploadCv(client, tinyPdf('NEW-REV'), 'es')).status).toBe(200);
+      const backfilled = (await cvKeys(email)).es ?? '';
+      const id = await accountId(email);
+      // Como tras el relleno: cvKey apunta al mismo objeto que el CV en español.
+      await sql(`UPDATE "CandidateAccount" SET "cvKey" = $2, "cvSizeBytes" = 10 WHERE id = $1`, [
+        id,
+        backfilled,
+      ]);
+      const legacyKey = await oldRevisionUpload(id, 'OLD-REV', backfilled);
+
+      const profile = candidateAccountProfileSchema.parse(
+        await (await client.get('/v1/candidate-account/profile')).json(),
+      );
+      expect(profile.cvs.es?.sizeBytes).toBe(tinyPdf('OLD-REV').byteLength);
+      expect(await cvKeys(email)).toEqual({ es: legacyKey });
+      expect((await client.get('/v1/candidate-account/cv/es/url')).status).toBe(200);
+      const applied = await applyWith(client);
+      expect(applied.status).toBe(201);
+      expect(await orgCvText(email)).toContain('OLD-REV');
+    });
+
+    it('adopts a legacy CV into the empty slot of the account language when applying', async () => {
+      const { client, email } = await signIn();
+      await client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      const id = await accountId(email);
+      const legacyKey = await oldRevisionUpload(id, 'ONLY-OLD');
+      const lateJob = await createJob(owner.client, orgId, { title: 'Legacy CV Job' });
+      await owner.client.post(`/v1/orgs/${orgId}/jobs/${lateJob.id}/publish`, { published: true });
+      const applied = await applyWith(client, lateJob.id);
+      expect(applied.status).toBe(201);
+      expect(await cvKeys(email)).toEqual({ es: legacyKey });
+      expect(await orgCvText(email)).toContain('ONLY-OLD');
+    });
+
+    it('never adopts an older legacy CV or a key that is not the account own', async () => {
+      const { client, email } = await signIn();
+      await client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      const id = await accountId(email);
+      expect((await uploadCv(client, tinyPdf('CURRENT'), 'es')).status).toBe(200);
+      await sql(
+        `UPDATE "CandidateAccount" SET "cvKey" = $2, "cvSizeBytes" = 10,
+         "cvUploadedAt" = now() - interval '1 day' WHERE id = $1`,
+        [id, `candidate-accounts/${id}/${randomUUID()}.pdf`],
+      );
+      const current = await cvKeys(email);
+      await client.get('/v1/candidate-account/profile');
+      expect(await cvKeys(email)).toEqual(current);
+
+      await sql(
+        `UPDATE "CandidateAccount" SET "cvKey" = $2, "cvUploadedAt" = now() WHERE id = $1`,
+        [id, `${orgId}/candidates/${randomUUID()}.pdf`],
+      );
+      await client.get('/v1/candidate-account/profile');
+      expect(await cvKeys(email)).toEqual(current);
+      await sql(
+        `UPDATE "CandidateAccount" SET "cvKey" = NULL, "cvSizeBytes" = NULL, "cvUploadedAt" = NULL
+         WHERE id = $1`,
+        [id],
+      );
     });
   });
 
@@ -602,12 +857,26 @@ describe('candidate accounts (e2e)', () => {
         ),
       );
       expect(statuses.every((status) => status === 200 || status === 409)).toBe(true);
-      const [row] = await sql<{ cvKey: string }>(
-        'SELECT "cvKey" FROM "CandidateAccount" WHERE email = $1',
-        [email],
-      );
       const keys = [...storage().objects.keys()].filter((key) => key.startsWith(prefix));
-      expect(keys).toEqual([row?.cvKey]);
+      expect(keys).toEqual([(await cvKeys(email)).es]);
+    });
+
+    it('first uploads of the same language at once also leave a single CV', async () => {
+      const { client, email } = await signIn();
+      const prefix = `candidate-accounts/${await accountId(email)}/`;
+      const statuses = await Promise.all(
+        [0, 1, 2].map(
+          async (i) =>
+            (await uploadCv(cloneClient(client, t.baseUrl), tinyPdf(`first ${String(i)}`), 'en'))
+              .status,
+        ),
+      );
+      expect(statuses.every((status) => status === 200 || status === 409)).toBe(true);
+      const keys = await cvKeys(email);
+      expect(Object.keys(keys)).toEqual(['en']);
+      expect([...storage().objects.keys()].filter((key) => key.startsWith(prefix))).toEqual([
+        keys.en,
+      ]);
     });
   });
 
@@ -629,6 +898,7 @@ describe('candidate accounts (e2e)', () => {
         phone: '+503 7000 0000',
         links: ['https://github.com/ana', 'https://ana.dev'],
         languages: ['Español (nativo)', 'English (C1)'],
+        documentLanguage: 'es',
         promptRef: 'test-candidate-account-profile@1',
       });
       expect(t.ai.calls.at(-1)).toEqual({ task: 'candidate_profile_import', organizationId: null });
@@ -637,7 +907,7 @@ describe('candidate accounts (e2e)', () => {
         await (await client.get('/v1/candidate-account/profile')).json(),
       );
       expect(profile.headline).toBeNull();
-      expect(profile.cv).toBeNull();
+      expect(profile.cvs).toEqual({});
       const calls = await sql<{
         organizationId: string | null;
         promptRef: string;
@@ -651,6 +921,66 @@ describe('candidate accounts (e2e)', () => {
       expect(calls[0]?.organizationId).toBeNull();
       expect(calls[0]?.promptRef).toBe('test-candidate-account-profile@1');
       expect(calls[0]?.correlationId).toMatch(/^candidate-account:[0-9a-f-]{36}$/);
+    });
+
+    it('passes the PDF hyperlinks (never fetched) to the AI so linked text yields links', async () => {
+      const { client } = await signIn();
+      const pdf = await pdfWithLinks([
+        [
+          { uri: 'https://www.linkedin.com/in/ana-aspirante', contents: 'LinkedIn' },
+          { uri: 'https://github.com/ana' },
+          { uri: 'javascript:alert(1)' },
+          { uri: 'mailto:ana@example.test' },
+          { uri: 'https://github.com/ana' },
+        ],
+      ]);
+      let seen = '';
+      t.ai.respond('candidate_profile_import', (request) => {
+        seen = request.user;
+        // El modelo toma los links de la lista de hipervínculos (el texto visible no los trae).
+        return {
+          ...EXTRACTION,
+          links: ['https://www.linkedin.com/in/ana-aspirante', 'https://github.com/ana'],
+          documentLanguage: 'en',
+        };
+      });
+      const res = await client.upload('/v1/candidate-account/import', cvForm({}, { bytes: pdf }));
+      expect(res.status).toBe(200);
+      expect(seen.split('\n')).toEqual([
+        'https://www.linkedin.com/in/ana-aspirante LinkedIn',
+        'https://github.com/ana',
+      ]);
+      const proposal = candidateProfileProposalSchema.parse(await res.json());
+      expect(proposal.links).toEqual([
+        'https://www.linkedin.com/in/ana-aspirante',
+        'https://github.com/ana',
+      ]);
+      expect(proposal.documentLanguage).toBe('en');
+    });
+
+    it('a PDF whose links cannot be read still imports (no links passed)', async () => {
+      const { client } = await signIn();
+      let seen: string | null = null;
+      t.ai.respond('candidate_profile_import', (request) => {
+        seen = request.user;
+        return EXTRACTION;
+      });
+      const res = await client.upload(
+        '/v1/candidate-account/import',
+        cvForm({}, { bytes: tinyPdf('malformed for pdf-lib') }),
+      );
+      expect(res.status).toBe(200);
+      expect(seen).toBe('');
+    });
+
+    it('rejects an AI document language outside the whitelist (controlled 503)', async () => {
+      const { client } = await signIn();
+      t.ai.respond('candidate_profile_import', () => ({ ...EXTRACTION, documentLanguage: 'fr' }));
+      const res = await client.upload(
+        '/v1/candidate-account/import',
+        cvForm({}, { bytes: tinyPdf() }),
+      );
+      expect(res.status).toBe(503);
     });
 
     it('enforces the per-account daily cap (failed attempts count too)', async () => {
@@ -754,17 +1084,14 @@ describe('candidate accounts (e2e)', () => {
       await client.put('/v1/candidate-account/profile', PROFILE_INPUT);
       expect((await applyWith(client)).status).toBe(400); // sin CV
       await uploadCv(client);
-      const accountKey = (
-        await sql<{ cvKey: string }>('SELECT "cvKey" FROM "CandidateAccount" WHERE email = $1', [
-          email,
-        ])
-      )[0]?.cvKey;
+      const accountKey = (await cvKeys(email)).es;
 
       expect((await applyWith(client, job.id, { turnstileToken: 'bad' })).status).toBe(400);
       expect((await applyWith(client, job.id, { consentVersion: 'old' })).status).toBe(400);
       const res = await applyWith(client);
       expect(res.status).toBe(201);
       const applied = candidateAccountAppliedSchema.parse(await res.json());
+      expect(applied.cvLanguage).toBe('es');
       expect(applied.application).toMatchObject({
         status: 'SUBMITTED',
         jobTitle: 'Account Backend',
@@ -819,6 +1146,77 @@ describe('candidate accounts (e2e)', () => {
 
       // Aplicar otra vez a la misma vacante: 409.
       expect((await applyWith(client)).status).toBe(409);
+    });
+
+    it('sends the CV of the job language, falls back to the other and honours an explicit pick', async () => {
+      const enJob = await createJob(owner.client, orgId, { title: 'English Job', language: 'en' });
+      const esJob = await createJob(owner.client, orgId, { title: 'Spanish Job', language: 'es' });
+      const pickJob = await createJob(owner.client, orgId, { title: 'Pick Job', language: 'en' });
+      for (const j of [enJob, esJob, pickJob]) {
+        await owner.client.post(`/v1/orgs/${orgId}/jobs/${j.id}/publish`, { published: true });
+      }
+
+      // Ambos CV: va el del idioma de la vacante.
+      const both = await signIn();
+      await both.client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      await uploadCv(both.client, tinyPdf('ES-CV'), 'es');
+      await uploadCv(both.client, tinyPdf('EN-CV'), 'en');
+      const enApplied = await applyWith(both.client, enJob.id);
+      expect(enApplied.status).toBe(201);
+      expect(candidateAccountAppliedSchema.parse(await enApplied.json()).cvLanguage).toBe('en');
+      expect(await orgCvText(both.email)).toContain('EN-CV');
+      // Las llaves de la cuenta siguen intactas (se copió, no se movió).
+      const keys = await cvKeys(both.email);
+      expect(storage().objects.has(keys.es ?? '')).toBe(true);
+      expect(storage().objects.has(keys.en ?? '')).toBe(true);
+
+      // Elegir el otro a mano.
+      const pick = await signIn();
+      await pick.client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      await uploadCv(pick.client, tinyPdf('ES-CV'), 'es');
+      await uploadCv(pick.client, tinyPdf('EN-CV'), 'en');
+      const picked = await applyWith(pick.client, pickJob.id, { cvLanguage: 'es' });
+      expect(picked.status).toBe(201);
+      expect(candidateAccountAppliedSchema.parse(await picked.json()).cvLanguage).toBe('es');
+      expect(await orgCvText(pick.email)).toContain('ES-CV');
+
+      // Solo el CV en inglés para una vacante en español: cae en el inglés.
+      const onlyEn = await signIn();
+      await onlyEn.client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      await uploadCv(onlyEn.client, tinyPdf('ONLY-EN'), 'en');
+      // Pedir uno que no existe: 400 (nunca cae en el otro en silencio) y nada se crea.
+      const missing = await applyWith(onlyEn.client, esJob.id, { cvLanguage: 'es' });
+      expect(missing.status).toBe(400);
+      expect(
+        await sql('SELECT 1 FROM "Application" WHERE "organizationId" = $1 AND email = $2', [
+          orgId,
+          onlyEn.email,
+        ]),
+      ).toHaveLength(0);
+      const fallback = await applyWith(onlyEn.client, esJob.id);
+      expect(fallback.status).toBe(201);
+      expect(candidateAccountAppliedSchema.parse(await fallback.json()).cvLanguage).toBe('en');
+      expect(await orgCvText(onlyEn.email)).toContain('ONLY-EN');
+    });
+
+    it('rejects a CV language outside the whitelist and still requires a CV', async () => {
+      const wlJob = await createJob(owner.client, orgId, { title: 'Whitelist Job' });
+      await owner.client.post(`/v1/orgs/${orgId}/jobs/${wlJob.id}/publish`, { published: true });
+      const { client, email } = await signIn();
+      await client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      const noCv = await applyWith(client, wlJob.id, { cvLanguage: 'en' });
+      expect(noCv.status).toBe(400);
+      expect(((await noCv.json()) as { message: string }).message).toMatch(/CV is required/);
+      await uploadCv(client);
+      for (const cvLanguage of ['fr', 'EN', '', 'es,en', 1, null, ['es']]) {
+        expect((await applyWith(client, wlJob.id, { cvLanguage })).status).toBe(400);
+      }
+      expect(
+        await sql('SELECT 1 FROM "Application" WHERE "organizationId" = $1 AND email = $2', [
+          orgId,
+          email,
+        ]),
+      ).toHaveLength(0);
     });
 
     it('two concurrent one-click applies: one 201, one 409 and a single org CV', async () => {
@@ -1419,6 +1817,34 @@ describe('candidate accounts (e2e)', () => {
       );
       expect(exportA.profile.email).toBe(a.email);
       expect(exportA.applications).toEqual([]);
+      expect(exportA.cvFiles).toEqual([]);
+    });
+
+    it('a candidate can never read, replace or delete another account CV', async () => {
+      const a = await signIn(uniqueEmail('cv-a'));
+      const b = await signIn(uniqueEmail('cv-b'));
+      await uploadCv(b.client, tinyPdf('B es'), 'es');
+      await uploadCv(b.client, tinyPdf('B en'), 'en');
+      const keysB = await cvKeys(b.email);
+      const idB = await accountId(b.email);
+
+      // El id de la cuenta sale solo de la sesión: A ve sus CV (ninguno), nunca los de B.
+      expect((await a.client.get('/v1/candidate-account/cv/es/url')).status).toBe(404);
+      expect((await a.client.delete('/v1/candidate-account/cv/en')).status).toBe(404);
+      // Rutas con un id ajeno no existen (ninguna ruta recibe el id de la cuenta).
+      expect((await a.client.get(`/v1/candidate-account/${idB}/cv/es/url`)).status).toBe(404);
+      expect((await a.client.delete(`/v1/candidate-account/cv/en?accountId=${idB}`)).status).toBe(
+        404,
+      );
+      // Subir con la sesión de A solo crea el CV de A.
+      expect((await uploadCv(a.client, tinyPdf('A es'), 'es')).status).toBe(200);
+      expect(await cvKeys(b.email)).toEqual(keysB);
+      expect(storage().objects.has(keysB.es ?? '')).toBe(true);
+      expect(storage().objects.has(keysB.en ?? '')).toBe(true);
+      const urlA = (await (await a.client.get('/v1/candidate-account/cv/es/url')).json()) as {
+        url: string;
+      };
+      expect(decodeURIComponent(urlA.url)).not.toContain(idB);
     });
 
     it('RLS: the app role only sees the authenticated account and its applications', async () => {
@@ -1440,6 +1866,29 @@ describe('candidate accounts (e2e)', () => {
         expect(
           tokens.rows.map((r: { candidateAccountId: string }) => r.candidateAccountId),
         ).toEqual([idA]);
+        // CV: solo los de la cuenta; escribir uno de otra cuenta lo rechaza RLS.
+        const cvs = await pg.query(
+          'SELECT DISTINCT "candidateAccountId" FROM "CandidateAccountCv"',
+        );
+        expect(
+          cvs.rows.every((r: { candidateAccountId: string }) => r.candidateAccountId === idA),
+        ).toBe(true);
+        const idB = ids.find((r) => r.email === b.email)?.id ?? '';
+        await expect(
+          pg.query(
+            `UPDATE "CandidateAccountCv" SET "sizeBytes" = 1 WHERE "candidateAccountId" = $1 RETURNING id`,
+            [idB],
+          ),
+        ).resolves.toMatchObject({ rowCount: 0 });
+        await pg.query('SAVEPOINT cv');
+        await expect(
+          pg.query(
+            `INSERT INTO "CandidateAccountCv" (id, "candidateAccountId", language, key, "sizeBytes", "uploadedAt")
+             VALUES ($1, $2, 'es', $3, 10, now())`,
+            [randomUUID(), idB, `candidate-accounts/${idB}/es-${randomUUID()}.pdf`],
+          ),
+        ).rejects.toThrow(/row-level security/);
+        await pg.query('ROLLBACK TO SAVEPOINT cv');
         // Ninguna tabla de empresa visible (salvo sus propias aplicaciones, que no tiene).
         for (const table of [
           'Organization',
@@ -1473,6 +1922,7 @@ describe('candidate accounts (e2e)', () => {
       await withPg(TEST_DB.appUrl, async (pg) => {
         expect((await pg.query('SELECT 1 FROM "CandidateAccount"')).rowCount).toBe(0);
         expect((await pg.query('SELECT 1 FROM "CandidateMagicLink"')).rowCount).toBe(0);
+        expect((await pg.query('SELECT 1 FROM "CandidateAccountCv"')).rowCount).toBe(0);
       });
       // Un contexto de empresa no ve cuentas de candidato.
       await withPg(TEST_DB.appUrl, async (pg) => {
@@ -1480,6 +1930,7 @@ describe('candidate accounts (e2e)', () => {
         await pg.query(`SELECT set_config('app.current_org', $1, true)`, [orgId]);
         await pg.query(`SELECT set_config('app.lookup_email', $1, true)`, [a.email]);
         expect((await pg.query('SELECT 1 FROM "CandidateAccount"')).rowCount).toBe(0);
+        expect((await pg.query('SELECT 1 FROM "CandidateAccountCv"')).rowCount).toBe(0);
         await pg.query('ROLLBACK');
       });
     });
@@ -1496,25 +1947,46 @@ describe('candidate accounts (e2e)', () => {
       expect(data.consent.version).toBe(CANDIDATE_ACCOUNT_CONSENT_VERSION);
       expect(Date.parse(data.consent.acceptedAt)).not.toBeNaN();
       expect(Date.parse(data.emailVerifiedAt)).not.toBeNaN();
-      expect(data.cvFile).toBeNull();
-      await uploadCv(client);
+      expect(data.format).toBe('hiremind-candidate-export@2');
+      expect(data.cvFiles).toEqual([]);
+      await uploadCv(client, tinyPdf('es'), 'es');
+      await uploadCv(client, tinyPdf('en'), 'en');
       const withCv = candidateDataExportSchema.parse(
         await (await client.get('/v1/candidate-account/export')).json(),
       );
-      expect(withCv.cvFile?.url).toBeTruthy();
+      expect(withCv.cvFiles.map((file) => file.language)).toEqual(['es', 'en']);
+      for (const file of withCv.cvFiles) {
+        expect(file.url).toContain('X-Amz-Expires=300');
+        expect(file.sizeBytes).toBeGreaterThan(0);
+      }
+      expect(Object.keys(withCv.profile.cvs).sort()).toEqual(['en', 'es']);
     });
 
-    it('deletes the account, its CV and sessions; org applications stay under org rules', async () => {
+    it('deletes the account, both CVs and sessions; org applications stay under org rules', async () => {
       const { client, email } = await signIn();
       await client.put('/v1/candidate-account/profile', PROFILE_INPUT);
-      await uploadCv(client);
+      await uploadCv(client, tinyPdf('es'), 'es');
+      await uploadCv(client, tinyPdf('en'), 'en');
+      const keys = await cvKeys(email);
+      expect(Object.keys(keys).sort()).toEqual(['en', 'es']);
       const delJob = await createJob(owner.client, orgId, { title: 'Delete Job' });
       await owner.client.post(`/v1/orgs/${orgId}/jobs/${delJob.id}/publish`, { published: true });
       expect((await applyWith(client, delJob.id)).status).toBe(201);
-      const [account] = await sql<{ id: string; cvKey: string }>(
-        'SELECT id, "cvKey" FROM "CandidateAccount" WHERE email = $1',
+      const [account] = await sql<{ id: string }>(
+        'SELECT id FROM "CandidateAccount" WHERE email = $1',
         [email],
       );
+      // Un objeto del CV único de antes que no llegó a copiarse también se borra.
+      const legacyKey = `candidate-accounts/${account?.id ?? 'x'}/${randomUUID()}.pdf`;
+      await storage().put({
+        key: legacyKey,
+        body: tinyPdf('legacy'),
+        contentType: 'application/pdf',
+      });
+      await sql(`UPDATE "CandidateAccount" SET "cvKey" = $2, "cvSizeBytes" = 10 WHERE id = $1`, [
+        account?.id,
+        legacyKey,
+      ]);
 
       expect(
         (await client.post('/v1/candidate-account/delete', { confirmEmail: 'x@example.test' }))
@@ -1533,7 +2005,14 @@ describe('candidate accounts (e2e)', () => {
           account?.id,
         ]),
       ).toHaveLength(0);
-      expect(storage().objects.has(account?.cvKey ?? '')).toBe(false);
+      expect(storage().objects.has(keys.es ?? '')).toBe(false);
+      expect(storage().objects.has(keys.en ?? '')).toBe(false);
+      expect(storage().objects.has(legacyKey)).toBe(false);
+      expect(
+        await sql('SELECT 1 FROM "CandidateAccountCv" WHERE "candidateAccountId" = $1', [
+          account?.id,
+        ]),
+      ).toHaveLength(0);
       // La aplicación enviada sigue en la empresa, sin vínculo a la cuenta.
       const apps = await sql<{ candidateAccountId: string | null; status: string }>(
         'SELECT "candidateAccountId", status FROM "Application" WHERE "organizationId" = $1 AND email = $2',

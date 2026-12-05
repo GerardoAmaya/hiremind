@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { emailSchema, localeSchema } from './auth.js';
+import { emailSchema, localeSchema, type Locale } from './auth.js';
 import {
   APPLICATION_LINK_MAX,
   APPLICATION_LINKS_MAX,
@@ -41,8 +41,12 @@ import {
  * Cuenta (cookie hm_ca; prefijo /v1/candidate-account):
  * - GET    /profile                -> 200 candidateAccountProfile
  * - PUT    /profile  body candidateProfileInput -> 200 candidateAccountProfile
- * - POST   /cv       multipart (cv PDF, 5 MB) -> 200 candidateAccountProfile (reemplaza el CV)
- * - GET    /cv/url                 -> 200 { url, expiresAt } (URL firmada corta) | 404
+ * - POST   /cv/:language multipart (cv PDF, 5 MB) -> 200 candidateAccountProfile (sube o
+ *                                     reemplaza el CV de ese idioma; :language = es | en)
+ * - DELETE /cv/:language           -> 200 candidateAccountProfile | 404 (sin CV en ese idioma)
+ * - GET    /cv/:language/url       -> 200 { url, expiresAt } (URL firmada corta) | 404
+ * - POST   /cv, GET /cv/url        -> obsoletas (compatibilidad durante el despliegue): el CV del
+ *                                     idioma de la cuenta. Se quitarán después.
  * - POST   /import   multipart (cv PDF) -> 200 candidateProfileProposal (NO guarda nada)
  *                                     | 429 rate_limited / quota_exceeded | 503 ai_unavailable
  * - GET    /applications           -> 200 { items: candidateApplication[] } (incluye las hechas
@@ -61,6 +65,8 @@ import {
  * Aplicar con el perfil (cookie hm_ca):
  * - POST /v1/careers/:orgSlug/jobs/:jobId/applications/account body candidateAccountApply
  *        -> 201 candidateAccountApplied | 400 cv_required / captcha_failed | 404 | 409 ya aplicó
+ *        El CV enviado es el del idioma de la vacante; si no existe, el otro (chooseCvLanguage).
+ *        `cvLanguage` (opcional) elige uno; si ese idioma no tiene CV -> 400.
  */
 
 export const CANDIDATE_ACCESS_TTL_SECONDS = 15 * 60;
@@ -165,24 +171,81 @@ export const candidateCvInfoSchema = z.object({
 });
 export type CandidateCvInfo = z.infer<typeof candidateCvInfoSchema>;
 
-export const candidateAccountProfileSchema = z.object({
-  id: z.uuid(),
-  email: z.string(),
-  name: z.string(),
-  phone: z.string().nullable(),
-  location: z.string().nullable(),
-  headline: z.string().nullable(),
-  summary: z.string().nullable(),
-  links: z.array(z.string()),
-  languages: z.array(z.string()),
-  locale: localeSchema,
-  cv: candidateCvInfoSchema.nullable(),
-  /** Cómo entra la persona (solo para mostrarlo; no es un secreto). */
-  signInMethods: z.array(z.enum(['google', 'email'])),
-  consentVersion: z.string(),
-  createdAt: isoDate,
-  updatedAt: isoDate,
+/** Idiomas con CV propio en la cuenta (un CV en español y otro en inglés, ambos opcionales). */
+export const CANDIDATE_CV_LANGUAGES = ['es', 'en'] as const satisfies readonly Locale[];
+export const candidateCvLanguageSchema = localeSchema;
+export type CandidateCvLanguage = Locale;
+
+/** Los CV de la cuenta por idioma; un idioma sin CV no aparece. */
+export const candidateCvsSchema = z.object({
+  es: candidateCvInfoSchema.optional(),
+  en: candidateCvInfoSchema.optional(),
 });
+export type CandidateCvs = z.infer<typeof candidateCvsSchema>;
+
+/**
+ * Qué CV se envía al aplicar: el pedido (si existe), si no el del idioma de la vacante y, si falta,
+ * el otro. null = la cuenta no tiene ese CV pedido o no tiene ninguno. La usan la API y la web, así
+ * la confirmación muestra exactamente el CV que sale.
+ */
+export function chooseCvLanguage(
+  available: readonly Locale[],
+  jobLanguage: Locale,
+  requested?: Locale,
+): Locale | null {
+  if (requested !== undefined) return available.includes(requested) ? requested : null;
+  if (available.includes(jobLanguage)) return jobLanguage;
+  return CANDIDATE_CV_LANGUAGES.find((language) => available.includes(language)) ?? null;
+}
+
+/** Idiomas con CV, en el orden fijo de CANDIDATE_CV_LANGUAGES. */
+export function cvLanguagesOf(cvs: CandidateCvs): Locale[] {
+  return CANDIDATE_CV_LANGUAGES.filter((language) => cvs[language] !== undefined);
+}
+
+/**
+ * Una API anterior (durante un despliegue la web nueva sale antes) no manda `cvs`: se arma desde
+ * el `cv` heredado en el idioma de la cuenta para que el perfil siga cargando.
+ */
+function withLegacyCvs(raw: unknown): unknown {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return raw;
+  const record = raw as Record<string, unknown>;
+  if (record.cvs !== undefined) return raw;
+  const locale = localeSchema.safeParse(record.locale);
+  const legacy = candidateCvInfoSchema.safeParse(record.cv);
+  return {
+    ...record,
+    cvs: locale.success && legacy.success ? { [locale.data]: legacy.data } : {},
+  };
+}
+
+export const candidateAccountProfileSchema = z.preprocess(
+  withLegacyCvs,
+  z.object({
+    id: z.uuid(),
+    email: z.string(),
+    name: z.string(),
+    phone: z.string().nullable(),
+    location: z.string().nullable(),
+    headline: z.string().nullable(),
+    summary: z.string().nullable(),
+    links: z.array(z.string()),
+    languages: z.array(z.string()),
+    locale: localeSchema,
+    /** CV por idioma (español e inglés). */
+    cvs: candidateCvsSchema,
+    /**
+     * Obsoleto (compatibilidad con la web anterior durante el despliegue): el CV del idioma de la
+     * cuenta o, si falta, el otro. Usar `cvs`. Se quitará después.
+     */
+    cv: candidateCvInfoSchema.nullable().optional(),
+    /** Cómo entra la persona (solo para mostrarlo; no es un secreto). */
+    signInMethods: z.array(z.enum(['google', 'email'])),
+    consentVersion: z.string(),
+    createdAt: isoDate,
+    updatedAt: isoDate,
+  }),
+);
 export type CandidateAccountProfile = z.infer<typeof candidateAccountProfileSchema>;
 
 export const candidateSessionSchema = z.object({
@@ -192,6 +255,8 @@ export const candidateSessionSchema = z.object({
     name: z.string(),
     locale: localeSchema,
     hasCv: z.boolean(),
+    /** Idiomas con CV (con default para tolerar una API anterior durante un despliegue). */
+    cvLanguages: z.array(localeSchema).max(2).default([]),
   }),
 });
 export type CandidateSession = z.infer<typeof candidateSessionSchema>;
@@ -274,6 +339,10 @@ export type CandidateVerified = z.infer<typeof candidateVerifiedSchema>;
 
 // ---------- Importar desde CV (IA) ----------
 
+/** Idioma principal del documento según la IA (para proponer en qué casilla de CV guardarlo). */
+export const documentLanguageSchema = z.enum(['es', 'en', 'other']);
+export type DocumentLanguage = z.infer<typeof documentLanguageSchema>;
+
 /**
  * Salida de la IA al leer un CV: todo texto, '' cuando no aparece. Se valida con Zod y luego la
  * API la recorta a los topes del perfil (links inválidos se descartan): la persona la revisa y
@@ -287,6 +356,7 @@ export const candidateProfileExtractionSchema = z.object({
   phone: z.string().max(60),
   links: z.array(z.string().max(400)).max(10),
   languages: z.array(z.string().max(80)).max(15),
+  documentLanguage: documentLanguageSchema,
 });
 export type CandidateProfileExtraction = z.infer<typeof candidateProfileExtractionSchema>;
 
@@ -299,6 +369,8 @@ export const candidateProfileProposalSchema = z.object({
   phone: z.string().nullable(),
   links: z.array(z.string()),
   languages: z.array(z.string()),
+  /** Idioma del PDF (default para tolerar una API anterior durante un despliegue). */
+  documentLanguage: documentLanguageSchema.default('other'),
   /** Versión del prompt que produjo la propuesta (trazabilidad). */
   promptRef: z.string(),
 });
@@ -369,12 +441,16 @@ export const candidateAccountApplySchema = z.strictObject({
   ),
   turnstileToken: z.string().max(2048).optional(),
   locale: localeSchema.default('es'),
+  /** CV a enviar (lista blanca es | en). Sin él: el del idioma de la vacante o, si falta, el otro. */
+  cvLanguage: candidateCvLanguageSchema.optional(),
 });
 export type CandidateAccountApply = z.infer<typeof candidateAccountApplySchema>;
 
 export const candidateAccountAppliedSchema = z.object({
   status: z.literal('submitted'),
   application: candidateApplicationSchema,
+  /** Idioma del CV que se envió (solo para confirmarlo a la persona; no se guarda aparte). */
+  cvLanguage: localeSchema.optional(),
 });
 export type CandidateAccountApplied = z.infer<typeof candidateAccountAppliedSchema>;
 
@@ -383,18 +459,26 @@ export type CandidateAccountApplied = z.infer<typeof candidateAccountAppliedSche
 export const candidateCvUrlSchema = z.object({ url: z.url(), expiresAt: isoDate });
 export type CandidateCvUrl = z.infer<typeof candidateCvUrlSchema>;
 
+/** Un CV de la cuenta en la exportación: idioma, metadatos y URL firmada corta del PDF. */
+export const candidateCvFileSchema = candidateCvUrlSchema.extend({
+  language: localeSchema,
+  sizeBytes: z.number().int().min(1),
+  uploadedAt: isoDate,
+});
+export type CandidateCvFile = z.infer<typeof candidateCvFileSchema>;
+
 export const candidateDataExportSchema = z.object({
   exportedAt: isoDate,
-  format: z.literal('hiremind-candidate-export@1'),
+  format: z.literal('hiremind-candidate-export@2'),
   profile: candidateAccountProfileSchema,
   /** Evidencia del consentimiento (versión del aviso y cuándo se aceptó) y del correo verificado. */
   consent: z.object({ version: z.string(), acceptedAt: isoDate }),
   emailVerifiedAt: isoDate,
   /**
-   * El PDF del CV: URL firmada corta (vence en minutos; después se descarga desde "Mi perfil").
-   * null si la cuenta no tiene CV.
+   * Los PDF de los CV (español e inglés): URL firmada corta (vence en minutos; después se descargan
+   * desde "Mi perfil"). Vacío si la cuenta no tiene CV.
    */
-  cvFile: candidateCvUrlSchema.nullable(),
+  cvFiles: z.array(candidateCvFileSchema).max(2),
   applications: z.array(candidateApplicationSchema),
 });
 export type CandidateDataExport = z.infer<typeof candidateDataExportSchema>;

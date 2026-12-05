@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { CANDIDATE_REFRESH_TTL_SECONDS, type CandidateSession } from '@hiremind/shared';
+import {
+  CANDIDATE_CV_LANGUAGES,
+  CANDIDATE_REFRESH_TTL_SECONDS,
+  type CandidateSession,
+} from '@hiremind/shared';
 import { generateOpaqueToken, hashToken, TokenService } from '../auth/token.service.js';
 import { unauthorized } from '../common/api-error.js';
 import type { Tx } from '../db/db.service.js';
@@ -23,16 +27,24 @@ export class CandidateSessionService {
   async describe(tx: Tx, accountId: string): Promise<CandidateSession> {
     const account = await tx.candidateAccount.findUnique({
       where: { id: accountId },
-      select: { id: true, email: true, name: true, locale: true, cvKey: true },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        locale: true,
+        cvs: { select: { language: true } },
+      },
     });
     if (account === null) throw unauthorized();
+    const languages = new Set(account.cvs.map((cv) => cv.language));
     return {
       account: {
         id: account.id,
         email: account.email,
         name: account.name,
         locale: account.locale,
-        hasCv: account.cvKey !== null,
+        hasCv: languages.size > 0,
+        cvLanguages: CANDIDATE_CV_LANGUAGES.filter((language) => languages.has(language)),
       },
     };
   }
