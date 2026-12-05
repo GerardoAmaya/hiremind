@@ -92,6 +92,8 @@ export const RATE_LIMITS = {
   careersEvents: { limit: 60, windowSeconds: 60 },
   // Subida del logo de la marca (solo OWNER), por empresa.
   careersLogo: { limit: 20, windowSeconds: 60 * 60, by: 'org' },
+  // Marca fase B (solo OWNER), por empresa: holgado para ajustar el color con la vista previa.
+  careersBrand: { limit: 30, windowSeconds: 60 * 60, by: 'org' },
   // Cuentas de candidato. Entrada (sin sesión, por IP; el link mágico además por correo en el
   // servicio) y acciones de la cuenta (por cuenta, después del CandidateAccountGuard). Importar
   // desde CV gasta IA: por IP aquí, y por cuenta y tope global diario en el servicio.

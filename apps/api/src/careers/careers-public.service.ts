@@ -43,7 +43,7 @@ import {
   shouldCount,
   type BeaconSignals,
 } from './careers-metrics.service.js';
-import { profileOf } from './careers-profile.js';
+import { profileOf, publicBrandOf } from './careers-profile.js';
 
 /** Correos de confirmación por dirección y hora (anti email-bombing). Excedido = respuesta neutra. */
 export const APPLY_EMAIL_RULE: RateLimitRule = { limit: 3, windowSeconds: 60 * 60 };
@@ -230,13 +230,16 @@ export class CareersPublicService {
     @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
-  /** Empresa pública con su marca (perfil); solo columnas pensadas para publicar. */
+  /**
+   * Empresa pública con su marca (perfil y fase B); solo columnas pensadas para publicar. El color
+   * sale como tokens AA ya derivados, nunca el valor guardado tal cual.
+   */
   private async publicOrganization(
     tx: Tx,
     org: { id: string; name: string; slug: string },
   ): Promise<PublicOrganization> {
     const profile = await tx.careersProfile.findUnique({ where: { organizationId: org.id } });
-    return { name: org.name, slug: org.slug, ...profileOf(profile) };
+    return { name: org.name, slug: org.slug, ...profileOf(profile), ...publicBrandOf(profile) };
   }
 
   async page(slug: string): Promise<PublicCareersPage> {

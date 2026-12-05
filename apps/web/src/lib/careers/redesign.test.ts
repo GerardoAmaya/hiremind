@@ -11,11 +11,14 @@ import {
   processMinutes,
   processMinutesRange,
 } from './process';
+import { socialItems } from './social';
 import { aboutRest, firstSentence, pickStatement, splitJobDeck } from './statement';
 import {
   deriveCareersStats,
   hasBenefitsSection,
   hiringPlaces,
+  mergeBenefits,
+  roleOnlyBenefits,
   newRoleIds,
   processView,
   workplaceSplit,
@@ -142,6 +145,38 @@ describe('hasBenefitsSection', () => {
     expect(hasBenefitsSection({ benefitsSummary: [benefit], jobs: [job(1)] })).toBe(true);
     expect(hasBenefitsSection({ benefitsSummary: [], jobs: [job(1)] })).toBe(false);
     expect(hasBenefitsSection({ benefitsSummary: [benefit], jobs: [] })).toBe(false);
+  });
+
+  it('company-wide perks (phase B) are enough, even with no roles', () => {
+    expect(
+      hasBenefitsSection({ benefitsSummary: [], jobs: [], organization: { perks: ['Remoto'] } }),
+    ).toBe(true);
+    expect(
+      hasBenefitsSection({ benefitsSummary: [], jobs: [job(1)], organization: { perks: [] } }),
+    ).toBe(false);
+  });
+});
+
+describe('mergeBenefits / roleOnlyBenefits', () => {
+  it('lists company perks first and drops role benefits that repeat one', () => {
+    expect(
+      mergeBenefits(
+        ['Seguro médico', 'Horario flexible'],
+        [
+          { label: ' seguro  médico ', count: 4 },
+          { label: 'Bono anual', count: 2 },
+        ],
+      ),
+    ).toEqual([
+      { kind: 'company', label: 'Seguro médico' },
+      { kind: 'company', label: 'Horario flexible' },
+      { kind: 'roles', label: 'Bono anual', count: 2 },
+    ]);
+    expect(mergeBenefits([], [])).toEqual([]);
+  });
+
+  it('a job page keeps only its own benefits under the company-wide ones', () => {
+    expect(roleOnlyBenefits(['Seguro médico'], ['SEGURO MÉDICO', 'Laptop'])).toEqual(['Laptop']);
   });
 });
 
@@ -337,5 +372,23 @@ describe('splitJobDeck', () => {
   it('does not show a truncated deck', () => {
     const long = `${'palabra '.repeat(60)}final.`;
     expect(splitJobDeck(`${long} Otra oración.`).deck).toBe('');
+  });
+});
+
+describe('socialItems', () => {
+  it('keeps the fixed order and drops anything that fails the allowlist again', () => {
+    const items = socialItems(
+      {
+        instagram: 'https://www.instagram.com/acme',
+        github: 'https://github.com/acme',
+        linkedin: 'https://linkedin.com.evil.example/acme',
+        x: 'javascript:alert(1)',
+      },
+      (network) => network.toUpperCase(),
+    );
+    expect(items).toEqual([
+      { network: 'github', href: 'https://github.com/acme', label: 'GITHUB' },
+      { network: 'instagram', href: 'https://www.instagram.com/acme', label: 'INSTAGRAM' },
+    ]);
   });
 });

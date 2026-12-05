@@ -160,6 +160,13 @@ export { SignalLock, type SignalLockProps } from './components/signal-lock';
 export { FitSignal, type FitSignalProps } from './components/fit-signal';
 export { CopyButton, type CopyButtonProps } from './components/copy-button';
 export { BrandMark, monogramOf, type BrandMarkProps } from './components/brand-mark';
+export { BrandScope, type BrandScopeProps, type BrandScopeTokens } from './components/brand-scope';
+export {
+  SocialLinks,
+  type SocialLinkItem,
+  type SocialLinksProps,
+  type SocialNetworkName,
+} from './components/social-links';
 export { MetaChip, type MetaChipProps } from './components/meta-chip';
 export { ListInput, type ListInputProps } from './components/list-input';
 export { QuoteChip, type QuoteChipProps } from './components/quote-chip';

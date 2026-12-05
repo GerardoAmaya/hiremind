@@ -1,6 +1,6 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
 import type { PublicOrganization } from '@hiremind/shared';
-import { BrandMark } from '@hiremind/ui';
+import { BrandMark, cn } from '@hiremind/ui';
 import { logoPath, safeWebsite, websiteHost } from '@/lib/careers/posting';
 import type { CareersStats } from '@/lib/careers/stats';
 import { aboutRest, pickStatement } from '@/lib/careers/statement';
@@ -10,8 +10,10 @@ import { CAREERS_SECTION_IDS } from '@/lib/careers/anchors';
 /**
  * Héroe de la página de empleos. La empresa es la protagonista: su marca (logo o monograma con su
  * acento) junto a su nombre como h1 (sin animación: es el LCP), una frase principal tomada de la
- * primera fuente que exista (lema, primera oración del "sobre nosotros" o sus áreas) con la regla de
- * la marca, el resto del "sobre nosotros" y sus datos. A la derecha (lg+), lo que el candidato
+ * primera fuente que exista (su lema, primera oración del "sobre nosotros" o sus áreas) con la regla
+ * de la marca, el resto del "sobre nosotros" y sus datos. El acento (regla, monograma, enlaces) es el
+ * color de marca de la empresa si lo fijó (fase B: decisión aprobada que reemplaza la regla "el logo
+ * nunca cambia los colores del sistema"; los tokens llegan ya ajustados a AA), o el ámbar. A la derecha (lg+), lo que el candidato
  * necesita saber del proceso; en móvil, tres pastillas. Al final, un centinela: cuando sube, el
  * masthead ofrece "Ver vacantes".
  */
@@ -28,13 +30,20 @@ export async function CompanyHero({
   const format = await getFormatter();
   const website = safeWebsite(organization.website);
   const statement = pickStatement({
+    tagline: organization.tagline,
     about: organization.about,
     areas: stats.categories.map((category) => tcat(category)),
     areasSentence: (list) => t('statementAreas', { areas: list }),
     joinList: (items) => format.list(items, { type: 'conjunction' }),
     moreAreas: (count) => t('statementMore', { count }),
   });
-  const rest = aboutRest(organization.about, statement);
+  // En una sola línea de texto: con saltos de párrafo, line-clamp dejaría una línea vacía con "…".
+  const rest = aboutRest(organization.about, statement).replace(/\s+/g, ' ').trim();
+  // Con lema, el "sobre nosotros" completo va debajo: dos líneas bastan (el resto, en #empresa).
+  const restLines = statement.source === 'tagline' ? 'line-clamp-2' : 'line-clamp-3';
+  // El lema lo escribe la empresa y ya tiene tope (120 caracteres): nunca se corta con "…". Solo
+  // la frase derivada del "sobre nosotros" se limita a 3 líneas en móvil.
+  const statementClamp = statement.source === 'tagline' ? null : 'max-lg:line-clamp-3';
   const kicker =
     stats.newestPostedAt !== null
       ? t('kickerUpdated', {
@@ -72,15 +81,18 @@ export async function CompanyHero({
             </h1>
           </div>
           {statement.text !== '' ? (
-            <p className="mt-6 max-w-[44ch] border-l-2 border-brand-mark pl-5 text-pretty text-statement text-foreground max-lg:line-clamp-3 lg:mt-8 lg-short:mt-5">
+            <p
+              className={cn(
+                'mt-6 max-w-[44ch] border-l-2 border-brand-mark pl-5 text-pretty text-statement text-foreground lg:mt-8 lg-short:mt-5',
+                statementClamp,
+              )}
+            >
               {statement.text}
             </p>
           ) : null}
           {rest !== '' ? (
             <div className="mt-4 hidden max-w-[60ch] pl-[1.375rem] lg:block">
-              <p className="line-clamp-3 whitespace-pre-line text-pretty text-lg text-text-2">
-                {rest}
-              </p>
+              <p className={cn(restLines, 'text-pretty text-lg text-text-2')}>{rest}</p>
               <a
                 href={`#${CAREERS_SECTION_IDS.company}`}
                 className="mt-2 inline-block text-sm text-brand-text underline decoration-brand-mark/60 underline-offset-4 hover:decoration-brand-mark"
@@ -119,10 +131,11 @@ export async function CompanyHero({
               ) : null}
             </dl>
           ) : null}
-          <TrustPills className="mt-4 lg:hidden" />
+          <TrustPills className="mt-4 lg:hidden" responseSlaDays={organization.responseSlaDays} />
         </div>
         <TrustLedger
           org={organization.name}
+          responseSlaDays={organization.responseSlaDays}
           salaried={stats.salaried}
           total={stats.total}
           className="hidden lg:block"

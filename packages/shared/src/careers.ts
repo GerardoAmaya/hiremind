@@ -17,7 +17,9 @@ import {
 } from './hiring.js';
 import { jobCategorySchema } from './roles.js';
 import { evaluationModeSchema } from './technical-interview-protocol.js';
+import { BRAND_HEX_PATTERN, brandTokensSchema } from './brand-color.js';
 import {
+  citySchema,
   countryCodeSchema,
   currencyCodeSchema,
   employmentTypeSchema,
@@ -50,6 +52,8 @@ import {
  * - PUT  /v1/orgs/:orgId/careers   body careersSettingsInput (solo OWNER) -> 200 careersSettings
  *                                                         | 409 slug en uso
  * - PUT  /v1/orgs/:orgId/careers/profile  body careersProfileInput (solo OWNER) -> 200 careersSettings
+ * - PUT  /v1/orgs/:orgId/careers/brand    body careersBrandInput (solo OWNER, con límite por
+ *                                                         empresa y auditado) -> 200 careersSettings
  * - PUT  /v1/orgs/:orgId/careers/logo     multipart `logo` PNG/JPEG/WebP <= 1 MB (solo OWNER)
  *                                                         -> 200 careersSettings | 413 | 415 | 422
  * - DELETE /v1/orgs/:orgId/careers/logo   (solo OWNER) -> 200 careersSettings
@@ -191,6 +195,190 @@ export const EMPTY_CAREERS_PROFILE: CareersProfile = {
   logoVersion: null,
 };
 
+// ---------- Marca de la empresa, fase B (color, lema, compromisos y datos) ----------
+
+export const CAREERS_TAGLINE_MAX = 120;
+export const CAREERS_SLA_MIN_DAYS = 1;
+export const CAREERS_SLA_MAX_DAYS = 30;
+export const CAREERS_FOUNDED_MIN = 1800;
+export const CAREERS_VALUES_MAX = 6;
+export const CAREERS_VALUE_TITLE_MAX = 40;
+export const CAREERS_VALUE_TEXT_MAX = 160;
+export const CAREERS_PERKS_MAX = 12;
+export const CAREERS_PERK_MAX = 60;
+export const SOCIAL_LINK_MAX = 200;
+
+/** Redes que la página de empleos enlaza, cada una con su lista blanca de dominios. */
+export const SOCIAL_NETWORKS = ['linkedin', 'github', 'x', 'instagram'] as const;
+export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number];
+export const SOCIAL_HOSTS: Readonly<Record<SocialNetwork, readonly string[]>> = {
+  linkedin: ['linkedin.com', 'www.linkedin.com'],
+  github: ['github.com'],
+  x: ['x.com', 'twitter.com'],
+  instagram: ['instagram.com', 'www.instagram.com'],
+};
+
+/**
+ * Enlace a una red: https, sin credenciales ni puerto, y solo de los dominios de ESA red (un enlace
+ * de LinkedIn no puede apuntar a otro sitio). Devuelve el href normalizado o null. El servidor NUNCA
+ * lo visita: es texto que la página pinta con rel="noopener noreferrer nofollow".
+ */
+export function safeSocialLink(network: SocialNetwork, value: unknown): string | null {
+  if (typeof value !== 'string' || value.length === 0 || value.length > SOCIAL_LINK_MAX) {
+    return null;
+  }
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.username !== '' || url.password !== '' || url.port !== '') {
+    return null;
+  }
+  if (!SOCIAL_HOSTS[network].includes(url.hostname)) return null;
+  return url.href.length <= SOCIAL_LINK_MAX ? url.href : null;
+}
+
+/** Texto libre de una línea: recortado, sin caracteres de control; '' o null borran el campo. */
+const lineText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .refine((value) => !LINE_CONTROL_CHARS.test(value), { error: 'invalid characters' });
+
+const optionalLine = (max: number) =>
+  lineText(max)
+    .nullable()
+    .transform((value) => (value === null || value === '' ? null : value));
+
+const socialLinkInput = (network: SocialNetwork) =>
+  z
+    .string()
+    .trim()
+    .max(SOCIAL_LINK_MAX)
+    .nullable()
+    .optional()
+    .transform((value, ctx) => {
+      if (value === undefined || value === null || value === '') return null;
+      const safe = safeSocialLink(network, value);
+      if (safe === null) {
+        ctx.addIssue({ code: 'custom', message: `must be an https link from ${network}` });
+        return z.NEVER;
+      }
+      return safe;
+    });
+
+/** Año actual (UTC) al validar: el año de fundación no puede ser futuro. */
+const currentYear = () => new Date().getUTCFullYear();
+
+export const careersHeadquartersSchema = z.strictObject({
+  // Mínimo en puntos de código, como el char_length del CHECK en Postgres: .min(2) cuenta unidades
+  // UTF-16, así una sola letra fuera del plano básico ('𝔸') pasaba aquí y el CHECK la rechazaba
+  // con un 500 en vez de un 400 controlado. Cada carácter astral se cuenta como uno.
+  city: citySchema.refine(
+    (city) => city.replace(/[\u{10000}-\u{10FFFF}]/gu, '_').length >= 2,
+    'invalid city',
+  ),
+  country: countryCodeSchema,
+});
+export type CareersHeadquarters = z.infer<typeof careersHeadquartersSchema>;
+
+export const careersValueSchema = z.strictObject({
+  title: lineText(CAREERS_VALUE_TITLE_MAX).min(1),
+  text: lineText(CAREERS_VALUE_TEXT_MAX),
+});
+export type CareersValue = z.infer<typeof careersValueSchema>;
+
+/**
+ * PUT /v1/orgs/:orgId/careers/brand (solo OWNER). Lista blanca estricta: se manda la marca completa
+ * (lo que no viene se borra). Los beneficios se recortan y se quitan repetidos sin distinguir
+ * mayúsculas (queda la primera forma escrita).
+ */
+export const careersBrandInputSchema = z.strictObject({
+  brandColor: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .pipe(z.union([z.literal(''), z.string().regex(BRAND_HEX_PATTERN)]))
+    .nullable()
+    .transform((value) => (value === null || value === '' ? null : value)),
+  tagline: optionalLine(CAREERS_TAGLINE_MAX),
+  responseSlaDays: z.number().int().min(CAREERS_SLA_MIN_DAYS).max(CAREERS_SLA_MAX_DAYS).nullable(),
+  foundedYear: z
+    .number()
+    .int()
+    .min(CAREERS_FOUNDED_MIN)
+    .refine((year) => year <= currentYear(), { error: 'year cannot be in the future' })
+    .nullable(),
+  headquarters: careersHeadquartersSchema.nullable(),
+  values: z.array(careersValueSchema).max(CAREERS_VALUES_MAX),
+  perks: z
+    .array(lineText(CAREERS_PERK_MAX))
+    .max(CAREERS_PERKS_MAX)
+    .transform((perks) => {
+      const seen = new Set<string>();
+      const out: string[] = [];
+      for (const perk of perks) {
+        const key = perk.toLocaleLowerCase();
+        if (perk === '' || seen.has(key)) continue;
+        seen.add(key);
+        out.push(perk);
+      }
+      return out;
+    }),
+  socialLinks: z
+    .strictObject({
+      linkedin: socialLinkInput('linkedin'),
+      github: socialLinkInput('github'),
+      x: socialLinkInput('x'),
+      instagram: socialLinkInput('instagram'),
+    })
+    .transform((links) => {
+      const out: Partial<Record<SocialNetwork, string>> = {};
+      for (const network of SOCIAL_NETWORKS) {
+        const link = links[network];
+        if (link !== null) out[network] = link;
+      }
+      return out;
+    }),
+});
+export type CareersBrandInput = z.input<typeof careersBrandInputSchema>;
+export type CareersBrandValues = z.output<typeof careersBrandInputSchema>;
+
+export const socialLinksSchema = z.object({
+  linkedin: z.string().optional(),
+  github: z.string().optional(),
+  x: z.string().optional(),
+  instagram: z.string().optional(),
+});
+export type SocialLinks = z.infer<typeof socialLinksSchema>;
+
+/** Marca fase B guardada (lo que ve y edita la empresa en ajustes). */
+export const careersBrandSchema = z.object({
+  brandColor: z.string().regex(BRAND_HEX_PATTERN).nullable(),
+  tagline: z.string().nullable(),
+  responseSlaDays: z.number().int().nullable(),
+  foundedYear: z.number().int().nullable(),
+  headquarters: z.object({ city: z.string(), country: countryCodeSchema }).nullable(),
+  values: z.array(z.object({ title: z.string(), text: z.string() })),
+  perks: z.array(z.string()),
+  socialLinks: socialLinksSchema,
+});
+export type CareersBrand = z.infer<typeof careersBrandSchema>;
+
+export const EMPTY_CAREERS_BRAND: CareersBrand = {
+  brandColor: null,
+  tagline: null,
+  responseSlaDays: null,
+  foundedYear: null,
+  headquarters: null,
+  values: [],
+  perks: [],
+  socialLinks: {},
+};
+
 export const publicOrganizationSchema = z.object({
   name: z.string(),
   slug: z.string(),
@@ -200,6 +388,18 @@ export const publicOrganizationSchema = z.object({
   size: companySizeSchema.nullable().default(null),
   industry: z.string().nullable().default(null),
   logoVersion: z.string().regex(LOGO_VERSION_PATTERN).nullable().default(null),
+  // Marca fase B (opcional, con default). `brand` son los tokens ya derivados del color con
+  // contraste AA (deriveBrandTokens en la API); null = el ámbar del sistema. `brand` y `perks`
+  // con catch: un valor roto (una API anterior sin brandHover, perks NULL) deja el ámbar o la
+  // lista vacía en vez de tumbar la página entera (el layout lo trataría como 404).
+  tagline: z.string().nullable().default(null),
+  brand: brandTokensSchema.nullable().catch(null),
+  responseSlaDays: z.number().int().nullable().default(null),
+  foundedYear: z.number().int().nullable().default(null),
+  headquarters: z.object({ city: z.string(), country: countryCodeSchema }).nullable().default(null),
+  values: z.array(z.object({ title: z.string(), text: z.string() })).default([]),
+  perks: z.array(z.string()).catch([]),
+  socialLinks: socialLinksSchema.default({}),
 });
 export type PublicOrganization = z.infer<typeof publicOrganizationSchema>;
 
@@ -389,6 +589,8 @@ export const careersSettingsSchema = z.object({
   available: z.boolean(),
   /** Marca de la página pública (logo, sobre nosotros, sitio, tamaño, industria). */
   profile: careersProfileSchema.default(EMPTY_CAREERS_PROFILE),
+  /** Marca fase B (color, lema, compromiso de respuesta, datos, valores, beneficios y redes). */
+  brand: careersBrandSchema.default(EMPTY_CAREERS_BRAND),
 });
 export type CareersSettings = z.infer<typeof careersSettingsSchema>;
 

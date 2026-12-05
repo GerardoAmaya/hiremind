@@ -1,16 +1,19 @@
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import type { PublicJobSummary, PublicOrganization } from '@hiremind/shared';
-import { BrandMark, cn, HudFrame, SegmentedMeter } from '@hiremind/ui';
-import { logoPath, safeWebsite, websiteHost } from '@/lib/careers/posting';
+import { BrandMark, cn, HudFrame, SegmentedMeter, SocialLinks } from '@hiremind/ui';
+import { countryName, logoPath, safeWebsite, websiteHost } from '@/lib/careers/posting';
+import { socialItems } from '@/lib/careers/social';
 import { hiringPlaces, workplaceSplit, type CareersStats } from '@/lib/careers/stats';
 import { Folio } from './folio';
 import { CAREERS_SECTION_IDS } from '@/lib/careers/anchors';
 
 /**
- * Sección 03 (04 con beneficios), la empresa. Con "sobre nosotros": el texto completo (capitular con el acento de la
- * marca) y, al lado, una ficha fija con sus datos, dónde contrata y en qué modalidad. Sin "sobre
- * nosotros" (el estado de hoy de muchas empresas): la sección se llama "Dónde y cómo trabajamos" y
- * la ficha se extiende a lo ancho (ubicaciones, modalidad, idiomas). Nunca encabezados vacíos.
+ * Sección 03 (04 con beneficios), la empresa. Con "sobre nosotros" o valores (fase B): el texto
+ * completo (capitular con el acento de la marca), sus valores numerados y, al lado, una ficha fija
+ * con sus datos (industria, tamaño, fundación, sede, sitio), dónde contrata, en qué modalidad y sus
+ * redes. Sin ninguno de los dos (el estado de hoy de muchas empresas): la sección se llama "Dónde y
+ * cómo trabajamos" y la ficha se extiende a lo ancho (ubicaciones, modalidad, idiomas). Nunca
+ * encabezados vacíos.
  */
 export async function CompanySection({
   organization,
@@ -39,6 +42,9 @@ export async function CompanySection({
     .map((block) => block.trim())
     .filter(Boolean);
   const hasAbout = paragraphs.length > 0;
+  const values = organization.values;
+  const hasArticle = hasAbout || values.length > 0;
+  const hq = organization.headquarters;
   const facts = [
     organization.industry !== null
       ? { key: 'industry', label: tc('industry'), value: organization.industry }
@@ -46,7 +52,26 @@ export async function CompanySection({
     organization.size !== null
       ? { key: 'size', label: tc('size'), value: tc(`sizes.${organization.size}`) }
       : null,
+    organization.foundedYear !== null
+      ? {
+          key: 'founded',
+          label: t('founded'),
+          value: <span className="font-mono tabular-nums">{organization.foundedYear}</span>,
+        }
+      : null,
+    hq !== null
+      ? { key: 'hq', label: t('hq'), value: `${hq.city}, ${countryName(hq.country, locale)}` }
+      : null,
   ].filter((fact) => fact !== null);
+  const social = socialItems(organization.socialLinks, (network) => t(`networks.${network}`));
+  const socialBlock =
+    social.length > 0 ? (
+      <SocialLinks
+        items={social}
+        label={t('social', { org: organization.name })}
+        newTabLabel={tc('newTab')}
+      />
+    ) : null;
 
   // wide: sin "sobre nosotros" la lista ocupa dos columnas de la ficha (es la más larga).
   const placesBlock = (wide: boolean) =>
@@ -152,6 +177,35 @@ export async function CompanySection({
       </dl>
     ) : null;
 
+  // Valores (fase B): filas numeradas con el número en el acento de la marca, el título en la
+  // condensada y la frase debajo (se leen de un vistazo, sin párrafos).
+  const valuesBlock =
+    values.length > 0 ? (
+      <div className={cn('space-y-4', hasAbout && 'pt-6')}>
+        <h3 className="font-condensed text-2xl font-semibold text-foreground">{t('values')}</h3>
+        <ol className="divide-y divide-border border-y border-border">
+          {values.map((value, index) => (
+            <li
+              key={`${String(index)}-${value.title}`}
+              className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-baseline gap-3 py-5"
+            >
+              <span aria-hidden className="font-mono text-sm tabular-nums text-brand-text">
+                {String(index + 1).padStart(2, '0')}
+              </span>
+              <div className="space-y-1.5">
+                <p className="font-condensed text-xl font-semibold leading-tight text-foreground">
+                  {value.title}
+                </p>
+                {value.text !== '' ? (
+                  <p className="text-pretty text-base leading-relaxed text-text-2">{value.text}</p>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    ) : null;
+
   const identity = (
     <div className="flex min-w-0 items-center gap-3">
       <BrandMark
@@ -174,12 +228,13 @@ export async function CompanySection({
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2 border-t border-border pt-4">
         <Folio className="self-center">{folio}</Folio>
         <h2 id="empresa-title" className="font-condensed text-section font-semibold">
-          {hasAbout ? t('titleAbout', { org: organization.name }) : t('titleWhere')}
+          {hasArticle ? t('titleAbout', { org: organization.name }) : t('titleWhere')}
         </h2>
       </div>
-      {hasAbout ? (
+      {hasArticle ? (
         <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12">
           <article className="max-w-[62ch] space-y-5 text-pretty text-lg leading-[1.7] text-text-2 max-lg:order-2">
+            {/* Sin "sobre nosotros" pero con valores: la sección solo trae los valores. */}
             {paragraphs.map((paragraph, index) => (
               <p
                 key={index}
@@ -192,6 +247,7 @@ export async function CompanySection({
                 {paragraph}
               </p>
             ))}
+            {valuesBlock}
           </article>
           <HudFrame className="space-y-6 self-start px-5 py-5 max-lg:order-1 lg:sticky lg:top-[calc(var(--hm-careers-nav-h)+1.5rem)]">
             <h3 className="sr-only">{t('factSheet', { org: organization.name })}</h3>
@@ -200,6 +256,9 @@ export async function CompanySection({
             {placesBlock(false)}
             {modeBlock}
             {languagesBlock}
+            {socialBlock !== null ? (
+              <div className="border-t border-border pt-4">{socialBlock}</div>
+            ) : null}
           </HudFrame>
         </div>
       ) : (
@@ -221,6 +280,9 @@ export async function CompanySection({
                 </div>
               ) : null}
             </div>
+          ) : null}
+          {socialBlock !== null ? (
+            <div className="mt-6 border-t border-border pt-4">{socialBlock}</div>
           ) : null}
         </HudFrame>
       )}

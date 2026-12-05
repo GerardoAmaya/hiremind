@@ -49,6 +49,7 @@ export async function CompanyAndMoreRoles({
   const more = pickMoreRoles(jobs, current);
   const stats = deriveCareersStats(jobs);
   const statement = pickStatement({
+    tagline: organization.tagline,
     about: organization.about,
     areas: stats.categories.map((category) => tcat(category)),
     areasSentence: (list) => th('statementAreas', { areas: list }),
