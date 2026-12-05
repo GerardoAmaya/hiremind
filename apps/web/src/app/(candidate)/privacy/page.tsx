@@ -1,6 +1,12 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { CANDIDATE_ACCOUNT_CONSENT_VERSION, SIGNED_URL_TTL_SECONDS } from '@hiremind/shared';
+import {
+  CANDIDATE_ACCOUNT_CONSENT_VERSION,
+  CANDIDATE_PHOTO_MAX_MB,
+  CANDIDATE_PHOTO_SIZE,
+  CANDIDATE_PHOTO_URL_TTL_SECONDS,
+  SIGNED_URL_TTL_SECONDS,
+} from '@hiremind/shared';
 import { MonoLabel } from '@hiremind/ui';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -10,8 +16,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const DATA = ['voice', 'transcript', 'cv', 'code', 'evaluation', 'technical'] as const;
 const PRINCIPLES = ['purpose', 'minimal', 'retention', 'access', 'delete', 'logs'] as const;
-/** Cuenta de candidato (opcional): lo que se acepta en /candidate/sign-in con esta versión. */
-const ACCOUNT = ['stores', 'retention', 'ai', 'export', 'delete', 'orgs'] as const;
+/**
+ * Cuenta de candidato (opcional): lo que se acepta en /candidate/sign-in con esta versión. Si cambia
+ * el texto, cambia CANDIDATE_ACCOUNT_CONSENT_VERSION (despliegue en dos pasos, ver @hiremind/shared).
+ */
+const ACCOUNT = ['stores', 'photo', 'retention', 'ai', 'export', 'delete', 'orgs'] as const;
 
 /**
  * Página pública "Qué datos guardamos" (plan: Privacidad del candidato). Sin JS propio. La sección
@@ -20,6 +29,12 @@ const ACCOUNT = ['stores', 'retention', 'ai', 'export', 'delete', 'orgs'] as con
 export default async function PrivacyPage() {
   const t = await getTranslations('privacy');
   const minutes = SIGNED_URL_TTL_SECONDS / 60;
+  // Cifras de la foto de perfil desde las mismas constantes que valida la API (sin números a mano).
+  const photo = {
+    maxMb: CANDIDATE_PHOTO_MAX_MB,
+    size: CANDIDATE_PHOTO_SIZE,
+    photoMinutes: CANDIDATE_PHOTO_URL_TTL_SECONDS / 60,
+  };
   return (
     <article className="space-y-10">
       <header className="space-y-3">
@@ -119,7 +134,9 @@ export default async function PrivacyPage() {
               className="grid gap-1 px-5 py-4 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-6"
             >
               <dt className="font-medium">{t(`account.items.${key}.title`)}</dt>
-              <dd className="text-sm leading-6 text-text-2">{t(`account.items.${key}.body`)}</dd>
+              <dd className="text-sm leading-6 text-text-2">
+                {t(`account.items.${key}.body`, photo)}
+              </dd>
             </div>
           ))}
         </dl>

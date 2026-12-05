@@ -123,6 +123,8 @@ describe('candidate account contract', () => {
       'candidate-account-2026-12',
       'candidate-account-2026-12b',
     ]);
+    // Paso 2 del despliegue: la web ya envía la más nueva; la anterior queda para clientes viejos.
+    expect(CANDIDATE_ACCOUNT_CONSENT_VERSION).toBe('candidate-account-2026-12b');
     const token = 'a'.repeat(43);
     for (const consentVersion of CANDIDATE_ACCOUNT_CONSENT_VERSIONS_ACCEPTED) {
       const request = candidateMagicLinkRequestSchema.safeParse({

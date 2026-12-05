@@ -1268,7 +1268,11 @@
       "items": {
         "stores": {
           "title": "What it keeps",
-          "body": "Your verified email, how you sign in (Google or email link), what you write in your profile (name, headline, location, phone, summary, links and languages), your PDF CV, and the version of this notice with the date you accepted it."
+          "body": "Your verified email, how you sign in (Google or email link), what you write in your profile (name, headline, location, phone, summary, links and languages), your PDF CV, your profile photo if you add one, and the version of this notice with the date you accepted it."
+        },
+        "photo": {
+          "title": "Profile photo (optional)",
+          "body": "Only if you add one. You can upload a JPEG, PNG or WebP image up to {maxMb} MB: we crop it to a square, scale it down to {size} px and save a new WebP image, without the metadata of the original file (EXIF, GPS location, camera details). If you sign in with Google, we keep the address of your Google photo, not the image, and copy it to your account only when you press “Use my Google photo”. The photo is only for you: it is shown through signed links that expire after {photoMinutes} minutes, and no company ever receives it, not when you apply and not in their reports. We keep it until you remove or replace it (the previous one is deleted) or until you delete the account."
         },
         "retention": {
           "title": "Until when",
@@ -1280,15 +1284,15 @@
         },
         "export": {
           "title": "Download your data",
-          "body": "From My profile you download a JSON file with your profile, your consent, your applications and a temporary link to your CV."
+          "body": "From My profile you download a JSON file with your profile, your consent, your applications and temporary links to your CV and your profile photo."
         },
         "delete": {
           "title": "Delete the account",
-          "body": "Deletes your profile, your CV, your sessions and any application that has not reached a company yet."
+          "body": "Deletes your profile, your photo, your CV, your sessions and any application that has not reached a company yet."
         },
         "orgs": {
           "title": "What stays with each company",
-          "body": "When you apply, the company receives a copy of your name, email, links and CV. That copy follows its retention rules; you can delete it from My applications or from the link in each application email. Applications you sent as a guest with this same email, once confirmed, also show up in My applications, where you can see their status, join the interview or delete your data at that company."
+          "body": "When you apply, the company receives a copy of your name, email, links and CV, never your profile photo. That copy follows its retention rules; you can delete it from My applications or from the link in each application email. Applications you sent as a guest with this same email, once confirmed, also show up in My applications, where you can see their status, join the interview or delete your data at that company."
         }
       }
     }
@@ -6624,13 +6628,14 @@
       "title": "Your data",
       "lead": "You can download everything we keep in your account or delete it whenever you want.",
       "consent": "You accepted the data policy ({version}).",
+      "consentUpdated": "There is a newer version of the policy ({version}). It only adds information; you do not need to accept it again.",
       "policy": "Read the policy",
       "export": "Download my data (JSON)",
       "exporting": "Preparing",
       "exportFailed": "We could not prepare the download. Try again.",
       "delete": "Delete my account",
       "deleteTitle": "Delete your account?",
-      "deleteBody1": "We delete your profile, your CVs and the applications that have not reached any company yet. You will be signed out.",
+      "deleteBody1": "We delete your profile, your photo, your CVs and the applications that have not reached any company yet. You will be signed out.",
       "deleteBody2": "Applications you already sent stay with each company and follow its retention rules. To delete them, use “Delete my data at this company” in My applications before deleting the account, or the link in each application email.",
       "deleteConfirmLabel": "Type your email to confirm",
       "deleteConfirm": "Delete account",

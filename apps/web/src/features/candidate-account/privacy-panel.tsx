@@ -3,7 +3,11 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
-import { emailSchema, type CandidateAccountProfile } from '@hiremind/shared';
+import {
+  CANDIDATE_ACCOUNT_CONSENT_VERSION,
+  emailSchema,
+  type CandidateAccountProfile,
+} from '@hiremind/shared';
 import { Button, ConfirmDialog, Icon, Notice, TextField } from '@hiremind/ui';
 import { candidateAccountApi } from '@/lib/api/candidate-account';
 import { CANDIDATE_PRIVACY_PATH } from '@/lib/candidate/paths';
@@ -13,6 +17,13 @@ import { setCandidateSession } from '@/lib/candidate/session';
  * Privacidad de la cuenta: descargar todo en JSON y borrar la cuenta. El diálogo explica qué se
  * borra (perfil, CV, aplicaciones sin confirmar) y qué no (lo que ya está en cada empresa sigue
  * sus reglas), y pide escribir el propio correo.
+ *
+ * Versión del aviso: se muestra la que la persona aceptó. Si la vigente es otra, solo se avisa (con
+ * el link a la política); NO se pide volver a aceptar ni se bloquea nada. Los cambios hasta ahora
+ * son informativos: 'candidate-account-2026-12b' solo describe la foto de perfil opcional, que no
+ * agrega fines ni destinatarios (la foto nunca sale de la cuenta) y solo existe si la persona la
+ * sube o la copia de Google. Un cambio que agregue fines o destinatarios necesitaría otro flujo
+ * (consentimiento nuevo antes de usar los datos así), no este aviso.
  */
 export function PrivacyPanel({ profile }: { readonly profile: CandidateAccountProfile }) {
   const t = useTranslations('candidateAccount.privacy');
@@ -69,6 +80,9 @@ export function PrivacyPanel({ profile }: { readonly profile: CandidateAccountPr
         <p className="max-w-[60ch] text-sm text-text-2">{t('lead')}</p>
         <p className="font-mono text-xs text-text-3">
           {t('consent', { version: profile.consentVersion })}{' '}
+          {profile.consentVersion !== CANDIDATE_ACCOUNT_CONSENT_VERSION ? (
+            <>{t('consentUpdated', { version: CANDIDATE_ACCOUNT_CONSENT_VERSION })} </>
+          ) : null}
           <Link
             href={CANDIDATE_PRIVACY_PATH}
             className="text-candidate underline underline-offset-4"
