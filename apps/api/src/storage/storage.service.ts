@@ -5,6 +5,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -18,6 +19,8 @@ export interface PutObjectInput {
   contentType: string;
   /** Cabecera Content-Disposition con la que se servirá el objeto. */
   contentDisposition?: string;
+  /** Cabecera Cache-Control con la que se servirá el objeto (p. ej. la foto, de llave única). */
+  cacheControl?: string;
 }
 
 /**
@@ -28,6 +31,11 @@ export abstract class StorageService {
   abstract put(input: PutObjectInput): Promise<void>;
   abstract get(key: string): Promise<Uint8Array>;
   abstract delete(key: string): Promise<void>;
+  /**
+   * Borra todos los objetos bajo `prefix`. Solo para prefijos que arma el servidor (ver
+   * `candidateAccountPrefix`); nunca con texto del usuario.
+   */
+  abstract deletePrefix(prefix: string): Promise<void>;
   /** URL firmada de solo lectura que expira en `ttlSeconds`. */
   abstract signedGetUrl(key: string, ttlSeconds: number): Promise<string>;
 }
@@ -64,6 +72,25 @@ export function candidateAccountCvKey(accountId: string, language: Locale): stri
     throw new Error('Invalid CV language for storage key');
   }
   return `candidate-accounts/${accountId}/${language}-${randomUUID()}.pdf`;
+}
+
+/**
+ * Carpeta propia de una cuenta de candidato `candidate-accounts/<accountId>/` (CV y foto). Al borrar
+ * la cuenta se vacía entera: también limpia restos de borrados fallidos o de carreras.
+ */
+export function candidateAccountPrefix(accountId: string): string {
+  if (!UUID.test(accountId)) throw new Error('Invalid account id for storage key');
+  return `candidate-accounts/${accountId}/`;
+}
+
+/**
+ * Cuentas de candidato: foto de perfil `candidate-accounts/<accountId>/photo-<uuid>.webp`. Llave
+ * aleatoria por versión (cada cambio crea una nueva y borra la anterior), fuera de toda empresa:
+ * la foto nunca se copia a un tenant.
+ */
+export function candidateAccountPhotoKey(accountId: string): string {
+  if (!UUID.test(accountId)) throw new Error('Invalid account id for storage key');
+  return `candidate-accounts/${accountId}/photo-${randomUUID()}.webp`;
 }
 
 @Injectable()
@@ -121,6 +148,7 @@ export class S3StorageService extends StorageService implements OnModuleInit {
         ...(input.contentDisposition === undefined
           ? {}
           : { ContentDisposition: input.contentDisposition }),
+        ...(input.cacheControl === undefined ? {} : { CacheControl: input.cacheControl }),
       }),
     );
   }
@@ -133,6 +161,29 @@ export class S3StorageService extends StorageService implements OnModuleInit {
 
   async delete(key: string): Promise<void> {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+  }
+
+  async deletePrefix(prefix: string): Promise<void> {
+    // Defensa en profundidad: nunca un prefijo vacío o sin carpeta (vaciaría el bucket).
+    if (!prefix.endsWith('/') || prefix.length < 2) throw new Error('Invalid storage prefix');
+    let token: string | undefined;
+    do {
+      const page = await this.client.send(
+        new ListObjectsV2Command({
+          Bucket: this.bucket,
+          Prefix: prefix,
+          ...(token === undefined ? {} : { ContinuationToken: token }),
+        }),
+      );
+      const keys = (page.Contents ?? [])
+        .map((object) => object.Key)
+        .filter((key): key is string => key?.startsWith(prefix) === true);
+      // Uno a uno: son pocos por cuenta y evita DeleteObjects (pide checksums que no todo S3 admite).
+      for (const key of keys) {
+        await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+      }
+      token = page.IsTruncated === true ? page.NextContinuationToken : undefined;
+    } while (token !== undefined);
   }
 
   signedGetUrl(key: string, ttlSeconds: number): Promise<string> {
@@ -159,6 +210,16 @@ export class MemoryStorageService extends StorageService {
 
   delete(key: string): Promise<void> {
     this.objects.delete(key);
+    return Promise.resolve();
+  }
+
+  deletePrefix(prefix: string): Promise<void> {
+    if (!prefix.endsWith('/') || prefix.length < 2) {
+      return Promise.reject(new Error('Invalid storage prefix'));
+    }
+    for (const key of [...this.objects.keys()]) {
+      if (key.startsWith(prefix)) this.objects.delete(key);
+    }
     return Promise.resolve();
   }
 

@@ -8,6 +8,7 @@ import {
   candidateInvitationResentSchema,
   candidateMagicLinkPreviewSchema,
   candidateMagicLinkSentSchema,
+  candidatePhotoUrlSchema,
   candidateProfileProposalSchema,
   candidateProvidersSchema,
   candidateSessionSchema,
@@ -19,6 +20,7 @@ import {
   type CandidateCvUrl,
   type CandidateInterviewSession,
   type CandidateMagicLinkPreview,
+  type CandidatePhotoUrl,
   type CandidateProfileInput,
   type CandidateProfileProposal,
   type CandidateSession,
@@ -142,6 +144,31 @@ export function createCandidateAccountApi(client: ApiClient = candidateClient) {
       return client.json(`/candidate-account/cv/${seg(language)}/url`, {
         schema: candidateCvUrlSchema,
       });
+    },
+    /** Sube o reemplaza la foto (el servidor la recorta, reduce y limpia de metadatos). */
+    uploadPhoto(file: File): Promise<CandidateAccountProfile> {
+      const form = new FormData();
+      form.append('photo', file);
+      return client.json('/candidate-account/photo', {
+        body: form,
+        schema: candidateAccountProfileSchema,
+      });
+    },
+    /** "Usar mi foto de Google": la API la copia una vez desde Google (solo cuentas con Google). */
+    importGooglePhoto(): Promise<CandidateAccountProfile> {
+      return client.json('/candidate-account/photo/google', {
+        method: 'POST',
+        schema: candidateAccountProfileSchema,
+      });
+    },
+    deletePhoto(): Promise<CandidateAccountProfile> {
+      return client.json('/candidate-account/photo', {
+        method: 'DELETE',
+        schema: candidateAccountProfileSchema,
+      });
+    },
+    photoUrl(): Promise<CandidatePhotoUrl> {
+      return client.json('/candidate-account/photo/url', { schema: candidatePhotoUrlSchema });
     },
     importFromCv(file: File): Promise<CandidateProfileProposal> {
       const form = new FormData();

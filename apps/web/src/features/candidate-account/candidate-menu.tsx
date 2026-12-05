@@ -5,14 +5,15 @@ import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 import { sanitizeCandidateReturnTo } from '@hiremind/shared';
-import { Icon, Skeleton, cn } from '@hiremind/ui';
+import { Icon, ProfileAvatar, Skeleton, cn } from '@hiremind/ui';
 import { setCandidateSession, useCandidateSession } from '@/lib/candidate/session';
 import { rememberCareersPath } from '@/lib/candidate/back-navigation';
 import { initialsOf, signInHref } from '@/lib/candidate/paths';
 
 /**
  * Entrada de la cuenta de candidato en la cabecera de /careers: "Entrar" sin sesión; con sesión,
- * un botón con las iniciales (cian, el color del candidato) que abre un menú de enlaces.
+ * un botón con la foto (solo la ve la persona) o las iniciales (cian, el color del candidato) que
+ * abre un menú de enlaces.
  * Patrón de divulgación (botón + lista), Esc y clic fuera cierran y el foco vuelve al botón.
  */
 export function CandidateMenu({
@@ -109,12 +110,13 @@ export function CandidateMenu({
         }}
         className="inline-flex h-9 items-center gap-2 border border-border text-sm sm:pr-3 text-text-2 transition-colors duration-150 ease-hm-out hover:border-candidate/60 hover:text-foreground aria-expanded:border-candidate/60"
       >
-        <span
-          aria-hidden
-          className="inline-flex h-full w-9 items-center justify-center bg-candidate/15 font-mono text-xs font-medium text-candidate"
-        >
-          {initialsOf(account.name)}
-        </span>
+        <ProfileAvatar
+          initials={initialsOf(account.name)}
+          src={account.photoUrl}
+          size="xs"
+          framed={false}
+          className="h-full bg-candidate/15"
+        />
         {/* Nombre accesible = texto visible (+ contexto solo para lectores): WCAG 2.5.3. */}
         <span className="hidden max-w-[12ch] truncate sm:block">{account.name.split(' ')[0]}</span>
         <span className="sr-only">{t('open')}</span>

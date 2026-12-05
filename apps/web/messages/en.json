@@ -1268,7 +1268,11 @@
       "items": {
         "stores": {
           "title": "What it keeps",
-          "body": "Your verified email, how you sign in (Google or email link), what you write in your profile (name, headline, location, phone, summary, links and languages), your PDF CV, and the version of this notice with the date you accepted it."
+          "body": "Your verified email, how you sign in (Google or email link), what you write in your profile (name, headline, location, phone, summary, links and languages), your PDF CV, your profile photo if you add one, and the version of this notice with the date you accepted it."
+        },
+        "photo": {
+          "title": "Profile photo (optional)",
+          "body": "Only if you add one. You can upload a JPEG, PNG or WebP image up to {maxMb} MB: we crop it to a square, resize it to {size} × {size} px and save a new WebP image, without the metadata of the original file (EXIF, GPS location, camera details). If you sign in with Google, we keep the address of your Google photo, not the image, and copy it to your account only when you press “Use my Google photo”. The photo is only for you: it is shown through signed links that expire after {photoMinutes} minutes, and no company ever receives it, not when you apply and not in their reports. We keep it until you remove or replace it (the previous one is deleted) or until you delete the account."
         },
         "retention": {
           "title": "Until when",
@@ -1280,15 +1284,15 @@
         },
         "export": {
           "title": "Download your data",
-          "body": "From My profile you download a JSON file with your profile, your consent, your applications and a temporary link to your CV."
+          "body": "From My profile you download a JSON file with your profile, your consent, your applications and temporary links to your CV and your profile photo and, if you sign in with Google, the address of your Google photo."
         },
         "delete": {
           "title": "Delete the account",
-          "body": "Deletes your profile, your CV, your sessions and any application that has not reached a company yet."
+          "body": "Deletes your profile, your photo, your CV, your sessions and any application that has not reached a company yet."
         },
         "orgs": {
           "title": "What stays with each company",
-          "body": "When you apply, the company receives a copy of your name, email, links and CV. That copy follows its retention rules; you can delete it from My applications or from the link in each application email. Applications you sent as a guest with this same email, once confirmed, also show up in My applications, where you can see their status, join the interview or delete your data at that company."
+          "body": "When you apply, the company receives a copy of your name, email, links and CV, never your profile photo. That copy follows its retention rules; you can delete it from My applications or from the link in each application email. Applications you sent as a guest with this same email, once confirmed, also show up in My applications, where you can see their status, join the interview or delete your data at that company."
         }
       }
     }
@@ -6605,7 +6609,7 @@
     "profile": {
       "metaTitle": "My profile",
       "title": "My profile",
-      "lead": "What you save here is used when you apply with your profile. A company only sees it when you apply to one of its openings.",
+      "lead": "What you save here, except your photo, is used when you apply with your profile. A company only sees it when you apply to one of its openings.",
       "loading": "Loading your profile",
       "loadFailed": "We could not load your profile. Reload the page.",
       "formTitle": "Profile details",
@@ -6660,6 +6664,44 @@
       "leaveBody": "You have profile changes you have not saved. If you leave, they are lost.",
       "leaveConfirm": "Leave without saving",
       "leaveCancel": "Keep editing"
+    },
+    "photo": {
+      "title": "Profile photo",
+      "privacy": "Only you see your photo; companies never receive it.",
+      "none": "No photo yet. We show your initials.",
+      "current": "Your photo, updated {date}.",
+      "unavailable": "We could not show your photo. Reload the page to try again.",
+      "currentAlt": "Your profile photo",
+      "previewAlt": "Preview of your new photo",
+      "previewing": "Preview of {name}. Save it to use it.",
+      "previewHint": "Centered and square, as we will save it.",
+      "upload": "Upload photo",
+      "replace": "Change photo",
+      "google": "Use my Google photo",
+      "googleLoading": "Getting your Google photo",
+      "remove": "Remove photo",
+      "choose": "Choose a photo",
+      "prompt": "Drop a JPEG, PNG or WebP image here or click to choose it",
+      "hint": "JPEG, PNG or WebP, up to {max} MB. We crop it to a square and remove its metadata, such as the location.",
+      "save": "Save photo",
+      "saving": "Saving your photo",
+      "cancel": "Cancel",
+      "saved": "We saved your photo.",
+      "googleSaved": "We copied your Google photo.",
+      "removed": "We removed your photo.",
+      "failed": "We could not save the photo. Try again.",
+      "googleFailed": "We could not get your Google photo. Try again later.",
+      "removeFailed": "We could not remove the photo. Try again.",
+      "removeTitle": "Remove your photo?",
+      "removeBody": "We delete it from your account. You will see your initials instead.",
+      "removeConfirm": "Remove photo",
+      "removeCancel": "Cancel",
+      "errors": {
+        "type": "Use a JPEG, PNG or WebP image.",
+        "size": "The photo is larger than {max} MB.",
+        "invalid": "We could not use that image. Try a JPEG, PNG or WebP of at least 64 px per side.",
+        "rate": "Too many changes in a short time. Try again later."
+      }
     },
     "importer": {
       "title": "Import from CV (PDF)",
@@ -6734,13 +6776,14 @@
       "title": "Your data",
       "lead": "You can download everything we keep in your account or delete it whenever you want.",
       "consent": "You accepted the data policy ({version}).",
+      "consentUpdated": "There is a newer version of the policy ({version}). It only adds information; you do not need to accept it again.",
       "policy": "Read the policy",
       "export": "Download my data (JSON)",
       "exporting": "Preparing",
       "exportFailed": "We could not prepare the download. Try again.",
       "delete": "Delete my account",
       "deleteTitle": "Delete your account?",
-      "deleteBody1": "We delete your profile, your CVs and the applications that have not reached any company yet. You will be signed out.",
+      "deleteBody1": "We delete your profile, your photo, your CVs and the applications that have not reached any company yet. You will be signed out.",
       "deleteBody2": "Applications you already sent stay with each company and follow its retention rules. To delete them, use “Delete my data at this company” in My applications before deleting the account, or the link in each application email.",
       "deleteConfirmLabel": "Type your email to confirm",
       "deleteConfirm": "Delete account",

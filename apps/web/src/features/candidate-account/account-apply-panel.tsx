@@ -4,7 +4,15 @@ import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { APPLICATION_MOTIVATION_MAX, type CandidateSession, type Locale } from '@hiremind/shared';
-import { Button, Checkbox, Icon, Notice, SegmentedControl, TextArea } from '@hiremind/ui';
+import {
+  Button,
+  Checkbox,
+  Icon,
+  Notice,
+  ProfileAvatar,
+  SegmentedControl,
+  TextArea,
+} from '@hiremind/ui';
 import { candidateAccountApi } from '@/lib/api/candidate-account';
 import { isApiError } from '@/lib/api/errors';
 import { careersPath } from '@/lib/careers/paths';
@@ -180,12 +188,14 @@ export function AccountApplyPanel({
 
         <section aria-label={t('asYou')} className="border border-border bg-inset">
           <div className="flex items-center gap-3 px-4 py-3">
-            <span
-              aria-hidden
-              className="inline-flex size-10 shrink-0 items-center justify-center bg-candidate/15 font-mono text-sm text-candidate"
-            >
-              {initialsOf(account.name)}
-            </span>
+            {/* La foto es solo para la persona: la empresa recibe nombre, correo y CV, nunca la foto. */}
+            <ProfileAvatar
+              initials={initialsOf(account.name)}
+              src={account.photoUrl}
+              size="sm"
+              framed={false}
+              className="bg-candidate/15"
+            />
             <div className="min-w-0">
               <p className="truncate font-medium">{account.name}</p>
               <p className="truncate font-mono text-xs text-text-3">{account.email}</p>

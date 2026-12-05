@@ -55,5 +55,6 @@ export function sessionAccountOf(profile: CandidateAccountProfile): CandidateSes
     locale: profile.locale,
     hasCv: cvLanguages.length > 0,
     cvLanguages,
+    photoUrl: profile.photo?.url ?? null,
   };
 }

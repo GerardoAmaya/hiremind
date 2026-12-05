@@ -552,6 +552,13 @@ model CandidateAccount {
   cvKey           String?
   cvSizeBytes     Int?
   cvUploadedAt    DateTime? @db.Timestamptz(3)
+  // Foto de perfil: SOLO la ve la propia persona (nunca se copia a una empresa). Llave de R2
+  // propia de la cuenta (candidate-accounts/<id>/photo-<uuid>.webp), ya recortada y sin metadatos.
+  photoKey        String?
+  photoUpdatedAt  DateTime? @db.Timestamptz(3)
+  // `picture` del id_token de Google (https, host en lista blanca), guardada al entrar con Google.
+  // El servidor solo la descarga cuando la persona pulsa "Usar mi foto de Google".
+  googlePictureUrl String?
   consentVersion  String
   consentedAt     DateTime  @db.Timestamptz(3)
   createdAt       DateTime  @default(now()) @db.Timestamptz(3)

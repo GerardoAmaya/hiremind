@@ -1,4 +1,7 @@
-/** Host de las URLs firmadas de Cloudflare R2 (grabaciones de las rondas de voz). */
+/**
+ * Host de las URLs firmadas de Cloudflare R2: grabaciones de las rondas de voz (media-src) y la
+ * foto de perfil de la cuenta de candidato (img-src).
+ */
 export const R2_MEDIA_ORIGIN = 'https://*.r2.cloudflarestorage.com';
 
 /**
@@ -21,6 +24,16 @@ export function mediaOrigins(raw: string | undefined): string[] {
   return [...origins];
 }
 
+/**
+ * ¿Puede esta página mostrar la foto de perfil del candidato? Solo las de la cuenta (/candidate/*)
+ * y las de empleos con el menú de la cuenta y el panel "Aplicar con mi perfil" (/careers/*), nunca
+ * la insertable (sin sesión) ni el resto de la app: ahí img-src no suma el almacenamiento.
+ */
+export function showsCandidatePhoto(pathname: string, embed: boolean): boolean {
+  if (embed) return false;
+  return /^\/(candidate|careers)(\/|$)/.test(pathname);
+}
+
 /** Construye la CSP estricta con nonce. Pura para poder probarla. */
 export function buildCsp(options: {
   nonce: string;
@@ -28,6 +41,8 @@ export function buildCsp(options: {
   connectSrc: readonly string[];
   /** Orígenes de audio (URLs firmadas de grabaciones). */
   mediaSrc?: readonly string[];
+  /** Orígenes de imágenes firmadas (foto de perfil del candidato en R2). */
+  imgSrc?: readonly string[];
   /** Orígenes de iframes permitidos (solo Turnstile si está configurado). Vacío = 'none'. */
   frameSrc?: readonly string[];
   /**
@@ -36,7 +51,15 @@ export function buildCsp(options: {
    */
   frameAncestors?: readonly string[];
 }): string {
-  const { nonce, isDev, connectSrc, mediaSrc = [], frameSrc = [], frameAncestors = [] } = options;
+  const {
+    nonce,
+    isDev,
+    connectSrc,
+    mediaSrc = [],
+    imgSrc = [],
+    frameSrc = [],
+    frameAncestors = [],
+  } = options;
   const directives: Record<string, string[]> = {
     'default-src': ["'self'"],
     // 'strict-dynamic': solo scripts con nonce y los que ellos carguen.
@@ -49,7 +72,8 @@ export function buildCsp(options: {
       ...(isDev ? ["'unsafe-eval'"] : []),
     ],
     'style-src': ["'self'", isDev ? "'unsafe-inline'" : `'nonce-${nonce}'`],
-    'img-src': ["'self'", 'blob:', 'data:'],
+    // blob: para la vista previa local de la foto antes de subirla.
+    'img-src': ["'self'", 'blob:', 'data:', ...imgSrc],
     'font-src': ["'self'"],
     'media-src': ["'self'", 'blob:', ...mediaSrc],
     // blob: para las texturas que GLTFLoader extrae del propio modelo.

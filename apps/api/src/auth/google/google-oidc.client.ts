@@ -28,6 +28,11 @@ export interface GoogleIdentity {
   emailVerified: boolean;
   name?: string | undefined;
   locale?: string | undefined;
+  /**
+   * Claim `picture` tal cual (texto sin validar como URL): quien lo use debe pasarlo por su lista
+   * blanca (ver safeGooglePictureUrl en las cuentas de candidato). Nunca se visita aquí.
+   */
+  picture?: string | undefined;
 }
 
 /**
@@ -56,6 +61,7 @@ const idTokenClaimsSchema = z.object({
   azp: z.string().optional(),
   name: z.string().trim().min(1).max(100).optional().catch(undefined),
   locale: z.string().max(35).optional().catch(undefined),
+  picture: z.string().max(4096).optional().catch(undefined),
 });
 
 export function safeEqual(a: string, b: string): boolean {
@@ -99,6 +105,7 @@ export async function verifyGoogleIdToken(
     emailVerified: claims.data.email_verified === true,
     name: claims.data.name,
     locale: claims.data.locale,
+    picture: claims.data.picture,
   };
 }
 
