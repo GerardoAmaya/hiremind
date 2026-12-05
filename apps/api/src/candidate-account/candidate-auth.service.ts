@@ -5,9 +5,11 @@ import {
   CANDIDATE_MAGIC_LINK_TTL_SECONDS,
   CANDIDATE_OAUTH_TTL_SECONDS,
   CANDIDATE_RETURN_TO_DEFAULT,
+  candidateAccountConsentVersionSchema,
   maskEmail,
   sanitizeCandidateReturnTo,
   type ApiEnv,
+  type CandidateAccountConsentVersion,
   type CandidateAuthErrorCode,
   type CandidateMagicLinkPreview,
   type CandidateMagicLinkRequest,
@@ -54,7 +56,9 @@ const oauthClaimsSchema = z.object({
   nn: b64url43,
   cv: b64url43,
   rt: z.string().max(512).optional(),
-  cs: z.literal(CANDIDATE_ACCOUNT_CONSENT_VERSION).optional(),
+  // Cualquier versión aceptada: una cookie firmada por la revisión anterior durante el despliegue
+  // (10 min) sigue sirviendo.
+  cs: candidateAccountConsentVersionSchema.optional(),
   lc: z.enum(['es', 'en']).optional(),
 });
 type OAuthClaims = z.infer<typeof oauthClaimsSchema>;
@@ -62,7 +66,7 @@ type OAuthClaims = z.infer<typeof oauthClaimsSchema>;
 // Lista blanca de la query de /google/start (valores repetidos o desconocidos se rechazan).
 const startQuerySchema = z.strictObject({
   returnTo: z.string().max(512).optional(),
-  consent: z.literal(CANDIDATE_ACCOUNT_CONSENT_VERSION).optional(),
+  consent: candidateAccountConsentVersionSchema.optional(),
   locale: z.enum(['es', 'en']).optional(),
 });
 
@@ -102,6 +106,18 @@ function initialName(email: string, name?: string): string {
 function preferredLocale(identity: GoogleIdentity, hint?: Locale): Locale {
   if (hint !== undefined) return hint;
   return identity.locale?.toLowerCase().startsWith('en') === true ? 'en' : 'es';
+}
+
+/**
+ * Si una cuenta existente marcó la casilla con una versión distinta a la guardada, queda registrada
+ * (igual que en el link mágico). Sin casilla o con la misma versión no cambia nada.
+ */
+function reacceptedConsent(
+  stored: string,
+  sent: CandidateAccountConsentVersion | undefined,
+  now: Date,
+): { consentVersion: CandidateAccountConsentVersion; consentedAt: Date } | Record<string, never> {
+  return sent === undefined || sent === stored ? {} : { consentVersion: sent, consentedAt: now };
 }
 
 async function revokeFamily(tx: Tx, familyId: string, now: Date): Promise<void> {
@@ -221,7 +237,7 @@ export class CandidateAuthService {
    */
   async verifyMagicLink(
     token: string,
-    consentAtVerify?: typeof CANDIDATE_ACCOUNT_CONSENT_VERSION,
+    consentAtVerify?: CandidateAccountConsentVersion,
     now = new Date(),
   ): Promise<{ issued: IssuedCandidateSession; returnTo: string } | 'consent_required' | null> {
     const tokenHash = hashToken(token);
@@ -454,7 +470,7 @@ export class CandidateAuthService {
       await ctx.set({ candidateLookupSubject: identity.sub });
       const linked = await tx.candidateAccount.findUnique({
         where: { googleSubject: identity.sub },
-        select: { id: true },
+        select: { id: true, consentVersion: true },
       });
       await ctx.set({ candidateLookupSubject: undefined });
       // URL de la foto de Google en lista blanca (o null si no trae o no cumple): se refresca en
@@ -464,7 +480,7 @@ export class CandidateAuthService {
         await ctx.set({ candidateAccountId: linked.id });
         await tx.candidateAccount.update({
           where: { id: linked.id },
-          data: { googlePictureUrl },
+          data: { googlePictureUrl, ...reacceptedConsent(linked.consentVersion, oauth.cs, now) },
         });
         return this.sessions.issue(tx, { accountId: linked.id });
       }
@@ -472,7 +488,7 @@ export class CandidateAuthService {
       await ctx.set({ candidateLookupEmail: identity.email });
       const byEmail = await tx.candidateAccount.findUnique({
         where: { email: identity.email },
-        select: { id: true, googleSubject: true },
+        select: { id: true, googleSubject: true, consentVersion: true },
       });
       await ctx.set({ candidateLookupEmail: undefined });
       if (byEmail !== null) {
@@ -481,13 +497,19 @@ export class CandidateAuthService {
         await ctx.set({ candidateAccountId: byEmail.id });
         await tx.candidateAccount.update({
           where: { id: byEmail.id },
-          data: { googleSubject: identity.sub, emailVerifiedAt: now, googlePictureUrl },
+          data: {
+            googleSubject: identity.sub,
+            emailVerifiedAt: now,
+            googlePictureUrl,
+            ...reacceptedConsent(byEmail.consentVersion, oauth.cs, now),
+          },
         });
         return this.sessions.issue(tx, { accountId: byEmail.id });
       }
 
       // Cuenta nueva: solo con el aviso de privacidad aceptado (casilla de la pantalla de entrada).
-      if (oauth.cs !== CANDIDATE_ACCOUNT_CONSENT_VERSION) {
+      // (cs ya viene validada contra las versiones aceptadas al leer la cookie).
+      if (oauth.cs === undefined) {
         throw new CandidateFlowError('consent_required');
       }
       const accountId = randomUUID();

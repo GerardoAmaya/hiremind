@@ -87,8 +87,42 @@ export const CANDIDATE_REFRESH_TTL_SECONDS = 14 * 24 * 60 * 60;
 export const CANDIDATE_MAGIC_LINK_TTL_SECONDS = 15 * 60;
 export const CANDIDATE_OAUTH_TTL_SECONDS = 10 * 60;
 
-/** Versión del aviso de privacidad de las cuentas de candidato. Cambia si cambia el texto. */
-export const CANDIDATE_ACCOUNT_CONSENT_VERSION = 'candidate-account-2026-12';
+/**
+ * Versiones del aviso de privacidad de las cuentas de candidato que la API ACEPTA (al pedir el link
+ * mágico, al canjearlo y al iniciar Google). Cambiar el texto del aviso es un despliegue en dos
+ * pasos, porque la web (Vercel) sale antes que la API (Cloud Run):
+ *  1. la API acepta la versión vigente y la siguiente; la web sigue enviando la vigente;
+ *  2. la web pasa a mostrar y enviar la siguiente. La anterior se sigue aceptando mientras haya
+ *     clientes viejos en caché (páginas abiertas, links mágicos ya pedidos, cookie OAuth de 10 min).
+ * El sufijo `b` es la segunda versión del mismo mes (el nombre sigue siendo `candidate-account-AAAA-MM`).
+ * La cuenta guarda la versión que se envió, no la última.
+ *
+ * Orden obligatorio: el paso 2 se fusiona en main solo cuando el paso 1 ya está desplegado (el
+ * workflow Deploy en verde y Cloud Run sirviendo la revisión nueva). Nunca se juntan los dos pasos
+ * en un mismo push a main: Vercel publicaría la web antes que la API y la casilla daría 400 (o
+ * google_failed) hasta que la API alcance. Comprobación sin enviar correos:
+ * GET /api/v1/candidate-auth/google/start?consent=<versión nueva> debe responder 302 a Google, no a
+ * /candidate/sign-in?error=google_failed.
+ *
+ * Límites de rollback: mientras la web envíe una versión, no se revierte la API a una revisión que no
+ * la acepte. Cuando se quite una versión de esta lista, no se revierte la web a una revisión que
+ * todavía la envíe.
+ */
+export const CANDIDATE_ACCOUNT_CONSENT_VERSIONS_ACCEPTED = [
+  'candidate-account-2026-12',
+  'candidate-account-2026-12b',
+] as const;
+export const candidateAccountConsentVersionSchema = z.enum(
+  CANDIDATE_ACCOUNT_CONSENT_VERSIONS_ACCEPTED,
+);
+export type CandidateAccountConsentVersion = z.infer<typeof candidateAccountConsentVersionSchema>;
+
+/**
+ * Versión del aviso que la web MUESTRA en /privacy y ENVÍA con la casilla. Siempre una de las
+ * aceptadas; cambia solo cuando la API ya acepta la nueva (paso 2 de arriba).
+ */
+export const CANDIDATE_ACCOUNT_CONSENT_VERSION =
+  'candidate-account-2026-12' satisfies CandidateAccountConsentVersion;
 
 /** Códigos que la API pone en /candidate/sign-in?error=... cuando Google no termina. */
 export const candidateAuthErrorCodeSchema = z.enum([
@@ -316,7 +350,7 @@ export type CandidateProviders = z.infer<typeof candidateProvidersSchema>;
 // ---------- Entrada por link mágico ----------
 
 /**
- * La casilla del aviso (consent + versión vigente) va junta o no va: quien ya tiene cuenta pide su
+ * La casilla del aviso (consent + versión aceptada) va junta o no va: quien ya tiene cuenta pide su
  * link sin marcarla. Si la cuenta no existe y el link no trae el aviso, el canje lo pide.
  */
 const consentPair = (value: { consent?: true | undefined; consentVersion?: string | undefined }) =>
@@ -326,9 +360,9 @@ export const candidateMagicLinkRequestSchema = z
   .strictObject({
     email: emailSchema,
     locale: localeSchema.default('es'),
-    /** Solo pesa al crear la cuenta: la casilla del aviso de privacidad, con la versión vigente. */
+    /** Solo pesa al crear la cuenta: la casilla del aviso de privacidad, con una versión aceptada. */
     consent: z.literal(true).optional(),
-    consentVersion: z.literal(CANDIDATE_ACCOUNT_CONSENT_VERSION).optional(),
+    consentVersion: candidateAccountConsentVersionSchema.optional(),
     returnTo: z.string().max(512).optional(),
   })
   .refine(consentPair, { error: 'consent and consentVersion go together' });
@@ -351,7 +385,7 @@ export const candidateMagicLinkVerifySchema = z
   .strictObject({
     token: candidateTokenRequestSchema.shape.token,
     consent: z.literal(true).optional(),
-    consentVersion: z.literal(CANDIDATE_ACCOUNT_CONSENT_VERSION).optional(),
+    consentVersion: candidateAccountConsentVersionSchema.optional(),
   })
   .refine(consentPair, { error: 'consent and consentVersion go together' });
 export type CandidateMagicLinkVerify = z.infer<typeof candidateMagicLinkVerifySchema>;

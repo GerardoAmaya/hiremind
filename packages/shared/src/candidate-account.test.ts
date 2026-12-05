@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AUTH_COOKIES, GOOGLE_COOKIES } from './auth.js';
 import {
   CANDIDATE_ACCOUNT_CONSENT_VERSION,
+  CANDIDATE_ACCOUNT_CONSENT_VERSIONS_ACCEPTED,
   CANDIDATE_INTERVIEW_PATH,
   candidateAccountApplySchema,
   candidateAccountProfileSchema,
@@ -111,6 +112,51 @@ describe('candidate account contract', () => {
     expect(candidateMagicLinkVerifySchema.safeParse({ token }).success).toBe(true);
     expect(candidateMagicLinkVerifySchema.safeParse({ token, consent: true }).success).toBe(false);
     expect(candidateMagicLinkVerifySchema.safeParse({ token, extra: 1 }).success).toBe(false);
+  });
+
+  it('accepts every accepted notice version (two-step rollout) and rejects unknown ones', () => {
+    // La que la web envía siempre está entre las aceptadas.
+    expect(CANDIDATE_ACCOUNT_CONSENT_VERSIONS_ACCEPTED).toContain(
+      CANDIDATE_ACCOUNT_CONSENT_VERSION,
+    );
+    expect(CANDIDATE_ACCOUNT_CONSENT_VERSIONS_ACCEPTED).toEqual([
+      'candidate-account-2026-12',
+      'candidate-account-2026-12b',
+    ]);
+    const token = 'a'.repeat(43);
+    for (const consentVersion of CANDIDATE_ACCOUNT_CONSENT_VERSIONS_ACCEPTED) {
+      const request = candidateMagicLinkRequestSchema.safeParse({
+        email: 'ana@example.test',
+        consent: true,
+        consentVersion,
+      });
+      expect(request.success && request.data.consentVersion).toBe(consentVersion);
+      const verify = candidateMagicLinkVerifySchema.safeParse({
+        token,
+        consent: true,
+        consentVersion,
+      });
+      expect(verify.success && verify.data.consentVersion).toBe(consentVersion);
+    }
+    for (const consentVersion of [
+      'candidate-account-2026-11',
+      'candidate-account-2026-12c',
+      'CANDIDATE-ACCOUNT-2026-12',
+      ' candidate-account-2026-12',
+      'careers-2026-12',
+      '',
+    ]) {
+      expect(
+        candidateMagicLinkRequestSchema.safeParse({
+          email: 'ana@example.test',
+          consent: true,
+          consentVersion,
+        }).success,
+      ).toBe(false);
+      expect(
+        candidateMagicLinkVerifySchema.safeParse({ token, consent: true, consentVersion }).success,
+      ).toBe(false);
+    }
   });
 
   it('masks the email of a magic link preview', () => {
