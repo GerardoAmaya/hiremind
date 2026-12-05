@@ -72,11 +72,13 @@ export function ReportDocument({
             </span>
           ) : null}
         </p>
-        {report.decision === undefined ? null : (
+        {/* Sin decisión (o un enlace que no la incluye) no se pinta: "Sin decisión" en un enlace
+            reenviado se leería como un resultado. */}
+        {report.decision === undefined || report.decision === 'PENDING' ? null : (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="label-mono text-text-3">{t('decision')}</span>
             <DecisionChip decision={report.decision} />
-            {report.decision !== 'PENDING' && report.decidedAt ? (
+            {report.decidedAt ? (
               <span className="font-mono text-xs text-text-3">
                 {t('decidedOn', { at: dates.date(report.decidedAt) })}
               </span>

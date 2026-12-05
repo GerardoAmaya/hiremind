@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   DECISION_REASON_MAX,
   decisionAllowed,
@@ -29,20 +29,31 @@ const ACTION_OF = {
 /**
  * Acciones de decisión: "Avanzar", "Contratar" y "Descartar" (cada una con motivo interno
  * opcional) y "Deshacer" (vuelve a sin decisión). Los botones siguen las mismas reglas que la API
- * (decisionAllowed): contratar solo con la evaluación terminada; avanzar mientras el proceso siga
- * vivo. Descartar una entrevista en curso también la cancela; contratar pide confirmación. Ninguna
- * acción avisa al candidato salvo "Notificar" en el descarte.
+ * (decisionAllowed): desde Contratado o Descartado solo se deshace; contratar, con la evaluación
+ * terminada; avanzar, con el proceso empezado y vivo. Descartar una entrevista en curso también la
+ * cancela; contratar pide confirmación. Ninguna acción avisa al candidato salvo "Notificar" en el
+ * descarte. Cada pedido manda la decisión que se veía (`expectedDecision`): si otro reclutador
+ * decidió antes, la API responde 409 en vez de actuar sobre otra decisión.
  */
 export function DecisionActions({
   interview,
   onChange,
   onError,
   size = 'sm',
+  density = 'full',
+  showHint = false,
 }: {
   interview: Pick<Interview, 'id' | 'candidateName' | 'status' | 'decision'>;
   onChange: (updated: Interview, action: DecisionAction) => void;
   onError: (code: ApiErrorCode) => void;
   size?: 'sm' | 'md';
+  /**
+   * `compact` (tablas): "Contratar" va con contorno para no repetir un botón principal por fila;
+   * la acción de peso queda en el detalle de la entrevista.
+   */
+  density?: 'full' | 'compact';
+  /** Explica cuándo se habilita "Contratar" (solo en el detalle, donde hay espacio). */
+  showHint?: boolean;
 }) {
   const t = useTranslations('decisions');
   const { organization } = useSession();
@@ -54,11 +65,22 @@ export function DecisionActions({
   const { decision, status, candidateName: name } = interview;
   const cancels = !isTerminalStatus(status);
   const tooLong = reason.trim().length > DECISION_REASON_MAX;
-  const canAdvance = decision === 'PENDING' && decisionAllowed('ADVANCED', status);
-  const canHire =
-    (decision === 'PENDING' || decision === 'ADVANCED') && decisionAllowed('HIRED', status);
-  const canDiscard = decision === 'PENDING' || decision === 'ADVANCED';
-  const canUndo = decision !== 'PENDING';
+  const canAdvance = decisionAllowed(decision, 'ADVANCED', status);
+  const canHire = decisionAllowed(decision, 'HIRED', status);
+  const canDiscard = decisionAllowed(decision, 'REJECTED', status);
+  const canUndo = decisionAllowed(decision, 'PENDING', status);
+  // Contratar existe pero aún no aplica: se explica en vez de esconderlo sin más.
+  const hireLater = showHint && !canHire && (decision === 'PENDING' || decision === 'ADVANCED');
+
+  // El botón que abrió el diálogo suele desaparecer tras decidir (p. ej. "Avanzar" tras avanzar):
+  // el foco vuelve al primer botón que quede, no al <body>.
+  const groupRef = useRef<HTMLSpanElement>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!refocus.current || dialog !== null) return;
+    refocus.current = false;
+    groupRef.current?.querySelector<HTMLElement>('button')?.focus();
+  }, [dialog, decision]);
 
   const close = () => {
     setDialog(null);
@@ -67,13 +89,14 @@ export function DecisionActions({
   };
 
   const body = (current: Exclude<Dialog, null>): InterviewDecisionInput => {
-    if (current === 'undo') return { decision: 'PENDING' };
+    const expected = { expectedDecision: decision };
+    if (current === 'undo') return { decision: 'PENDING', ...expected };
     const trimmed = reason.trim();
     const withReason = trimmed ? { reason: trimmed } : {};
     if (current === 'discard') {
-      return { decision: 'REJECTED', ...withReason, notifyCandidate: notify };
+      return { decision: 'REJECTED', ...withReason, notifyCandidate: notify, ...expected };
     }
-    return { decision: current === 'hire' ? 'HIRED' : 'ADVANCED', ...withReason };
+    return { decision: current === 'hire' ? 'HIRED' : 'ADVANCED', ...withReason, ...expected };
   };
 
   const submit = async () => {
@@ -82,6 +105,7 @@ export function DecisionActions({
     try {
       const updated = await hiringApi.decideInterview(organization.id, interview.id, body(dialog));
       onChange(updated, ACTION_OF[dialog]);
+      refocus.current = true;
     } catch (error) {
       onError(isApiError(error) ? error.code : 'internal');
     } finally {
@@ -112,54 +136,62 @@ export function DecisionActions({
 
   return (
     <>
-      {canAdvance ? (
-        <Button
-          variant="outline"
-          size={size}
-          aria-label={t('advanceFor', { name })}
-          onClick={() => {
-            setDialog('advance');
-          }}
-        >
-          {t('advance')}
-        </Button>
-      ) : null}
-      {canHire ? (
-        <Button
-          size={size}
-          aria-label={t('hireFor', { name })}
-          onClick={() => {
-            setDialog('hire');
-          }}
-        >
-          {t('hire')}
-        </Button>
-      ) : null}
-      {canDiscard ? (
-        <Button
-          variant="danger"
-          size={size}
-          aria-label={t('discardFor', { name })}
-          onClick={() => {
-            setDialog('discard');
-          }}
-        >
-          {t('discard')}
-        </Button>
-      ) : null}
-      {canUndo ? (
-        <Button
-          variant="outline"
-          size={size}
-          aria-label={
-            decision === 'REJECTED' ? t('undoFor', { name }) : t('undoDecisionFor', { name })
-          }
-          onClick={() => {
-            setDialog('undo');
-          }}
-        >
-          {t('undo')}
-        </Button>
+      <span ref={groupRef} className="contents">
+        {canAdvance ? (
+          <Button
+            variant="outline"
+            size={size}
+            aria-label={t('advanceFor', { name })}
+            onClick={() => {
+              setDialog('advance');
+            }}
+          >
+            {t('advance')}
+          </Button>
+        ) : null}
+        {canHire ? (
+          <Button
+            variant={density === 'compact' ? 'outline' : 'primary'}
+            size={size}
+            aria-label={t('hireFor', { name })}
+            onClick={() => {
+              setDialog('hire');
+            }}
+          >
+            {t('hire')}
+          </Button>
+        ) : null}
+        {canDiscard ? (
+          <Button
+            variant="danger"
+            size={size}
+            aria-label={t('discardFor', { name })}
+            onClick={() => {
+              setDialog('discard');
+            }}
+          >
+            {t('discard')}
+          </Button>
+        ) : null}
+        {canUndo ? (
+          <Button
+            variant="outline"
+            size={size}
+            aria-label={
+              decision === 'REJECTED' ? t('undoFor', { name }) : t('undoDecisionFor', { name })
+            }
+            onClick={() => {
+              setDialog('undo');
+            }}
+          >
+            {t('undo')}
+          </Button>
+        ) : null}
+      </span>
+      {hireLater ? (
+        <span className="max-w-56 text-xs leading-5 text-text-3">
+          {t('hireAvailableWhenCompleted')}
+        </span>
       ) : null}
 
       <ConfirmDialog

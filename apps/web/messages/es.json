@@ -746,7 +746,7 @@
     },
     "noChallenge": {
       "title": "Sin reto de código",
-      "body": "Esta vacante evalúa con una entrevista técnica por voz, así que no se genera reto (historias de usuario ni tests ocultos) y no se gasta IA en él. Si vuelves al modo reto, podrás generarlo de nuevo."
+      "body": "Esta vacante evalúa con una entrevista técnica por voz, así que no se genera reto de código (ni historias de usuario ni tests ocultos) y no se gasta IA en él. El modo de evaluación se elige al crear la vacante."
     }
   },
   "candidates": {
@@ -1908,8 +1908,7 @@
       "reasons": {
         "own_stories_invalid": "Las historias de tu repositorio no se pudieron leer en el commit fijado.",
         "stories_untestable": "La IA no pudo escribir tests objetivos para alguna de tus historias. Acláralas y regenera.",
-        "own_tests_invalid": "Tus tests ocultos no pasaron la comprobación en el sandbox. Corrígelos en el repositorio, revalida y regenera.",
-        "technical_interview_mode": "La generación se detuvo porque la vacante pasó a entrevista técnica por voz. No se gastó IA en ella; puedes generar de nuevo."
+        "own_tests_invalid": "Tus tests ocultos no pasaron la comprobación en el sandbox. Corrígelos en el repositorio, revalida y regenera."
       },
       "detailTitleTests": "Qué corregir en tus tests"
     },
@@ -1949,6 +1948,11 @@
       "reviewLevelOwnStories": "HU de tu equipo · tests de la IA",
       "levelOwnTests": "Reto propio nivel 2: {n, plural, one {tu HU} other {tus # HU}} y tus tests ocultos, sin IA. Una corrida en el sandbox comprueba que el reporte JUnit cubre cada criterio.",
       "reviewLevelOwnTests": "HU y tests de tu equipo"
+    },
+    "stopped": {
+      "title": "Generación detenida",
+      "body": "La vacante pasó a entrevista técnica por voz y la generación se detuvo antes de empezar: no se gastó IA. Si la vacante vuelve a usar reto, puedes generarlo.",
+      "action": "Generar reto"
     }
   },
   "candidateChallenge": {
@@ -3202,7 +3206,7 @@
       "region": "Matriz de comparación (se desplaza en horizontal)",
       "caption": "Comparación de {n} candidatos: cada fila es un atributo y cada columna un candidato. La marca Mejor señala el valor más alto de la fila.",
       "attribute": "Atributo",
-      "verdict": "Veredicto",
+      "verdict": "Veredicto IA",
       "noVerdict": "Sin veredicto",
       "score": "Puntaje ponderado",
       "scoreDetail": "Con los pesos de la vacante",
@@ -3238,7 +3242,7 @@
       "sortBy": "Ordenar por {column}",
       "name": "Candidato",
       "score": "Final",
-      "verdict": "Veredicto",
+      "verdict": "Veredicto IA",
       "noVerdict": "Sin veredicto",
       "decision": "Decisión",
       "direction": {
@@ -3257,7 +3261,7 @@
     "columns": {
       "name": "Candidato",
       "score": "Final",
-      "verdict": "Veredicto",
+      "verdict": "Veredicto IA",
       "decision": "Decisión"
     },
     "caption": "Candidatos de esta vacante, ordenados por {column}, {direction}.",
@@ -3562,11 +3566,11 @@
       "noScore": "Sin puntaje",
       "scoreAria": "Puntaje ponderado: {score} de 100",
       "renormalized": "Faltó {parts}: el total se calculó con las partes disponibles.",
-      "verdict": "Veredicto",
+      "verdict": "Veredicto IA",
       "noVerdict": "Sin veredicto",
       "review": "Requiere revisión humana",
       "decision": "Decisión",
-      "decidedOn": "Decisión del {at}",
+      "decidedOn": "el {at}",
       "scaleAria": "Escala de veredictos con el puntaje {score}",
       "parts": "Desglose por etapa",
       "partsCaption": "Peso y puntaje de cada etapa de la entrevista",
@@ -3585,6 +3589,11 @@
       "justification": "Justificación",
       "noNarrative": "Este informe no tiene justificación escrita.",
       "footer": "Informe de solo lectura generado por HireMind AI"
+    },
+    "includeDecision": {
+      "label": "Mostrar la decisión de contratación",
+      "detail": "Quien abra el enlace verá la etiqueta y la fecha de la decisión (Avanzado, Contratado o Descartado). Nunca el motivo ni quién decidió.",
+      "tag": "Con decisión"
     }
   },
   "githubSettings": {
@@ -5778,7 +5787,8 @@
     "discarded": "{name} quedó descartado para esta vacante.",
     "undone": "Se deshizo la decisión sobre {name}.",
     "decidedAt": "Decisión del {at}",
-    "reasonInline": "Motivo: {reason}"
+    "reasonInline": "Motivo: {reason}",
+    "hireAvailableWhenCompleted": "Contratar se habilita cuando termine la evaluación."
   },
   "careers": {
     "chrome": {

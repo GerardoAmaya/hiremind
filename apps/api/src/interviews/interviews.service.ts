@@ -5,6 +5,7 @@ import {
   isTerminalStatus,
   MAGIC_LINK_TTL_SECONDS,
   type ApiEnv,
+  type HiringDecision,
   type Interview,
   type InterviewDecision,
   type InterviewDetail,
@@ -31,6 +32,15 @@ import { candidateInvitationEmail, candidateRejectionEmail } from '../email/temp
 import { OrgPolicyService } from '../platform/org-policy.service.js';
 
 const interviewNotFound = () => notFound('Interview not found');
+
+/** Mensaje del 409 decision_not_allowed (en inglés, sin datos del candidato). */
+function decisionRuleMessage(from: HiringDecision, to: HiringDecision): string {
+  if (from === 'HIRED' || from === 'REJECTED') {
+    return 'Undo the current decision before setting another one';
+  }
+  if (to === 'HIRED') return 'A candidate can be hired only after the evaluation is completed';
+  return 'The interview has not started, or it was cancelled or expired; it cannot advance';
+}
 
 const interviewInclude = {
   job: { select: { title: true } },
@@ -339,9 +349,11 @@ export class InterviewsService {
 
   /**
    * Decisión de contratación. REJECTED ("descartar") cancela la entrevista si sigue en curso;
-   * PENDING ("deshacer") limpia la decisión pero no reabre una entrevista ya cerrada. ADVANCED
-   * ("avanzar") y HIRED ("contratar") siguen decisionAllowed (409 decision_not_allowed). El motivo es
-   * una nota interna: no va a la auditoría (solo si existe) ni al correo del candidato.
+   * PENDING ("deshacer") limpia la decisión pero no reabre una entrevista ya cerrada. Las
+   * transiciones siguen decisionAllowed (409 decision_not_allowed): desde HIRED o REJECTED solo se
+   * deshace; avanzar exige un proceso empezado y vivo; contratar, la evaluación terminada. Si el
+   * cliente manda `expectedDecision` y ya no coincide (otro reclutador decidió antes), 409. El motivo
+   * es una nota interna: no va a la auditoría (solo si existe) ni al correo del candidato.
    */
   async decide(
     auth: AuthContext,
@@ -354,17 +366,16 @@ export class InterviewsService {
         select: { status: true, decision: true },
       });
       if (current === null) throw interviewNotFound();
+      // Pestaña vieja: decidir sobre una decisión distinta de la que se veía no es seguro.
+      if (input.expectedDecision !== undefined && input.expectedDecision !== current.decision) {
+        throw conflict('The interview changed, try again');
+      }
       if (current.decision === input.decision) {
         throw conflict('The interview already has this decision');
       }
-      // Reglas compartidas con la web: contratar solo con la evaluación terminada; avanzar
-      // mientras el proceso no se haya detenido.
-      if (!decisionAllowed(input.decision, current.status)) {
-        throw decisionNotAllowed(
-          input.decision === 'HIRED'
-            ? 'A candidate can be hired only after the evaluation is completed'
-            : 'The interview was cancelled or expired; it cannot advance',
-        );
+      // Reglas compartidas con la web (packages/shared decisionAllowed).
+      if (!decisionAllowed(current.decision, input.decision, current.status)) {
+        throw decisionNotAllowed(decisionRuleMessage(current.decision, input.decision));
       }
       const cancels = input.decision === 'REJECTED' && !isTerminalStatus(current.status);
       if (cancels) await this.cancelInTx(tx, auth, interviewId, current.status);

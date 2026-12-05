@@ -34,6 +34,7 @@ const shareSelect = {
   revokedAt: true,
   lastViewedAt: true,
   viewCount: true,
+  includeDecision: true,
 } as const;
 
 interface ShareRow {
@@ -43,6 +44,7 @@ interface ShareRow {
   revokedAt: Date | null;
   lastViewedAt: Date | null;
   viewCount: number;
+  includeDecision: boolean;
 }
 
 /** Fila -> vista del reclutador (sin hash ni token). */
@@ -60,21 +62,27 @@ export function toReportShare(row: ShareRow, now: Date): ReportShare {
     revokedAt: row.revokedAt?.toISOString() ?? null,
     lastViewedAt: row.lastViewedAt?.toISOString() ?? null,
     viewCount: row.viewCount,
+    includeDecision: row.includeDecision,
   };
 }
 
 /**
  * Informe del reclutador -> lo que ve quien abre el enlace: solo el nombre del candidato, el
- * contenido del informe y la decisión de contratación con su fecha; nada interno (ids, modelo,
- * prompt, ajustes, resumen al candidato, motivo de la decisión ni quién decidió).
+ * contenido del informe y, si el enlace lo incluye, la decisión de contratación con su fecha; nada
+ * interno (ids, modelo, prompt, ajustes, resumen al candidato, motivo de la decisión ni quién
+ * decidió).
  */
 export function toSharedReportView(
   view: ReportView,
   organizationName: string,
   expiresAt: Date,
-  /** Solo la decisión y su fecha: nunca el motivo interno ni quién decidió. */
-  hiring: { decision: HiringDecision; decidedAt: Date | null },
+  /**
+   * Solo la decisión y su fecha (nunca el motivo interno ni quién decidió), y solo si el enlace se
+   * creó con includeDecision; si no, la página no revela el resultado.
+   */
+  hiring: { decision: HiringDecision; decidedAt: Date | null; include: boolean },
 ): SharedReportView {
+  const decision: HiringDecision = hiring.include ? hiring.decision : 'PENDING';
   return {
     language: view.language,
     template: view.template,
@@ -90,8 +98,8 @@ export function toSharedReportView(
     needsHumanReview: view.needsHumanReview,
     narrative: view.narrative,
     generatedAt: view.generatedAt,
-    decision: hiring.decision,
-    decidedAt: hiring.decision === 'PENDING' ? null : (hiring.decidedAt?.toISOString() ?? null),
+    decision,
+    decidedAt: decision === 'PENDING' ? null : (hiring.decidedAt?.toISOString() ?? null),
     expiresAt: expiresAt.toISOString(),
   };
 }
@@ -146,6 +154,7 @@ export class ReportShareService {
           createdById: auth.userId,
           createdAt: now,
           expiresAt,
+          includeDecision: input.includeDecision,
         },
         select: shareSelect,
       });
@@ -161,6 +170,7 @@ export class ReportShareService {
           reportId: report.id,
           expiresInDays: input.expiresInDays,
           expiresAt: expiresAt.toISOString(),
+          includeDecision: input.includeDecision,
         },
       });
       return share;
@@ -231,6 +241,7 @@ export class ReportShareService {
           interviewId: true,
           expiresAt: true,
           revokedAt: true,
+          includeDecision: true,
         },
       });
       if (share === null || share.revokedAt !== null || share.expiresAt <= now) return null;
@@ -266,6 +277,7 @@ export class ReportShareService {
       return toSharedReportView(toReportView(report), org.name, share.expiresAt, {
         decision: interview.decision,
         decidedAt: interview.decidedAt,
+        include: share.includeDecision,
       });
     });
     if (result === null) throw linkNotAvailable();

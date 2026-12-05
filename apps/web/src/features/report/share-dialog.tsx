@@ -8,7 +8,16 @@ import {
   type ReportShare,
   type ReportShareTtl,
 } from '@hiremind/shared';
-import { Button, CopyBlock, Modal, Notice, SegmentedControl, Skeleton, Tag } from '@hiremind/ui';
+import {
+  Button,
+  Checkbox,
+  CopyBlock,
+  Modal,
+  Notice,
+  SegmentedControl,
+  Skeleton,
+  Tag,
+} from '@hiremind/ui';
 import { useApiErrorText } from '@/features/auth/use-form';
 import { useDateFormat } from '@/features/shell/format';
 import { isApiError, type ApiErrorCode } from '@/lib/api/errors';
@@ -29,7 +38,8 @@ const toTtl = (value: TtlValue): ReportShareTtl =>
 /**
  * Compartir el informe con alguien sin cuenta: crea un enlace de solo lectura que vence (1, 7 o
  * 30 días), lo muestra UNA vez para copiarlo (la base solo guarda su hash), lista los enlaces
- * con su vencimiento y visitas, y permite revocarlos con confirmación en línea.
+ * con su vencimiento y visitas, y permite revocarlos con confirmación en línea. Mostrar la
+ * decisión de contratación es opcional por enlace (desmarcado por defecto).
  */
 export function ShareDialog({
   open,
@@ -50,6 +60,7 @@ export function ShareDialog({
   const dates = useDateFormat();
   const titleId = useId();
   const [ttl, setTtl] = useState<TtlValue>(`${REPORT_SHARE_DEFAULT_TTL_DAYS}`);
+  const [includeDecision, setIncludeDecision] = useState(false);
   const [list, setList] = useState<ListState>({ status: 'loading' });
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<ApiErrorCode | null>(null);
@@ -91,6 +102,7 @@ export function ShareDialog({
     setCreateError(null);
     setConfirming(null);
     setRevokeError(null);
+    setIncludeDecision(false);
     onClose();
   };
 
@@ -98,7 +110,7 @@ export function ShareDialog({
     setCreating(true);
     setCreateError(null);
     try {
-      const share = await api.create(orgId, interviewId, toTtl(ttl));
+      const share = await api.create(orgId, interviewId, toTtl(ttl), { includeDecision });
       setCreated({
         url: shareUrl(window.location.origin, share.token),
         expiresAt: share.expiresAt,
@@ -112,6 +124,7 @@ export function ShareDialog({
         revokedAt: share.revokedAt,
         lastViewedAt: share.lastViewedAt,
         viewCount: share.viewCount,
+        includeDecision: share.includeDecision,
       };
       setList((l) => (l.status === 'ready' ? { status: 'ready', items: [row, ...l.items] } : l));
     } catch (error) {
@@ -176,6 +189,16 @@ export function ShareDialog({
             {t('create')}
           </Button>
         </div>
+        <Checkbox
+          id={`${titleId}-decision`}
+          label={t('includeDecision.label')}
+          detail={t('includeDecision.detail')}
+          checked={includeDecision}
+          disabled={creating}
+          onChange={(event) => {
+            setIncludeDecision(event.target.checked);
+          }}
+        />
 
         {createErrorText ? <Notice tone="fail">{createErrorText}</Notice> : null}
 
@@ -223,7 +246,12 @@ export function ShareDialog({
                   className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
                 >
                   <div className="min-w-0 flex-1 space-y-0.5 text-sm">
-                    <p>{t('active.expires', { date: dates.dateTime(share.expiresAt) })}</p>
+                    <p className="flex flex-wrap items-center gap-2">
+                      {t('active.expires', { date: dates.dateTime(share.expiresAt) })}
+                      {share.includeDecision ? (
+                        <Tag tone="neutral">{t('includeDecision.tag')}</Tag>
+                      ) : null}
+                    </p>
                     <p className="font-mono text-xs text-text-3">
                       {t('active.created', { date: dates.dateTime(share.createdAt) })}
                       {' · '}

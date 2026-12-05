@@ -104,6 +104,7 @@ export function InterviewDetail({ interviewId }: { interviewId: string }) {
                   <DecisionChip decision={interview.decision} />
                   <DecisionActions
                     interview={interview}
+                    showHint
                     onChange={(updated, action) => {
                       // La respuesta trae la cabecera; candidato, vacante y rondas no cambian.
                       replace({ ...interview, ...updated });

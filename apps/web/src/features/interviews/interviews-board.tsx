@@ -301,6 +301,7 @@ function Board({
                   ) : null}
                   <DecisionActions
                     interview={i}
+                    density="compact"
                     onChange={(updated, action) => {
                       onChange(updated);
                       setOutcome({ kind: 'ok', action, interview: updated });

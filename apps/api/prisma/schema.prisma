@@ -1336,17 +1336,19 @@ model ScoreOverride {
 // del token opaco; el token viaja una vez, en la respuesta al crearlo. Muere al vencer, al
 // revocarse, con "borrar mis datos" del candidato y con la purga por retención (se borra la fila).
 model ReportShare {
-  id             String    @id @default(uuid(7)) @db.Uuid
-  organizationId String    @db.Uuid
-  interviewId    String    @db.Uuid
-  tokenHash      String    @unique
-  createdById    String?   @db.Uuid
-  expiresAt      DateTime  @db.Timestamptz(3)
-  revokedAt      DateTime? @db.Timestamptz(3)
+  id              String    @id @default(uuid(7)) @db.Uuid
+  organizationId  String    @db.Uuid
+  interviewId     String    @db.Uuid
+  tokenHash       String    @unique
+  createdById     String?   @db.Uuid
+  expiresAt       DateTime  @db.Timestamptz(3)
+  revokedAt       DateTime? @db.Timestamptz(3)
   // Conteo de accesos sin IP ni datos de quien abre el enlace.
-  lastViewedAt   DateTime? @db.Timestamptz(3)
-  viewCount      Int       @default(0)
-  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  lastViewedAt    DateTime? @db.Timestamptz(3)
+  viewCount       Int       @default(0)
+  // Mostrar la decisión de contratación (etiqueta y fecha) en la página pública. Opt-in por enlace.
+  includeDecision Boolean   @default(false)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   interview    Interview    @relation(fields: [organizationId, interviewId], references: [organizationId, id], onDelete: Cascade)

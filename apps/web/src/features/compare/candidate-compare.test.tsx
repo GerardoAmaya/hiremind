@@ -59,7 +59,7 @@ describe('CandidateCompare', () => {
       .getAllByRole('rowheader')
       .map((th) => th.textContent);
     expect(rows).toEqual([
-      'Verdict',
+      'AI verdict',
       "Weighted scoreWith the job's weights",
       'BehavioralWeight 20 %',
       'TestsWeight 30 %',

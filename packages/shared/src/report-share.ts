@@ -46,7 +46,9 @@ const score100 = z.number().min(0).max(100);
  * Privacidad: la vista pública lleva el nombre del candidato y nada más de su persona (sin email,
  * teléfono, CV ni audio; las citas van como texto). Sin datos internos (ids de llamadas de IA,
  * modelo, prompt, ajustes con motivo, resumen al candidato). "Borrar mis datos" y la purga por
- * retención borran sus enlaces.
+ * retención borran sus enlaces. La decisión de contratación (etiqueta y fecha; nunca el motivo ni
+ * quién decidió) solo se muestra si el enlace se creó con `includeDecision` (por defecto no): un
+ * enlace ya enviado no empieza a revelar el resultado del candidato.
  *
  * PDF: la web imprime con window.print() y una hoja de estilos de impresión (A4, tema claro con
  * los tokens, sin navegación ni botones). Sin servicio de navegador headless.
@@ -67,8 +69,11 @@ export type ReportShareTtl = z.infer<typeof reportShareTtlSchema>;
 
 export const reportShareCreateRequestSchema = z.strictObject({
   expiresInDays: reportShareTtlSchema,
+  /** Mostrar la decisión de contratación (etiqueta y fecha) en la página pública. Por defecto no. */
+  includeDecision: z.boolean().default(false),
 });
 export type ReportShareCreateRequest = z.infer<typeof reportShareCreateRequestSchema>;
+export type ReportShareCreateInput = z.input<typeof reportShareCreateRequestSchema>;
 
 export const reportShareStatusSchema = z.enum(['active', 'expired', 'revoked']);
 export type ReportShareStatus = z.infer<typeof reportShareStatusSchema>;
@@ -81,6 +86,8 @@ export const reportShareSchema = z.object({
   revokedAt: isoDate.nullable(),
   lastViewedAt: isoDate.nullable(),
   viewCount: z.number().int().nonnegative(),
+  /** Si el enlace muestra la decisión de contratación. */
+  includeDecision: z.boolean().default(false),
 });
 export type ReportShare = z.infer<typeof reportShareSchema>;
 
@@ -134,8 +141,9 @@ export const sharedReportViewSchema = z.object({
     .nullable(),
   generatedAt: isoDate.nullable(),
   /**
-   * Decisión de contratación y su fecha. NUNCA el motivo interno ni quién decidió: el enlace se
-   * puede reenviar fuera de la empresa.
+   * Decisión de contratación y su fecha, solo si el enlace se creó con `includeDecision` (si no,
+   * PENDING y null). NUNCA el motivo interno ni quién decidió: el enlace se puede reenviar fuera
+   * de la empresa.
    */
   decision: hiringDecisionSchema.default('PENDING'),
   decidedAt: isoDate.nullable().default(null),

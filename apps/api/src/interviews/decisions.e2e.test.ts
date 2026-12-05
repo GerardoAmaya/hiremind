@@ -49,6 +49,14 @@ describe('hiring decisions and candidate archive (e2e)', () => {
   const decide = (client: HttpClient, interviewId: string, body: unknown) =>
     client.post(`${base}/interviews/${interviewId}/decision`, body);
 
+  const setStatus = (interviewId: string, status: string) =>
+    withPg(TEST_DB.migrationUrl, (pg) =>
+      pg.query(`UPDATE "Interview" SET status = $2::"InterviewStatus" WHERE id = $1`, [
+        interviewId,
+        status,
+      ]),
+    );
+
   async function auditCount(action: string, targetId: string): Promise<number> {
     return withPg(TEST_DB.migrationUrl, async (pg) => {
       const res = await pg.query('SELECT 1 FROM "AuditLog" WHERE action = $1 AND "targetId" = $2', [
@@ -186,9 +194,10 @@ describe('hiring decisions and candidate archive (e2e)', () => {
 
     it('advancing does not cancel the interview and keeps its status', async () => {
       const { interview } = await freshInterview();
+      await setStatus(interview.id, 'BEHAVIORAL');
       const advanced = await decide(owner.client, interview.id, { decision: 'ADVANCED' });
       expect(advanced.status).toBe(200);
-      expect(await advanced.json()).toMatchObject({ decision: 'ADVANCED', status: 'INVITED' });
+      expect(await advanced.json()).toMatchObject({ decision: 'ADVANCED', status: 'BEHAVIORAL' });
       expect(await auditCount('interview.cancelled', interview.id)).toBe(0);
     });
 
@@ -202,6 +211,7 @@ describe('hiring decisions and candidate archive (e2e)', () => {
         { decision: 'PENDING', reason: 'no' },
         { decision: 'ADVANCED', notifyCandidate: true },
         { decision: 'REJECTED', extra: true },
+        { decision: 'REJECTED', expectedDecision: 'MAYBE' },
       ];
       for (const body of bad) {
         expect((await decide(owner.client, interview.id, body)).status, JSON.stringify(body)).toBe(
@@ -220,14 +230,6 @@ describe('hiring decisions and candidate archive (e2e)', () => {
   });
 
   describe('advance and hire rules', () => {
-    const setStatus = (interviewId: string, status: string) =>
-      withPg(TEST_DB.migrationUrl, (pg) =>
-        pg.query(`UPDATE "Interview" SET status = $2::"InterviewStatus" WHERE id = $1`, [
-          interviewId,
-          status,
-        ]),
-      );
-
     it('hire is allowed only once the evaluation is completed (409 decision_not_allowed)', async () => {
       const { interview } = await freshInterview();
       for (const status of ['INVITED', 'BEHAVIORAL', 'TECHNICAL', 'EVALUATING', 'CANCELLED']) {
@@ -262,9 +264,9 @@ describe('hiring decisions and candidate archive (e2e)', () => {
       });
     });
 
-    it('advance is allowed while the process is alive, not once cancelled or expired', async () => {
+    it('advance needs a started, live process (not invited, consented, cancelled or expired)', async () => {
       const { interview } = await freshInterview();
-      for (const status of ['CANCELLED', 'EXPIRED']) {
+      for (const status of ['INVITED', 'CONSENTED', 'CANCELLED', 'EXPIRED']) {
         await setStatus(interview.id, status);
         const res = await decide(owner.client, interview.id, { decision: 'ADVANCED' });
         expect(res.status, status).toBe(409);
@@ -300,6 +302,71 @@ describe('hiring decisions and candidate archive (e2e)', () => {
         status: 'COMPLETED',
       });
       expect(await auditCount('interview.decision_undone', interview.id)).toBe(1);
+    });
+
+    it('a hired or discarded interview only allows undo (409, no email, nothing changes)', async () => {
+      const { candidate, interview } = await freshInterview();
+      await setStatus(interview.id, 'COMPLETED');
+      expect((await decide(owner.client, interview.id, { decision: 'HIRED' })).status).toBe(200);
+      const sent = t.email.sent.length;
+      for (const body of [
+        { decision: 'REJECTED', notifyCandidate: true },
+        { decision: 'ADVANCED' },
+      ]) {
+        const res = await decide(owner.client, interview.id, body);
+        expect(res.status, JSON.stringify(body)).toBe(409);
+        expect(await res.json()).toMatchObject({ error: 'decision_not_allowed' });
+      }
+      expect(t.email.sent.length).toBe(sent);
+      expect(t.email.lastTo(candidate.email)?.subject ?? '').not.toMatch(/Actualización/);
+
+      expect((await decide(owner.client, interview.id, { decision: 'PENDING' })).status).toBe(200);
+      expect((await decide(owner.client, interview.id, { decision: 'REJECTED' })).status).toBe(200);
+      for (const decision of ['HIRED', 'ADVANCED']) {
+        const res = await decide(owner.client, interview.id, { decision });
+        expect(res.status, decision).toBe(409);
+        expect(await res.json()).toMatchObject({ error: 'decision_not_allowed' });
+      }
+      await withPg(TEST_DB.migrationUrl, async (pg) => {
+        const i = await pg.query<{ decision: string }>(
+          'SELECT decision FROM "Interview" WHERE id = $1',
+          [interview.id],
+        );
+        expect(i.rows[0]).toEqual({ decision: 'REJECTED' });
+      });
+    });
+
+    it('a stale client (expectedDecision differs) gets 409 and changes nothing', async () => {
+      const { candidate, interview } = await freshInterview();
+      await setStatus(interview.id, 'COMPLETED');
+      // Otro reclutador contrató mientras esta pestaña aún veía "sin decisión".
+      expect(
+        (
+          await decide(owner.client, interview.id, {
+            decision: 'HIRED',
+            expectedDecision: 'PENDING',
+          })
+        ).status,
+      ).toBe(200);
+      const sent = t.email.sent.length;
+      const stale = await decide(owner.client, interview.id, {
+        decision: 'REJECTED',
+        notifyCandidate: true,
+        expectedDecision: 'PENDING',
+      });
+      expect(stale.status).toBe(409);
+      expect(await stale.json()).toMatchObject({ error: 'conflict' });
+      expect(t.email.sent.length).toBe(sent);
+      expect(t.email.lastTo(candidate.email)?.subject ?? '').not.toMatch(/Actualización/);
+      // Con la decisión vigente sí se puede deshacer.
+      expect(
+        (
+          await decide(owner.client, interview.id, {
+            decision: 'PENDING',
+            expectedDecision: 'HIRED',
+          })
+        ).status,
+      ).toBe(200);
     });
 
     it('advancing or hiring never emails the candidate', async () => {

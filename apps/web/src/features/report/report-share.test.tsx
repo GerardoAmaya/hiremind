@@ -38,6 +38,7 @@ const share = (extra: Partial<ReportShare> = {}): ReportShare => ({
   revokedAt: null,
   lastViewedAt: null,
   viewCount: 0,
+  includeDecision: false,
   ...extra,
 });
 
@@ -189,15 +190,17 @@ describe('SharedReportPage', () => {
     renderWithIntl(<SharedReportPage token={TOKEN} />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Ada Lovelace' })).toBeTruthy();
     expect(screen.getByText('Hired')).toBeTruthy();
-    expect(screen.getByText(/^Decided on /)).toBeTruthy();
+    expect(screen.getByText(/^on /)).toBeTruthy();
     expect(document.body.textContent).not.toContain('motivo-interno-secreto');
   });
 
-  it('shows "No decision" without a date while the decision is pending', async () => {
+  it('shows no decision line while the decision is pending or the link does not include it', async () => {
     mockFetch([{ method: 'POST', path: VIEW_PATH, status: 200, body: sharedView() }]);
     renderWithIntl(<SharedReportPage token={TOKEN} />, 'es');
-    expect(await screen.findByText('Sin decisión')).toBeTruthy();
-    expect(screen.queryByText(/^Decisión del /)).toBeNull();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ada Lovelace' })).toBeTruthy();
+    expect(screen.queryByText('Sin decisión')).toBeNull();
+    expect(screen.queryByText('Decisión')).toBeNull();
+    expect(screen.queryByText(/^el /)).toBeNull();
   });
 
   it.each([404, 400, 500])('shows the same generic page on %i', async (status) => {
@@ -256,6 +259,31 @@ describe('ShareDialog', () => {
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ expiresInDays: 1 });
     // La lista suma el nuevo enlace sin el token.
     expect(screen.getByText(/No views/)).toBeTruthy();
+  });
+
+  it('does not include the hiring decision unless the recruiter opts in', async () => {
+    const fetch = mockFetch([
+      { method: 'GET', path: SHARES_PATH, status: 200, body: { items: [] } },
+      {
+        method: 'POST',
+        path: SHARES_PATH,
+        status: 201,
+        body: { ...share({ includeDecision: true }), token: TOKEN },
+      },
+    ]);
+    renderDialog();
+    await screen.findByText('No active links.');
+    const box = screen.getByRole('checkbox', { name: /Show the hiring decision/ });
+    expect((box as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(box);
+    fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
+    expect(await screen.findByText(`${window.location.origin}/r/${TOKEN}`)).toBeTruthy();
+    const post = fetch.mock.calls.find(([, init]) => init?.method === 'POST');
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({
+      expiresInDays: 7,
+      includeDecision: true,
+    });
+    expect(screen.getByText('With decision')).toBeTruthy();
   });
 
   it('revokes after an inline confirmation and reloads the list', async () => {
