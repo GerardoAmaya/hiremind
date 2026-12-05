@@ -96,6 +96,13 @@ describe('SegmentedControl', () => {
     const first = within(group).getAllByRole('radio')[0]?.closest('label')?.className ?? '';
     expect(first).toMatch(/(^| )border-b( |$)/);
     expect(first).toContain('sm:border-r');
+    // Etiquetas largas (otro idioma, conteos de dos cifras) envuelven en vez de salirse.
+    const text = within(group)
+      .getAllByRole('radio')[1]
+      ?.closest('label')
+      ?.querySelector('span.font-mono');
+    expect(text?.className).toContain('whitespace-normal');
+    expect(text?.className).not.toContain('whitespace-nowrap');
   });
 });
 

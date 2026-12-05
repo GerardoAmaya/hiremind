@@ -49,24 +49,35 @@ export async function TrustLedger({
       dd: t('salaryValue', { count: salaried, total }),
     });
   }
+  // Solo con la fila de salario (cinco filas): en pantallas bajas el rótulo queda para lectores y
+  // las filas se compactan, para no empujar la primera vacante bajo el pliegue (1280x720). Con
+  // cuatro filas se ve como en A1.
+  const compact = salaried > 0;
   return (
-    <HudFrame className={cn('self-start px-5 pb-2 pt-4 lg-short:pt-2', className)}>
-      {/* En pantallas bajas el rótulo queda solo para lectores y las filas se compactan: con la fila
-          de salario, el ledger no empuja la primera vacante bajo el pliegue (1280x720). */}
+    <HudFrame
+      className={cn('self-start px-5 pb-2 pt-4', compact && 'lg-short:pt-2', className)}
+      data-ledger-compact={compact ? '' : undefined}
+    >
       <p
         id="careers-ledger"
-        className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-text-2 lg-short:sr-only"
+        className={cn(
+          'font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-text-2',
+          compact && 'lg-short:sr-only',
+        )}
       >
         {t('label')}
       </p>
       <dl
         aria-labelledby="careers-ledger"
-        className="hm-ledger-in mt-2 divide-y divide-border lg-short:mt-0"
+        className={cn('hm-ledger-in mt-2 divide-y divide-border', compact && 'lg-short:mt-0')}
       >
         {rows.map((row) => (
           <div
             key={row.key}
-            className="grid grid-cols-[6.25rem_minmax(0,1fr)] items-baseline gap-3 py-3 lg-short:py-1.5"
+            className={cn(
+              'grid grid-cols-[6.25rem_minmax(0,1fr)] items-baseline gap-3 py-3',
+              compact && 'lg-short:py-1.5',
+            )}
           >
             <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-text-2">
               {row.dt}

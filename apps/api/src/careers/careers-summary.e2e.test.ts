@@ -112,7 +112,7 @@ describe('careers public summary fields: process, opted-in salary, benefits (e2e
       expect(raw).not.toContain('salaryMin');
     });
 
-    it('the embed source (the same list) and the detail apply the same rule', async () => {
+    it('the detail applies the same salary rule as the list (the embed renders the list)', async () => {
       // El insertable (/careers/<slug>/embed) se pinta con esta misma respuesta de la lista.
       const page = await list(slug);
       for (const job of page.jobs) {

@@ -38,7 +38,8 @@ export function ProcessModeSwitch({
         value={mode}
         onChange={setMode}
         options={panels.map((panel) => ({ value: panel.mode, label: panel.label }))}
-        className="max-w-xl"
+        // Ancho según sus etiquetas (sin tope fijo que las corte), nunca más que la columna.
+        className="w-full sm:w-fit sm:max-w-full"
       />
       {panels.map((panel) => (
         <div key={panel.mode} hidden={panel.mode !== mode} data-process-mode={panel.mode}>

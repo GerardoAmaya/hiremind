@@ -62,6 +62,26 @@ describe('BenefitsSection', () => {
     expect(english).toContain('In 7 of 9 roles');
   });
 
+  it('boxes every cell on its own: one or two benefits leave no stray rule over empty columns', async () => {
+    for (const count of [1, 2]) {
+      const benefits = Array.from({ length: count }, (_, index) => ({
+        label: `Beneficio ${String(index)}`,
+        count: 1,
+      }));
+      const markup = await html(BenefitsSection({ benefits, total: 3, folio: '03' }));
+      const list = /<ul[^>]*class="([^"]*)"/.exec(markup)?.[1] ?? '';
+      // El contenedor no dibuja bordes (la línea correría sobre columnas sin celda).
+      expect(list).not.toMatch(/(^| )border/);
+      const cells = [...markup.matchAll(/<li[^>]*class="([^"]*)"/g)].map((match) => match[1]);
+      expect(cells).toHaveLength(count);
+      for (const cell of cells) {
+        expect(cell).toMatch(/(^| )border( |$)/);
+        expect(cell).toContain('-mt-px');
+        expect(cell).toContain('-ml-px');
+      }
+    }
+  });
+
   it('renders nothing without benefits or roles (no empty heading)', async () => {
     expect(await html(BenefitsSection({ benefits: [], total: 9, folio: '03' }))).toBe('');
     expect(
@@ -77,6 +97,15 @@ describe('TrustLedger salary row', () => {
     expect(shown).toContain('Publicado en 4 de 9 vacantes');
     const hidden = await html(TrustLedger({ org: 'Acme', salaried: 0, total: 9 }));
     expect(hidden).not.toContain('Salario');
+  });
+
+  it('compacts the ledger on short screens only when the salary row is added', async () => {
+    const withSalary = await html(TrustLedger({ org: 'Acme', salaried: 4, total: 9 }));
+    expect(withSalary).toContain('lg-short:sr-only');
+    expect(withSalary).toContain('lg-short:py-1.5');
+    // Sin salario (cuatro filas) el rótulo se ve siempre, como en A1.
+    const withoutSalary = await html(TrustLedger({ org: 'Acme', salaried: 0, total: 9 }));
+    expect(withoutSalary).not.toContain('lg-short:');
   });
 });
 

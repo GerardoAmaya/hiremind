@@ -36,16 +36,13 @@ export async function BenefitsSection({
         </div>
         <p className="max-w-[60ch] text-pretty text-lg text-text-2">{t('lede')}</p>
       </div>
-      {/* Bordes por celda (derecho e inferior) más el superior e izquierdo del contenedor: una
-          fila incompleta no deja un bloque gris vacío. */}
-      <ul
-        data-reveal="stagger"
-        className="mt-8 grid border-l border-t border-border sm:grid-cols-2 lg:grid-cols-3"
-      >
+      {/* Borde completo en cada celda, con los bordes compartidos solapados (-1 px): una fila
+          incompleta no deja un bloque gris ni una línea suelta sobre columnas vacías. */}
+      <ul data-reveal="stagger" className="mt-8 grid pl-px pt-px sm:grid-cols-2 lg:grid-cols-3">
         {benefits.map((benefit) => (
           <li
             key={benefit.label}
-            className="flex min-h-[5.5rem] flex-col justify-between gap-3 border-b border-r border-border px-5 py-4"
+            className="-ml-px -mt-px flex min-h-[5.5rem] flex-col justify-between gap-3 border border-border px-5 py-4"
           >
             <span className="text-pretty break-words text-base leading-snug text-foreground">
               {benefit.label}

@@ -309,7 +309,11 @@ test.describe('careers polish', () => {
       await v.content(),
       await (await v.request.get(`/careers/${slug}/embed`)).text(),
     ]) {
-      expect(html).not.toMatch(/30[.,]000|42[.,]000/);
+      // Formateado (30.000, 30,000, 30 000) o crudo en las props del cliente ("min":30000).
+      expect(html).not.toMatch(/\b30[.,\s\u00a0\u202f]?000\b|\b42[.,\s\u00a0\u202f]?000\b/);
+      for (const field of ['showSalary', 'salaryMin', 'salaryMax']) {
+        expect(html).not.toContain(field);
+      }
     }
     const benefits = v.locator('#beneficios');
     await expect(
