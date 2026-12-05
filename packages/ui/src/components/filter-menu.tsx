@@ -120,10 +120,17 @@ export function FilterMenu<T extends string>({
       >
         <span className="label-mono">{label}</span>
         {count > 0 ? (
-          <span className="inline-flex h-5 min-w-5 items-center justify-center bg-amber px-1 font-mono text-[0.6875rem] font-medium tabular-nums text-on-amber">
-            {count}
-            <span className="sr-only">, {selectedLabel(count)}</span>
-          </span>
+          // El dígito visible no entra al nombre accesible (se leería dos veces): una sola frase
+          // para lectores de pantalla, separada de la etiqueta ("Modalidad (1 seleccionada)").
+          <>
+            <span
+              aria-hidden
+              className="inline-flex h-5 min-w-5 items-center justify-center bg-amber px-1 font-mono text-[0.6875rem] font-medium tabular-nums text-on-amber"
+            >
+              {count}
+            </span>
+            <span className="sr-only"> ({selectedLabel(count)})</span>
+          </>
         ) : null}
         <Icon
           name="chevronDown"

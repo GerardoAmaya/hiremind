@@ -5779,16 +5779,16 @@
       "posted": "Posted on",
       "toolbarLabel": "Search and filter roles",
       "searchLabel": "Search roles",
-      "searchPlaceholder": "Search by title, stack or city",
+      "searchPlaceholder": "Role, stack or location",
       "clearSearch": "Clear search",
       "facetCategory": "Area",
       "facetLevel": "Level",
       "facetWorkplace": "Work mode",
       "selectedCount": "{count, plural, one {# selected} other {# selected}}",
-      "clearFacet": "Clear selection",
+      "clearFacet": "Clear",
       "removeFilter": "Remove filter",
       "activeFilters": "Active filters",
-      "clearAll": "Clear all",
+      "clearAll": "Clear filters",
       "filters": "Filters",
       "filtersTitle": "Filter roles",
       "showResults": "{count, plural, =0 {No results} one {Show # role} other {Show # roles}}",
@@ -5799,7 +5799,9 @@
       "moreStack": "{count, plural, one {and # more technology} other {and # more technologies}}",
       "level": "Level",
       "language": "Interview language",
-      "newTab": "opens in a new tab"
+      "newTab": "opens in a new tab",
+      "showingAll": "{count, plural, one {# role} other {# roles}}",
+      "byArea": "by area"
     },
     "categories": {
       "ENGINEERING": "Engineering",
@@ -6536,7 +6538,8 @@
     "job": "Role",
     "conversion": "View → confirmed",
     "unpublished": "Unpublished",
-    "conversionNote": "Days are counted in UTC. A person counts once per tab even if they reload."
+    "conversionNote": "Days are counted in UTC. A person counts once per tab even if they reload.",
+    "noRate": "Not enough data"
   },
   "careersEmbed": {
     "title": "Embed on your site",
@@ -6550,7 +6553,7 @@
     },
     "language": "Language",
     "languages": {
-      "auto": "Automatic",
+      "auto": "Auto",
       "es": "Español",
       "en": "English"
     },

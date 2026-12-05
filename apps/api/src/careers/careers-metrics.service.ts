@@ -41,8 +41,11 @@ function addDays(day: string, delta: number): string {
  * Heurística de bots y clientes automáticos por User-Agent. Sin UA (o uno ridículamente corto)
  * tampoco cuenta: un navegador real siempre lo manda.
  */
+// Sin "telegram", "whatsapp", "slack", "discord" ni "preview": los navegadores dentro de esas apps
+// los incluyen en su UA y son personas reales; sus crawlers de vista previa ya caen en "bot" (y
+// no ejecutan JavaScript). El fetcher de WhatsApp solo se reconoce por su forma "WhatsApp/x.y".
 const BOT_UA =
-  /bot|crawl|spider|slurp|scrap|headless|lighthouse|pagespeed|gtmetrix|preview|facebookexternalhit|whatsapp|telegram|slack|discord|embedly|curl|wget|python|httpclient|http-client|axios|node-fetch|undici|go-http|java\/|okhttp|libwww|monitor|uptime|pingdom|phantom|selenium|puppeteer|playwright/i;
+  /bot|crawl|spider|slurp|scrap|headless|lighthouse|pagespeed|gtmetrix|facebookexternalhit|^whatsapp\/|embedly|curl|wget|python|httpclient|http-client|axios|node-fetch|undici|go-http|java\/|okhttp|libwww|monitor|uptime|pingdom|phantom|selenium|puppeteer|playwright/i;
 
 export function isLikelyBot(userAgent: string | undefined): boolean {
   if (userAgent === undefined || userAgent.trim().length < 20) return true;

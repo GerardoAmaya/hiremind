@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { BrandMark, Icon } from '@hiremind/ui';
 import { EmbedHeight } from '@/features/careers/embed-height';
+import { EMBED_CONTENT_ID } from '@/lib/careers/embed-protocol';
 import { JobCard } from '@/features/careers/job-card';
 import { careersPath } from '@/lib/api/careers';
 import { byNewest } from '@/lib/careers/filters';
@@ -46,7 +47,8 @@ export default async function CareersEmbedPage({
   return (
     <div data-theme={theme} className="min-h-screen bg-background">
       <EmbedHeight />
-      <main className="mx-auto max-w-5xl space-y-5 px-4 py-5 sm:px-5">
+      {/* El alto automático mide este <main> (su contenido), no el contenedor de pantalla completa. */}
+      <main id={EMBED_CONTENT_ID} className="mx-auto max-w-5xl space-y-5 px-4 py-5 sm:px-5">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div className="flex min-w-0 items-center gap-3">
             <BrandMark

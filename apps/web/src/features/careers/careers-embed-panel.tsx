@@ -63,7 +63,8 @@ export function CareersEmbedPanel({ slug, orgName }: { slug: string; orgName: st
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5">
-          <div className="flex flex-wrap gap-5">
+          {/* Los controles no se encogen (sus etiquetas se cortaban): si no caben, bajan de línea. */}
+          <div className="flex flex-wrap gap-5 [&>fieldset]:shrink-0">
             <SegmentedControl<EmbedTheme>
               name={`${uid}-theme`}
               legend={t('theme')}

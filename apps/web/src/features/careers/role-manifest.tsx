@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   startTransition,
   useCallback,
@@ -12,7 +12,7 @@ import {
   useState,
   ViewTransition,
 } from 'react';
-import type { JobCategory, PublicJobSummary } from '@hiremind/shared';
+import type { JobCategory, PublicJobSummary, WorkplaceType } from '@hiremind/shared';
 import {
   Button,
   CategoryMark,
@@ -42,7 +42,10 @@ import {
   WORKPLACE_ORDER,
   type FacetKey,
   type ManifestFilters,
+  type SearchJob,
+  type SearchLabels,
 } from '@/lib/careers/filters';
+import { formatLocation } from '@/lib/careers/posting';
 import { JobCard } from './job-card';
 
 export interface RoleManifestProps {
@@ -53,6 +56,12 @@ export interface RoleManifestProps {
   /** La URL traía un filtro que no existe en la lista: se reemplaza por la limpia al montar. */
   readonly staleQuery?: boolean;
 }
+
+/** Vacantes mínimas por área para agrupar (con menos, la lista plana se lee mejor). */
+export const GROUP_MIN = 3;
+
+/** La cascada de entrada dura ~1 s con 9 tarjetas; después la clase se retira (no se repite). */
+const STAGGER_MS = 1200;
 
 /** Espera antes de escribir la búsqueda en la URL (la lista se filtra al instante igual). */
 const QUERY_URL_DELAY_MS = 300;
@@ -66,23 +75,51 @@ const sameFilters = (a: ManifestFilters, b: ManifestFilters) =>
  * "Limpiar". En móvil, las facetas viven en una hoja inferior. Todo se sincroniza con la URL
  * (compartible; atrás y adelante funcionan) y el estado inicial llega del servidor.
  *
- * Sin filtros, las tarjetas se agrupan por área (vista de conjunto); con cualquier filtro o
- * búsqueda, la lista es plana y de la más reciente a la más vieja (los encabezados de grupo ya no
- * ayudan cuando se está buscando algo concreto).
+ * Por defecto la lista es plana y de la más reciente a la más vieja: cada tarjeta ya lleva su área.
+ * Solo se agrupa por área cuando paga (sin filtros y con al menos GROUP_MIN vacantes en CADA
+ * área); con grupos de una o dos tarjetas la página se vuelve larga, con filas a medio llenar y
+ * encabezados que repiten lo que dice cada tarjeta. Una sola lista estable (los encabezados son
+ * elementos de la misma rejilla) conserva la identidad de las tarjetas al filtrar: no se vuelven
+ * a montar ni a animar; la cascada de entrada solo se ve al cargar la página.
  */
 export function RoleManifest({ slug, jobs, initial, staleQuery = false }: RoleManifestProps) {
   const t = useTranslations('careers.manifest');
   const tc = useTranslations('careers.categories');
   const tl = useTranslations('careers.levels');
   const tw = useTranslations('careers.posting.workplace');
+  const tp = useTranslations('careers.posting');
+  const locale = useLocale();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const uid = useId();
   const [filters, setFilters] = useState<ManifestFilters>(initial);
   const [sheetOpen, setSheetOpen] = useState(false);
+  // Cascada de entrada solo en la primera pintura: filtrar no debe hacer parpadear resultados.
+  const [entering, setEntering] = useState(true);
   const queryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const categoryLabel = useCallback((category: JobCategory) => tc(category), [tc]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setEntering(false);
+    }, STAGGER_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, []);
+
+  // La búsqueda mira los mismos textos que muestra la tarjeta, en el idioma de la página.
+  const searchLabels = useMemo<SearchLabels>(
+    () => ({
+      category: (category: JobCategory) => tc(category),
+      location: (job: SearchJob) => {
+        const where = formatLocation(job.location, locale);
+        if (where === null) return '';
+        return job.workplaceType === 'REMOTE' ? tp('remoteFrom', { country: where }) : where;
+      },
+      workplace: (mode: WorkplaceType) => tw(mode),
+    }),
+    [tc, tp, tw, locale],
+  );
   const facets = useMemo(() => availableFacets(jobs), [jobs]);
 
   const writeUrl = useCallback(
@@ -169,11 +206,10 @@ export function RoleManifest({ slug, jobs, initial, staleQuery = false }: RoleMa
   };
 
   const visible = useMemo(
-    () => filterJobs(jobs, filters, categoryLabel),
-    [jobs, filters, categoryLabel],
+    () => filterJobs(jobs, filters, searchLabels),
+    [jobs, filters, searchLabels],
   );
   const filtering = isFiltering(filters);
-  const grouped = !filtering && facets.categories.length > 1;
   const groups = useMemo(() => {
     const map = new Map<JobCategory, PublicJobSummary[]>();
     for (const job of visible) map.set(job.category, [...(map.get(job.category) ?? []), job]);
@@ -183,6 +219,15 @@ export function RoleManifest({ slug, jobs, initial, staleQuery = false }: RoleMa
     });
   }, [visible]);
   const flat = useMemo(() => byNewest(visible), [visible]);
+  const grouped =
+    !filtering && groups.length > 1 && groups.every(([, items]) => items.length >= GROUP_MIN);
+  // Una sola rejilla para ambos modos: en agrupado, cada encabezado ocupa una fila completa.
+  const rows: readonly GridRow[] = grouped
+    ? groups.flatMap(([category, items]) => [
+        { kind: 'group' as const, category, count: items.length },
+        ...items.map((job) => ({ kind: 'job' as const, job })),
+      ])
+    : flat.map((job) => ({ kind: 'job' as const, job }));
 
   if (jobs.length === 0) {
     return (
@@ -216,7 +261,7 @@ export function RoleManifest({ slug, jobs, initial, staleQuery = false }: RoleMa
     // Una faceta con una sola opción no filtra nada útil (y sin datos de modalidad, no existe).
     .filter((facet) => facet.options.length > 1 || facet.selected.length > 0)
     .map((facet) => {
-      const counts = facetCounts(jobs, filters, facet.key, categoryLabel);
+      const counts = facetCounts(jobs, filters, facet.key, searchLabels);
       return {
         ...facet,
         options: facet.options.map((option) => ({
@@ -280,10 +325,15 @@ export function RoleManifest({ slug, jobs, initial, staleQuery = false }: RoleMa
                 <Icon name="sliders" size={16} />
                 <span className="label-mono">{t('filters')}</span>
                 {activeCount > 0 ? (
-                  <span className="inline-flex h-5 min-w-5 items-center justify-center bg-amber px-1 font-mono text-[0.6875rem] font-medium tabular-nums text-on-amber">
-                    {activeCount}
-                    <span className="sr-only">, {t('selectedCount', { count: activeCount })}</span>
-                  </span>
+                  <>
+                    <span
+                      aria-hidden
+                      className="inline-flex h-5 min-w-5 items-center justify-center bg-amber px-1 font-mono text-[0.6875rem] font-medium tabular-nums text-on-amber"
+                    >
+                      {activeCount}
+                    </span>
+                    <span className="sr-only"> ({t('selectedCount', { count: activeCount })})</span>
+                  </>
                 ) : null}
               </button>
             </>
@@ -292,9 +342,11 @@ export function RoleManifest({ slug, jobs, initial, staleQuery = false }: RoleMa
 
         <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2">
           <p role="status" className="label-mono text-text-3">
-            {t('showing', { count: visible.length, total: jobs.length })}
-            {filtering && visible.length > 1 ? (
-              <span className="text-text-3"> · {t('newestFirst')}</span>
+            {filtering
+              ? t('showing', { count: visible.length, total: jobs.length })
+              : t('showingAll', { count: jobs.length })}
+            {visible.length > 1 ? (
+              <span className="text-text-3"> · {grouped ? t('byArea') : t('newestFirst')}</span>
             ) : null}
           </p>
           {tokens.length > 0 ? (
@@ -334,25 +386,42 @@ export function RoleManifest({ slug, jobs, initial, staleQuery = false }: RoleMa
             {t('clearFilters')}
           </Button>
         </div>
-      ) : grouped ? (
-        <div className="space-y-10">
-          {groups.map(([category, items]) => (
-            <section key={category} aria-labelledby={`${uid}-group-${category}`}>
-              <h3
-                id={`${uid}-group-${category}`}
-                className="mb-3 flex items-baseline gap-3 border-b border-border pb-2"
-              >
-                <CategoryMark code={CATEGORY_CODE[category]} label={tc(category)} />
-                <span className="font-mono text-xs tabular-nums text-text-3">
-                  {t('groupCount', { count: items.length })}
-                </span>
-              </h3>
-              <CardGrid slug={slug} jobs={items} headingLevel={4} />
-            </section>
-          ))}
-        </div>
       ) : (
-        <CardGrid slug={slug} jobs={flat} headingLevel={3} />
+        <ul
+          className={cn(
+            'grid gap-3 md:grid-cols-2',
+            // Filas iguales en la lista plana; con encabezados, cada fila mide lo suyo.
+            !grouped && 'auto-rows-fr',
+            entering && 'hm-stagger',
+          )}
+        >
+          {rows.map((row) =>
+            row.kind === 'group' ? (
+              <li
+                key={`group-${row.category}`}
+                className="col-span-full flex items-baseline gap-3 border-b border-border pb-2 pt-6 first:pt-0"
+              >
+                <h3 className="flex items-baseline gap-3">
+                  <CategoryMark code={CATEGORY_CODE[row.category]} label={tc(row.category)} />
+                  <span className="font-mono text-xs tabular-nums text-text-3">
+                    {t('groupCount', { count: row.count })}
+                  </span>
+                </h3>
+              </li>
+            ) : (
+              <ViewTransition key={row.job.id}>
+                <li className="min-w-0">
+                  <JobCard
+                    slug={slug}
+                    job={row.job}
+                    headingLevel={grouped ? 4 : 3}
+                    showCategory={!grouped}
+                  />
+                </li>
+              </ViewTransition>
+            ),
+          )}
+        </ul>
       )}
 
       <Modal
@@ -396,7 +465,9 @@ export function RoleManifest({ slug, jobs, initial, staleQuery = false }: RoleMa
                         'inline-flex min-h-11 items-center gap-2 border px-3.5 text-sm transition-colors duration-150',
                         pressed
                           ? 'border-amber bg-amber/12 text-foreground'
-                          : 'border-border text-text-2 hover:border-control hover:text-foreground',
+                          : option.count === 0
+                            ? 'border-border text-text-3 hover:border-control'
+                            : 'border-border text-text-2 hover:border-control hover:text-foreground',
                       )}
                     >
                       {pressed ? <Icon name="check" size={14} className="text-amber-text" /> : null}
@@ -411,7 +482,7 @@ export function RoleManifest({ slug, jobs, initial, staleQuery = false }: RoleMa
             </fieldset>
           ))}
         </div>
-        <div className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-border bg-panel px-5 py-4">
+        <div className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-border bg-panel px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <Button variant="ghost" onClick={clearAll} disabled={!filtering}>
             {t('clearAll')}
           </Button>
@@ -428,24 +499,6 @@ export function RoleManifest({ slug, jobs, initial, staleQuery = false }: RoleMa
   );
 }
 
-function CardGrid({
-  slug,
-  jobs,
-  headingLevel,
-}: {
-  slug: string;
-  jobs: readonly PublicJobSummary[];
-  headingLevel: 3 | 4;
-}) {
-  return (
-    <ul className="hm-stagger grid auto-rows-fr gap-3 md:grid-cols-2">
-      {jobs.map((job) => (
-        <ViewTransition key={job.id}>
-          <li className="min-w-0">
-            <JobCard slug={slug} job={job} headingLevel={headingLevel} />
-          </li>
-        </ViewTransition>
-      ))}
-    </ul>
-  );
-}
+type GridRow =
+  | { readonly kind: 'group'; readonly category: JobCategory; readonly count: number }
+  | { readonly kind: 'job'; readonly job: PublicJobSummary };

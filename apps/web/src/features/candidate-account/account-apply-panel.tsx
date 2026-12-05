@@ -7,7 +7,7 @@ import { APPLICATION_MOTIVATION_MAX, type CandidateSession, type Locale } from '
 import { Button, Checkbox, Icon, Notice, TextArea } from '@hiremind/ui';
 import { candidateAccountApi } from '@/lib/api/candidate-account';
 import { isApiError } from '@/lib/api/errors';
-import { careersPath } from '@/lib/api/careers';
+import { careersPath } from '@/lib/careers/paths';
 import { getTurnstileToken } from '@/lib/demo/turnstile';
 import { initialsOf, signInHref } from '@/lib/candidate/paths';
 

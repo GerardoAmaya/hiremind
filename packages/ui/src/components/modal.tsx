@@ -50,6 +50,17 @@ export function Modal({
     };
   }, [open, initialFocus]);
 
+  // Con el diálogo abierto la página de fondo no se desplaza (en iOS se movía bajo el velo). Clase
+  // en <html> definida en base.css: sin estilos inline (CSP).
+  useEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    root.classList.add('hm-scroll-lock');
+    return () => {
+      root.classList.remove('hm-scroll-lock');
+    };
+  }, [open]);
+
   if (!open) return null;
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {

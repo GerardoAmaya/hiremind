@@ -150,7 +150,5 @@ export function createCareersApi(client: ApiClient = apiClient) {
 
 export const careersApi = createCareersApi();
 
-/** Ruta pública de la página de empleos de una empresa (y de un puesto). */
-export function careersPath(slug: string, jobId?: string): string {
-  return jobId ? `/careers/${seg(slug)}/${seg(jobId)}` : `/careers/${seg(slug)}`;
-}
+// La ruta pública vive en un módulo sin dependencias; se reexporta para los imports existentes.
+export { careersPath } from '@/lib/careers/paths';

@@ -155,6 +155,29 @@ describe('job filtering', () => {
     expect(normalizeText('Ingeniería')).toBe('ingenieria');
   });
 
+  it('searches what the card shows: country names and the localized work mode', () => {
+    const labels = {
+      category: () => '',
+      location: (job: { location: (typeof jobs)[number]['location'] }) =>
+        formatLocation(job.location, 'es') ?? '',
+      workplace: (mode: string) =>
+        ({ REMOTE: 'Remoto', HYBRID: 'Híbrido', ONSITE: 'Presencial' })[mode] ?? '',
+    };
+    // "Guatemala" también es el país de la vacante de QA; "Costa Rica" solo está como país.
+    expect(
+      filterJobs(jobs, { ...EMPTY_FILTERS, q: 'costa rica' }, labels).map((j) => j.id),
+    ).toEqual([UUID(3)]);
+    expect(
+      filterJobs(jobs, { ...EMPTY_FILTERS, q: 'el salvador' }, labels).map((j) => j.id),
+    ).toEqual([UUID(1)]);
+    expect(filterJobs(jobs, { ...EMPTY_FILTERS, q: 'remoto' }, labels).map((j) => j.id)).toEqual([
+      UUID(1),
+    ]);
+    expect(filterJobs(jobs, { ...EMPTY_FILTERS, q: 'hibrido' }, labels).map((j) => j.id)).toEqual([
+      UUID(2),
+    ]);
+  });
+
   it('combines facets with AND across facets and OR inside one facet', () => {
     const filters = {
       ...EMPTY_FILTERS,

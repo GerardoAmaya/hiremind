@@ -1,4 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { apiClient } from '../security/support.js';
@@ -233,10 +235,13 @@ test.describe('careers polish', () => {
     await expect(v.getByRole('link', { name: new RegExp(onsiteTitle) })).toBeVisible();
     // Búsqueda: "/" la enfoca y filtra al escribir.
     await v.goto(`/careers/${slug}`);
-    await v.keyboard.press('/');
-    await expect(
-      v.getByRole('searchbox', { name: t('careers.manifest.searchLabel') }),
-    ).toBeFocused();
+    const searchbox = v.getByRole('searchbox', { name: t('careers.manifest.searchLabel') });
+    // El atajo vive en un efecto: se reintenta hasta que la página terminó de hidratar.
+    await expect(async () => {
+      await v.keyboard.press('/');
+      await expect(searchbox).toBeFocused({ timeout: 1_000 });
+    }).toPass();
+    await expect(searchbox).toHaveValue('');
     await v.keyboard.type('riesgo');
     await expect(v.getByRole('link', { name: new RegExp(remoteTitle) })).toHaveCount(0);
     await expect(v).toHaveURL(/q=riesgo/);
@@ -253,9 +258,59 @@ test.describe('careers polish', () => {
     expect(overflow, 'horizontal overflow at 320px').toBe(false);
     await v.keyboard.press('Escape');
     await expect(filterSheet).toHaveCount(0);
+    // Tarjetas a 320 px: ninguna etiqueta de stack queda recortada fuera de su fila (cada una se
+    // trunca y "+N" queda siempre visible).
+    const clipped = await v.evaluate(() =>
+      [...document.querySelectorAll('article ul')].flatMap((list) => {
+        const box = list.getBoundingClientRect();
+        return [...list.querySelectorAll('li')]
+          .filter((li) => li.getClientRects().length > 0)
+          .filter((li) => {
+            const r = li.getBoundingClientRect();
+            return r.bottom > box.bottom + 0.5 || r.right > box.right + 0.5;
+          })
+          .map((li) => li.textContent);
+      }),
+    );
+    expect(clipped, 'stack tags clipped at 320px').toEqual([]);
     await v.setViewportSize({ width: 1440, height: 900 });
     await v.goto(`/careers/${slug}`);
     expect(await seriousViolations(v), 'branded careers page').toEqual([]);
+    // Página insertable enmarcada por otro documento con el script del snippet: el iframe crece
+    // hasta el alto del contenido (no se queda en los 480 px iniciales). 360 px: una columna.
+    const host = await visitor.newPage();
+    const webOrigin = new URL(v.url()).origin;
+    // Sitio "de la empresa" en OTRO origen: un servidor HTTP local de la prueba (un documento
+    // simulado con route() cuenta como red pública y Chrome bloquea el iframe hacia localhost).
+    const hostHtml = `<!doctype html><html><body style="margin:0">
+      <iframe id="hm" src="${webOrigin}/careers/${slug}/embed?theme=light"
+        style="display:block;width:360px;height:480px;border:0"></iframe>
+      <script>
+        var frame = document.getElementById('hm');
+        window.addEventListener('message', function (event) {
+          if (event.origin !== ${JSON.stringify(webOrigin)} || event.source !== frame.contentWindow) return;
+          var data = event.data;
+          if (!data || data.type !== 'hiremind:embed:height' || typeof data.height !== 'number') return;
+          frame.style.height = Math.min(Math.max(Math.round(data.height), 240), 20000) + 'px';
+        });
+      </script></body></html>`;
+    const hostServer = createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      res.end(hostHtml);
+    });
+    await new Promise<void>((resolve) => hostServer.listen(0, '127.0.0.1', resolve));
+    const { port } = hostServer.address() as AddressInfo;
+    await host.goto(`http://127.0.0.1:${String(port)}/`);
+    const frameHeight = () =>
+      host.evaluate(() => document.getElementById('hm')?.getBoundingClientRect().height ?? 0);
+    await expect.poll(frameHeight).toBeGreaterThan(480);
+    const content = await host
+      .frameLocator('#hm')
+      .locator('#hm-embed-content')
+      .evaluate((el) => Math.ceil(el.getBoundingClientRect().height));
+    expect(Math.abs((await frameHeight()) - content)).toBeLessThanOrEqual(2);
+    await host.close();
+    hostServer.close();
     await shot(v, 'company-dark-1440');
     const orgOg = await v.locator('meta[property="og:image"]').getAttribute('content');
     expect(await v.locator('meta[name="twitter:card"]').getAttribute('content')).toBe(

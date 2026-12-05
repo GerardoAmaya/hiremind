@@ -3,11 +3,13 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import type { CareersMetrics, PublicJobSummary, SessionResponse } from '@hiremind/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionProvider } from '@/features/shell/session-context';
+import { EMBED_CONTENT_ID } from '@/lib/careers/embed-protocol';
 import { EMPTY_FILTERS } from '@/lib/careers/filters';
 import { ORG, UUID } from '@/test/challenge-fixtures';
 import { mockFetch, renderWithIntl } from '@/test/render';
 import { CareersEmbedPanel } from './careers-embed-panel';
 import { CareersMetricsView, deltaPercent, parseMetricsRange } from './careers-metrics';
+import { EmbedHeight } from './embed-height';
 import { JobCard } from './job-card';
 import { RoleManifest } from './role-manifest';
 
@@ -61,17 +63,34 @@ const cardTitles = () =>
   screen.queryAllByRole('article').map((card) => within(card).getByRole('link').textContent);
 
 describe('RoleManifest filter toolbar', () => {
-  it('groups by area without filters and renders uniform cards with capped stack tags', () => {
+  it('lists roles flat and newest first by default (small areas are not grouped)', () => {
     renderWithIntl(<RoleManifest slug="acme" jobs={JOBS} initial={EMPTY_FILTERS} />);
     // jsdom aún no mapea <search> a su rol implícito: se comprueba el landmark directamente.
     expect(document.querySelector('search')?.getAttribute('aria-label')).toBe(
       'Search and filter roles',
     );
-    // Encabezados de grupo por área.
+    // Áreas de 1 y 2 vacantes: sin encabezados de grupo, cada tarjeta lleva su área.
+    expect(screen.queryByRole('heading', { level: 3, name: /^Engineering/ })).toBeNull();
+    expect(cardTitles()).toEqual(['Frontend React', 'QA Automation', 'Backend Node']);
+    expect(screen.getAllByRole('article')).toHaveLength(3);
+    expect(screen.getByRole('status').textContent).toBe('3 roles · newest first');
+  });
+
+  it('groups by area only when every area has enough roles, in one stable grid', () => {
+    const many = [
+      ...[1, 2, 3].map((n) => job(n, { title: `Eng ${String(n)}` })),
+      ...[4, 5, 6].map((n) => job(n, { title: `QA ${String(n)}`, category: 'QA' })),
+    ];
+    renderWithIntl(<RoleManifest slug="acme" jobs={many} initial={EMPTY_FILTERS} />);
     expect(screen.getByRole('heading', { level: 3, name: /Engineering/ })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 3, name: /^QA/ })).toBeTruthy();
-    expect(screen.getAllByRole('article')).toHaveLength(3);
-    expect(screen.getByRole('status').textContent).toContain('3 roles of 3');
+    expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(6);
+    expect(screen.getByRole('status').textContent).toBe('6 roles · by area');
+    // Encabezados y tarjetas viven en la misma lista (no se vuelven a montar al filtrar).
+    expect(document.querySelectorAll('ul.grid')).toHaveLength(1);
+    // El área no se repite dentro de las tarjetas bajo su encabezado.
+    const first = screen.getAllByRole('article')[0];
+    expect(first?.textContent).not.toContain('Engineering');
   });
 
   it('filters while typing, switches to a flat newest-first list and syncs the URL', () => {
@@ -128,7 +147,7 @@ describe('RoleManifest filter toolbar', () => {
     expect(within(tokens).getAllByRole('button')).toHaveLength(2);
     fireEvent.click(within(tokens).getByRole('button', { name: /Remove filter: Level, Senior/ }));
     expect(push).toHaveBeenLastCalledWith(null, '', '/careers/acme?category=QA');
-    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(push).toHaveBeenLastCalledWith(null, '', '/careers/acme');
     expect(screen.getAllByRole('article')).toHaveLength(3);
   });
@@ -152,7 +171,10 @@ describe('RoleManifest filter toolbar', () => {
     );
     expect(replace).toHaveBeenCalledWith(null, '', '/careers/acme?q=cobol');
     expect(screen.getByText('No roles match those filters')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    // Un solo verbo para limpiar: en la barra y en el estado vacío.
+    const clears = screen.getAllByRole('button', { name: 'Clear filters' });
+    expect(clears).toHaveLength(2);
+    fireEvent.click(clears[1]!);
     expect(screen.getAllByRole('article')).toHaveLength(3);
   });
 
@@ -186,13 +208,15 @@ describe('JobCard', () => {
     expect(link.getAttribute('rel')).toBe('noopener');
     expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('Role 7');
     const tags = within(screen.getByRole('list', { name: 'Stack' })).getAllByRole('listitem');
-    expect(tags.map((tag) => tag.textContent)).toEqual([
-      'A1',
-      'B2',
-      'C3',
-      'D4',
-      '+2and 2 more technologies',
-    ]);
+    expect(tags.slice(0, 4).map((tag) => tag.textContent)).toEqual(['A1', 'B2', 'C3', 'D4']);
+    // La cuarta se oculta en pantallas angostas y "+N" cuenta lo oculto en cada ancho; el
+    // indicador nunca se recorta (shrink-0) y cada etiqueta se trunca en vez de saltar de línea.
+    expect(tags[3]?.className).toContain('max-sm:hidden');
+    const more = tags[4];
+    expect(more?.className).toContain('shrink-0');
+    expect(more?.textContent).toContain('+3');
+    expect(more?.textContent).toContain('+2');
+    expect(more?.textContent).toContain('and 2 more technologies');
   });
 });
 
@@ -279,5 +303,54 @@ describe('CareersMetricsView', () => {
     expect(parseMetricsRange(null)).toBe(30);
     expect(deltaPercent(120, 150)).toBe(-20);
     expect(deltaPercent(5, 0)).toBeNull();
+  });
+});
+
+describe('EmbedHeight', () => {
+  it('posts the content height (not the iframe viewport) and follows it up and down', () => {
+    let resize: () => void = () => undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resize = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const postMessage = vi.fn();
+    const parent = Object.getOwnPropertyDescriptor(window, 'parent');
+    Object.defineProperty(window, 'parent', { value: { postMessage }, configurable: true });
+    const content = document.createElement('main');
+    content.id = EMBED_CONTENT_ID;
+    let height = 1709.4;
+    content.getBoundingClientRect = () => ({ height }) as DOMRect;
+    document.body.append(content);
+    // El viewport del iframe (lo que mediría <html> con h-full) no importa.
+    document.documentElement.getBoundingClientRect = () => ({ height: 480 }) as DOMRect;
+    try {
+      renderWithIntl(<EmbedHeight />);
+      expect(postMessage).toHaveBeenLastCalledWith(
+        { type: 'hiremind:embed:height', height: 1710 },
+        '*',
+      );
+      height = 920;
+      act(() => {
+        resize();
+      });
+      expect(postMessage).toHaveBeenLastCalledWith(
+        { type: 'hiremind:embed:height', height: 920 },
+        '*',
+      );
+      // Sin cambio de alto no se repite el mensaje.
+      act(() => {
+        resize();
+      });
+      expect(postMessage).toHaveBeenCalledTimes(2);
+    } finally {
+      content.remove();
+      if (parent) Object.defineProperty(window, 'parent', parent);
+    }
   });
 });

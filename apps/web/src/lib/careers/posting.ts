@@ -1,6 +1,7 @@
+// Solo constantes sin zod y tipos: lo usan componentes del cliente de la página de empleos.
 import {
   LOGO_VERSION_PATTERN,
-  orgSlugParamSchema,
+  ORG_SLUG_PARAM_PATTERN,
   type CountryCode,
   type JobLocation,
   type SalaryRange,
@@ -47,7 +48,7 @@ export function formatSalaryRange(salary: SalaryRange, locale: string): string {
  */
 export function logoPath(slug: string, version: string | null): string | null {
   if (version === null || !LOGO_VERSION_PATTERN.test(version)) return null;
-  if (!orgSlugParamSchema.safeParse(slug).success) return null;
+  if (!ORG_SLUG_PARAM_PATTERN.test(slug)) return null;
   return `/api/v1/careers/${slug}/logo?v=${version}`;
 }
 

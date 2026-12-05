@@ -1,9 +1,9 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import { orgSlugParamSchema } from '@hiremind/shared';
+import { ORG_SLUG_PARAM_PATTERN } from '@hiremind/shared';
 import { NotFoundView, type NotFoundCopy } from '@/features/shell/not-found-view';
-import { careersPath } from '@/lib/api/careers';
+import { careersPath } from '@/lib/careers/paths';
 
 /**
  * 404 de una vacante: el not-found de Next no recibe params, así que el slug sale de la URL (solo
@@ -11,12 +11,13 @@ import { careersPath } from '@/lib/api/careers';
  */
 export function JobNotFoundView({ copy, backLabel }: { copy: NotFoundCopy; backLabel: string }) {
   const params = useParams<{ orgSlug?: string }>();
-  const slug = orgSlugParamSchema.safeParse(params.orgSlug);
+  const slug = params.orgSlug;
+  const valid = typeof slug === 'string' && ORG_SLUG_PARAM_PATTERN.test(slug);
   return (
     <NotFoundView
       inset
       copy={copy}
-      links={slug.success ? [{ href: careersPath(slug.data), label: backLabel }] : []}
+      links={valid ? [{ href: careersPath(slug), label: backLabel }] : []}
     />
   );
 }

@@ -1,7 +1,8 @@
+// Solo tuplas simples y tipos: este módulo va al navegador y no debe cargar zod.
 import {
-  jobCategorySchema,
-  jobLevelSchema,
-  workplaceTypeSchema,
+  JOB_CATEGORY_VALUES,
+  JOB_LEVEL_VALUES,
+  WORKPLACE_TYPE_VALUES,
   type JobCategory,
   type JobLevel,
   type PublicJobSummary,
@@ -15,7 +16,7 @@ import {
  * Los links viejos con un solo valor (?category=QA) siguen funcionando.
  */
 export interface ManifestFilters {
-  /** Búsqueda libre (título, stack, ciudad o área). '' = sin búsqueda. */
+  /** Búsqueda libre (título, stack, ubicación, modalidad o área). '' = sin búsqueda. */
   readonly q: string;
   readonly categories: readonly JobCategory[];
   readonly levels: readonly JobLevel[];
@@ -31,9 +32,9 @@ export const EMPTY_FILTERS: ManifestFilters = { q: '', categories: [], levels: [
 export const SEARCH_MAX = 80;
 
 /** Orden fijo de cada faceta (también ordena la query: misma URL para la misma selección). */
-export const CATEGORY_ORDER = jobCategorySchema.options;
-export const LEVEL_ORDER = jobLevelSchema.options;
-export const WORKPLACE_ORDER = workplaceTypeSchema.options;
+export const CATEGORY_ORDER: readonly JobCategory[] = JOB_CATEGORY_VALUES;
+export const LEVEL_ORDER: readonly JobLevel[] = JOB_LEVEL_VALUES;
+export const WORKPLACE_ORDER: readonly WorkplaceType[] = WORKPLACE_TYPE_VALUES;
 
 /** Código corto de cada categoría (CategoryMark). */
 export const CATEGORY_CODE: Record<JobCategory, string> = {
@@ -154,17 +155,51 @@ export function normalizeText(value: string): string {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
-type SearchJob = FacetJob & Pick<PublicJobSummary, 'title' | 'stack' | 'location'>;
+export type SearchJob = FacetJob & Pick<PublicJobSummary, 'title' | 'stack' | 'location'>;
+
+/**
+ * Textos visibles de una vacante que entran a la búsqueda además del título y el stack, ya en el
+ * idioma de la página: el área, la ubicación como la muestra la tarjeta (ciudad y país) y la
+ * modalidad ("Remoto"). Se buscan los mismos textos que se ven.
+ */
+export interface SearchLabels {
+  readonly category: (category: JobCategory) => string;
+  readonly location?: ((job: SearchJob) => string) | undefined;
+  readonly workplace?: ((workplace: WorkplaceType) => string) | undefined;
+}
+
+/** Etiquetas de búsqueda: una función de área (compatibilidad) o el juego completo. */
+export type SearchLabelInput = SearchLabels | ((category: JobCategory) => string);
+
+const NO_LABELS: SearchLabels = { category: () => '' };
+
+function labelsOf(input: SearchLabelInput | undefined): SearchLabels {
+  if (input === undefined) return NO_LABELS;
+  return typeof input === 'function' ? { category: input } : input;
+}
 
 /**
  * ¿La vacante coincide con la búsqueda? Todas las palabras deben aparecer en el título, el stack,
- * la ciudad o el nombre del área (`categoryLabel`, en el idioma de la página).
+ * la ciudad, o en los textos visibles de `labels` (área, ubicación con país y modalidad). Sin
+ * acentos ni mayúsculas: "mexico" encuentra "México".
  */
-export function matchesQuery(job: SearchJob, q: string, categoryLabel = ''): boolean {
+export function matchesQuery(
+  job: SearchJob,
+  q: string,
+  labels?: SearchLabelInput | string,
+): boolean {
   const terms = normalizeText(q).split(/\s+/).filter(Boolean);
   if (terms.length === 0) return true;
+  const set = typeof labels === 'string' ? { category: () => labels } : labelsOf(labels);
   const haystack = normalizeText(
-    [job.title, ...job.stack, job.location?.city ?? '', categoryLabel].join(' '),
+    [
+      job.title,
+      ...job.stack,
+      job.location?.city ?? '',
+      set.category(job.category),
+      set.location?.(job) ?? '',
+      job.workplaceType !== null ? (set.workplace?.(job.workplaceType) ?? '') : '',
+    ].join(' '),
   );
   return terms.every((term) => haystack.includes(term));
 }
@@ -185,12 +220,10 @@ function matchesFacets(job: FacetJob, filters: ManifestFilters, skip?: FacetKey)
 export function filterJobs<T extends SearchJob>(
   jobs: readonly T[],
   filters: ManifestFilters,
-  categoryLabel: (category: JobCategory) => string = () => '',
+  labels?: SearchLabelInput,
 ): T[] {
-  return jobs.filter(
-    (job) =>
-      matchesFacets(job, filters) && matchesQuery(job, filters.q, categoryLabel(job.category)),
-  );
+  const set = labelsOf(labels);
+  return jobs.filter((job) => matchesFacets(job, filters) && matchesQuery(job, filters.q, set));
 }
 
 /**
@@ -201,12 +234,13 @@ export function facetCounts<T extends SearchJob>(
   jobs: readonly T[],
   filters: ManifestFilters,
   facet: FacetKey,
-  categoryLabel: (category: JobCategory) => string = () => '',
+  labels?: SearchLabelInput,
 ): Map<string, number> {
+  const set = labelsOf(labels);
   const counts = new Map<string, number>();
   for (const job of jobs) {
     if (!matchesFacets(job, filters, facet)) continue;
-    if (!matchesQuery(job, filters.q, categoryLabel(job.category))) continue;
+    if (!matchesQuery(job, filters.q, set)) continue;
     const value =
       facet === 'categories' ? job.category : facet === 'levels' ? job.level : job.workplaceType;
     if (value === null) continue;

@@ -49,6 +49,20 @@ describe('careers metrics: bot, DNT and prefetch heuristics', () => {
     expect(isLikelyBot(BROWSER_UA)).toBe(false);
   });
 
+  it('counts people browsing inside chat apps but not their link-preview fetchers', () => {
+    const telegramWebview =
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36 Telegram-Android/11.2.0';
+    const whatsappWebview = `${BROWSER_UA} WhatsApp/2.24`;
+    expect(isLikelyBot(telegramWebview)).toBe(false);
+    expect(isLikelyBot(whatsappWebview)).toBe(false);
+    expect(isLikelyBot('WhatsApp/2.23.20.0 A')).toBe(true);
+    expect(isLikelyBot('TelegramBot (like TwitterBot)')).toBe(true);
+    expect(isLikelyBot('Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)')).toBe(true);
+    expect(isLikelyBot('Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)')).toBe(
+      true,
+    );
+  });
+
   it('respects Do Not Track, Global Privacy Control and prefetch hints', () => {
     expect(shouldCount({ userAgent: BROWSER_UA })).toBe(true);
     expect(shouldCount({ userAgent: BROWSER_UA, dnt: '1' })).toBe(false);
@@ -285,7 +299,61 @@ describe('careers metrics (e2e)', () => {
   });
 });
 
-describe('careers metrics rate limit (e2e)', () => {
+describe('careers metrics server-side dedupe and body cap (e2e)', () => {
+  let t: TestApp;
+
+  beforeAll(async () => {
+    t = await createTestApp({ rateLimiter: new InMemoryRateLimiter() });
+  });
+
+  afterAll(async () => {
+    await t.close();
+  });
+
+  it('dedupes the same event from the same origin server side (curl cannot inflate counters)', async () => {
+    const owner = await registerOrg(t.baseUrl, 'Dedupe Metrics Org');
+    const orgId = owner.session.organization.id;
+    const slug = (
+      (await (await owner.client.get(`/v1/orgs/${orgId}/careers`)).json()) as CareersSettings
+    ).slug;
+    const job = await createJob(owner.client, orgId, { title: 'Dedupe Job', status: 'OPEN' });
+    await owner.client.post(`/v1/orgs/${orgId}/jobs/${job.id}/publish`, { published: true });
+    const send = (body: unknown) =>
+      fetch(`${t.baseUrl}/v1/careers/${slug}/events`, {
+        method: 'POST',
+        headers: {
+          origin: TEST_ORIGIN,
+          'content-type': 'application/json',
+          'user-agent': BROWSER_UA,
+        },
+        body: JSON.stringify(body),
+      });
+    for (let i = 0; i < 3; i += 1) {
+      expect((await send({ type: 'view', jobId: job.id })).status).toBe(204);
+      expect((await send({ type: 'view' })).status).toBe(204);
+    }
+    expect((await send({ type: 'apply_start', jobId: job.id })).status).toBe(204);
+    expect((await send({ type: 'apply_start', jobId: job.id })).status).toBe(204);
+    const res = await owner.client.get(`/v1/orgs/${orgId}/careers/metrics?days=7`);
+    const m = (await res.json()) as CareersMetrics;
+    expect(m.totals).toMatchObject({ companyViews: 1, views: 1, applyStarts: 1 });
+  });
+
+  it('rejects beacon bodies over the size cap with 413', async () => {
+    const res = await fetch(`${t.baseUrl}/v1/careers/some-company/events`, {
+      method: 'POST',
+      headers: {
+        origin: TEST_ORIGIN,
+        'content-type': 'application/json',
+        'user-agent': BROWSER_UA,
+      },
+      body: JSON.stringify({ type: 'view', pad: 'x'.repeat(1024) }),
+    });
+    expect(res.status).toBe(413);
+  });
+});
+
+describe('careers metrics per-IP rate limit (e2e)', () => {
   let t: TestApp;
 
   beforeAll(async () => {

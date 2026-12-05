@@ -161,13 +161,18 @@ export class CareersPublicController {
     @Body(new ZodValidationPipe(careersEventSchema)) body: CareersEvent,
     @Req() req: Request,
   ): Promise<void> {
-    await this.careers.recordEvent(slug, body, {
-      userAgent: req.get('user-agent'),
-      dnt: req.get('dnt'),
-      gpc: req.get('sec-gpc'),
-      purpose: req.get('purpose'),
-      secPurpose: req.get('sec-purpose'),
-    });
+    await this.careers.recordEvent(
+      slug,
+      body,
+      {
+        userAgent: req.get('user-agent'),
+        dnt: req.get('dnt'),
+        gpc: req.get('sec-gpc'),
+        purpose: req.get('purpose'),
+        secPurpose: req.get('sec-purpose'),
+      },
+      clientIp(req, clientIpOptions(this.env)),
+    );
   }
 
   @Get(':orgSlug')

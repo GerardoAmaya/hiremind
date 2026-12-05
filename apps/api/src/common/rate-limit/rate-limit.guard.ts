@@ -11,7 +11,7 @@ import { Reflector } from '@nestjs/core';
 import type { Request, Response } from 'express';
 import { API_ENV } from '../../config.js';
 import { getTenantStore } from '../../db/tenant-context.js';
-import { clientIp, clientIpOptions } from '../client-ip.js';
+import { clientIp, clientIpOptions, ipRateKey } from '../client-ip.js';
 import { type RateLimitRule, RateLimiter } from './rate-limiter.js';
 
 /**
@@ -167,7 +167,8 @@ export class RateLimitGuard implements CanActivate {
       subject = `candidate:${accountId}`;
     } else {
       // Nunca req.ip: clientIp ignora el X-Forwarded-For que manda el cliente (anti suplantación).
-      subject = clientIp(req, clientIpOptions(this.env));
+      // Las IPv6 cuentan por su /64 (ipRateKey) para que rotar direcciones no esquive el límite.
+      subject = ipRateKey(clientIp(req, clientIpOptions(this.env)));
     }
     const result = await this.limiter.hit(`${policy}:${subject}`, rule);
     if (!result.allowed)

@@ -2,13 +2,17 @@
 
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
-import { useId, useRef, useState, type FormEvent, type SyntheticEvent } from 'react';
 import {
-  APPLICATION_LINKS_MAX,
-  APPLICATION_MOTIVATION_MAX,
-  applicationFormSchema,
-  type Locale,
-} from '@hiremind/shared';
+  lazy,
+  Suspense,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type SyntheticEvent,
+} from 'react';
+// Solo constantes sin zod y tipos: la validación (zod) y la subida se cargan al enviar.
+import { APPLICATION_LINKS_MAX, APPLICATION_MOTIVATION_MAX, type Locale } from '@hiremind/shared';
 import {
   Button,
   Checkbox,
@@ -20,14 +24,21 @@ import {
   TextArea,
   TextField,
 } from '@hiremind/ui';
-import { AccountApplyPanel } from '@/features/candidate-account/account-apply-panel';
 import { signInHref } from '@/lib/candidate/paths';
 import { useCandidateSession } from '@/lib/candidate/session';
-import { careersPath } from '@/lib/api/careers';
+import { careersPath } from '@/lib/careers/paths';
 import { formatBytes, validateCvFile, type CvFileError, CV_MAX_MB } from '@/lib/hiring/cv-file';
 import { getTurnstileToken } from '@/lib/demo/turnstile';
 import { sendCareersEvent } from '@/lib/careers/beacon';
-import { uploadApplication, type ApplyOutcome } from '@/lib/careers/upload';
+import type { ApplyOutcome } from '@/lib/careers/upload';
+
+// "Aplicar con mi perfil" solo existe con sesión de candidato: su código (cliente de la API y
+// zod) se descarga recién cuando hace falta, no en cada visita anónima a la ficha.
+const AccountApplyPanel = lazy(() =>
+  import('@/features/candidate-account/account-apply-panel').then((module) => ({
+    default: module.AccountApplyPanel,
+  })),
+);
 
 export interface ApplyPanelProps {
   readonly slug: string;
@@ -73,28 +84,18 @@ function ApplyPanelBody({ accountHint = false, ...props }: ApplyPanelProps) {
   const session = useCandidateSession(accountHint);
   const [mode, setMode] = useState<'account' | 'guest'>('account');
 
-  if (session.status === 'loading') {
-    return (
-      <div className="relative border border-candidate/45 bg-panel" aria-busy>
-        <span aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-candidate" />
-        <div className="space-y-5 px-6 py-7">
-          <Skeleton className="h-7 w-2/3" />
-          <Skeleton className="h-20 w-full" />
-          <Skeleton className="h-28 w-full" />
-          <Skeleton className="h-10 w-full" />
-        </div>
-      </div>
-    );
-  }
+  if (session.status === 'loading') return <PanelSkeleton />;
   if (session.status === 'signed-in' && mode === 'account') {
     return (
-      <AccountApplyPanel
-        session={session.session}
-        {...props}
-        onGuest={() => {
-          setMode('guest');
-        }}
-      />
+      <Suspense fallback={<PanelSkeleton />}>
+        <AccountApplyPanel
+          session={session.session}
+          {...props}
+          onGuest={() => {
+            setMode('guest');
+          }}
+        />
+      </Suspense>
     );
   }
   return (
@@ -108,6 +109,20 @@ function ApplyPanelBody({ accountHint = false, ...props }: ApplyPanelProps) {
           }
         : {})}
     />
+  );
+}
+
+function PanelSkeleton() {
+  return (
+    <div className="relative border border-candidate/45 bg-panel" aria-busy>
+      <span aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-candidate" />
+      <div className="space-y-5 px-6 py-7">
+        <Skeleton className="h-7 w-2/3" />
+        <Skeleton className="h-20 w-full" />
+        <Skeleton className="h-28 w-full" />
+        <Skeleton className="h-10 w-full" />
+      </div>
+    </div>
   );
 }
 
@@ -171,26 +186,27 @@ function GuestApplyPanel({
     setCv(problem ? null : file);
   };
 
-  /** Mismas reglas que la API (applicationFormSchema): un error se ve antes de enviar. */
-  const validate = (): FieldErrors => {
-    const result = applicationFormSchema.safeParse({
+  /**
+   * Mismas reglas que la API (applicationFormSchema): un error se ve antes de enviar. El esquema
+   * se carga con import dinámico al enviar (zod fuera de la carga inicial de la ficha).
+   */
+  const validate = async (): Promise<FieldErrors> => {
+    const { applicationFieldErrors } = await import('@/lib/careers/apply-validation');
+    const invalid = applicationFieldErrors({
       name,
       email,
       links,
       motivation,
-      consent: consent ? 'true' : 'false',
+      consent,
       consentVersion,
       locale,
     });
     const next: FieldErrors = {};
-    if (!result.success) {
-      for (const issue of result.error.issues) {
-        const key = issue.path[0];
-        if (key === 'name' || key === 'email' || key === 'links' || key === 'motivation') {
-          next[key] ??= t(`errors.${key}`, { max: APPLICATION_LINKS_MAX });
-        }
-        if (key === 'consent') next.consent = t('errors.consent');
-      }
+    for (const key of invalid) {
+      next[key] =
+        key === 'consent'
+          ? t('errors.consent')
+          : t(`errors.${key}`, { max: APPLICATION_LINKS_MAX });
     }
     if (cv === null) next.cv = errors.cv ?? t('cvErrors.missing');
     return next;
@@ -199,7 +215,7 @@ function GuestApplyPanel({
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setFailure(null);
-    const found = validate();
+    const found = await validate();
     setErrors(found);
     const firstInvalid = (['name', 'email', 'cv', 'links', 'motivation', 'consent'] as const).find(
       (key) => found[key],
@@ -215,6 +231,7 @@ function GuestApplyPanel({
         () => undefined,
       );
     }
+    const { uploadApplication } = await import('@/lib/careers/upload');
     const outcome = await uploadApplication(
       slug,
       jobId,

@@ -299,9 +299,7 @@ function MetricsBody({ metrics }: { metrics: CareersMetrics }) {
                       value={job.confirmations}
                       rate={conversionRate(job.confirmations, job.submissions)}
                     />
-                    <td className="px-4 py-3 text-right font-mono tabular-nums text-amber-text">
-                      {percent(conversionRate(job.confirmations, job.views))}
-                    </td>
+                    <ConversionCell rate={conversionRate(job.confirmations, job.views)} />
                   </tr>
                 ))}
               </tbody>
@@ -314,12 +312,40 @@ function MetricsBody({ metrics }: { metrics: CareersMetrics }) {
   );
 }
 
+/**
+ * Valor con su tasa desde la etapa anterior. La tasa vive en una ranura de ancho fijo que siempre
+ * se pinta (vacía si no hay base), así los dígitos de la columna quedan alineados fila a fila.
+ */
 function Cell({ value, rate }: { value: number; rate: number | null }) {
   const format = useFormatter();
   return (
-    <td className="px-4 py-3 text-right font-mono tabular-nums">
+    <td className="whitespace-nowrap px-4 py-3 text-right font-mono tabular-nums">
       {format.number(value)}
-      <span className="ml-2 text-xs text-text-3">{rate === null ? '' : `${String(rate)} %`}</span>
+      <span className="ml-2 inline-block w-12 text-left text-xs text-text-3">
+        {rate === null ? '' : `${String(rate)} %`}
+      </span>
+    </td>
+  );
+}
+
+/** Conversión total: ámbar solo con un porcentaje real; sin base, "—" apagado. */
+function ConversionCell({ rate }: { rate: number | null }) {
+  const t = useTranslations('careersMetrics');
+  return (
+    <td
+      className={cn(
+        'px-4 py-3 text-right font-mono tabular-nums',
+        rate === null ? 'text-text-3' : 'text-amber-text',
+      )}
+    >
+      {rate === null ? (
+        <>
+          <span aria-hidden>—</span>
+          <span className="sr-only">{t('noRate')}</span>
+        </>
+      ) : (
+        `${String(rate)} %`
+      )}
     </td>
   );
 }

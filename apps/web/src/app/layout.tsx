@@ -21,12 +21,16 @@ const plexCondensed = IBM_Plex_Sans_Condensed({
   weight: ['500', '600', '700'],
   variable: '--font-plex-condensed',
   display: 'swap',
+  // Sin preload: el texto del LCP es Plex Sans; los titulares y etiquetas cambian con swap y no
+  // compiten con él por la red en móvil.
+  preload: false,
 });
 const plexMono = IBM_Plex_Mono({
   subsets: ['latin'],
   weight: ['400', '500'],
   variable: '--font-plex-mono',
   display: 'swap',
+  preload: false,
 });
 
 export async function generateMetadata(): Promise<Metadata> {

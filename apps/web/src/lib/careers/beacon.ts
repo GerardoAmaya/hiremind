@@ -1,4 +1,5 @@
-import { careersEventSchema, type CareersEvent } from '@hiremind/shared';
+// Sin zod en el navegador: una guarda mínima basta (la API valida el cuerpo con su lista blanca).
+import { CAREERS_EVENT_TYPE_VALUES, type CareersEvent } from '@hiremind/shared';
 
 /**
  * Métricas de la página de empleos desde el navegador: un beacon de primera parte, sin cookies,
@@ -10,6 +11,18 @@ import { careersEventSchema, type CareersEvent } from '@hiremind/shared';
  * - Cada evento cuenta una vez por pestaña (sessionStorage guarda solo una marca local que nunca
  *   sale del navegador): recargar no infla las visitas.
  */
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Mismo contrato que careersEventSchema, sin zod: tipo conocido, UUID y vacante en apply_start. */
+export function toCareersEvent(event: CareersEvent): CareersEvent | null {
+  if (!(CAREERS_EVENT_TYPE_VALUES as readonly string[]).includes(event.type)) return null;
+  if (event.jobId !== undefined && !UUID.test(event.jobId)) return null;
+  if (event.type === 'apply_start' && event.jobId === undefined) return null;
+  return event.jobId === undefined
+    ? { type: event.type }
+    : { type: event.type, jobId: event.jobId };
+}
 
 interface PrivacyNavigator {
   doNotTrack?: string | null;
@@ -41,14 +54,14 @@ function alreadySent(key: string): boolean {
 /** Envía el evento (sendBeacon; si no existe o falla, fetch con keepalive). Nunca lanza. */
 export function sendCareersEvent(slug: string, event: CareersEvent): void {
   if (typeof window === 'undefined') return;
-  const parsed = careersEventSchema.safeParse(event);
-  if (!parsed.success) return;
+  const parsed = toCareersEvent(event);
+  if (parsed === null) return;
   if (privacyOptOut(window.navigator as PrivacyNavigator, window as { doNotTrack?: unknown })) {
     return;
   }
-  if (alreadySent(onceKey(slug, parsed.data))) return;
+  if (alreadySent(onceKey(slug, parsed))) return;
   const url = `/api/v1/careers/${encodeURIComponent(slug)}/events`;
-  const body = JSON.stringify(parsed.data);
+  const body = JSON.stringify(parsed);
   try {
     const blob = new Blob([body], { type: 'application/json' });
     if (typeof navigator.sendBeacon === 'function' && navigator.sendBeacon(url, blob)) return;

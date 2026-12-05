@@ -166,9 +166,13 @@ test.describe('public careers page', () => {
     await expect(v).toHaveURL(/category=PRODUCT/);
     await expect(v.getByRole('link', { name: new RegExp(title) })).toHaveCount(0);
     await v.keyboard.press('Escape');
-    // La ficha del filtro activo y "Limpiar todo" devuelven la lista completa.
+    // La ficha del filtro activo y "Limpiar filtros" devuelven la lista completa (el mismo verbo
+    // está en la barra y, si no hay resultados, en el estado vacío: se usa el de la barra).
     await expect(v.getByRole('list', { name: t('careers.manifest.activeFilters') })).toBeVisible();
-    await v.getByRole('button', { name: t('careers.manifest.clearAll') }).click();
+    await v
+      .getByRole('button', { name: t('careers.manifest.clearAll') })
+      .first()
+      .click();
     await expect(v).toHaveURL(new RegExp(`/careers/${slug}$`));
 
     await v.getByRole('link', { name: new RegExp(title) }).click();

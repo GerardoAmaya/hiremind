@@ -19,12 +19,25 @@ export interface SearchInputProps extends Omit<
   readonly className?: string | undefined;
 }
 
+/** Inputs que no reciben texto: con el foco en ellos, la tecla de atajo sí es un atajo. */
+const NON_TEXT_INPUTS = new Set([
+  'checkbox',
+  'radio',
+  'button',
+  'submit',
+  'reset',
+  'range',
+  'color',
+  'file',
+  'image',
+]);
+
 /** ¿El foco está en un campo donde la tecla es texto (no un atajo)? */
-function isEditable(target: EventTarget | null): boolean {
+export function isEditable(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
+  if (target instanceof HTMLInputElement) return !NON_TEXT_INPUTS.has(target.type);
   return (
     target.isContentEditable ||
-    target instanceof HTMLInputElement ||
     target instanceof HTMLTextAreaElement ||
     target instanceof HTMLSelectElement
   );
@@ -95,7 +108,10 @@ export function SearchInput({
           else event.currentTarget.blur();
         }}
         className={cn(
-          'h-full min-h-11 w-full min-w-0 bg-transparent pl-10 pr-20 text-sm text-foreground placeholder:text-text-3',
+          // El hueco de la derecha solo para lo que se ve: el Kbd no se muestra en móvil y el botón
+          // de vaciar solo con texto (así el placeholder no se corta en pantallas angostas).
+          'h-full min-h-11 w-full min-w-0 truncate bg-transparent pl-10 text-sm text-foreground placeholder:text-text-3',
+          value !== '' ? 'pr-11' : shortcut !== undefined ? 'pr-3 sm:pr-11' : 'pr-3',
           'focus:outline-none [&::-webkit-search-cancel-button]:appearance-none',
         )}
         {...props}

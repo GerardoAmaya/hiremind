@@ -2,12 +2,14 @@
 
 import { useEffect, useSyncExternalStore } from 'react';
 import type { CandidateSession } from '@hiremind/shared';
-import { candidateAccountApi } from '@/lib/api/candidate-account';
 
 /**
  * Sesión del candidato compartida por la cabecera y el panel de aplicación: una sola consulta a
  * /candidate-auth/me por carga de página (el cliente rota el refresh si el access venció). Solo se
  * consulta si el servidor vio la pista hm_cah: una visita anónima no hace ninguna petición.
+ *
+ * El cliente de la API (y zod, que valida la respuesta) se cargan con import dinámico solo cuando
+ * hace falta: una visita anónima a /careers no los descarga.
  */
 export type CandidateSessionState =
   | { readonly status: 'idle' }
@@ -34,8 +36,8 @@ function subscribe(listener: () => void) {
 export function loadCandidateSession(): void {
   if (state.status !== 'idle') return;
   emit({ status: 'loading' });
-  candidateAccountApi
-    .me()
+  import('@/lib/api/candidate-account')
+    .then(({ candidateAccountApi }) => candidateAccountApi.me())
     .then((session) => {
       emit({ status: 'signed-in', session });
     })

@@ -20,6 +20,7 @@ import { audit } from '../audit/audit.js';
 import { isUniqueViolation } from '../auth/auth.service.js';
 import { generateOpaqueToken, hashToken } from '../auth/token.service.js';
 import { badRequest, captchaFailed, notFound } from '../common/api-error.js';
+import { ipRateKey } from '../common/client-ip.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { RateLimiter, type RateLimitRule } from '../common/rate-limit/rate-limiter.js';
 import { API_ENV } from '../config.js';
@@ -43,6 +44,8 @@ import { profileOf } from './careers-profile.js';
 
 /** Correos de confirmación por dirección y hora (anti email-bombing). Excedido = respuesta neutra. */
 export const APPLY_EMAIL_RULE: RateLimitRule = { limit: 3, windowSeconds: 60 * 60 };
+/** Un mismo evento de métricas por origen, página y tipo cada 30 minutos (anti inflado). */
+export const CAREERS_EVENT_ONCE_RULE: RateLimitRule = { limit: 1, windowSeconds: 30 * 60 };
 
 const pageNotFound = () => notFound('Not found');
 const invalidLink = () => badRequest('Invalid or expired link');
@@ -272,7 +275,12 @@ export class CareersPublicService {
    * GPC, prefetch o pinta de bot no se cuenta; tampoco para una empresa no pública ni para una
    * vacante que no esté publicada Y abierta en ESA empresa.
    */
-  async recordEvent(slug: string, event: CareersEvent, signals: BeaconSignals): Promise<void> {
+  async recordEvent(
+    slug: string,
+    event: CareersEvent,
+    signals: BeaconSignals,
+    ip: string,
+  ): Promise<void> {
     if (!shouldCount(signals)) return;
     const org = await this.db.careersOrgBySlug(slug);
     if (org === null) return;
@@ -283,7 +291,15 @@ export class CareersPublicService {
         tx.job.findFirst({ where: { id: jobId, ...PUBLIC_WHERE }, select: { id: true } }),
       );
       isPublicJob = job !== null;
+      if (!isPublicJob) return;
     }
+    // Deduplicación en el servidor: el mismo origen (IPv6 por /64) cuenta una vez el mismo evento
+    // de la misma página por ventana. La clave es un hash que vence: nunca se guarda la IP.
+    const once = await this.limiter.hit(
+      `careersEventOnce:${hashToken(`${ipRateKey(ip)}|${org.id}|${event.jobId ?? 'org'}|${event.type}`)}`,
+      CAREERS_EVENT_ONCE_RULE,
+    );
+    if (!once.allowed) return;
     await this.metrics.recordEvent(org.id, event, isPublicJob);
   }
 

@@ -99,6 +99,8 @@ export class CandidateApplyService {
     if (existing !== null && existing.status !== 'PENDING_CONFIRMATION') {
       throw conflict('You already applied to this job');
     }
+    // El envío como invitado ya sumó a "submissions": al reemplazarlo no se cuenta dos veces.
+    const replacedPending = existing !== null;
     if (existing !== null) {
       // Una aplicación como invitado sin confirmar con el mismo correo: la reemplaza esta. Primero
       // la fila (condicional): si el link de confirmación ganó entretanto, su CV ya es del
@@ -179,8 +181,9 @@ export class CandidateApplyService {
       throw error;
     }
     if (outcome === null) throw conflict('You already applied to this job');
-    // Métricas: con la cuenta, enviar ya confirma (el correo lo verificó la cuenta).
-    await this.metrics.increment(org.id, job.id, 'submissions', now);
+    // Métricas: con la cuenta, enviar ya confirma (el correo lo verificó la cuenta). Si reemplazó
+    // una aplicación de invitado sin confirmar, ese envío ya estaba contado.
+    if (!replacedPending) await this.metrics.increment(org.id, job.id, 'submissions', now);
     await this.metrics.increment(org.id, job.id, 'confirmations', now);
 
     if (outcome.orphanKey !== null) {

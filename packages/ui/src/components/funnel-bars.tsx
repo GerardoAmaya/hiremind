@@ -42,7 +42,8 @@ export function FunnelBars({ stages, formatValue, label, className }: FunnelBars
                 preserveAspectRatio="none"
                 className="h-2.5 min-w-0 flex-1"
               >
-                <rect x={0} y={0} width={WIDTH} height={8} className="fill-inset" />
+                {/* Pista visible sobre el fondo de la página (inset = fondo: en oscuro no se veía). */}
+                <rect x={0} y={0} width={WIDTH} height={8} className="fill-border" />
                 <rect
                   x={0}
                   y={0}

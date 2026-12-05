@@ -1,6 +1,7 @@
-import { localeSchema, type Locale } from '@hiremind/shared';
+// Sin zod: la cabecera de /careers (selector de idioma) usa este módulo en el navegador.
+import { LOCALE_VALUES, type Locale } from '@hiremind/shared';
 
-export const LOCALES = localeSchema.options;
+export const LOCALES: readonly Locale[] = LOCALE_VALUES;
 export const DEFAULT_LOCALE: Locale = 'es';
 // Cookie de preferencia de idioma: no es sensible, la lee y escribe el cliente.
 export const LOCALE_COOKIE = 'hm_locale';
@@ -8,7 +9,7 @@ export const LOCALE_COOKIE = 'hm_locale';
 export const EMBED_LOCALE_HEADER = 'x-hm-embed-locale';
 
 export function isLocale(value: unknown): value is Locale {
-  return localeSchema.safeParse(value).success;
+  return typeof value === 'string' && (LOCALES as readonly string[]).includes(value);
 }
 
 /**

@@ -5774,21 +5774,21 @@
       "emptyBody": "Vuelve pronto: cuando la empresa publique una vacante aparecerá aquí.",
       "showing": "{count, plural, =0 {Ninguna vacante coincide} one {# vacante de {total}} other {# vacantes de {total}}}",
       "noMatchTitle": "Ninguna vacante coincide con esos filtros",
-      "clearFilters": "Quitar filtros",
+      "clearFilters": "Limpiar filtros",
       "groupCount": "{count, plural, one {# vacante} other {# vacantes}}",
       "posted": "Publicada el",
       "toolbarLabel": "Buscar y filtrar vacantes",
       "searchLabel": "Buscar vacantes",
-      "searchPlaceholder": "Buscar por puesto, stack o ciudad",
+      "searchPlaceholder": "Puesto, stack o ubicación",
       "clearSearch": "Borrar búsqueda",
       "facetCategory": "Área",
       "facetLevel": "Nivel",
       "facetWorkplace": "Modalidad",
       "selectedCount": "{count, plural, one {# seleccionada} other {# seleccionadas}}",
-      "clearFacet": "Quitar selección",
+      "clearFacet": "Limpiar",
       "removeFilter": "Quitar filtro",
       "activeFilters": "Filtros activos",
-      "clearAll": "Limpiar",
+      "clearAll": "Limpiar filtros",
       "filters": "Filtros",
       "filtersTitle": "Filtrar vacantes",
       "showResults": "{count, plural, =0 {Sin resultados} one {Ver # vacante} other {Ver # vacantes}}",
@@ -5799,7 +5799,9 @@
       "moreStack": "{count, plural, one {y # tecnología más} other {y # tecnologías más}}",
       "level": "Nivel",
       "language": "Idioma de la entrevista",
-      "newTab": "se abre en otra pestaña"
+      "newTab": "se abre en otra pestaña",
+      "showingAll": "{count, plural, one {# vacante} other {# vacantes}}",
+      "byArea": "por área"
     },
     "categories": {
       "ENGINEERING": "Ingeniería",
@@ -6536,7 +6538,8 @@
     "job": "Vacante",
     "conversion": "Visita → confirmada",
     "unpublished": "No publicada",
-    "conversionNote": "Los días se cuentan en hora UTC. Una persona cuenta una vez por pestaña aunque recargue."
+    "conversionNote": "Los días se cuentan en hora UTC. Una persona cuenta una vez por pestaña aunque recargue.",
+    "noRate": "Sin datos para calcular"
   },
   "careersEmbed": {
     "title": "Insertar en tu sitio",
@@ -6550,7 +6553,7 @@
     },
     "language": "Idioma",
     "languages": {
-      "auto": "Automático",
+      "auto": "Auto",
       "es": "Español",
       "en": "English"
     },

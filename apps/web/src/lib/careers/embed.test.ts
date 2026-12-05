@@ -3,7 +3,7 @@ import { buildCustomRoute } from 'next/dist/lib/build-custom-route';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildCsp } from '../csp';
 import { securityHeaderRules } from '../security-headers';
-import { onceKey, privacyOptOut, sendCareersEvent } from './beacon';
+import { onceKey, privacyOptOut, sendCareersEvent, toCareersEvent } from './beacon';
 import {
   EMBED_HEIGHT_MAX,
   EMBED_HEIGHT_MIN,
@@ -148,6 +148,19 @@ describe('careers beacon', () => {
     sendBeacon.mockClear();
     fetchMock.mockClear();
     vi.unstubAllGlobals();
+  });
+
+  it('guards the event shape without zod (same contract as the API whitelist)', () => {
+    expect(toCareersEvent({ type: 'view' })).toEqual({ type: 'view' });
+    expect(toCareersEvent({ type: 'apply_start', jobId: job })).toEqual({
+      type: 'apply_start',
+      jobId: job,
+    });
+    expect(toCareersEvent({ type: 'apply_start' })).toBeNull();
+    expect(toCareersEvent({ type: 'view', jobId: 'nope' })).toBeNull();
+    expect(toCareersEvent({ type: 'click' } as never)).toBeNull();
+    // Campos de más no viajan.
+    expect(toCareersEvent({ type: 'view', extra: 1 } as never)).toEqual({ type: 'view' });
   });
 
   it('detects DNT and GPC', () => {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CAREERS_EVENT_TYPE_VALUES } from './enum-values.js';
 
 /**
  * Métricas de la página de empleos: analítica de primera parte que respeta la privacidad.
@@ -21,7 +22,7 @@ import { z } from 'zod';
  */
 
 /** Eventos que puede mandar el navegador. Enviadas y confirmadas solo las cuenta el servidor. */
-export const careersEventTypeSchema = z.enum(['view', 'apply_start']);
+export const careersEventTypeSchema = z.enum(CAREERS_EVENT_TYPE_VALUES);
 export type CareersEventType = z.infer<typeof careersEventTypeSchema>;
 
 /** Tope del cuerpo del beacon (bytes): un objeto con dos campos cortos. */

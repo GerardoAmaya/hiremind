@@ -17,6 +17,7 @@ import {
   type Application,
   type ApplicationInvited,
   type CandidateAccountProfile,
+  type CareersMetrics,
   type CareersSettings,
   type Job,
 } from '@hiremind/shared';
@@ -906,6 +907,48 @@ describe('candidate accounts (e2e)', () => {
         [orgId, invited.interview.id],
       );
       expect(audits.at(-1)?.after.via).toBe('candidate_account');
+    });
+
+    it('metrics: an account apply counts one submission and one confirmation, also when it replaces a pending guest apply', async () => {
+      const funnel = async (jobId: string) => {
+        const res = await owner.client.get(`/v1/orgs/${orgId}/careers/metrics?days=7`);
+        expect(res.status).toBe(200);
+        const body = (await res.json()) as CareersMetrics;
+        const row = body.jobs.find((r) => r.jobId === jobId);
+        return { submissions: row?.submissions ?? 0, confirmations: row?.confirmations ?? 0 };
+      };
+      const metricsJob = await createJob(owner.client, orgId, { title: 'Metrics Account Job' });
+      await owner.client.post(`/v1/orgs/${orgId}/jobs/${metricsJob.id}/publish`, {
+        published: true,
+      });
+
+      // Cuenta sola: +1 envío, +1 confirmación.
+      const plain = await signIn();
+      await plain.client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      await uploadCv(plain.client);
+      expect((await applyWith(plain.client, metricsJob.id)).status).toBe(201);
+      expect(await funnel(metricsJob.id)).toEqual({ submissions: 1, confirmations: 1 });
+
+      // Invitado sin confirmar y luego la cuenta con el mismo correo: un solo envío más.
+      const replacing = await signIn();
+      await replacing.client.put('/v1/candidate-account/profile', PROFILE_INPUT);
+      await uploadCv(replacing.client);
+      const guest = await new HttpClient(t.baseUrl).upload(
+        `/v1/careers/${slug}/jobs/${metricsJob.id}/applications`,
+        cvForm({
+          name: 'Guest First',
+          email: replacing.email,
+          consent: 'true',
+          consentVersion: CAREERS_CONSENT_VERSION,
+          turnstileToken: 'valid-token',
+          locale: 'es',
+        }),
+      );
+      expect(guest.status).toBe(202);
+      expect(await funnel(metricsJob.id)).toEqual({ submissions: 2, confirmations: 1 });
+      expect((await applyWith(replacing.client, metricsJob.id)).status).toBe(201);
+      expect(await funnel(metricsJob.id)).toEqual({ submissions: 2, confirmations: 2 });
+      await t.queue.drain();
     });
 
     it('a guest apply keeps working unchanged next to account applies', async () => {

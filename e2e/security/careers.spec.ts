@@ -24,18 +24,7 @@ const JOB_KEYS = [
   'workplaceType',
 ];
 // Marca pública de la empresa: nunca su id, la llave del logo en el bucket ni datos internos.
-// logoWidth/logoHeight: dimensiones del logo público (la web decide si cabe en Google for Jobs).
-const ORG_KEYS = [
-  'about',
-  'industry',
-  'logoHeight',
-  'logoVersion',
-  'logoWidth',
-  'name',
-  'size',
-  'slug',
-  'website',
-];
+const ORG_KEYS = ['about', 'industry', 'logoVersion', 'name', 'size', 'slug', 'website'];
 
 function applyMultipart(
   email: string,

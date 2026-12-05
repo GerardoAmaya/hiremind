@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { WORKPLACE_TYPE_VALUES } from './enum-values.js';
 
 /**
  * Datos de publicación de una vacante (careers polish): modalidad, ubicación, tipo de contrato,
@@ -9,7 +10,7 @@ import { z } from 'zod';
  * cortos sin caracteres de control. El salario solo se publica si la empresa lo marca.
  */
 
-export const workplaceTypeSchema = z.enum(['REMOTE', 'HYBRID', 'ONSITE']);
+export const workplaceTypeSchema = z.enum(WORKPLACE_TYPE_VALUES);
 export type WorkplaceType = z.infer<typeof workplaceTypeSchema>;
 export const WORKPLACE_TYPES = workplaceTypeSchema.options;
 
