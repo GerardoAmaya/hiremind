@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import {
   behavioralRoundSummarySchema,
+  candidateChallengeStatusSchema,
   candidateInterviewSchema,
   challengeTemplateKeySchema,
   challengeTypeSchema,
   type BehavioralRoundSummary,
+  type CandidateChallengeSummary,
   type CandidateInterview,
   type ChallengeTemplateKey,
   type ChallengeType,
@@ -21,9 +23,12 @@ import { apiClient, type ApiClient } from './client';
  * Supuesto F4.5: el resumen del reto en GET /candidate/interview trae `challengeType` y `template`
  * para saber si el reto es de código (/i/challenge) o un entregable (/i/deliverable). Todo es
  * opcional y tolerante: si falta o no se reconoce, el inicio cae a /i/challenge como en F4.
+ * `status` (READY, IN_PROGRESS...) le dice al inicio si el reto ya se puede empezar: sin él, la
+ * fila del reto se queda en "Próximamente" hasta que la entrevista pase a CHALLENGE.
  */
 const challengeHintSchema = z
   .object({
+    status: candidateChallengeStatusSchema.optional().catch(undefined),
     challengeType: challengeTypeSchema.optional().catch(undefined),
     template: challengeTemplateKeySchema.optional().catch(undefined),
   })
@@ -31,6 +36,7 @@ const challengeHintSchema = z
   .optional()
   .catch(undefined);
 export interface ChallengeHint {
+  status?: CandidateChallengeSummary['status'] | undefined;
   challengeType?: ChallengeType | undefined;
   template?: ChallengeTemplateKey | undefined;
 }

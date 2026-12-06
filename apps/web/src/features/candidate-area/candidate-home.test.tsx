@@ -71,3 +71,29 @@ describe('CandidateHome · challenge routing', () => {
     );
   });
 });
+
+describe('CandidateHome · challenge ready to start', () => {
+  // Conductual terminada y entrevista aún en BEHAVIORAL: el reto se empieza en su propia página.
+  const done = { status: 'BEHAVIORAL', behavioral: { status: 'EVALUATED', reconnectsLeft: 0 } };
+
+  it('offers the challenge link when the challenge is READY', () => {
+    const href = renderHome(
+      home({
+        ...done,
+        challenge: { status: 'READY', challengeType: 'CASE', template: 'ACCOUNTING' },
+      }),
+    );
+    expect(href).toBe('/i/case');
+    expect(screen.getByText('Available')).toBeTruthy();
+  });
+
+  it('keeps the challenge row locked while the challenge is not published yet', () => {
+    renderWithIntl(
+      <CandidateHome
+        interview={home({ ...done, challenge: { status: 'LOCKED', challengeType: 'CASE' } })}
+        titleSlot={(text) => <h1>{text}</h1>}
+      />,
+    );
+    expect(screen.queryByRole('link', { name: 'Go to the challenge' })).toBeNull();
+  });
+});

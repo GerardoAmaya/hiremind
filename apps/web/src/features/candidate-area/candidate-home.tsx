@@ -131,7 +131,7 @@ function ChallengeHome({ interview, titleSlot }: HomeProps) {
 
   const action = behavioralAction(summary);
   const persona = interview.behavioralPersona.name;
-  const challenge = challengeStepOf(interview.status);
+  const challenge = challengeStepOf(interview.status, interview.challenge?.status);
   // Con la conductual lista y el reto abierto, el titular apunta al reto; en DEFENSE, a la defensa.
   const headline =
     interview.status === 'DEFENSE'

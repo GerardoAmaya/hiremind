@@ -168,4 +168,12 @@ describe('challenge helpers', () => {
     expect(challengeStepOf('GRADING')).toBe('done');
     expect(challengeStepOf('CANCELLED')).toBe('locked');
   });
+
+  it('opens the challenge step once the challenge is ready to start', () => {
+    // Conductual terminada y reto publicado: el inicio debe dar el botón para empezarlo.
+    expect(challengeStepOf('BEHAVIORAL', 'READY')).toBe('open');
+    expect(challengeStepOf('BEHAVIORAL', 'LOCKED')).toBe('locked');
+    expect(challengeStepOf('BEHAVIORAL', null)).toBe('locked');
+    expect(challengeStepOf('CANCELLED', 'READY')).toBe('locked');
+  });
 });

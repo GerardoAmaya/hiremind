@@ -1,5 +1,6 @@
 import type {
   CandidateChallenge,
+  CandidateChallengeSummary,
   ChallengeDetail,
   ChallengeTemplateKey,
   ChallengeType,
@@ -154,10 +155,17 @@ export function sortPushes(pushes: readonly PushEvent[]): PushEvent[] {
   return [...pushes].sort((a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt));
 }
 
-/** Estado del paso "reto" en el inicio del candidato, según el estado de la entrevista. */
+/**
+ * Estado del paso "reto" en el inicio del candidato, según el estado de la entrevista y del reto.
+ * El reto se empieza en su propia página, así que con el reto READY (publicado y conductual
+ * terminada) el inicio ya debe ofrecer el botón: sin eso el candidato no tiene cómo llegar.
+ */
 export type ChallengeStep = 'locked' | 'open' | 'done';
 
-export function challengeStepOf(status: InterviewStatus): ChallengeStep {
+export function challengeStepOf(
+  status: InterviewStatus,
+  challengeStatus?: CandidateChallengeSummary['status'] | null,
+): ChallengeStep {
   switch (status) {
     case 'CHALLENGE':
       return 'open';
@@ -166,6 +174,8 @@ export function challengeStepOf(status: InterviewStatus): ChallengeStep {
     case 'EVALUATING':
     case 'COMPLETED':
       return 'done';
+    case 'BEHAVIORAL':
+      return challengeStatus === 'READY' ? 'open' : 'locked';
     default:
       return 'locked';
   }
