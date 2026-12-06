@@ -65,11 +65,13 @@ test('product owner: fixture case, deliverable submitted and graded', async ({ p
   // Ronda conductual cerrada por el gateway simulado: el caso se desbloquea.
   await completeBehavioralRound(candidate);
   await candidate.reload();
+  // Con el reto publicado, el inicio ya ofrece el botón: el candidato llega al caso desde ahí.
   await expect(
-    candidate.getByRole('heading', { name: t('candidate.home.title.done') }),
+    candidate.getByRole('heading', { name: t('candidate.home.title.challenge') }),
   ).toBeVisible();
 
-  await candidate.goto('/i/deliverable');
+  await candidate.getByRole('link', { name: t('candidate.home.challengeCta') }).click();
+  await candidate.waitForURL('**/i/deliverable');
   await expect(
     candidate.getByRole('heading', { name: t('deliverable.ready.title') }),
   ).toBeVisible();
