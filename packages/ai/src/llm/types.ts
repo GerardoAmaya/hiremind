@@ -37,7 +37,9 @@ export type AiTask =
   | 'candidate_feedback'
   // Cuentas de candidato: propuesta de perfil desde el CV (público: solo Gemini gratis, con
   // cuotas por cuenta, por IP y tope global diario).
-  | 'candidate_profile_import';
+  | 'candidate_profile_import'
+  // Borrador de las preguntas técnicas cortas de la ronda conductual (texto barato: Gemini gratis).
+  | 'behavioral_questions';
 
 export type LlmProviderId = 'gemini' | 'anthropic' | 'fake';
 

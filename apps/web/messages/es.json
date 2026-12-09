@@ -650,7 +650,8 @@
         "textShort": "Escribe al menos {min} caracteres.",
         "textLong": "Máximo {max} caracteres.",
         "pointsLong": "Máximo {max} caracteres."
-      }
+      },
+      "fromList": "{n, plural, one {Tras la parte conductual, el entrevistador hace la pregunta que escribiste abajo.} other {Tras la parte conductual, el entrevistador hace las # preguntas que escribiste abajo, en orden.}}"
     },
     "mode": {
       "legend": "Modo de evaluación técnica",
@@ -680,6 +681,39 @@
       "linked": "Las dos partes suman 100 %: mover una ajusta la otra.",
       "reset": "Volver a 30 / 70",
       "noShortQuestions": "La ronda conductual no hará preguntas técnicas cortas: lo técnico va en la entrevista técnica."
+    },
+    "shortQuestions": {
+      "label": "Preguntas técnicas escritas por ti (opcional)",
+      "hint": "Si lo dejas vacío, el entrevistador elige las preguntas a partir del CV del candidato. Si escribes alguna, todos los candidatos reciben exactamente esas, en ese orden.",
+      "generateAi": "Generar con IA",
+      "replaceAi": "Reemplazar con IA",
+      "needsData": "Completa los datos del puesto (paso 1) para usar el asistente.",
+      "counter": "{n} de {max} preguntas",
+      "listLabel": "Preguntas técnicas de la ronda conductual",
+      "question": "Pregunta {n}",
+      "moveUp": "Subir pregunta {n}",
+      "moveDown": "Bajar pregunta {n}",
+      "handle": "Reordenar pregunta {n} (Alt + flechas)",
+      "regenerate": "Regenerar",
+      "regenerateN": "Regenerar pregunta {n} con IA",
+      "remove": "Eliminar",
+      "removeN": "Eliminar pregunta {n}",
+      "add": "Agregar pregunta",
+      "addMax": "Máximo {max} preguntas",
+      "generated": "{n, plural, one {# pregunta generada.} other {# preguntas generadas.}}",
+      "regenerated": "Pregunta {n} regenerada.",
+      "moved": "Pregunta movida de la posición {from} a la {to}.",
+      "removed": "Pregunta {n} eliminada.",
+      "added": "Pregunta {n} agregada.",
+      "quota": "Llegaste al límite de uso de la IA por ahora. Escribe las preguntas tú o inténtalo más tarde.",
+      "failed": "La IA no respondió. Inténtalo de nuevo.",
+      "lockedLabel": "Bloqueadas",
+      "locked": "Un candidato ya empezó su entrevista: las preguntas quedan fijas para que todos reciban las mismas.",
+      "errors": {
+        "textShort": "Escribe al menos {min} caracteres.",
+        "textLong": "Máximo {max} caracteres.",
+        "invalid": "Usa una sola línea, sin caracteres especiales."
+      }
     }
   },
   "jobDetail": {
@@ -756,6 +790,16 @@
     "noChallenge": {
       "title": "Sin reto de código",
       "body": "Esta vacante evalúa con una entrevista técnica por voz, así que no se genera reto de código (ni historias de usuario ni tests ocultos) y no se gasta IA en él. El modo de evaluación se elige al crear la vacante."
+    },
+    "shortQuestions": {
+      "title": "Preguntas técnicas de la ronda conductual ({n})",
+      "edit": "Editar preguntas",
+      "save": "Guardar preguntas",
+      "cancel": "Cancelar",
+      "saved": "Preguntas guardadas.",
+      "none": "{n, plural, =0 {Sin preguntas técnicas.} one {Sin preguntas escritas: el entrevistador elige # pregunta a partir del CV.} other {Sin preguntas escritas: el entrevistador elige # preguntas a partir del CV.}}",
+      "locked": "Un candidato ya empezó su entrevista: las preguntas quedan fijas para que todos reciban las mismas.",
+      "lockedNow": "Un candidato acaba de empezar su entrevista: las preguntas ya no se pueden cambiar."
     }
   },
   "candidates": {

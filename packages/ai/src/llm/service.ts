@@ -68,6 +68,8 @@ export const DEFAULT_AI_ROUTES: Readonly<Record<AiTask, AiRoute>> = {
   candidate_feedback: { provider: 'gemini' },
   // Nunca va a Claude (routesForProviders no la lista): la usa el público con su propia cuota.
   candidate_profile_import: { provider: 'gemini' },
+  // Borrador barato para el reclutador (que lo revisa): nunca va a Claude.
+  behavioral_questions: { provider: 'gemini' },
 };
 
 export const DEFAULT_AI_TIMEOUT_MS = 30_000;

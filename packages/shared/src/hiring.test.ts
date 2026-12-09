@@ -12,6 +12,7 @@ import {
   interviewDecisionInputSchema,
   interviewStatusSchema,
   InvalidTransitionError,
+  effectiveTechnicalQuestionCount,
   jobInputSchema,
   hiringErrorResponseSchema,
   jobPatchSchema,
@@ -261,5 +262,44 @@ describe('decisionAllowed', () => {
       'EXPIRED',
       'INVITED',
     ]);
+  });
+});
+
+describe('behavioralTechnicalQuestions', () => {
+  const base = {
+    title: 'Backend Engineer',
+    description: 'Construye y mantiene servicios backend para pagos en tiempo real.',
+    level: 'MID',
+    stack: ['Node.js'],
+    language: 'es',
+    template: 'API',
+    behavioralPersonaId: '0b9d1f8e-3c4a-4f5b-9a6d-1e2f3a4b5c6d',
+    defensePersonaId: '1c8e2a9f-4d5b-4a6c-8b7e-2f3a4b5c6d7e',
+  };
+  const q = 'Cuando NO usarias una cola de mensajes?';
+
+  it('defaults to an empty list and accepts up to 3 single-line questions', () => {
+    expect(jobInputSchema.parse(base).behavioralTechnicalQuestions).toEqual([]);
+    const ok = jobInputSchema.parse({ ...base, behavioralTechnicalQuestions: [q, q, q] });
+    expect(ok.behavioralTechnicalQuestions).toHaveLength(3);
+  });
+
+  it('rejects more than 3, too short, too long and multi-line questions', () => {
+    const bad = (list: string[]) =>
+      jobInputSchema.safeParse({ ...base, behavioralTechnicalQuestions: list }).success;
+    expect(bad([q, q, q, q])).toBe(false);
+    expect(bad(['corta'])).toBe(false);
+    expect(bad(['x'.repeat(301)])).toBe(false);
+    expect(bad([`${q}\nsegunda linea`])).toBe(false);
+    expect(bad([`${q}\u0007`])).toBe(false);
+  });
+
+  it('patch accepts the list and the effective count follows it', () => {
+    expect(jobPatchSchema.parse({ behavioralTechnicalQuestions: [q] })).toEqual({
+      behavioralTechnicalQuestions: [q],
+    });
+    expect(effectiveTechnicalQuestionCount([q, q], 1)).toBe(2);
+    expect(effectiveTechnicalQuestionCount([], 1)).toBe(1);
+    expect(effectiveTechnicalQuestionCount(undefined, 0)).toBe(0);
   });
 });

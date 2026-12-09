@@ -30,6 +30,7 @@ import { jobTone } from '@/lib/hiring/status';
 import { ROUND_KEYS } from '@/lib/hiring/weights';
 import { JobComparisonPanel } from '@/features/report/job-comparison';
 import { JobPostingPanel } from './job-posting-panel';
+import { JobBehavioralQuestions } from './job-behavioral-questions';
 import { JobTechnicalQuestions } from './job-technical-questions';
 import { JobPublishPanel } from '@/features/careers/job-publish-panel';
 
@@ -265,7 +266,9 @@ function Detail({
 
           {technical ? (
             <JobTechnicalQuestions orgId={organization.id} job={job} onUpdated={onUpdated} />
-          ) : null}
+          ) : (
+            <JobBehavioralQuestions orgId={organization.id} job={job} onUpdated={onUpdated} />
+          )}
         </div>
 
         <aside className="space-y-6">

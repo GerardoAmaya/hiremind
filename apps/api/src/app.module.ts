@@ -91,6 +91,8 @@ import { DefenseBankProcessor } from './defense/defense-bank.processor.js';
 import { DefenseEvalProcessor } from './defense/defense-eval.processor.js';
 import { CandidateDefenseController, DefenseController } from './defense/defense.controller.js';
 import { DefenseService } from './defense/defense.service.js';
+import { BehavioralQuestionsController } from './technical-interview/behavioral-questions.controller.js';
+import { BehavioralQuestionsService } from './technical-interview/behavioral-questions.service.js';
 import {
   FixtureTechnicalAi,
   OrgRoutedTechnicalAi,
@@ -232,6 +234,7 @@ export class AppModule {
         CandidateTechnicalController,
         TechnicalController,
         TechnicalQuestionsController,
+        BehavioralQuestionsController,
         ReportController,
         JobComparisonController,
         JobCompareController,
@@ -356,6 +359,7 @@ export class AppModule {
               : OrgRoutedTechnicalAi,
         },
         TechnicalQuestionsService,
+        BehavioralQuestionsService,
         TechnicalInterviewService,
         TechnicalEvalProcessor,
         // F7 · Informe. IA real (cuota, tope y AiCall) o, en local, narrativas de demo sin IA.

@@ -34,6 +34,7 @@ const job: Job = {
   status: 'DRAFT',
   published: false,
   technicalQuestions: 2,
+  behavioralTechnicalQuestions: [],
   evaluationMode: 'CHALLENGE',
   technicalInterviewQuestions: [],
   technicalInterviewWeights: { behavioral: 30, technical: 70 },
