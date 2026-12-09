@@ -149,7 +149,7 @@ describe('notifications (e2e)', () => {
     expect((await owner.client.get(`/v1/orgs/${orgId}/notifications?userId=x`)).status).toBe(400);
     expect(
       (await owner.client.post(`/v1/orgs/${orgId}/notifications/not-a-uuid/read`)).status,
-    ).toBe(400);
+    ).toBe(404);
   });
 
   it('requires authentication', async () => {
