@@ -26,6 +26,13 @@ const TECHNICAL_QUESTIONS = [
 ].map((text) => ({ text, expectedPoints: null }));
 
 // Montos únicos: si aparecen en un JSON público, se filtró un salario oculto.
+/**
+ * Un monto como número suelto (no dentro de un UUID ni de una fecha): un id al azar puede traer
+ * los mismos dígitos y `toContain` fallaba de vez en cuando sin que hubiera fuga.
+ */
+const amountPattern = (amount: number) =>
+  new RegExp(`(?<![0-9a-fA-F-])${String(amount)}(?![0-9a-fA-F-])`);
+
 const HIDDEN_SALARY = { min: 7313, max: 8429, currency: 'USD', period: 'MONTH' } as const;
 const SHOWN_SALARY = { min: 2400, max: 3200, currency: 'USD', period: 'MONTH' } as const;
 
@@ -105,7 +112,7 @@ describe('careers public summary fields: process, opted-in salary, benefits (e2e
       expect(byId.get(technical.id)?.salary).toBeNull();
       expect(byId.get(shown.id)?.salary).toEqual(SHOWN_SALARY);
       for (const amount of [HIDDEN_SALARY.min, HIDDEN_SALARY.max]) {
-        expect(raw).not.toContain(String(amount));
+        expect(raw).not.toMatch(amountPattern(amount));
       }
       // Ni la bandera interna ni las columnas planas salen.
       expect(raw).not.toContain('showSalary');
@@ -126,7 +133,7 @@ describe('careers public summary fields: process, opted-in salary, benefits (e2e
     it('turning the opt-in off removes the salary from the list at once', async () => {
       await owner.client.patch(`/v1/orgs/${orgId}/jobs/${shown.id}`, { showSalary: false });
       const raw = await listRaw(slug);
-      expect(raw).not.toContain(String(SHOWN_SALARY.max));
+      expect(raw).not.toMatch(amountPattern(SHOWN_SALARY.max));
       const page = JSON.parse(raw) as PublicCareersPage;
       expect(page.jobs.every((job) => job.salary === null)).toBe(true);
       await owner.client.patch(`/v1/orgs/${orgId}/jobs/${shown.id}`, { showSalary: true });
@@ -142,10 +149,8 @@ describe('careers public summary fields: process, opted-in salary, benefits (e2e
         expect.arrayContaining([hidden.id, shown.id]),
       );
       expect(raw).not.toContain('salary');
-      // El monto como número suelto, no como parte de un UUID o una fecha: un id al azar puede
-      // traer esos mismos dígitos y la prueba fallaba de vez en cuando sin que hubiera fuga.
       for (const amount of [HIDDEN_SALARY.min, HIDDEN_SALARY.max, SHOWN_SALARY.max]) {
-        expect(raw).not.toMatch(new RegExp(`(?<![0-9a-fA-F-])${String(amount)}(?![0-9a-fA-F-])`));
+        expect(raw).not.toMatch(amountPattern(amount));
       }
     });
   });
