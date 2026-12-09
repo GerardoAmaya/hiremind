@@ -1530,6 +1530,7 @@
       "requeued": "Queued"
     },
     "evaluation": {
+      "average": "Competency average: {average} / 5 · {scored} of {total} with evidence",
       "score": "Behavioral score",
       "noScore": "No evidence",
       "recommendation": {

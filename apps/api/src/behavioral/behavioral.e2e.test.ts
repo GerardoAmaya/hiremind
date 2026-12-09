@@ -213,7 +213,7 @@ describe('behavioral voice round (e2e)', () => {
         organizationId: orgId,
         interviewId: fixture.interviewId,
         language: 'es',
-        promptRef: 'behavioral-interviewer@3',
+        promptRef: 'behavioral-interviewer@4',
         voiceName: 'Kore',
         maxSeconds: BEHAVIORAL_MAX_SECONDS,
         resumed: false,
@@ -400,8 +400,8 @@ describe('behavioral voice round (e2e)', () => {
         problem_solving: 5,
         adaptability: null,
       });
-      // (4.5 - 1) / 4 * 100 = 87.5 -> 88
-      expect(detail.score).toBe(88);
+      // 4.5 / 5 * 100 = 90
+      expect(detail.score).toBe(90);
       const [stored] = await sql<{ provider: string }>(
         `SELECT provider FROM "Evaluation" WHERE "roundId" = $1`,
         [first.roundId],
@@ -526,7 +526,7 @@ describe('behavioral voice round (e2e)', () => {
         await owner.client.get(`/v1/orgs/${orgId}/interviews/${interviewId}/behavioral`)
       ).json()) as BehavioralRoundDetail;
       expect(detail.status).toBe('EVALUATED');
-      expect(detail.score).toBe(75);
+      expect(detail.score).toBe(80);
     });
 
     it('quota and budget errors fail at once, without a retry storm', async () => {

@@ -11,6 +11,7 @@ import { ApiError } from '../api/errors';
 import { behavioralAction, behavioralSummaryOf, canEnterRoom } from '../candidate/rounds';
 import {
   canReevaluate,
+  competencyAverage,
   competencyMeter,
   displayScore,
   formatDuration,
@@ -203,7 +204,7 @@ describe('recruiter detail', () => {
   });
 
   it('falls back to the shared score formula when the API score is missing', () => {
-    expect(displayScore(detail)).toBe(69);
+    expect(displayScore(detail)).toBe(75);
     expect(displayScore({ ...detail, score: 81.6 })).toBe(82);
     expect(displayScore({ ...detail, evaluation: null })).toBeNull();
   });
@@ -218,6 +219,21 @@ describe('recruiter detail', () => {
     expect(recommendationTone('no')).toBe('fail');
     expect(competencyMeter(4)).toBe(0.8);
     expect(competencyMeter(null)).toBeNull();
+  });
+
+  it('averages the scored competencies on the 1-5 scale', () => {
+    const withScores = (scores: (number | null)[]) =>
+      ({
+        result: { competencies: scores.map((score) => ({ score })) },
+      }) as unknown as Parameters<typeof competencyAverage>[0];
+    // 2, 3, 3 y 2 con una sin evidencia: 2.5 de 5 (el puntaje 0-100 lo muestra como 38).
+    expect(competencyAverage(withScores([2, 3, null, 3, 2]))).toEqual({
+      average: 2.5,
+      scored: 4,
+      total: 5,
+    });
+    expect(competencyAverage(withScores([null, null]))).toBeNull();
+    expect(competencyAverage(null)).toBeNull();
   });
 
   it('marks which STAR parts have content', () => {

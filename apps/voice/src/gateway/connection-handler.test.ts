@@ -549,7 +549,11 @@ describe('VoiceConnectionHandler', () => {
       provider.fire({ type: 'audio', pcm24k: Buffer.alloc(24_000 * 2) }); // 1 s de despedida
       provider.fire({ type: 'tool_call', id: 'call-1', name: 'end_interview' });
       expect(provider.toolResponses).toEqual([
-        { id: 'call-1', name: 'end_interview', response: { output: 'ok' } },
+        {
+          id: 'call-1',
+          name: 'end_interview',
+          response: { output: 'ok', note: 'The interview is closed. Do not say anything else.' },
+        },
       ]);
       provider.fire({ type: 'turn_complete' });
       vi.advanceTimersByTime(1_000);
@@ -557,6 +561,34 @@ describe('VoiceConnectionHandler', () => {
       vi.advanceTimersByTime(600);
       expect(socket.ofType('closed')).toEqual([{ type: 'closed', reason: 'completed' }]);
       expect((await finished()).report.endReason).toBe('completed');
+    });
+
+    it('drops whatever the model says after the farewell turn is complete', async () => {
+      await start();
+      provider.fire({ type: 'audio', pcm24k: Buffer.alloc(24_000 * 2) });
+      provider.fire({
+        type: 'transcript',
+        speaker: 'interviewer',
+        text: 'Gracias, hasta luego.',
+        finished: true,
+      });
+      provider.fire({ type: 'tool_call', id: 'call-1', name: 'end_interview' });
+      provider.fire({ type: 'turn_complete' });
+      const audioFrames = () => socket.sent.filter((d) => typeof d !== 'string').length;
+      const sentBefore = audioFrames();
+      // El modelo reacciona a la respuesta de la función y vuelve a saludar: no debe salir.
+      provider.fire({ type: 'audio', pcm24k: Buffer.alloc(24_000 * 2) });
+      provider.fire({
+        type: 'transcript',
+        speaker: 'interviewer',
+        text: 'Hola, bienvenida.',
+        finished: true,
+      });
+      expect(audioFrames()).toBe(sentBefore);
+      vi.advanceTimersByTime(5_000);
+      const { report } = await finished();
+      expect(report.endReason).toBe('completed');
+      expect(report.segments.map((segment) => segment.text)).toEqual(['Gracias, hasta luego.']);
     });
 
     it('end_interview without turn_complete ends after a quiet grace period', async () => {

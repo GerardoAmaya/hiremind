@@ -64,7 +64,7 @@ describe.each(['es', 'en'] as const)('demo blueprint (%s)', (language) => {
     const { evaluation, discarded } = verifiedBehavioral(bp);
     expect(discarded).toBe(0);
     expect(evaluation.competencies.every((c) => c.score !== null)).toBe(true);
-    expect(behavioralScore(evaluation)).toBe(80);
+    expect(behavioralScore(evaluation)).toBe(84);
   });
 
   it('grade parts validate against the shared grading schemas', () => {

@@ -1530,6 +1530,7 @@
       "requeued": "En cola"
     },
     "evaluation": {
+      "average": "Promedio de competencias: {average} / 5 · {scored} de {total} con evidencia",
       "score": "Puntaje conductual",
       "noScore": "Sin evidencia",
       "recommendation": {
