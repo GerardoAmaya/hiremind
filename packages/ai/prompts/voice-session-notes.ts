@@ -14,12 +14,13 @@ const languageName = (language: Language) => (language === 'es' ? 'Spanish' : 'E
 
 export const endInterviewToolDescription: VersionedPrompt<Record<string, never>> = {
   id: 'voice-end-interview-tool',
-  version: 1,
+  version: 2,
   render() {
     return [
       'Ends the interview and hangs up the call.',
       'Call it only once, right after you have said a short goodbye to the candidate.',
       'Never call it while the candidate is still answering a question.',
+      'After calling it, say nothing else: the call is closing.',
     ].join(' ');
   },
 };

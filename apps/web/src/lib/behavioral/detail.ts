@@ -77,6 +77,21 @@ export function displayScore(detail: BehavioralRoundDetail): number | null {
   return detail.evaluation ? behavioralScore(detail.evaluation.result) : null;
 }
 
+/**
+ * Promedio de las competencias con evidencia, en la escala 1-5 de la rúbrica. El puntaje 0-100
+ * estira esa escala (un 3 de 5 vale 50), así que se muestra al lado para leerlo sin malentendidos.
+ */
+export function competencyAverage(
+  evaluation: BehavioralRoundDetail['evaluation'],
+): { average: number; scored: number; total: number } | null {
+  if (!evaluation) return null;
+  const competencies = evaluation.result.competencies;
+  const scores = competencies.map((c) => c.score).filter((s): s is number => s !== null);
+  if (scores.length === 0) return null;
+  const average = scores.reduce((a, b) => a + b, 0) / scores.length;
+  return { average, scored: scores.length, total: competencies.length };
+}
+
 export function scoreTone(score: number | null): 'pass' | 'amber' | 'fail' | 'muted' {
   if (score === null) return 'muted';
   if (score >= 70) return 'pass';

@@ -1,15 +1,16 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import type { PublicOrganization } from '@hiremind/shared';
+import { CountUp } from '@hiremind/ui';
 import { countryName } from '@/lib/careers/posting';
 import type { CareersStats } from '@/lib/careers/stats';
 
 /**
  * Tira de datos bajo el héroe: cifras derivadas de las vacantes publicadas (áreas, ubicaciones,
  * cuántas son remotas o híbridas e idiomas de entrevista) y, si la empresa los dio (fase B), el año
- * de fundación y su sede. Una celda sin datos no se pinta; sin ninguna, la tira no existe. Los números se pintan en el servidor con su valor real y no se animan:
- * un conteo desde 0 mostraría "0 áreas" en el HTML, a los rastreadores y antes de hidratar (una
- * cifra falsa en la primera pantalla).
+ * de fundación y su sede. Una celda sin datos no se pinta; sin ninguna, la tira no existe. Las
+ * cifras van en el HTML con su valor real (rastreadores, sin JS, lectores de pantalla) y el conteo
+ * es solo CSS (CountUp mode="css"): arranca en el primer pintado, sin "0" antes de hidratar.
  */
 export async function SpecStrip({
   stats,
@@ -26,7 +27,7 @@ export async function SpecStrip({
   // desktop: solo desde lg (en móvil van en la ficha de la empresa y la primera vacante queda arriba
   // del pliegue en 390x844).
   const cells: { key: string; label: string; value: ReactNode; desktop?: boolean }[] = [];
-  const number = (value: number) => <span className="inline-block min-w-[2ch]">{value}</span>;
+  const number = (value: number) => <CountUp value={value} mode="css" className="min-w-[2ch]" />;
   if (stats.categories.length > 0) {
     cells.push({
       key: 'areas',
