@@ -238,7 +238,7 @@ describe('createAiService: recording', () => {
         task: 'job_draft',
         provider: 'anthropic',
         model: 'claude-opus-5-5',
-        promptRef: 'job-draft@3',
+        promptRef: 'job-draft@4',
         inputTokens: 1_000_000,
         outputTokens: 100_000,
         costUsd: 6,
