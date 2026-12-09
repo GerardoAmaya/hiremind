@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   accountingFromDraft,
+  accountingWithPrefill,
+  auditFromDraft,
+  auditWithPrefill,
   checkEvidence,
   groupEntries,
   normalizeRef,
   parseAmount,
+  prefillCounts,
   validateAccounting,
   type EntryRow,
 } from './case';
@@ -102,5 +106,52 @@ describe('checkEvidence', () => {
       ok: false,
       reason: 'size',
     });
+  });
+});
+
+describe('prefill from the workbook', () => {
+  it('replaces the accounting tables and keeps the written note', () => {
+    const state = accountingFromDraft({
+      reconciliationItems: [{ transactionRef: 'BK-0001', kind: 'BANK_FEE', amount: 1 }],
+      note: 'Mi nota redactada',
+    });
+    const prefill = {
+      accounting: {
+        reconciliationItems: [{ transactionRef: 'LB-0040', amount: 1250 }],
+        adjustingEntries: [{ account: '1105', credit: 35.5 }],
+      },
+    };
+    const next = accountingWithPrefill(state, prefill);
+    expect(next?.reconciliationItems.map((row) => row.transactionRef)).toEqual(['LB-0040']);
+    // Tipo sin reconocer en el Excel: queda vacío para que lo elija en la página.
+    expect(next?.reconciliationItems[0]?.kind).toBe('');
+    expect(next?.adjustingEntries.map((row) => [row.account, row.credit])).toEqual([
+      ['1105', '35.5'],
+    ]);
+    expect(next?.note).toBe('Mi nota redactada');
+    expect(prefillCounts(prefill)).toEqual({ first: 1, second: 1 });
+    // Un libro de auditoría no toca un caso de contabilidad.
+    expect(accountingWithPrefill(state, { audit: { exceptions: [] } })).toBeNull();
+  });
+
+  it('replaces the audit sample refs and exceptions and keeps method, size and findings', () => {
+    const state = auditFromDraft({
+      sample: { method: 'RANDOM', size: 25, justification: 'Porque sí', transactionRefs: [] },
+      findings: [{ condition: 'Hallazgo redactado' }],
+    });
+    const next = auditWithPrefill(state, {
+      audit: {
+        sample: { transactionRefs: ['FAC-0001', 'FAC-0002'] },
+        exceptions: [{ transactionRef: 'FAC-0002', deviationType: 'DUPLICATE_PAYMENT' }],
+      },
+    });
+    expect(next?.sample).toMatchObject({
+      method: 'RANDOM',
+      size: '25',
+      justification: 'Porque sí',
+      transactionRefs: ['FAC-0001', 'FAC-0002'],
+    });
+    expect(next?.exceptions.map((row) => row.deviationType)).toEqual(['DUPLICATE_PAYMENT']);
+    expect(next?.findings[0]?.condition).toBe('Hallazgo redactado');
   });
 });

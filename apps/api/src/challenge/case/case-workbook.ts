@@ -2,6 +2,11 @@ import ExcelJS from 'exceljs';
 import type { GeneratedAccountingCase, GeneratedAuditCase, Language } from '@hiremind/shared';
 import type { AccountingDataset } from './accounting-dataset.js';
 import type { AuditDataset } from './audit-dataset.js';
+import {
+  addAccountingAnswerSheets,
+  addAuditAnswerSheets,
+  ANSWER_SHEETS,
+} from './case-answer-sheets.js';
 import { toUnits } from './prng.js';
 
 /**
@@ -51,6 +56,7 @@ const L = {
         'En la plataforma, registra cada partida de conciliación con el ID de la línea que la origina, su tipo y su monto (en una diferencia de registro, el monto de la diferencia).',
         'Registra los asientos de ajuste línea por línea: código de cuenta del catálogo, Debe o Haber.',
         'Trabaja en tu propio Excel (fórmulas, BUSCARX, tablas dinámicas) y súbelo como evidencia: se valora el método.',
+        `Opcional: escribe tus partidas en la hoja "${ANSWER_SHEETS.reconciliation.es}" y tus asientos en "${ANSWER_SHEETS.entries.es}". Al subir el archivo, la plataforma rellena el formulario con ellas para que solo revises y entregues.`,
       ],
     },
     audit: {
@@ -87,6 +93,7 @@ const L = {
         'Define tu muestra (método, tamaño y justificación) y prueba los controles de la RCM.',
         'Reporta cada excepción con el ID de la transacción y el tipo de desviación; redacta hallazgos con condición, criterio, causa, efecto, recomendación y riesgo.',
         'Trabaja en tu propio Excel (filtros, tablas dinámicas, fórmulas) y súbelo como evidencia: se valora el método.',
+        `Opcional: escribe los ID de tu muestra en la hoja "${ANSWER_SHEETS.sample.es}" y tus excepciones en "${ANSWER_SHEETS.exceptions.es}". Al subir el archivo, la plataforma rellena el formulario con ellas para que solo revises y entregues.`,
       ],
     },
   },
@@ -122,6 +129,7 @@ const L = {
         'In the platform, record each reconciling item with the ID of the line that causes it, its type and its amount (for a recording error, the amount of the difference).',
         'Record the adjusting entries line by line: account code from the chart, debit or credit.',
         'Work in your own Excel (formulas, XLOOKUP, pivot tables) and upload it as evidence: the method counts.',
+        `Optional: write your reconciling items in the "${ANSWER_SHEETS.reconciliation.en}" sheet and your entries in "${ANSWER_SHEETS.entries.en}". When you upload the file, the platform fills the form with them so you only review and submit.`,
       ],
     },
     audit: {
@@ -158,6 +166,7 @@ const L = {
         'Define your sample (method, size and rationale) and test the RCM controls.',
         'Report each exception with the transaction ID and the deviation type; write findings with condition, criteria, cause, effect, recommendation and risk.',
         'Work in your own Excel (filters, pivot tables, formulas) and upload it as evidence: the method counts.',
+        `Optional: write your sample IDs in the "${ANSWER_SHEETS.sample.en}" sheet and your exceptions in "${ANSWER_SHEETS.exceptions.en}". When you upload the file, the platform fills the form with them so you only review and submit.`,
       ],
     },
   },
@@ -300,6 +309,7 @@ export async function buildAccountingWorkbook(
       b.amount,
     ]),
   );
+  addAccountingAnswerSheets(wb, language);
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
@@ -394,5 +404,6 @@ export async function buildAuditWorkbook(
   }
   policy.addRow([]);
   for (const note of scenario.approvalPolicy.notes) policy.addRow([note]);
+  addAuditAnswerSheets(wb, language);
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
