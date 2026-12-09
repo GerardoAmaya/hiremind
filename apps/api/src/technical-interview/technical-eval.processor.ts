@@ -11,6 +11,7 @@ import {
   type TechnicalInterviewEvaluationResult,
 } from '@hiremind/shared';
 import { audit } from '../audit/audit.js';
+import { notifyInterview } from '../notifications/notify.js';
 import { isRetryableAiFailure } from '../candidates/cv-profile.processor.js';
 import { DbService } from '../db/db.service.js';
 import { JobQueue } from '../queue/job-queue.js';
@@ -256,6 +257,12 @@ export class TechnicalEvalProcessor implements OnModuleInit {
       const round = await tx.round.findUniqueOrThrow({
         where: { id: job.roundId },
         select: { interviewId: true },
+      });
+      await notifyInterview(tx, {
+        organizationId: job.organizationId,
+        interviewId: round.interviewId,
+        type: 'EVALUATION_FAILED',
+        stage: 'technical',
       });
       return round.interviewId;
     });

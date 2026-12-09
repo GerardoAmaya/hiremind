@@ -13,6 +13,7 @@ import {
   type CloseChallengeJob,
 } from '@hiremind/shared';
 import { audit } from '../audit/audit.js';
+import { notifyInterview } from '../notifications/notify.js';
 import type { CandidateClaims } from '../auth/token.service.js';
 import { loadInterviewForSession } from '../candidate-portal/candidate-portal.service.js';
 import { ApiError, conflict, notFound, unauthorized } from '../common/api-error.js';
@@ -452,6 +453,11 @@ export class CandidateDeliverableService {
         autoSubmitted: deliverable.autoSubmitted,
         hasContent: deliverable.content !== null,
       },
+    });
+    await notifyInterview(tx, {
+      organizationId,
+      interviewId: deliverable.interviewId,
+      type: 'CHALLENGE_SUBMITTED',
     });
     return deliverable.interviewId;
   }

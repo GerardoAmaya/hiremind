@@ -34,6 +34,8 @@ import { EmailService, SmtpEmailService } from './email/email.service.js';
 import { InterviewsController } from './interviews/interviews.controller.js';
 import { InterviewsService } from './interviews/interviews.service.js';
 import { JobsController } from './jobs/jobs.controller.js';
+import { NotificationsController } from './notifications/notifications.controller.js';
+import { NotificationsService } from './notifications/notifications.service.js';
 import { JobsService } from './jobs/jobs.service.js';
 import { PersonasController, PersonasService } from './personas/personas.js';
 import {
@@ -208,6 +210,7 @@ export class AppModule {
         InvitationsController,
         PersonasController,
         JobsController,
+        NotificationsController,
         CandidatesController,
         InterviewsController,
         CandidatePortalController,
@@ -281,6 +284,7 @@ export class AppModule {
         ...aiProviders(overrides),
         PersonasService,
         JobsService,
+        NotificationsService,
         CandidatesService,
         CvProfileProcessor,
         InterviewsService,

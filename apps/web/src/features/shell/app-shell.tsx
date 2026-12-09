@@ -14,8 +14,9 @@ import {
   Notice,
   Skeleton,
   Tag,
-  Toast,
+  ToastProvider,
   useCommandPaletteHotkey,
+  useToasts,
   type Command,
 } from '@hiremind/ui';
 import { useApiErrorText } from '@/features/auth/use-form';
@@ -23,6 +24,8 @@ import { DemoBanner } from '@/features/demo/demo-banner';
 import { DemoProvider, useDemo } from '@/features/demo/demo-context';
 import { LocaleSwitch } from '@/features/auth/locale-switch';
 import { ThemePreferenceSwitch, useThemeCommands } from '@/features/theme/theme-preference';
+import { NotificationsBell } from '@/features/notifications/notifications-bell';
+import { NotificationsProvider } from '@/features/notifications/notifications-provider';
 import { TourButton } from '@/features/tour/tour-button';
 import { TourProvider, useTours } from '@/features/tour/tour-provider';
 import { tourCommands } from '@/features/tour/tour-commands';
@@ -132,11 +135,21 @@ export function AppShell({ children }: { children: ReactNode }) {
     <SessionProvider value={session}>
       <DemoProvider expiresAt={demoExpiresAt}>
         <SessionTours userId={session.user.id}>
-          <Frame session={session}>{children}</Frame>
+          <ShellToasts>
+            <NotificationsProvider orgId={session.organization.id}>
+              <Frame session={session}>{children}</Frame>
+            </NotificationsProvider>
+          </ShellToasts>
         </SessionTours>
       </DemoProvider>
     </SessionProvider>
   );
+}
+
+/** Sistema global de avisos (toasts) de la consola: apilables, con barra de tiempo y acción. */
+function ShellToasts({ children }: { children: ReactNode }) {
+  const tt = useTranslations('tours');
+  return <ToastProvider dismissLabel={tt('ui.dismiss')}>{children}</ToastProvider>;
 }
 
 /**
@@ -206,7 +219,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
   const hotkey = useMemo(() => (/Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'), []);
   const { logout, loggingOut, logoutError } = useLogout();
   const tours = useTours();
-  const [toast, setToast] = useState<{ id: string; title: string } | null>(null);
+  const { push: pushToast } = useToasts();
 
   const togglePalette = useCallback(() => {
     setPaletteOpen((open) => !open);
@@ -345,7 +358,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
         : []),
       ...themeCommands,
       ...tourCommands(tt, tours, (title) => {
-        setToast((current) => ({ id: String(Number(current?.id ?? 0) + 1), title }));
+        pushToast({ tone: 'pass', title });
       }),
       {
         id: 'logout',
@@ -359,6 +372,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
     ];
   }, [
     t,
+    pushToast,
     tt,
     router,
     logout,
@@ -426,11 +440,16 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
 
       {/* Riel lateral (escritorio) */}
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-border bg-panel lg:flex print:hidden!">
-        <div className="space-y-1 border-b border-border px-5 py-5">
-          <Link href="/app" className="label-mono text-amber-text hover:text-foreground">
-            HireMind
-          </Link>
-          <p className="truncate font-condensed text-xl font-medium">{session.organization.name}</p>
+        <div className="flex items-start justify-between gap-2 border-b border-border px-5 py-5">
+          <div className="min-w-0 space-y-1">
+            <Link href="/app" className="label-mono text-amber-text hover:text-foreground">
+              HireMind
+            </Link>
+            <p className="truncate font-condensed text-xl font-medium">
+              {session.organization.name}
+            </p>
+          </div>
+          <NotificationsBell align="left" className="shrink-0" />
         </div>
         <div className="px-3 py-4">
           <button
@@ -493,6 +512,7 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
             <span className="truncate font-condensed text-lg">{session.organization.name}</span>
           </div>
           <div className="flex items-center gap-2">
+            <NotificationsBell />
             <ThemePreferenceSwitch className="hidden sm:block" />
             <LocaleSwitch className="hidden sm:block" />
             <Button variant="outline" size="sm" onClick={togglePalette} aria-haspopup="dialog">
@@ -538,14 +558,6 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
           <div className="mx-auto max-w-6xl">{children}</div>
         </ViewTransition>
       </main>
-
-      <Toast
-        toast={toast ? { id: toast.id, tone: 'pass', title: toast.title } : null}
-        dismissLabel={tt('ui.dismiss')}
-        onDismiss={() => {
-          setToast(null);
-        }}
-      />
 
       <CommandPalette
         commands={commands}

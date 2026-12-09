@@ -312,7 +312,23 @@
   }
 }
 
+/* Barra de tiempo de los avisos: se vacía de derecha a izquierda; la duración la fija el componente. */
+@keyframes hm-drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+.hm-toast-bar {
+  animation: hm-drain linear forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .hm-toast-bar {
+    animation: none;
+  }
   .hm-bars-live > span,
   .hm-stage-progress,
   .hm-follow {

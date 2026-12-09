@@ -18,6 +18,7 @@ import {
   type Verdict,
 } from '@hiremind/shared';
 import { audit } from '../audit/audit.js';
+import { notifyInterview } from '../notifications/notify.js';
 import { DbService, type Tx } from '../db/db.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { JobQueue } from '../queue/job-queue.js';
@@ -350,6 +351,11 @@ export class ReportProcessor implements OnModuleInit {
           model: meta.model,
         },
       });
+      await notifyInterview(tx, {
+        organizationId: job.organizationId,
+        interviewId: interview.id,
+        type: 'REPORT_READY',
+      });
       return tx.report.findUniqueOrThrow({
         where: { id: job.reportId },
         select: { version: true, candidateFeedbackState: true },
@@ -415,6 +421,18 @@ export class ReportProcessor implements OnModuleInit {
         targetId: job.reportId,
         after: { attempt: job.attempt, reason },
       });
+      const report = await tx.report.findUnique({
+        where: { id: job.reportId },
+        select: { interviewId: true },
+      });
+      if (report !== null) {
+        await notifyInterview(tx, {
+          organizationId: job.organizationId,
+          interviewId: report.interviewId,
+          type: 'EVALUATION_FAILED',
+          stage: 'report',
+        });
+      }
     });
   }
 

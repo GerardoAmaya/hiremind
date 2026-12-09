@@ -20,6 +20,7 @@ import {
   type PublicJobSummary,
 } from '@hiremind/shared';
 import { audit } from '../audit/audit.js';
+import { notify } from '../notifications/notify.js';
 import { isUniqueViolation } from '../auth/auth.service.js';
 import { generateOpaqueToken, hashToken } from '../auth/token.service.js';
 import { badRequest, captchaFailed, notFound } from '../common/api-error.js';
@@ -496,6 +497,13 @@ export class CareersPublicService {
             targetType: 'Application',
             targetId: created.id,
             after: { jobId: job.id },
+          });
+          await notify(tx, {
+            organizationId: org.id,
+            type: 'APPLICATION_RECEIVED',
+            entityType: 'APPLICATION',
+            entityId: created.id,
+            params: { candidateName: form.name, jobTitle: job.title },
           });
         });
       } catch (error) {

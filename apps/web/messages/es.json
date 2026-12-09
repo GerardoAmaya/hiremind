@@ -3910,6 +3910,53 @@
       "cancel": "Volver"
     }
   },
+  "notifications": {
+    "title": "Notificaciones",
+    "open": "Notificaciones",
+    "openWithCount": "Notificaciones, {count, plural, one {# sin leer} other {# sin leer}}",
+    "markAll": "Marcar todo como leído",
+    "empty": "Estás al día. La actividad nueva aparece aquí.",
+    "loading": "Cargando notificaciones",
+    "error": "No se pudieron cargar las notificaciones.",
+    "retry": "Reintentar",
+    "unread": "sin leer",
+    "unknownCandidate": "Un candidato",
+    "unknownJob": "tu vacante",
+    "moreToasts": "{count, plural, one {# notificación más} other {# notificaciones más}}",
+    "stages": {
+      "behavioral": "La evaluación conductual",
+      "technical": "La evaluación técnica",
+      "grading": "La calificación",
+      "defense": "La preparación de la defensa",
+      "report": "El informe"
+    },
+    "types": {
+      "APPLICATION_RECEIVED": {
+        "label": "Aplicación",
+        "title": "{candidate} aplicó a {job}"
+      },
+      "BEHAVIORAL_COMPLETED": {
+        "label": "Ronda conductual",
+        "title": "{candidate} terminó la ronda conductual ({job})"
+      },
+      "CHALLENGE_SUBMITTED": {
+        "label": "Reto",
+        "title": "{candidate} entregó el reto ({job})"
+      },
+      "GRADE_READY": {
+        "label": "Calificación",
+        "title": "Terminó la calificación de {candidate} ({job})"
+      },
+      "REPORT_READY": {
+        "label": "Informe",
+        "title": "Informe listo de {candidate} ({job})"
+      },
+      "EVALUATION_FAILED": {
+        "label": "Requiere atención",
+        "title": "{stage} falló para {candidate} ({job})"
+      }
+    }
+  },
   "tours": {
     "ui": {
       "next": "Siguiente",
