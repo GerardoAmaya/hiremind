@@ -22,6 +22,7 @@ import {
 } from '@hiremind/shared';
 import { z } from 'zod';
 import { audit } from '../audit/audit.js';
+import { notifyInterview } from '../notifications/notify.js';
 import { isRetryableAiFailure } from '../candidates/cv-profile.processor.js';
 import {
   assertRepoPath,
@@ -448,6 +449,12 @@ export class DefenseBankProcessor implements OnModuleInit {
         targetType: 'Interview',
         targetId: bank.interviewId,
         after: { bankId: job.bankId, attempt: job.attempt, reason },
+      });
+      await notifyInterview(tx, {
+        organizationId: job.organizationId,
+        interviewId: bank.interviewId,
+        type: 'EVALUATION_FAILED',
+        stage: 'defense',
       });
     });
     this.logger.warn(`Defense bank unavailable (${reason})`);

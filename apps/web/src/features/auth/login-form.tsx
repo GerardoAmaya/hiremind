@@ -47,8 +47,12 @@ export function LoginForm({ next, tryResume, expired, googleError }: LoginFormPr
     };
   }, [tryResume, next, router]);
 
+  const busy = resuming || form.submitting;
+
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // Un segundo envío (Enter repetido, doble clic) mientras el primero sigue en curso se ignora.
+    if (busy) return;
     const result = form.validate(loginRequestSchema, event.currentTarget);
     if (!result.ok) return;
     void form.run(async () => {
@@ -56,8 +60,6 @@ export function LoginForm({ next, tryResume, expired, googleError }: LoginFormPr
       router.replace(next);
     });
   };
-
-  const busy = resuming || form.submitting;
 
   return (
     <form noValidate onSubmit={onSubmit} aria-labelledby="login-title" className="space-y-6">

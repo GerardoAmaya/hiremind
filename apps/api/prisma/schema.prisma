@@ -70,6 +70,7 @@ model Organization {
   memberships           Membership[]
   invitations           Invitation[]
   auditLogs             AuditLog[]
+  notifications         Notification[]
   refreshTokens         RefreshToken[]
   personas              Persona[]
   jobs                  Job[]
@@ -125,6 +126,7 @@ model User {
   memberships     Membership[]
   refreshTokens   RefreshToken[]
   auditLogs       AuditLog[]
+  notifications   Notification[]
   oauthIdentities OAuthIdentity[]
   scoreOverrides  ScoreOverride[]
   platformAudits  PlatformAuditLog[] @relation("PlatformAuditActor")
@@ -217,6 +219,44 @@ model AuditLog {
   @@index([organizationId, createdAt])
   // Paginación por cursor (fecha desc, id desc) de la actividad en el panel de admin.
   @@index([organizationId, createdAt, id])
+}
+
+// ---------- Notificaciones del reclutador (campana) ----------
+
+enum NotificationType {
+  APPLICATION_RECEIVED
+  BEHAVIORAL_COMPLETED
+  CHALLENGE_SUBMITTED
+  GRADE_READY
+  REPORT_READY
+  EVALUATION_FAILED
+}
+
+enum NotificationEntity {
+  INTERVIEW
+  APPLICATION
+}
+
+// Una fila por destinatario. Datos estructurados (tipo + params + entidad): nunca HTML ni URLs, el
+// texto y el enlace los arma la web. params solo lleva nombre del candidato, título de la vacante y
+// la etapa que falló (lo que el reclutador ya ve en la consola). Cada usuario ve solo las suyas.
+model Notification {
+  id             String             @id @default(uuid(7)) @db.Uuid
+  organizationId String             @db.Uuid
+  userId         String             @db.Uuid
+  type           NotificationType
+  params         Json               @default("{}")
+  entityType     NotificationEntity
+  entityId       String             @db.Uuid
+  readAt         DateTime?          @db.Timestamptz(3)
+  createdAt      DateTime           @default(now()) @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Conteo de no leídas y listado propio (fecha desc, id desc) sin recorrer toda la tabla.
+  @@index([userId, readAt, createdAt])
+  @@index([organizationId, userId, createdAt, id])
 }
 
 // ---------- F2: vacantes y candidatos ----------

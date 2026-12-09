@@ -200,7 +200,18 @@ export {
   type ComboboxOption,
   type ComboboxProps,
 } from './components/combobox';
-export { Toast, type ToastProps, type ToastTone } from './components/toast';
+export {
+  MAX_VISIBLE_TOASTS,
+  Toast,
+  ToastProvider,
+  useToasts,
+  type ToastAction,
+  type ToastApi,
+  type ToastInput,
+  type ToastProps,
+  type ToastProviderProps,
+  type ToastTone,
+} from './components/toast';
 export { CopyBlock, type CopyBlockProps } from './components/copy-block';
 export {
   CHART_TONE_ORDER,

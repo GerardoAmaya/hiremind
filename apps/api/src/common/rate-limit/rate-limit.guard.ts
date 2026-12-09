@@ -55,6 +55,9 @@ export const RATE_LIMITS = {
   // F5: reintentar una calificación (vuelve a gastar IA) y sondeo del progreso, por empresa.
   gradeRetry: { limit: 10, windowSeconds: 60 * 60, by: 'org' },
   gradeEvents: { limit: 240, windowSeconds: 60, by: 'org' },
+  // Campana de notificaciones: sondeo cada 25 s por pestaña, por usuario.
+  notificationsRead: { limit: 120, windowSeconds: 60, by: 'user' },
+  notificationsWrite: { limit: 60, windowSeconds: 60, by: 'user' },
   githubWebhook: { limit: 600, windowSeconds: 60 },
   // F4.6: conexión de la GitHub App de la empresa. Inicio y elección de repo por empresa (después
   // del AuthGuard); el callback de GitHub (sin sesión obligatoria) por IP.

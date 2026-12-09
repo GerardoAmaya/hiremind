@@ -28,7 +28,7 @@ export const buttonVariants = cva(
 
 export interface ButtonProps
   extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
-  /** Estado de envío: deshabilita, marca aria-busy y muestra una barra de barrido. */
+  /** Estado de envío: deshabilita, marca aria-busy y muestra un indicador giratorio y una barra de barrido. */
   readonly loading?: boolean;
   /**
    * Mientras carga, el botón sigue enfocable (aria-disabled e ignora clics) en vez de usar
@@ -56,8 +56,8 @@ export function Button({
       type={type}
       className={cn(
         buttonVariants({ variant, size }),
-        loading && 'disabled:opacity-90',
-        softDisabled && 'cursor-progress opacity-90',
+        loading && 'disabled:opacity-80',
+        softDisabled && 'cursor-progress opacity-80',
         className,
       )}
       disabled={disabled || (loading && !keepFocusWhileLoading)}
@@ -72,6 +72,13 @@ export function Button({
       }
       {...props}
     >
+      {loading ? (
+        <span
+          aria-hidden
+          data-testid="button-spinner"
+          className="size-3.5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none"
+        />
+      ) : null}
       {children}
       {loading ? (
         <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 overflow-hidden">

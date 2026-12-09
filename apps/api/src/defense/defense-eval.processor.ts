@@ -15,6 +15,7 @@ import {
 } from '@hiremind/shared';
 import { z } from 'zod';
 import { audit } from '../audit/audit.js';
+import { notifyInterview } from '../notifications/notify.js';
 import { isRetryableAiFailure } from '../candidates/cv-profile.processor.js';
 import { DbService } from '../db/db.service.js';
 import { JobQueue } from '../queue/job-queue.js';
@@ -282,6 +283,12 @@ export class DefenseEvalProcessor implements OnModuleInit {
       const round = await tx.round.findUniqueOrThrow({
         where: { id: job.roundId },
         select: { interviewId: true },
+      });
+      await notifyInterview(tx, {
+        organizationId: job.organizationId,
+        interviewId: round.interviewId,
+        type: 'EVALUATION_FAILED',
+        stage: 'defense',
       });
       return round.interviewId;
     });
