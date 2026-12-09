@@ -1,7 +1,13 @@
 import Link from 'next/link';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
-import { buttonVariants, MonoLabel, TerminalLog, type TerminalLine } from '@hiremind/ui';
+import {
+  buttonVariants,
+  MonoLabel,
+  PhoneFrame,
+  TerminalLog,
+  type TerminalLine,
+} from '@hiremind/ui';
 import { LocaleSwitch } from '@/features/auth/locale-switch';
 import { ThemePreferenceSwitch } from '@/features/theme/theme-preference';
 import { DemoLauncher } from './demo-launcher';
@@ -180,6 +186,30 @@ export async function LandingPage({
           <SampleReplay />
         </section>
 
+        {/* En el teléfono */}
+        <section aria-labelledby="mobile-title" className="scroll-mt-20 space-y-10 py-14">
+          <SectionHead
+            index="03"
+            id="mobile-title"
+            eyebrow={t('mobile.eyebrow')}
+            title={t('mobile.title')}
+            lede={t('mobile.lede')}
+          />
+          {/* Tres capturas reales en móvil. En pantallas chicas solo la del centro; las de los
+              lados aparecen desde sm, giradas y un poco más abajo. */}
+          <div className="flex items-end justify-center gap-4 sm:gap-6 lg:gap-10">
+            <PhoneFrame className="hidden w-44 -rotate-6 sm:block lg:w-56">
+              <PhoneShot src="/landing/phone-empleos.webp" alt={t('mobile.alt.careers')} />
+            </PhoneFrame>
+            <PhoneFrame className="w-60 sm:w-56 lg:w-72">
+              <PhoneShot src="/landing/phone-sala.webp" alt={t('mobile.alt.room')} />
+            </PhoneFrame>
+            <PhoneFrame className="hidden w-44 rotate-6 sm:block lg:w-56">
+              <PhoneShot src="/landing/phone-informe.webp" alt={t('mobile.alt.report')} />
+            </PhoneFrame>
+          </div>
+        </section>
+
         {/* Seguridad y privacidad */}
         <section
           id="security"
@@ -187,7 +217,7 @@ export async function LandingPage({
           className="grid grid-cols-1 scroll-mt-20 gap-8 py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start"
         >
           <SectionHead
-            index="03"
+            index="04"
             id="security-title"
             eyebrow={t('security.eyebrow')}
             title={t('security.title')}
@@ -260,6 +290,26 @@ export async function LandingPage({
         </div>
       </footer>
     </NextIntlClientProvider>
+  );
+}
+
+/**
+ * Captura dentro del marco de teléfono. <img> a propósito: next/image con `fill` escribe estilos
+ * en línea y la CSP de la app solo admite estilos con nonce. Son WebP de unos 55 KB, ya al tamaño
+ * que se muestra, y cargan en diferido porque la sección queda debajo del primer pantallazo.
+ */
+function PhoneShot({ src, alt }: { src: string; alt: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- next/image (fill) rompería la CSP de estilos
+    <img
+      src={src}
+      alt={alt}
+      width={780}
+      height={1688}
+      loading="lazy"
+      decoding="async"
+      className="absolute inset-0 size-full object-cover object-top"
+    />
   );
 }
 
