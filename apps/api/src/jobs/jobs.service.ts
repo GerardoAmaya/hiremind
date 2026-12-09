@@ -3,6 +3,7 @@ import type { AiService } from '@hiremind/ai';
 import { AiError } from '@hiremind/ai';
 import {
   DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
+  effectiveTechnicalQuestionCount,
   isTechnicalQuestionCountValid,
   isTemplateAllowed,
   jobDraftSchema,
@@ -145,6 +146,25 @@ function assertTechnicalQuestions(mode: EvaluationMode, questions: readonly unkn
   }
 }
 
+/**
+ * Regla de consistencia de las preguntas técnicas cortas de la ronda conductual (la más simple y
+ * segura): con TECHNICAL_INTERVIEW ambas quedan en vacío/0; con N > 0 preguntas escritas la
+ * cantidad es N (se ignora lo que mande el cliente, p. ej. una web anterior que solo conoce el
+ * número); sin preguntas escritas manda `technicalQuestions` y el entrevistador las inventa.
+ */
+function behavioralShort(
+  mode: EvaluationMode,
+  written: readonly string[],
+  count: number,
+): { behavioralTechnicalQuestions: string[]; technicalQuestions: number } {
+  if (mode === 'TECHNICAL_INTERVIEW')
+    return { behavioralTechnicalQuestions: [], technicalQuestions: 0 };
+  return {
+    behavioralTechnicalQuestions: [...written],
+    technicalQuestions: effectiveTechnicalQuestionCount(written, count),
+  };
+}
+
 /** Mismo contenido de preguntas (texto, nota y orden). */
 function sameQuestions(
   a: readonly TechnicalInterviewQuestion[],
@@ -177,6 +197,7 @@ export function toJob(row: JobWithLock): Job {
     defensePersonaId: row.defensePersonaId,
     status: row.status,
     technicalQuestions: row.technicalQuestions,
+    behavioralTechnicalQuestions: row.behavioralTechnicalQuestions,
     evaluationMode: row.evaluationMode,
     technicalInterviewQuestions: storedTechnicalQuestions(row.technicalInterviewQuestions),
     technicalInterviewWeights: technicalWeights.success
@@ -262,9 +283,13 @@ export class JobsService {
         data: {
           ...rest,
           ...postingData(posting),
-          // Con la entrevista técnica, las preguntas cortas de la ronda conductual sobran.
-          technicalQuestions:
-            input.evaluationMode === 'TECHNICAL_INTERVIEW' ? 0 : input.technicalQuestions,
+          // Con la entrevista técnica, las preguntas cortas de la ronda conductual sobran (cantidad
+          // 0 y lista vacía). Si no, la lista escrita manda sobre la cantidad (ver behavioralShort).
+          ...behavioralShort(
+            input.evaluationMode,
+            input.behavioralTechnicalQuestions,
+            input.technicalQuestions,
+          ),
           organizationId: auth.orgId,
           createdById: auth.userId,
         },
@@ -324,7 +349,11 @@ export class JobsService {
         patch.technicalInterviewQuestions ?? currentQuestions;
       assertTechnicalQuestions(mode, questions);
       const evaluationChanged =
-        mode !== current.evaluationMode || !sameQuestions(questions, currentQuestions);
+        mode !== current.evaluationMode ||
+        !sameQuestions(questions, currentQuestions) ||
+        (patch.behavioralTechnicalQuestions !== undefined &&
+          JSON.stringify(patch.behavioralTechnicalQuestions) !==
+            JSON.stringify(current.behavioralTechnicalQuestions));
       // Un candidato ya empezó: cambiar el modo o las preguntas rompería la comparabilidad.
       if (evaluationChanged && current._count.interviews > 0) {
         throw conflict('A candidate already started; the evaluation mode and questions are locked');
@@ -334,7 +363,12 @@ export class JobsService {
         ...definedOnly(rest),
         ...postingData(definedOnly(posting), salaryOf(current)),
       };
-      if (mode === 'TECHNICAL_INTERVIEW') data.technicalQuestions = 0;
+      // Preguntas cortas de la ronda conductual: la lista escrita manda sobre la cantidad.
+      const written = patch.behavioralTechnicalQuestions ?? current.behavioralTechnicalQuestions;
+      Object.assign(
+        data,
+        behavioralShort(mode, written, patch.technicalQuestions ?? current.technicalQuestions),
+      );
       // Fecha de publicación (careers): cerrar o volver a borrador termina la publicación; si una
       // vacante publicada se reabre, vuelve a ser pública hoy. Editar otros campos no la toca.
       const status = patch.status ?? current.status;

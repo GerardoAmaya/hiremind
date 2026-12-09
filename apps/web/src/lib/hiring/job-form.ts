@@ -20,6 +20,11 @@ import {
   type TechnicalInterviewWeights,
 } from '@hiremind/shared';
 import { validateForm, type FieldErrors } from '../forms/field-errors';
+import {
+  firstShortProblem,
+  shortTextsFromRows,
+  type ShortQuestionRow,
+} from './behavioral-questions';
 import { questionListProblem, questionsFromRows, type QuestionRow } from './technical-questions';
 import { emptyPostingForm, postingValues, type PostingForm } from './posting-form';
 
@@ -39,6 +44,8 @@ export interface JobForm {
   readonly weights: RoundWeights;
   /** Preguntas técnicas cortas al final de la ronda conductual (0 a 3). */
   readonly technicalQuestions: number;
+  /** Preguntas cortas escritas por el reclutador para esa ronda (0 a 3, opcional), en crudo. */
+  readonly behavioralTechnicalQuestions: readonly ShortQuestionRow[];
   /** CHALLENGE (reto, calificación y defensa) o TECHNICAL_INTERVIEW (entrevista técnica por voz). */
   readonly evaluationMode: EvaluationMode;
   /** Preguntas fijas de la entrevista técnica (5 a 8 en ese modo), en crudo. */
@@ -64,6 +71,7 @@ export function emptyJobForm(language: Locale): JobForm {
     aiAllowed: false,
     weights: DEFAULT_ROUND_WEIGHTS,
     technicalQuestions: DEFAULT_TECHNICAL_QUESTIONS,
+    behavioralTechnicalQuestions: [],
     evaluationMode: DEFAULT_EVALUATION_MODE,
     technicalInterviewQuestions: [],
     technicalInterviewWeights: DEFAULT_TECHNICAL_INTERVIEW_WEIGHTS,
@@ -245,7 +253,7 @@ export const STEP_FIELDS = [
     'benefits',
   ],
   ['evaluationMode', 'template', 'challengeMinutes', 'aiAllowed', 'technicalInterviewQuestions'],
-  ['weights', 'technicalQuestions', 'technicalInterviewWeights'],
+  ['weights', 'technicalQuestions', 'behavioralTechnicalQuestions', 'technicalInterviewWeights'],
   ['behavioralPersonaId', 'defensePersonaId'],
 ] as const;
 
@@ -266,7 +274,15 @@ export function toJobValues(form: JobForm): Record<JobField, unknown> {
     language: form.language,
     category: form.category,
     weights: form.weights,
-    technicalQuestions: technical ? 0 : form.technicalQuestions,
+    // Con preguntas escritas, la cantidad es la de la lista (la API aplica la misma regla).
+    technicalQuestions: technical
+      ? 0
+      : form.behavioralTechnicalQuestions.length > 0
+        ? form.behavioralTechnicalQuestions.length
+        : form.technicalQuestions,
+    behavioralTechnicalQuestions: technical
+      ? []
+      : shortTextsFromRows(form.behavioralTechnicalQuestions),
     evaluationMode: form.evaluationMode,
     technicalInterviewQuestions: technical
       ? questionsFromRows(form.technicalInterviewQuestions)
@@ -310,6 +326,13 @@ export function validateJobStep(form: JobForm, step: number) {
     extra.template = { kind: 'invalid' };
   }
   if (
+    fields.includes('behavioralTechnicalQuestions') &&
+    !isTechnicalInterview(form) &&
+    firstShortProblem(form.behavioralTechnicalQuestions) >= 0
+  ) {
+    extra.behavioralTechnicalQuestions = { kind: 'invalid' };
+  }
+  if (
     fields.includes('technicalInterviewQuestions') &&
     isTechnicalInterview(form) &&
     questionListProblem(form.technicalInterviewQuestions) !== null
@@ -322,7 +345,13 @@ export function validateJobStep(form: JobForm, step: number) {
 
 /** Cuerpo final del POST /jobs, validado con el contrato. */
 export function buildJobInput(form: JobForm, status: 'DRAFT' | 'OPEN') {
-  return jobInputSchema.safeParse({ ...toJobValues(form), status });
+  const parsed = jobInputSchema.safeParse({ ...toJobValues(form), status });
+  if (!parsed.success || parsed.data.behavioralTechnicalQuestions.length > 0) return parsed;
+  // Sin preguntas escritas no se manda el campo: una API anterior (la web se despliega primero)
+  // rechaza las claves que no conoce.
+  const { behavioralTechnicalQuestions, ...rest } = parsed.data;
+  void behavioralTechnicalQuestions;
+  return { ...parsed, data: rest as typeof parsed.data };
 }
 
 /**

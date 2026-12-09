@@ -75,3 +75,52 @@ describe('job form technicalQuestions', () => {
     expect(validateJobStep({ ...form, technicalQuestions: 3 }, 2).ok).toBe(true);
   });
 });
+
+describe('TechnicalQuestionsPicker with written questions', () => {
+  it('replaces the control with a line that follows the list length', () => {
+    renderWithIntl(<TechnicalQuestionsPicker value={2} writtenCount={2} onChange={() => {}} />);
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.getByText(/asks the 2 questions you wrote below/)).toBeTruthy();
+  });
+});
+
+describe('job form behavioralTechnicalQuestions', () => {
+  const base = {
+    ...emptyJobForm('en'),
+    title: 'QA engineer',
+    description: 'Own the test strategy of our booking platform.',
+    stackText: 'Playwright',
+    behavioralPersonaId: '0b9d1f8e-3c4a-4f5b-9a6d-1e2f3a4b5c6d',
+    defensePersonaId: '1c8e2a9f-4d5b-4a6c-8b7e-2f3a4b5c6d7e',
+  };
+  const rows = (texts: string[]) => texts.map((text, i) => ({ key: `k${String(i)}`, text }));
+
+  it('with a list the count follows it and the list travels in the body', () => {
+    const form = {
+      ...base,
+      technicalQuestions: 3,
+      behavioralTechnicalQuestions: rows(['When would you not automate a test?']),
+    };
+    const data = buildJobInput(form, 'OPEN').data;
+    expect(data?.technicalQuestions).toBe(1);
+    expect(data?.behavioralTechnicalQuestions).toEqual(['When would you not automate a test?']);
+  });
+
+  it('without a list the field is omitted (older API compatibility)', () => {
+    const data = buildJobInput(base, 'OPEN').data;
+    expect(data).toBeDefined();
+    expect(data && 'behavioralTechnicalQuestions' in data).toBe(false);
+  });
+
+  it('flags short rows in the rounds step', () => {
+    const bad = validateJobStep({ ...base, behavioralTechnicalQuestions: rows(['too short']) }, 2);
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(Object.keys(bad.errors)).toEqual(['behavioralTechnicalQuestions']);
+    expect(
+      validateJobStep(
+        { ...base, behavioralTechnicalQuestions: rows(['When would you not automate a test?']) },
+        2,
+      ).ok,
+    ).toBe(true);
+  });
+});

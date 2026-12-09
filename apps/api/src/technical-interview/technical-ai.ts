@@ -3,12 +3,15 @@ import {
   promptRef,
   technicalEvalPrompt,
   technicalQuestionsPrompt,
+  behavioralQuestionsPrompt,
   type AiService,
   type StructuredRequest,
   type TechnicalEvalInput,
+  type BehavioralQuestionsInput,
   type TechnicalQuestionsInput,
 } from '@hiremind/ai';
 import type {
+  BehavioralQuestionsOutput,
   Language,
   TechnicalInterviewEvaluation,
   TechnicalQuestionsOutput,
@@ -47,6 +50,11 @@ export abstract class TechnicalAi {
     input: TechnicalQuestionsInput,
     ctx: TechnicalAiContext,
   ): Promise<TechnicalAiResult<TechnicalQuestionsOutput>>;
+  /** Borrador de las preguntas cortas de la ronda conductual (`behavioral-technical-questions@1`). */
+  abstract behavioralQuestions(
+    input: BehavioralQuestionsInput,
+    ctx: TechnicalAiContext,
+  ): Promise<TechnicalAiResult<BehavioralQuestionsOutput>>;
   abstract evaluate(
     input: TechnicalEvalInput,
     ctx: TechnicalAiContext,
@@ -84,6 +92,10 @@ export class ServiceTechnicalAi extends TechnicalAi {
 
   questions(input: TechnicalQuestionsInput, ctx: TechnicalAiContext) {
     return this.run(this.requests.technicalQuestions(input), ctx);
+  }
+
+  behavioralQuestions(input: BehavioralQuestionsInput, ctx: TechnicalAiContext) {
+    return this.run(this.requests.behavioralQuestions(input), ctx);
   }
 
   evaluate(input: TechnicalEvalInput, ctx: TechnicalAiContext) {
@@ -177,6 +189,29 @@ export class FixtureTechnicalAi extends TechnicalAi {
     });
   }
 
+  behavioralQuestions(
+    input: BehavioralQuestionsInput,
+  ): Promise<TechnicalAiResult<BehavioralQuestionsOutput>> {
+    const { job } = input;
+    const templates = QUESTION_TEMPLATES[job.language];
+    const taken = new Set([...input.keep, input.replacing ?? ''].map((q) => q.trim()));
+    const questions: string[] = [];
+    for (let i = 0; questions.length < input.count && i < templates.length * 3; i += 1) {
+      const text = (templates[i % templates.length] ?? '')
+        .replaceAll('{topic}', job.stack[i % job.stack.length] ?? job.title)
+        .replaceAll('{title}', job.title)
+        .slice(0, 300);
+      if (taken.has(text)) continue;
+      taken.add(text);
+      questions.push(text);
+    }
+    return Promise.resolve({
+      data: { questions },
+      ...FIXTURE,
+      promptRef: `${promptRef(behavioralQuestionsPrompt)}#fixture`,
+    });
+  }
+
   evaluate(input: TechnicalEvalInput): Promise<TechnicalAiResult<TechnicalInterviewEvaluation>> {
     const t = EVAL_TEXT[input.language];
     const candidate = input.segments.flatMap((s, index) =>
@@ -244,6 +279,9 @@ export class OrgRoutedTechnicalAi extends TechnicalAi {
 
   async questions(...args: Parameters<TechnicalAi['questions']>) {
     return (await this.pick(args[1].organizationId)).questions(...args);
+  }
+  async behavioralQuestions(...args: Parameters<TechnicalAi['behavioralQuestions']>) {
+    return (await this.pick(args[1].organizationId)).behavioralQuestions(...args);
   }
   async evaluate(...args: Parameters<TechnicalAi['evaluate']>) {
     return (await this.pick(args[1].organizationId)).evaluate(...args);

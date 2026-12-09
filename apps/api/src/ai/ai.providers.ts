@@ -11,8 +11,10 @@ import {
   buildDefenseBankRequest,
   buildDefenseEvalRequest,
   buildTechnicalEvalRequest,
+  buildBehavioralQuestionsRequest,
   buildTechnicalQuestionsRequest,
   type TechnicalEvalInput,
+  type BehavioralQuestionsInput,
   type TechnicalQuestionsInput,
   buildHrGradeRequest,
   buildProductGradeRequest,
@@ -68,6 +70,7 @@ import type {
   JobDraft,
   JobDraftRequest,
   TechnicalInterviewEvaluation,
+  BehavioralQuestionsOutput,
   TechnicalQuestionsOutput,
 } from '@hiremind/shared';
 import { API_ENV } from '../config.js';
@@ -121,6 +124,9 @@ export interface AiRequestBuilders {
   defenseEval(input: DefenseEvalInput): StructuredRequest<DefenseEvaluation>;
   /** Modo TECHNICAL_INTERVIEW: preguntas fijas de la vacante y evaluación de la entrevista. */
   technicalQuestions(input: TechnicalQuestionsInput): StructuredRequest<TechnicalQuestionsOutput>;
+  behavioralQuestions(
+    input: BehavioralQuestionsInput,
+  ): StructuredRequest<BehavioralQuestionsOutput>;
   technicalEval(input: TechnicalEvalInput): StructuredRequest<TechnicalInterviewEvaluation>;
 }
 
@@ -197,6 +203,9 @@ export function createUnconfiguredAiRequests(): AiRequestBuilders {
       throw notConfigured();
     },
     technicalQuestions: () => {
+      throw notConfigured();
+    },
+    behavioralQuestions: () => {
       throw notConfigured();
     },
     technicalEval: () => {
@@ -321,6 +330,7 @@ export const aiRequestBuilders: AiRequestBuilders = {
   defenseBank: (input) => buildDefenseBankRequest(input),
   defenseEval: (input) => buildDefenseEvalRequest(input),
   technicalQuestions: (input) => buildTechnicalQuestionsRequest(input),
+  behavioralQuestions: (input) => buildBehavioralQuestionsRequest(input),
   technicalEval: (input) => buildTechnicalEvalRequest(input),
 };
 

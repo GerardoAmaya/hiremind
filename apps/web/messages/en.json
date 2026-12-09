@@ -650,7 +650,8 @@
         "textShort": "Write at least {min} characters.",
         "textLong": "Up to {max} characters.",
         "pointsLong": "Up to {max} characters."
-      }
+      },
+      "fromList": "{n, plural, one {After the behavioral part, the interviewer asks the question you wrote below.} other {After the behavioral part, the interviewer asks the # questions you wrote below, in order.}}"
     },
     "mode": {
       "legend": "Technical evaluation mode",
@@ -680,6 +681,39 @@
       "linked": "Both parts add up to 100%: moving one adjusts the other.",
       "reset": "Back to 30 / 70",
       "noShortQuestions": "The behavioral round won’t ask short technical questions: technical topics go in the technical interview."
+    },
+    "shortQuestions": {
+      "label": "Technical questions written by you (optional)",
+      "hint": "Leave it empty and the interviewer picks the questions from the candidate's CV. Write some and every candidate gets exactly those, in that order.",
+      "generateAi": "Generate with AI",
+      "replaceAi": "Replace with AI",
+      "needsData": "Complete the role details (step 1) to use the assistant.",
+      "counter": "{n} of {max} questions",
+      "listLabel": "Technical questions of the behavioral round",
+      "question": "Question {n}",
+      "moveUp": "Move question {n} up",
+      "moveDown": "Move question {n} down",
+      "handle": "Reorder question {n} (Alt + arrows)",
+      "regenerate": "Regenerate",
+      "regenerateN": "Regenerate question {n} with AI",
+      "remove": "Remove",
+      "removeN": "Remove question {n}",
+      "add": "Add question",
+      "addMax": "Maximum {max} questions",
+      "generated": "{n, plural, one {# question generated.} other {# questions generated.}}",
+      "regenerated": "Question {n} regenerated.",
+      "moved": "Question moved from position {from} to {to}.",
+      "removed": "Question {n} removed.",
+      "added": "Question {n} added.",
+      "quota": "You have reached the AI usage limit for now. Write the questions yourself or try again later.",
+      "failed": "The AI did not respond. Try again.",
+      "lockedLabel": "Locked",
+      "locked": "A candidate already started their interview: the questions are fixed so everyone gets the same ones.",
+      "errors": {
+        "textShort": "Write at least {min} characters.",
+        "textLong": "Maximum {max} characters.",
+        "invalid": "Use a single line, without special characters."
+      }
     }
   },
   "jobDetail": {
@@ -756,6 +790,16 @@
     "noChallenge": {
       "title": "No code challenge",
       "body": "This job is evaluated with a voice technical interview, so no code challenge is generated (no user stories and no hidden tests) and no AI is spent on it. The evaluation mode is chosen when the job is created."
+    },
+    "shortQuestions": {
+      "title": "Technical questions of the behavioral round ({n})",
+      "edit": "Edit questions",
+      "save": "Save questions",
+      "cancel": "Cancel",
+      "saved": "Questions saved.",
+      "none": "{n, plural, =0 {No technical questions.} one {No written questions: the interviewer picks # question from the CV.} other {No written questions: the interviewer picks # questions from the CV.}}",
+      "locked": "A candidate already started their interview: the questions are fixed so everyone gets the same ones.",
+      "lockedNow": "A candidate just started their interview: the questions can no longer be changed."
     }
   },
   "candidates": {

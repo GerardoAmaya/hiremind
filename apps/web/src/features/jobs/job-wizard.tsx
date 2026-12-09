@@ -59,6 +59,7 @@ import { JobAssistant } from './job-assistant';
 import { JobPostingFields } from './job-posting-fields';
 import { PersonaPicker } from './persona-picker';
 import { TechnicalQuestionEditor } from './technical-question-editor';
+import { BehavioralQuestionEditor } from './behavioral-question-editor';
 import { TechnicalQuestionsPicker } from './technical-questions-picker';
 import { TechnicalWeightsEditor } from './technical-weights-editor';
 import { WeightsEditor } from './weights-editor';
@@ -399,10 +400,22 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
           />
           <TechnicalQuestionsPicker
             value={form.technicalQuestions}
+            writtenCount={form.behavioralTechnicalQuestions.length}
             onChange={(technicalQuestions) => {
               patch({ technicalQuestions });
             }}
           />
+          <div data-field="behavioralTechnicalQuestions" tabIndex={-1}>
+            <BehavioralQuestionEditor
+              orgId={orgId}
+              context={technicalContext}
+              rows={form.behavioralTechnicalQuestions}
+              error={errors.behavioralTechnicalQuestions !== undefined}
+              onChange={(behavioralTechnicalQuestions) => {
+                patch({ behavioralTechnicalQuestions });
+              }}
+            />
+          </div>
         </div>
       );
       break;

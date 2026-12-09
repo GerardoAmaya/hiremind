@@ -1,4 +1,5 @@
 import {
+  behavioralQuestionsOutputSchema,
   technicalInterviewEvaluationSchema,
   technicalInterviewScore,
   technicalQuestionsOutputSchema,
@@ -127,6 +128,21 @@ describe('FixtureTechnicalAi (demo without AI)', () => {
     category: 'ACCOUNTING' as const,
     language: 'es' as const,
   };
+
+  it('drafts 1..3 valid, distinct short questions for the behavioral round', async () => {
+    const ctx = { organizationId: 'org', correlationId: 'c' };
+    const result = await ai.behavioralQuestions({ job, count: 3, keep: [], replacing: null }, ctx);
+    expect(behavioralQuestionsOutputSchema.safeParse(result.data).success).toBe(true);
+    expect(new Set(result.data.questions).size).toBe(3);
+    expect(result.promptRef).toBe('behavioral-technical-questions@1#fixture');
+    const [first] = result.data.questions;
+    const again = await ai.behavioralQuestions(
+      { job, count: 1, keep: [], replacing: first ?? null },
+      ctx,
+    );
+    expect(again.data.questions).toHaveLength(1);
+    expect(again.data.questions).not.toContain(first);
+  });
 
   it('generates N valid, distinct questions with expected points', async () => {
     const result = await ai.questions(
