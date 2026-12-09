@@ -312,7 +312,23 @@
   }
 }
 
+/* Barra de tiempo de los avisos: se vacía de derecha a izquierda; la duración la fija el componente. */
+@keyframes hm-drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+.hm-toast-bar {
+  animation: hm-drain linear forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .hm-toast-bar {
+    animation: none;
+  }
   .hm-bars-live > span,
   .hm-stage-progress,
   .hm-follow {
@@ -633,6 +649,71 @@
   }
   to {
     transform: scaleY(1);
+  }
+}
+
+/*
+ * ProcessTrack vertical con reveal (data-reveal="track", lo arma ScrollReveal): al llegar a la
+ * vista los pasos entran uno tras otro, su nodo se enciende y el tramo que lo une con el siguiente
+ * se dibuja. Reemplaza al trazo ligado al scroll (más sutil y solo en algunos navegadores). Solo
+ * opacity y transform: sin cambio de layout. Con movimiento reducido ScrollReveal no arma nada.
+ */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .hm-process-track:not(.hm-process-track-h)[data-reveal='track'] > li:not(:last-child)::before {
+    animation: none;
+  }
+  .hm-process-track:not(.hm-process-track-h)[data-reveal-state='armed'] > li {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  .hm-process-track:not(.hm-process-track-h)[data-reveal-state='armed'] > li::before {
+    transform: scaleY(0);
+  }
+  .hm-process-track:not(.hm-process-track-h)[data-reveal-state='in'] > li {
+    transition:
+      opacity 420ms var(--hm-ease-out),
+      transform 420ms var(--hm-ease-out);
+    transition-delay: calc(var(--hm-step-index, 0) * 160ms);
+  }
+  .hm-process-track:not(.hm-process-track-h)[data-reveal-state='in'] > li::before {
+    transition: transform 480ms var(--hm-ease-out);
+    transition-delay: calc(var(--hm-step-index, 0) * 160ms + 220ms);
+  }
+  .hm-process-track:not(.hm-process-track-h)[data-reveal-state='in'] > li [data-node] {
+    animation: hm-node-on 520ms var(--hm-ease-out) both;
+    animation-delay: calc(var(--hm-step-index, 0) * 160ms + 60ms);
+  }
+}
+.hm-process-track > li:nth-child(2) {
+  --hm-step-index: 1;
+}
+.hm-process-track > li:nth-child(3) {
+  --hm-step-index: 2;
+}
+.hm-process-track > li:nth-child(4) {
+  --hm-step-index: 3;
+}
+.hm-process-track > li:nth-child(5) {
+  --hm-step-index: 4;
+}
+.hm-process-track > li:nth-child(n + 6) {
+  --hm-step-index: 5;
+}
+
+@keyframes hm-node-on {
+  from {
+    opacity: 0.2;
+    transform: scale(0.7);
+    border-color: var(--hm-amber);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.08);
+    border-color: var(--hm-amber);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 

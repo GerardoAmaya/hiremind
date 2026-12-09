@@ -3,8 +3,10 @@ import type { CandidateProfileProposal } from '@hiremind/shared';
 import {
   applyProposal,
   normalizeLanguage,
+  joinLinkSlots,
   normalizeLink,
   proposalRows,
+  splitLinkSlots,
   validateProfileForm,
   type ProfileField,
   type ProfileFormState,
@@ -77,5 +79,38 @@ describe('profile form', () => {
     expect(next.location).toBe(form.location);
     // El original no cambia (sin mutaciones).
     expect(form.links).toEqual([]);
+  });
+});
+
+describe('link slots', () => {
+  it('puts each link in its box by domain and joins them back in a fixed order', () => {
+    const slots = splitLinkSlots([
+      'https://ana.dev',
+      'https://www.linkedin.com/in/ana',
+      'https://github.com/ana',
+    ]);
+    expect(slots).toEqual({
+      github: 'https://github.com/ana',
+      linkedin: 'https://www.linkedin.com/in/ana',
+      portfolio: 'https://ana.dev',
+    });
+    expect(joinLinkSlots(slots)).toEqual([
+      'https://github.com/ana',
+      'https://www.linkedin.com/in/ana',
+      'https://ana.dev',
+    ]);
+  });
+
+  it('keeps the first link of each kind and skips empty boxes', () => {
+    expect(splitLinkSlots(['https://ana.dev', 'https://blog.ana.dev', 'no es un enlace'])).toEqual({
+      github: '',
+      linkedin: '',
+      portfolio: 'https://ana.dev',
+    });
+    expect(joinLinkSlots({ github: '  ', linkedin: '', portfolio: ' https://ana.dev ' })).toEqual([
+      'https://ana.dev',
+    ]);
+    // Un dominio parecido no cuenta como GitHub.
+    expect(splitLinkSlots(['https://notgithub.com/ana']).github).toBe('');
   });
 });

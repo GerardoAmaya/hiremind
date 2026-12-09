@@ -14,6 +14,7 @@ import { decodeBundle } from '@hiremind/shared/node';
 import { z } from 'zod';
 import { OrgPolicyService } from '../platform/org-policy.service.js';
 import { audit } from '../audit/audit.js';
+import { notifyInterview } from '../notifications/notify.js';
 import type { CandidateClaims } from '../auth/token.service.js';
 import { loadInterviewForSession } from '../candidate-portal/candidate-portal.service.js';
 import { ApiError, conflict, notFound, unauthorized } from '../common/api-error.js';
@@ -761,6 +762,11 @@ export class CandidateChallengeService implements OnModuleInit {
           cutoff:
             pushCutoff({ ...repo, submittedAt: repo.submittedAt ?? now })?.toISOString() ?? null,
         },
+      });
+      await notifyInterview(tx, {
+        organizationId: job.organizationId,
+        interviewId: repo.interviewId,
+        type: 'CHALLENGE_SUBMITTED',
       });
     }
   }

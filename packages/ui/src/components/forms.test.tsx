@@ -113,6 +113,13 @@ describe('Button', () => {
     expect(button.hasAttribute('disabled')).toBe(true);
     expect(button.getAttribute('aria-busy')).toBe('true');
   });
+
+  it('shows a spinner while loading and none otherwise', () => {
+    const { container, rerender } = render(<Button>Save</Button>);
+    expect(container.querySelector('[data-testid="button-spinner"]')).toBeNull();
+    rerender(<Button loading>Save</Button>);
+    expect(container.querySelector('[data-testid="button-spinner"]')).not.toBeNull();
+  });
 });
 
 describe('Notice', () => {

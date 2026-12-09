@@ -29,4 +29,5 @@ export * from './careers.js';
 export * from './careers-metrics.js';
 export * from './candidate-constants.js';
 export * from './candidate-account.js';
+export * from './notifications.js';
 export * from './sentry-scrub.js';

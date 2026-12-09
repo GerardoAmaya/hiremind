@@ -18,6 +18,7 @@ import {
   type AiRequestBuilders,
 } from '../ai/ai.providers.js';
 import { audit } from '../audit/audit.js';
+import { notifyInterview } from '../notifications/notify.js';
 import { isRetryableAiFailure } from '../candidates/cv-profile.processor.js';
 import { DbService } from '../db/db.service.js';
 import { DEMO_AI, fixtureBehavioralEvaluation } from '../demo/demo-ai.js';
@@ -262,6 +263,18 @@ export class BehavioralEvalProcessor implements OnModuleInit {
         targetId: job.roundId,
         after: { status: 'FAILED', reason },
       });
+      const round = await tx.round.findUnique({
+        where: { id: job.roundId },
+        select: { interviewId: true },
+      });
+      if (round !== null) {
+        await notifyInterview(tx, {
+          organizationId: job.organizationId,
+          interviewId: round.interviewId,
+          type: 'EVALUATION_FAILED',
+          stage: 'behavioral',
+        });
+      }
     });
   }
 }

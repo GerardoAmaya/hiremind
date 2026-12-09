@@ -23,7 +23,6 @@ import {
   Skeleton,
   TextArea,
   TextField,
-  TokenInput,
   cn,
 } from '@hiremind/ui';
 import { candidateAccountApi } from '@/lib/api/candidate-account';
@@ -31,7 +30,6 @@ import {
   PROFILE_FIELDS,
   applyProposal,
   formFromProfile,
-  normalizeLink,
   sameProfile,
   validateProfileForm,
   type ProfileErrors,
@@ -47,6 +45,7 @@ import { ImportReview } from './import-review';
 import { LanguageList } from './language-list';
 import { PhotoCard } from './photo-card';
 import { PrivacyPanel } from './privacy-panel';
+import { ProfileLinksFields } from './profile-links-fields';
 import { useUnsavedGuard } from './use-unsaved-guard';
 
 type Load = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready' };
@@ -337,24 +336,13 @@ export function ProfileEditor({ returnTo = null }: { readonly returnTo?: string 
 
         <fieldset className="space-y-6" disabled={saving}>
           <legend className="mb-4 font-condensed text-2xl font-medium">{t('sectionLinks')}</legend>
-          <TokenInput
+          <ProfileLinksFields
             id={`${uid}-links`}
-            label={t('fields.links')}
-            hint={t('linksHint', { max: CANDIDATE_LINKS_MAX })}
             values={form.links}
             onChange={(values) => {
               set('links', values);
             }}
-            normalize={normalizeLink}
-            max={CANDIDATE_LINKS_MAX}
-            placeholder="https://github.com/…"
             error={errorText('links')}
-            labels={{
-              remove: (token) => t('linkRemove', { token }),
-              rejected: (tokens) => t('linkRejected', { tokens }),
-              added: (n) => t('linkAdded', { n }),
-              clear: t('linkClear'),
-            }}
           />
           <LanguageList
             id={`${uid}-languages`}

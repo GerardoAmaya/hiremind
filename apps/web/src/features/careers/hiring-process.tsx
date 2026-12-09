@@ -47,18 +47,14 @@ export async function HiringProcess({
     };
   });
   return (
-    <section
-      aria-labelledby="job-process"
-      data-reveal="block"
-      className="space-y-4 border-t border-border pt-4"
-    >
+    <section aria-labelledby="job-process" className="space-y-4 border-t border-border pt-4">
       <div className="space-y-2">
         <h2 id="job-process" className="font-condensed text-2xl font-medium">
           {t('title')}
         </h2>
         <p className="max-w-[60ch] text-text-2">{t('lede')}</p>
       </div>
-      <ProcessTrack label={t('title')} steps={steps} />
+      <ProcessTrack label={t('title')} steps={steps} reveal />
       <p className="flex max-w-[60ch] items-start gap-2 text-sm text-text-3">
         <Icon name="shield" className="mt-0.5 shrink-0" />
         <span>{t('privacy')}</span>

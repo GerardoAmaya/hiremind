@@ -55,6 +55,7 @@ import {
 import { decryptHiddenTests } from '@hiremind/shared/node';
 import { z } from 'zod';
 import { audit } from '../audit/audit.js';
+import { notifyInterview } from '../notifications/notify.js';
 import type { AuthContext } from '../auth/guards.js';
 import { decryptCaseKey } from '../challenge/case/case-key.js';
 import { scoreCaseAnswers } from '../challenge/case/case-scoring.js';
@@ -1398,6 +1399,11 @@ export class GradingService implements OnModuleInit {
         targetId: grade.interviewId,
         after: { gradeId: grade.id, attempt: grade.attempt, score, partial },
       });
+      await notifyInterview(tx, {
+        organizationId: grade.organizationId,
+        interviewId: grade.interviewId,
+        type: 'GRADE_READY',
+      });
       return true;
     });
     if (finished === true) {
@@ -1458,6 +1464,12 @@ export class GradingService implements OnModuleInit {
         targetType: 'Interview',
         targetId: exists.interviewId,
         after: { gradeId, attempt: job.attempt, reason: reason.slice(0, 60) },
+      });
+      await notifyInterview(tx, {
+        organizationId: job.organizationId,
+        interviewId: exists.interviewId,
+        type: 'EVALUATION_FAILED',
+        stage: 'grading',
       });
     });
   }

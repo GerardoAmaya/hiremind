@@ -20,6 +20,7 @@ import {
   DEMO_LIVE_ROUNDS_PER_VISITOR,
 } from '@hiremind/shared';
 import { audit } from '../audit/audit.js';
+import { notifyInterview } from '../notifications/notify.js';
 import type { AuthContext } from '../auth/guards.js';
 import { type CandidateClaims, hashToken } from '../auth/token.service.js';
 import { loadInterviewForSession } from '../candidate-portal/candidate-portal.service.js';
@@ -685,6 +686,13 @@ export class BehavioralService {
           after: { status: 'EVALUATING' },
         });
       }
+    }
+    if (closesNow && roundType === 'BEHAVIORAL') {
+      await notifyInterview(tx, {
+        organizationId,
+        interviewId: session.round.interviewId,
+        type: 'BEHAVIORAL_COMPLETED',
+      });
     }
 
     await audit(tx, {

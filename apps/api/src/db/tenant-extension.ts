@@ -39,6 +39,8 @@ export const TENANT_MODELS: ReadonlySet<string> = new Set([
   // Careers
   'Application',
   'CareersMetric',
+  // Notificaciones del reclutador
+  'Notification',
 ]);
 
 /**

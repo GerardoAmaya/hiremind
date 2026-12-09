@@ -3910,6 +3910,53 @@
       "cancel": "Go back"
     }
   },
+  "notifications": {
+    "title": "Notifications",
+    "open": "Notifications",
+    "openWithCount": "Notifications, {count, plural, one {# unread} other {# unread}}",
+    "markAll": "Mark all as read",
+    "empty": "You're all caught up. New activity shows up here.",
+    "loading": "Loading notifications",
+    "error": "Could not load notifications.",
+    "retry": "Retry",
+    "unread": "unread",
+    "unknownCandidate": "A candidate",
+    "unknownJob": "your opening",
+    "moreToasts": "{count, plural, one {# more notification} other {# more notifications}}",
+    "stages": {
+      "behavioral": "Behavioral evaluation",
+      "technical": "Technical evaluation",
+      "grading": "Grading",
+      "defense": "Defense preparation",
+      "report": "Report"
+    },
+    "types": {
+      "APPLICATION_RECEIVED": {
+        "label": "Application",
+        "title": "{candidate} applied to {job}"
+      },
+      "BEHAVIORAL_COMPLETED": {
+        "label": "Behavioral round",
+        "title": "{candidate} finished the behavioral round ({job})"
+      },
+      "CHALLENGE_SUBMITTED": {
+        "label": "Challenge",
+        "title": "{candidate} submitted the challenge ({job})"
+      },
+      "GRADE_READY": {
+        "label": "Grading",
+        "title": "Grading finished for {candidate} ({job})"
+      },
+      "REPORT_READY": {
+        "label": "Report",
+        "title": "Report ready for {candidate} ({job})"
+      },
+      "EVALUATION_FAILED": {
+        "label": "Needs attention",
+        "title": "{stage} failed for {candidate} ({job})"
+      }
+    }
+  },
   "tours": {
     "ui": {
       "next": "Next",
@@ -6759,7 +6806,12 @@
       "headlineHint": "Your current role or the one you want, in one line.",
       "locationHint": "City and country. Never your address.",
       "summaryHint": "A few lines about your experience.",
-      "linksHint": "GitHub, portfolio or LinkedIn. Up to {max}. We only show them: we never visit them.",
+      "linksHint": "Each link must start with https://. We only show them: we never visit them.",
+      "links": {
+        "github": "GitHub (optional)",
+        "linkedin": "LinkedIn (optional)",
+        "portfolio": "Portfolio or personal site (optional)"
+      },
       "linkRemove": "Remove {token}",
       "linkRejected": "Not valid links (they must start with https://): {tokens}",
       "linkAdded": "{n, plural, one {# link added} other {# links added}}",

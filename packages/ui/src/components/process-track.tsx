@@ -21,8 +21,9 @@ export interface ProcessTrackProps {
    */
   readonly orientation?: 'vertical' | 'horizontal' | undefined;
   /**
-   * Horizontal: la línea se dibuja y los nodos se encienden en orden al llegar a la vista
-   * (data-reveal="track", lo arma ScrollReveal; con movimiento reducido queda dibujada).
+   * La línea se dibuja y los nodos se encienden en orden al llegar a la vista (data-reveal="track",
+   * lo arma ScrollReveal; con movimiento reducido queda dibujada). En vertical, además, cada paso
+   * entra después del anterior.
    */
   readonly reveal?: boolean | undefined;
   readonly className?: string | undefined;
@@ -46,7 +47,7 @@ export function ProcessTrack({
   return (
     <ol
       aria-label={label}
-      data-reveal={horizontal && reveal ? 'track' : undefined}
+      data-reveal={reveal ? 'track' : undefined}
       className={cn(
         'hm-process-track relative space-y-0',
         horizontal && 'hm-process-track-h lg:grid lg:auto-cols-fr lg:grid-flow-col lg:gap-x-8',
