@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
@@ -200,31 +199,13 @@ export async function LandingPage({
               lados aparecen desde sm, giradas y un poco más abajo. */}
           <div className="flex items-end justify-center gap-4 sm:gap-6 lg:gap-10">
             <PhoneFrame className="hidden w-44 -rotate-6 sm:block lg:w-56">
-              <Image
-                src="/landing/phone-empleos.webp"
-                alt={t('mobile.alt.careers')}
-                fill
-                sizes="(min-width: 1024px) 14rem, 11rem"
-                className="object-cover object-top"
-              />
+              <PhoneShot src="/landing/phone-empleos.webp" alt={t('mobile.alt.careers')} />
             </PhoneFrame>
             <PhoneFrame className="w-60 sm:w-56 lg:w-72">
-              <Image
-                src="/landing/phone-sala.webp"
-                alt={t('mobile.alt.room')}
-                fill
-                sizes="(min-width: 1024px) 18rem, 15rem"
-                className="object-cover object-top"
-              />
+              <PhoneShot src="/landing/phone-sala.webp" alt={t('mobile.alt.room')} />
             </PhoneFrame>
             <PhoneFrame className="hidden w-44 rotate-6 sm:block lg:w-56">
-              <Image
-                src="/landing/phone-informe.webp"
-                alt={t('mobile.alt.report')}
-                fill
-                sizes="(min-width: 1024px) 14rem, 11rem"
-                className="object-cover object-top"
-              />
+              <PhoneShot src="/landing/phone-informe.webp" alt={t('mobile.alt.report')} />
             </PhoneFrame>
           </div>
         </section>
@@ -309,6 +290,26 @@ export async function LandingPage({
         </div>
       </footer>
     </NextIntlClientProvider>
+  );
+}
+
+/**
+ * Captura dentro del marco de teléfono. <img> a propósito: next/image con `fill` escribe estilos
+ * en línea y la CSP de la app solo admite estilos con nonce. Son WebP de unos 55 KB, ya al tamaño
+ * que se muestra, y cargan en diferido porque la sección queda debajo del primer pantallazo.
+ */
+function PhoneShot({ src, alt }: { src: string; alt: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- next/image (fill) rompería la CSP de estilos
+    <img
+      src={src}
+      alt={alt}
+      width={780}
+      height={1688}
+      loading="lazy"
+      decoding="async"
+      className="absolute inset-0 size-full object-cover object-top"
+    />
   );
 }
 
