@@ -6,11 +6,15 @@ import type { Job } from '@hiremind/shared';
 import { buttonVariants, DataTable, PageHeader, StatusChip, Tag } from '@hiremind/ui';
 import { useDateFormat } from '@/features/shell/format';
 import { LoadState } from '@/features/shell/load-state';
+import { CareersLinkPanel } from '@/features/careers/careers-link-panel';
 import { useSession } from '@/features/shell/session-context';
 import { ListLoadMore } from '@/features/shell/list-load-more';
 import { useCursorList } from '@/features/shell/use-cursor-list';
 import { hiringApi } from '@/lib/api/hiring';
 import { jobTone } from '@/lib/hiring/status';
+
+/** Vacantes por página: la lista se lee de un vistazo y "Cargar más" trae el resto. */
+const JOBS_PAGE_SIZE = 10;
 
 export function JobsList() {
   const t = useTranslations('jobs');
@@ -19,7 +23,7 @@ export function JobsList() {
   const { organization } = useSession();
   const dates = useDateFormat();
   const list = useCursorList(`jobs:${organization.id}`, (cursor, signal) =>
-    hiringApi.listJobs(organization.id, signal, { cursor }),
+    hiringApi.listJobs(organization.id, signal, { cursor, limit: JOBS_PAGE_SIZE }),
   );
 
   return (
@@ -34,6 +38,8 @@ export function JobsList() {
           </Link>
         }
       />
+      {/* La página pública de empleos se gestiona desde donde se publican las vacantes. */}
+      <CareersLinkPanel />
       <LoadState resource={list.resource} onRetry={list.reload} loadingLabel={t('loading')}>
         {(jobs) => (
           <div data-tour="jobs-table">

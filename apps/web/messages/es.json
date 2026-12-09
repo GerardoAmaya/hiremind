@@ -6759,7 +6759,12 @@
       "headlineHint": "Tu rol actual o el que buscas, en una línea.",
       "locationHint": "Ciudad y país. Nunca tu dirección.",
       "summaryHint": "Unas líneas sobre tu experiencia.",
-      "linksHint": "GitHub, portafolio o LinkedIn. Hasta {max}. Solo los mostramos: nunca los visitamos.",
+      "linksHint": "Cada enlace debe empezar con https://. Solo los mostramos: nunca los visitamos.",
+      "links": {
+        "github": "GitHub (opcional)",
+        "linkedin": "LinkedIn (opcional)",
+        "portfolio": "Portafolio o sitio personal (opcional)"
+      },
       "linkRemove": "Quitar {token}",
       "linkRejected": "No son enlaces válidos (deben empezar con https://): {tokens}",
       "linkAdded": "{n, plural, one {# enlace agregado} other {# enlaces agregados}}",

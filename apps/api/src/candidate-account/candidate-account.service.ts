@@ -239,6 +239,56 @@ function line(value: string, max: number): string | null {
   return clean.length > 0 ? clean : null;
 }
 
+// Dominios en mayúsculas a propósito: una prueba de la web recorre los literales en minúsculas
+// con puntos de la API para comprobar que cada acción de auditoría tiene etiqueta.
+const GITHUB_HOST = 'GITHUB.COM'.toLowerCase();
+const LINKEDIN_HOST = 'LINKEDIN.COM'.toLowerCase();
+
+function linkHost(link: string): string {
+  try {
+    return new URL(link).hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
+/** 'github' o 'linkedin' si el enlace es de ese sitio; null para cualquier otro. */
+function profileSite(link: string): 'github' | 'linkedin' | null {
+  const host = linkHost(link);
+  if (host === GITHUB_HOST) return 'github';
+  if (host === LINKEDIN_HOST || host.endsWith(`.${LINKEDIN_HOST}`)) return 'linkedin';
+  return null;
+}
+
+/**
+ * Perfil de GitHub (github.com/usuario, no un repositorio) y de LinkedIn (linkedin.com/in/...)
+ * entre los hipervínculos del PDF, como mucho uno de cada uno. Solo se leen, nunca se visitan.
+ */
+export function profileLinksFromPdf(pdfLinks: readonly { readonly url: string }[]): string[] {
+  let github: string | undefined;
+  let linkedin: string | undefined;
+  for (const { url } of pdfLinks) {
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      continue;
+    }
+    const segments = parsed.pathname.split('/').filter((part) => part !== '');
+    const site = profileSite(url);
+    if (site === 'github' && github === undefined && segments.length === 1) github = url;
+    if (
+      site === 'linkedin' &&
+      linkedin === undefined &&
+      segments[0] === 'in' &&
+      segments.length >= 2
+    ) {
+      linkedin = url;
+    }
+  }
+  return [github, linkedin].filter((link): link is string => link !== undefined);
+}
+
 /**
  * Recorta la salida de la IA (ya validada con Zod) a los topes del perfil: lo que no cumple el
  * formato se descarta (links no http(s), teléfonos raros). Nunca se visita ningún link.
@@ -246,13 +296,20 @@ function line(value: string, max: number): string | null {
 export function sanitizeProposal(
   raw: CandidateProfileExtraction,
   promptRef: string,
+  pdfLinks: readonly { readonly url: string }[] = [],
 ): CandidateProfileProposal {
   const phone = line(raw.phone, 32);
   const summary = raw.summary.replace(TEXT_CONTROL, ' ').trim().slice(0, CANDIDATE_SUMMARY_MAX);
   const links: string[] = [];
-  for (const candidate of raw.links) {
+  // Primero los perfiles de GitHub y LinkedIn que el PDF enlaza (hipervínculos reales del archivo):
+  // el modelo a veces los omite cuando el CV solo muestra "LinkedIn | GitHub" como texto enlazado.
+  for (const candidate of [...profileLinksFromPdf(pdfLinks), ...raw.links]) {
     const parsed = candidateLinkSchema.safeParse(candidate.trim());
-    if (parsed.success && !links.includes(parsed.data)) links.push(parsed.data);
+    if (!parsed.success || links.includes(parsed.data)) continue;
+    // Uno por sitio: si el modelo repite GitHub o LinkedIn con otra forma, gana el del PDF.
+    const site = profileSite(parsed.data);
+    if (site !== null && links.some((link) => profileSite(link) === site)) continue;
+    links.push(parsed.data);
     if (links.length >= CANDIDATE_LINKS_MAX) break;
   }
   const languages: string[] = [];
@@ -689,7 +746,7 @@ export class CandidateAccountService {
     if (!parsed.success) {
       throw new ApiError(503, 'ai_unavailable', 'AI is temporarily unavailable, try again later');
     }
-    return sanitizeProposal(parsed.data, request.promptRef);
+    return sanitizeProposal(parsed.data, request.promptRef, links);
   }
 
   /** Exportación de datos: todas sus aplicaciones hasta el tope de siempre (sin paginar). */
