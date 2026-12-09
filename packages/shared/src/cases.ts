@@ -562,10 +562,27 @@ export const caseEvidenceSignalsSchema = z.object({
 });
 export type CaseEvidenceSignals = z.infer<typeof caseEvidenceSignalsSchema>;
 
+/**
+ * Prellenado desde el Excel subido: si el candidato llenó las hojas de respuestas del libro, la API
+ * las devuelve con la forma del borrador (solo las tablas; los textos se escriben en la página).
+ * El candidato lo revisa en el formulario antes de entregar.
+ */
+export const casePrefillSchema = z
+  .object({
+    accounting: accountingCaseAnswersDraftSchema
+      .pick({ reconciliationItems: true, adjustingEntries: true })
+      .optional(),
+    audit: auditCaseAnswersDraftSchema.pick({ sample: true, exceptions: true }).optional(),
+  })
+  .strict();
+export type CasePrefill = z.infer<typeof casePrefillSchema>;
+
 /** Lo que ve el candidato de su evidencia subida. */
 export const caseEvidenceViewSchema = z.object({
   uploadedAt: z.iso.datetime(),
   sizeBytes: z.number().int().positive(),
+  /** Solo en la respuesta de la subida, y solo si el libro traía las hojas de respuestas llenas. */
+  prefill: casePrefillSchema.optional(),
 });
 export type CaseEvidenceView = z.infer<typeof caseEvidenceViewSchema>;
 

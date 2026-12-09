@@ -2673,9 +2673,20 @@
       },
       "addFinding": "Agregar hallazgo"
     },
+    "prefill": {
+      "label": "Encontramos tus respuestas",
+      "found": {
+        "ACCOUNTING": "Tu Excel trae {first, plural, =0 {ninguna partida de conciliación} one {# partida de conciliación} other {# partidas de conciliación}} y {second, plural, =0 {ninguna línea de asiento} one {# línea de asiento} other {# líneas de asiento}} en las hojas de respuestas.",
+        "AUDIT": "Tu Excel trae {first, plural, =0 {ninguna transacción de muestra} one {# transacción de muestra} other {# transacciones de muestra}} y {second, plural, =0 {ninguna excepción} one {# excepción} other {# excepciones}} en las hojas de respuestas."
+      },
+      "replaces": "Al rellenar se reemplazan las tablas del formulario; lo que escribiste en texto se conserva.",
+      "apply": "Rellenar el formulario",
+      "doneLabel": "Formulario rellenado",
+      "done": "Revisa las tablas de arriba antes de entregar: lo que se califica es lo que queda en el formulario."
+    },
     "evidence": {
       "title": "Tu Excel de trabajo",
-      "lede": "Sube el archivo de Excel en el que trabajaste. Lo leemos sin ejecutar nada y solo guardamos señales de tu método.",
+      "lede": "Sube el archivo de Excel en el que trabajaste. Lo leemos sin ejecutar nada y solo guardamos señales de tu método. Si llenaste las hojas de respuestas del libro, te ofrecemos rellenar el formulario con ellas.",
       "label": "Archivo de trabajo (.xlsx)",
       "replace": "Reemplazar archivo de trabajo (.xlsx)",
       "prompt": "Arrastra tu .xlsx aquí o elige un archivo",

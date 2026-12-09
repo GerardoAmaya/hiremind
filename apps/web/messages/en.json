@@ -2673,9 +2673,20 @@
       },
       "addFinding": "Add finding"
     },
+    "prefill": {
+      "label": "We found your answers",
+      "found": {
+        "ACCOUNTING": "Your workbook has {first, plural, =0 {no reconciling items} one {# reconciling item} other {# reconciling items}} and {second, plural, =0 {no entry lines} one {# entry line} other {# entry lines}} in the answer sheets.",
+        "AUDIT": "Your workbook has {first, plural, =0 {no sample transactions} one {# sample transaction} other {# sample transactions}} and {second, plural, =0 {no exceptions} one {# exception} other {# exceptions}} in the answer sheets."
+      },
+      "replaces": "Filling replaces the tables in the form; the text you wrote is kept.",
+      "apply": "Fill the form",
+      "doneLabel": "Form filled",
+      "done": "Review the tables above before you submit: what gets graded is what is in the form."
+    },
     "evidence": {
       "title": "Your working workbook",
-      "lede": "Upload the Excel file you worked on. We read it without running anything and keep only signals of your method.",
+      "lede": "Upload the Excel file you worked on. We read it without running anything and keep only signals of your method. If you filled in the answer sheets of the workbook, we offer to fill the form with them.",
       "label": "Working file (.xlsx)",
       "replace": "Replace working file (.xlsx)",
       "prompt": "Drag your .xlsx here or choose a file",
