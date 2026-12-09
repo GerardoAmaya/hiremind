@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   COMPANY_SIZES,
   LOGO_MAX_BYTES,
@@ -149,6 +149,15 @@ function Branding({
   // Aviso del logo en su propia sección (cerca de donde se actuó, también en móvil).
   const [logoNotice, setLogoNotice] = useState<string | null>(null);
   const [logoBusy, setLogoBusy] = useState<'upload' | 'remove' | null>(null);
+  // Tras quitar el logo, el foco va al campo de subir. Se espera a que el campo vuelva a estar
+  // habilitado (logoBusy === null ya pintado): enfocar antes no hace nada sobre un input deshabilitado
+  // y el foco caía al <body> según cuándo llegara el siguiente cuadro.
+  const focusUpload = useRef(false);
+  useEffect(() => {
+    if (!focusUpload.current || logoBusy !== null) return;
+    focusUpload.current = false;
+    document.getElementById('branding-logo')?.focus();
+  }, [logoBusy]);
 
   const profile = settings.profile;
   const logo = logoPath(settings.slug, profile.logoVersion);
@@ -243,8 +252,8 @@ function Branding({
       onChange(await careersApi.deleteLogo(orgId));
       setLogoNotice(t('logoRemoved'));
       // El botón "Quitar logo" desaparece con el logo: el foco pasa al campo de subir (si no,
-      // caería al <body>).
-      requestAnimationFrame(() => document.getElementById('branding-logo')?.focus());
+      // caería al <body>). Lo hace el efecto de arriba, cuando el campo ya está habilitado.
+      focusUpload.current = true;
     } catch (caught) {
       setLogoError(apiErrorText(isApiError(caught) ? caught.code : 'internal'));
     } finally {
