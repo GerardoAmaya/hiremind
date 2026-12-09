@@ -32,6 +32,10 @@ export interface NotificationsState {
   readonly refresh: () => void;
   readonly markRead: (id: string) => void;
   readonly markAllRead: () => void;
+  /** Hay notificaciones más antiguas que las que se ven. */
+  readonly hasMore: boolean;
+  readonly loadingMore: boolean;
+  readonly loadMore: () => void;
 }
 
 const NotificationsContext = createContext<NotificationsState | null>(null);
@@ -54,7 +58,15 @@ export function NotificationsProvider({
     status: NotificationsState['status'];
     items: readonly Notification[];
     unreadCount: number;
-  }>({ status: 'loading', items: [], unreadCount: 0 });
+    /** Cursor de la primera página (null = no hay más antiguas). */
+    cursor: string | null;
+  }>({ status: 'loading', items: [], unreadCount: 0, cursor: null });
+  // Páginas anteriores pedidas con "Ver anteriores": el sondeo solo refresca la primera página.
+  const [older, setOlder] = useState<{
+    items: readonly Notification[];
+    cursor: string | null | undefined;
+    loading: boolean;
+  }>({ items: [], cursor: undefined, loading: false });
   const panelOpen = useRef(false);
   const known = useRef<Set<string> | null>(null);
   // Los textos y el sistema de avisos cambian de identidad con el idioma: se leen por ref para no
@@ -79,13 +91,18 @@ export function NotificationsProvider({
         known.current = new Set([...(seen ?? []), ...page.items.map((n) => n.id)]);
         // La primera carga no avisa (solo deja la insignia); con el panel abierto tampoco.
         if (seen !== null && fresh.length > 0 && !panelOpen.current) announce.current(fresh);
-        setState({ status: 'ready', items: page.items, unreadCount: page.unreadCount });
+        setState({
+          status: 'ready',
+          items: page.items,
+          unreadCount: page.unreadCount,
+          cursor: page.nextCursor ?? null,
+        });
         return true;
       } catch (error) {
         if (signal.aborted) return false;
         // Una API anterior sin el endpoint: se apaga la campana en silencio (sin aviso ni reintento).
         if (isApiError(error) && error.status === 404) {
-          setState({ status: 'unavailable', items: [], unreadCount: 0 });
+          setState({ status: 'unavailable', items: [], unreadCount: 0, cursor: null });
           return false;
         }
         // Un fallo de red no borra lo que ya se ve; se reintenta en el siguiente sondeo.
@@ -145,6 +162,12 @@ export function NotificationsProvider({
           ? Math.max(0, current.unreadCount - 1)
           : current.unreadCount,
       }));
+      setOlder((current) => ({
+        ...current,
+        items: current.items.map((n) =>
+          n.id === id && n.readAt === null ? { ...n, readAt: new Date().toISOString() } : n,
+        ),
+      }));
       notificationsApi
         .read(orgId, id)
         .then((result) => {
@@ -165,19 +188,57 @@ export function NotificationsProvider({
       ),
       unreadCount: 0,
     }));
+    setOlder((current) => ({
+      ...current,
+      items: current.items.map((n) =>
+        n.readAt === null ? { ...n, readAt: new Date().toISOString() } : n,
+      ),
+    }));
     notificationsApi.readAll(orgId).catch(() => {
       refresh();
     });
   }, [orgId, refresh]);
 
+  // Cursor vigente: el de la última página anterior cargada o, si no hay, el de la primera.
+  const nextCursor = older.cursor === undefined ? state.cursor : older.cursor;
+  const loadMore = useCallback(() => {
+    if (nextCursor === null || older.loading) return;
+    const cursor = nextCursor;
+    setOlder((current) => ({ ...current, loading: true }));
+    notificationsApi
+      .list(orgId, undefined, cursor)
+      .then((page) => {
+        setOlder((current) => ({
+          items: [...current.items, ...page.items],
+          cursor: page.nextCursor ?? null,
+          loading: false,
+        }));
+      })
+      .catch(() => {
+        setOlder((current) => ({ ...current, loading: false }));
+      });
+  }, [orgId, nextCursor, older.loading]);
+
   const setPanelOpen = useCallback((open: boolean) => {
     panelOpen.current = open;
   }, []);
 
-  const value = useMemo<NotificationsState>(
-    () => ({ ...state, setPanelOpen, refresh, markRead, markAllRead }),
-    [state, setPanelOpen, refresh, markRead, markAllRead],
-  );
+  const value = useMemo<NotificationsState>(() => {
+    // La primera página manda (se refresca sola); las anteriores se agregan sin repetir.
+    const ids = new Set(state.items.map((n) => n.id));
+    const items = [...state.items, ...older.items.filter((n) => !ids.has(n.id))];
+    return {
+      ...state,
+      items,
+      setPanelOpen,
+      refresh,
+      markRead,
+      markAllRead,
+      hasMore: state.status === 'ready' && nextCursor !== null,
+      loadingMore: older.loading,
+      loadMore,
+    };
+  }, [state, older, nextCursor, loadMore, setPanelOpen, refresh, markRead, markAllRead]);
 
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;
 }

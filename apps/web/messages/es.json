@@ -3955,6 +3955,7 @@
     }
   },
   "notifications": {
+    "loadMore": "Ver anteriores",
     "title": "Notificaciones",
     "open": "Notificaciones",
     "openWithCount": "Notificaciones, {count, plural, one {# sin leer} other {# sin leer}}",
@@ -3982,6 +3983,10 @@
       "BEHAVIORAL_COMPLETED": {
         "label": "Ronda conductual",
         "title": "{candidate} terminó la ronda conductual ({job})"
+      },
+      "TECHNICAL_COMPLETED": {
+        "label": "Entrevista técnica",
+        "title": "{candidate} terminó la entrevista técnica ({job})"
       },
       "CHALLENGE_SUBMITTED": {
         "label": "Reto",

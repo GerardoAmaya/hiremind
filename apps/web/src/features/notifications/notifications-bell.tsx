@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
-import { cn, Skeleton } from '@hiremind/ui';
+import { Button, cn, Skeleton } from '@hiremind/ui';
 import { useDateFormat } from '@/features/shell/format';
 import { notificationHref } from './notification-text';
 import { useNotifications } from './notifications-provider';
@@ -172,6 +172,19 @@ export function NotificationsBell({
                     </Link>
                   </li>
                 ))}
+                {state.hasMore ? (
+                  <li className="border-t border-border p-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="w-full"
+                      loading={state.loadingMore}
+                      onClick={state.loadMore}
+                    >
+                      {t('loadMore')}
+                    </Button>
+                  </li>
+                ) : null}
               </ul>
             )}
           </div>

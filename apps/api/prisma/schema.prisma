@@ -230,6 +230,7 @@ enum NotificationType {
   GRADE_READY
   REPORT_READY
   EVALUATION_FAILED
+  TECHNICAL_COMPLETED
 }
 
 enum NotificationEntity {

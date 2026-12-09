@@ -236,7 +236,7 @@ describe('behavioral-eval prompt', () => {
   });
 
   it('is versioned, uses the shared schema and the behavioral_eval task', () => {
-    expect(request.promptRef).toBe('behavioral-eval@3');
+    expect(request.promptRef).toBe('behavioral-eval@4');
     expect(request.task).toBe('behavioral_eval');
     expect(request.schema).toBe(behavioralEvaluationSchema);
     expect(request.timeoutMs).toBeGreaterThan(30_000);
@@ -246,7 +246,8 @@ describe('behavioral-eval prompt', () => {
     expect(request.system).toContain('Calibrate to the level in <job_context>');
     expect(request.system).toContain('- JUNIOR:');
     expect(request.system).toContain('Judge the candidate, not the interviewer');
-    expect(request.system).toContain('A competency that no question touched is null');
+    expect(request.system).toContain('A competency that no question targeted is null by default');
+    expect(request.system).toContain('Never use a middling score');
     expect(request.user).toContain('Level: ');
   });
 
