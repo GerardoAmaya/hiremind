@@ -1,7 +1,14 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
-import { buttonVariants, MonoLabel, TerminalLog, type TerminalLine } from '@hiremind/ui';
+import {
+  buttonVariants,
+  MonoLabel,
+  PhoneFrame,
+  TerminalLog,
+  type TerminalLine,
+} from '@hiremind/ui';
 import { LocaleSwitch } from '@/features/auth/locale-switch';
 import { ThemePreferenceSwitch } from '@/features/theme/theme-preference';
 import { DemoLauncher } from './demo-launcher';
@@ -180,6 +187,48 @@ export async function LandingPage({
           <SampleReplay />
         </section>
 
+        {/* En el teléfono */}
+        <section aria-labelledby="mobile-title" className="scroll-mt-20 space-y-10 py-14">
+          <SectionHead
+            index="03"
+            id="mobile-title"
+            eyebrow={t('mobile.eyebrow')}
+            title={t('mobile.title')}
+            lede={t('mobile.lede')}
+          />
+          {/* Tres capturas reales en móvil. En pantallas chicas solo la del centro; las de los
+              lados aparecen desde sm, giradas y un poco más abajo. */}
+          <div className="flex items-end justify-center gap-4 sm:gap-6 lg:gap-10">
+            <PhoneFrame className="hidden w-44 -rotate-6 sm:block lg:w-56">
+              <Image
+                src="/landing/phone-empleos.webp"
+                alt={t('mobile.alt.careers')}
+                fill
+                sizes="(min-width: 1024px) 14rem, 11rem"
+                className="object-cover object-top"
+              />
+            </PhoneFrame>
+            <PhoneFrame className="w-60 sm:w-56 lg:w-72">
+              <Image
+                src="/landing/phone-sala.webp"
+                alt={t('mobile.alt.room')}
+                fill
+                sizes="(min-width: 1024px) 18rem, 15rem"
+                className="object-cover object-top"
+              />
+            </PhoneFrame>
+            <PhoneFrame className="hidden w-44 rotate-6 sm:block lg:w-56">
+              <Image
+                src="/landing/phone-informe.webp"
+                alt={t('mobile.alt.report')}
+                fill
+                sizes="(min-width: 1024px) 14rem, 11rem"
+                className="object-cover object-top"
+              />
+            </PhoneFrame>
+          </div>
+        </section>
+
         {/* Seguridad y privacidad */}
         <section
           id="security"
@@ -187,7 +236,7 @@ export async function LandingPage({
           className="grid grid-cols-1 scroll-mt-20 gap-8 py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start"
         >
           <SectionHead
-            index="03"
+            index="04"
             id="security-title"
             eyebrow={t('security.eyebrow')}
             title={t('security.title')}

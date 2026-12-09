@@ -105,7 +105,7 @@ sequenceDiagram
   API->>RN: Calificar el último SHA a tiempo
   RN->>R2: Descarga tests (URL firmada) y los descifra solo al ejecutar
   RN-->>API: Resultado por [HU-n][AC-m] (firma HMAC, sin replay)
-  API->>AI: Code review del diff; se descartan citas inexistentes
+  API->>AI: Code review del diff, se descartan citas inexistentes
 ```
 
 Garantías clave, todas con prueba automatizada:

@@ -5772,6 +5772,16 @@
         }
       }
     },
+    "mobile": {
+      "eyebrow": "On the phone",
+      "title": "The interview fits in your pocket.",
+      "lede": "Candidates view the opening, apply and talk to Lucía from their phone's browser, with nothing to install. Recruiters review the report wherever they are.",
+      "alt": {
+        "careers": "A company careers page on a phone",
+        "room": "The behavioral round room with Lucía on a phone",
+        "report": "Report with score and verdict on a phone"
+      }
+    },
     "sample": {
       "eyebrow": "Sample interview",
       "title": "Watch it end to end, at zero cost.",

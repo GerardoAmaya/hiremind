@@ -7,6 +7,7 @@ export {
   type GoogleSignInLinkProps,
 } from './components/google-sign-in';
 export { HudFrame, type HudFrameProps } from './components/hud-frame';
+export { PhoneFrame, type PhoneFrameProps } from './components/phone-frame';
 export { MonoLabel } from './components/mono-label';
 export { Notice, type NoticeProps } from './components/notice';
 export {
