@@ -103,7 +103,7 @@ describe('behavioral round: recruiter-written technical questions (e2e, FakeAi)'
       ]) {
         const res = await post(bad);
         expect(res.status).toBe(400);
-        expect(((await res.json()) as ErrorResponse).error).toBe('validation_failed');
+        expect(((await res.json()) as ErrorResponse).error).toBe('bad_request');
       }
     });
 
