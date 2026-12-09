@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { CandidateMenu } from '@/features/candidate-account/candidate-menu';
@@ -6,6 +5,7 @@ import { hasCandidateSessionHint } from '@/lib/candidate/server';
 import { LocaleSwitch } from '@/features/auth/locale-switch';
 import { ThemePreferenceSwitch } from '@/features/theme/theme-preference';
 import { CareersFooter } from './careers-footer';
+import { CareersHomeCredit } from './careers-home-credit';
 
 /**
  * Marco de las rutas genéricas de careers (cuenta de candidato, confirmar, borrar): barra mínima,
@@ -14,9 +14,6 @@ import { CareersFooter } from './careers-footer';
  * política de datos (su texto cambia en el área de la cuenta). Sin navegación de consola. La página
  * de una empresa usa su propio marco (CareersOrgChrome).
  */
-/** Inicio del área del candidato: la lista de sus postulaciones. */
-const CANDIDATE_HOME = '/candidate/applications';
-
 export async function CareersChrome({ children }: { children: ReactNode }) {
   const t = await getTranslations('careers.chrome');
   // Pista de sesión (sin secreto): solo decide si vale la pena consultar /me en el cliente.
@@ -41,18 +38,8 @@ export async function CareersChrome({ children }: { children: ReactNode }) {
         className="border-b border-border/70 bg-background sm:sticky sm:top-0 sm:z-40"
       >
         <div className="mx-auto flex min-h-14 max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 sm:px-8">
-          {/* Con sesión de candidato el crédito lleva a su inicio (sus postulaciones). Sin sesión
-              es solo texto: nunca manda al candidato a la landing de HireMind. */}
-          {hint ? (
-            <Link
-              href={CANDIDATE_HOME}
-              className="rounded-sm text-sm text-text-3 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              {credit}
-            </Link>
-          ) : (
-            <p className="text-sm text-text-3">{credit}</p>
-          )}
+          {/* Lleva a la página de empleos de la empresa por la que llegó el candidato. */}
+          <CareersHomeCredit>{credit}</CareersHomeCredit>
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <ThemePreferenceSwitch />
             <LocaleSwitch />

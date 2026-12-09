@@ -163,6 +163,22 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
                 </ul>
               </section>
             ) : null}
+            {/* "Sobre el puesto" va aquí, junto a la ficha: la ficha es alta y con poco texto a la
+                izquierda quedaba un hueco grande antes del resto de la página. */}
+            {paragraphs.length > 0 ? (
+              <section aria-labelledby="job-about" className="space-y-3 pt-4">
+                <h2 id="job-about" className="font-condensed text-2xl font-medium">
+                  {t('about')}
+                </h2>
+                <div className="max-w-[68ch] space-y-4 text-pretty leading-relaxed text-text-2">
+                  {paragraphs.map((paragraph, index) => (
+                    <p key={index} className="whitespace-pre-line">
+                      {paragraph}
+                    </p>
+                  ))}
+                </div>
+              </section>
+            ) : null}
           </div>
           <RoleLedger
             job={job}
@@ -174,23 +190,6 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
 
       <div className="mx-auto grid max-w-6xl gap-12 px-4 py-10 max-lg:pb-24 sm:px-8 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-14 lg:pb-14 lg:pt-10">
         <div className="min-w-0 space-y-12">
-          <section
-            aria-labelledby="job-about"
-            data-reveal="block"
-            className="space-y-4 border-t border-border pt-4"
-          >
-            <h2 id="job-about" className="font-condensed text-2xl font-medium">
-              {t('about')}
-            </h2>
-            <div className="max-w-[68ch] space-y-4 text-pretty leading-relaxed text-text-2">
-              {paragraphs.map((paragraph, index) => (
-                <p key={index} className="whitespace-pre-line">
-                  {paragraph}
-                </p>
-              ))}
-            </div>
-          </section>
-
           <PostingSections job={job} perks={organization.perks} />
 
           <HiringProcess mode={job.process} org={organization.name} account={accountHint} />

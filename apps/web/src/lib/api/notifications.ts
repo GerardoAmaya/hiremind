@@ -8,8 +8,10 @@ const seg = encodeURIComponent;
 const unreadSchema = z.object({ unreadCount: z.number().int().min(0).default(0) });
 
 export const notificationsApi = {
-  list(orgId: string, signal?: AbortSignal): Promise<NotificationList> {
-    return apiClient.json(`/orgs/${seg(orgId)}/notifications?limit=20`, {
+  /** Sin cursor: las más recientes. Con cursor: la página siguiente (más antiguas). */
+  list(orgId: string, signal?: AbortSignal, cursor?: string): Promise<NotificationList> {
+    const next = cursor === undefined ? '' : `&cursor=${encodeURIComponent(cursor)}`;
+    return apiClient.json(`/orgs/${seg(orgId)}/notifications?limit=20${next}`, {
       schema: notificationListSchema,
       signal,
     });

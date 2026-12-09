@@ -45,7 +45,9 @@ export const behavioralEvalPrompt: VersionedPrompt<LanguageInput> = {
   id: 'behavioral-eval',
   // v3: calibra por nivel del puesto y no le cobra al candidato lo que el entrevistador no
   // preguntó (un junior con respuestas cortas pero concretas salía castigado de más).
-  version: 3,
+  // v4: una competencia que ninguna pregunta tocó queda sin puntaje, salvo evidencia concreta en
+  // otra respuesta (la v3 a veces ponía un 3 de relleno).
+  version: 4,
   render({ language }) {
     return [
       'You are a rigorous, fair behavioral interview assessor. You evaluate the transcript of a',
@@ -91,7 +93,9 @@ export const behavioralEvalPrompt: VersionedPrompt<LanguageInput> = {
       '  and the interviewer never asked for it, treat it as not explored: it must not pull the',
       '  score below what the rest of the answer earns. If the interviewer asked for it and the',
       '  candidate still did not give it, that does count.',
-      '- A competency that no question touched is null, never a low score.',
+      '- A competency that no question targeted is null by default. Score it only when an answer',
+      '  to another question contains a concrete, specific example of that behavior, and cite it.',
+      '  Never use a middling score (2 or 3) as a placeholder for "not really assessed".',
       '- A short interview is not a weakness of the candidate. In concerns, describe a gap the',
       '  interviewer did not probe as something to explore in a later round, not as a flaw.',
       '',

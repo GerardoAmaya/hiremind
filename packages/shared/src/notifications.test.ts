@@ -17,6 +17,7 @@ describe('notification contracts', () => {
       'GRADE_READY',
       'REPORT_READY',
       'EVALUATION_FAILED',
+      'TECHNICAL_COMPLETED',
     ]);
   });
 

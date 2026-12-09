@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { backFallbackHref, canGoBackInSite, rememberCareersPath } from './back-navigation';
+import {
+  backFallbackHref,
+  canGoBackInSite,
+  lastCareersCompanyHref,
+  rememberCareersPath,
+} from './back-navigation';
 
 class MemoryStorage implements Storage {
   private readonly items = new Map<string, string>();
@@ -80,5 +85,21 @@ describe('candidate back navigation', () => {
     // Un valor manipulado en el almacenamiento nunca abre una redirección externa.
     storage.setItem('hm:last-careers-path', 'https://evil.test');
     expect(backFallbackHref(storage)).toBe('/');
+  });
+
+  it('derives the company careers page the person came from, or nothing', () => {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+    } as unknown as Storage;
+    expect(lastCareersCompanyHref(storage)).toBeNull();
+    rememberCareersPath(
+      '/careers/techteam-solutions/01a23d75-17d2-74af-babd-23d17602c89f',
+      storage,
+    );
+    expect(lastCareersCompanyHref(storage)).toBe('/careers/techteam-solutions');
+    rememberCareersPath('/careers/acme', storage);
+    expect(lastCareersCompanyHref(storage)).toBe('/careers/acme');
   });
 });

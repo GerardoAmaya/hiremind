@@ -14,6 +14,8 @@ export const NOTIFICATION_TYPE_VALUES = [
   'GRADE_READY',
   'REPORT_READY',
   'EVALUATION_FAILED',
+  // Al final: un valor nuevo de enum en PostgreSQL se agrega al final.
+  'TECHNICAL_COMPLETED',
 ] as const;
 export const notificationTypeSchema = z.enum(NOTIFICATION_TYPE_VALUES);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;

@@ -53,3 +53,15 @@ export function backFallbackHref(storage?: Storage): string {
     return BACK_HOME;
   }
 }
+
+/**
+ * Página de empleos de la empresa (`/careers/<slug>`) que la persona visitó por última vez en esta
+ * pestaña, o null si no hay ninguna. Es el "inicio" del área de la cuenta de candidato: la cuenta
+ * sirve para varias empresas, así que solo se sabe por dónde llegó.
+ */
+export function lastCareersCompanyHref(storage?: Storage): string | null {
+  const stored = backFallbackHref(storage);
+  const slug = /^\/careers\/([a-z0-9-]+)/.exec(stored)?.[1];
+  // confirm y delete son rutas propias, no empresas (rememberCareersPath ya no las guarda).
+  return slug === undefined || slug === 'confirm' || slug === 'delete' ? null : `/careers/${slug}`;
+}

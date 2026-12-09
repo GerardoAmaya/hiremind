@@ -700,6 +700,13 @@ export class BehavioralService {
         type: 'BEHAVIORAL_COMPLETED',
       });
     }
+    if (closesNow && roundType === 'TECHNICAL') {
+      await notifyInterview(tx, {
+        organizationId,
+        interviewId: session.round.interviewId,
+        type: 'TECHNICAL_COMPLETED',
+      });
+    }
 
     await audit(tx, {
       organizationId,

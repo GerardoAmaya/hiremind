@@ -16,14 +16,15 @@ import {
 } from '@hiremind/shared';
 import {
   Button,
+  cn,
   ConfirmDialog,
+  GoogleMark,
   Icon,
   Notice,
   SegmentedControl,
   Skeleton,
   TextArea,
   TextField,
-  cn,
 } from '@hiremind/ui';
 import { candidateAccountApi } from '@/lib/api/candidate-account';
 import {
@@ -376,10 +377,16 @@ export function ProfileEditor({ returnTo = null }: { readonly returnTo?: string 
           </div>
           <div className="space-y-1">
             <dt className="text-text-3">{t('signInMethods')}</dt>
-            <dd className="text-text-2">
-              {profile.signInMethods
-                .map((method) => t(method === 'google' ? 'methodGoogle' : 'methodEmail'))
-                .join(', ')}
+            <dd className="flex flex-wrap items-center gap-x-4 gap-y-1 text-text-2">
+              {profile.signInMethods.map((method) => (
+                <span key={method} className="inline-flex items-center gap-2">
+                  {/* El logo de Google identifica el método de un vistazo; el texto sigue ahí. */}
+                  {method === 'google' ? (
+                    <GoogleMark aria-hidden className="size-4 shrink-0" />
+                  ) : null}
+                  {t(method === 'google' ? 'methodGoogle' : 'methodEmail')}
+                </span>
+              ))}
             </dd>
           </div>
         </dl>
