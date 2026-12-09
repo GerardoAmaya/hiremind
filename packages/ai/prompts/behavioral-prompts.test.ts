@@ -81,6 +81,16 @@ describe('behavioral-interviewer prompt', () => {
     expect(systemPrompt).toContain('stay silent');
   });
 
+  it('keeps at least 3 behavioral questions before the technical part and waits for the last answer', () => {
+    const { systemPrompt } = buildBehavioralInterviewerPrompt(
+      input({ job: { ...input().job, technicalQuestions: 2 } }),
+    );
+    expect(systemPrompt).toContain('at least 3 behavioral questions');
+    expect(systemPrompt).toContain(
+      'Never say goodbye in the same turn in which you ask a question',
+    );
+  });
+
   it('switches the spoken language for English jobs', () => {
     const { systemPrompt } = buildBehavioralInterviewerPrompt(input({ language: 'en' }));
     expect(systemPrompt).toContain('Speak only English');
