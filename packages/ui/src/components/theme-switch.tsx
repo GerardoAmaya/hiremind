@@ -38,7 +38,8 @@ export function ThemeSwitch({ value, onChange, labels, className }: ThemeSwitchP
   return (
     <fieldset className={cn('min-w-0', className)}>
       <legend className="sr-only">{labels.legend}</legend>
-      <div className="flex border border-control bg-inset">
+      {/* w-fit: en un contenedor que estira a sus hijos, la caja no debe crecer más que sus botones. */}
+      <div className="flex w-fit border border-control bg-inset">
         {THEME_PREFERENCES.map((option) => {
           const checked = option === value;
           const id = `${name}-${option}`;

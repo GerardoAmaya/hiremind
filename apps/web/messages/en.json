@@ -6806,7 +6806,12 @@
       "headlineHint": "Your current role or the one you want, in one line.",
       "locationHint": "City and country. Never your address.",
       "summaryHint": "A few lines about your experience.",
-      "linksHint": "GitHub, portfolio or LinkedIn. Up to {max}. We only show them: we never visit them.",
+      "linksHint": "Each link must start with https://. We only show them: we never visit them.",
+      "links": {
+        "github": "GitHub (optional)",
+        "linkedin": "LinkedIn (optional)",
+        "portfolio": "Portfolio or personal site (optional)"
+      },
       "linkRemove": "Remove {token}",
       "linkRejected": "Not valid links (they must start with https://): {tokens}",
       "linkAdded": "{n, plural, one {# link added} other {# links added}}",

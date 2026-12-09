@@ -122,7 +122,7 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
         level={{ step: LEVEL_STEP[job.level], text: tl(job.level) }}
       />
       <section id={HERO_ID} className="border-b border-border">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 pb-10 pt-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12 lg:pb-14 lg:pt-12">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 pb-10 pt-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12 lg:pb-10 lg:pt-12">
           <div className="min-w-0 space-y-6">
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-folio uppercase text-text-2">
               {kicker.map((item, index) => (
@@ -147,6 +147,22 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
                 {deck}
               </p>
             ) : null}
+            {/* Las tecnologías van en el encabezado: la ficha de la derecha es alta y, con un
+                resumen corto, esta columna quedaba con un hueco grande debajo. */}
+            {job.stack.length > 0 ? (
+              <section aria-labelledby="job-stack" className="space-y-3 pt-2">
+                <h2 id="job-stack" className="font-mono text-folio uppercase text-text-3">
+                  {t('stack')}
+                </h2>
+                <ul className="flex flex-wrap gap-2">
+                  {job.stack.map((item) => (
+                    <li key={item}>
+                      <Tag className="normal-case">{item}</Tag>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
           </div>
           <RoleLedger
             job={job}
@@ -156,7 +172,7 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
         </div>
       </section>
 
-      <div className="mx-auto grid max-w-6xl gap-12 px-4 py-10 max-lg:pb-24 sm:px-8 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-14 lg:py-14">
+      <div className="mx-auto grid max-w-6xl gap-12 px-4 py-10 max-lg:pb-24 sm:px-8 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-14 lg:pb-14 lg:pt-10">
         <div className="min-w-0 space-y-12">
           <section
             aria-labelledby="job-about"
@@ -176,25 +192,6 @@ export default async function CareersJobPage({ params }: PageProps<'/careers/[or
           </section>
 
           <PostingSections job={job} perks={organization.perks} />
-
-          {job.stack.length > 0 ? (
-            <section
-              aria-labelledby="job-stack"
-              data-reveal="block"
-              className="space-y-4 border-t border-border pt-4"
-            >
-              <h2 id="job-stack" className="font-condensed text-2xl font-medium">
-                {t('stack')}
-              </h2>
-              <ul data-reveal="stagger" className="flex flex-wrap gap-2">
-                {job.stack.map((item) => (
-                  <li key={item}>
-                    <Tag className="normal-case">{item}</Tag>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
 
           <HiringProcess mode={job.process} org={organization.name} account={accountHint} />
 

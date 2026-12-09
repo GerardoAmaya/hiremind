@@ -1017,9 +1017,10 @@ describe('candidate accounts (e2e)', () => {
         'https://github.com/ana',
       ]);
       const proposal = candidateProfileProposalSchema.parse(await res.json());
+      // Orden fijo: primero GitHub y luego LinkedIn, como las casillas del perfil.
       expect(proposal.links).toEqual([
-        'https://www.linkedin.com/in/ana-aspirante',
         'https://github.com/ana',
+        'https://www.linkedin.com/in/ana-aspirante',
       ]);
       expect(proposal.documentLanguage).toBe('en');
     });

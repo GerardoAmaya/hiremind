@@ -82,6 +82,45 @@ export function normalizeLink(raw: string): string | null {
   return parsed.success ? value : null;
 }
 
+// ---------- Enlaces en tres casillas ----------
+
+export const LINK_SLOTS = ['github', 'linkedin', 'portfolio'] as const;
+export type LinkSlots = Record<(typeof LINK_SLOTS)[number], string>;
+
+function hostOf(link: string): string {
+  try {
+    return new URL(link.trim()).hostname.toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+const isHost = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
+
+/**
+ * Reparte la lista de enlaces del perfil en sus casillas: github.com a GitHub, linkedin.com a
+ * LinkedIn y el primero de cualquier otro dominio a portafolio. Un segundo enlace del mismo tipo
+ * no tiene casilla y se deja fuera (el perfil admite uno por tipo).
+ */
+export function splitLinkSlots(links: readonly string[]): LinkSlots {
+  const slots: LinkSlots = { github: '', linkedin: '', portfolio: '' };
+  for (const link of links) {
+    const host = hostOf(link);
+    const slot = isHost(host, 'github.com')
+      ? 'github'
+      : isHost(host, 'linkedin.com')
+        ? 'linkedin'
+        : 'portfolio';
+    if (slots[slot] === '') slots[slot] = link;
+  }
+  return slots;
+}
+
+/** Casillas -> lista del perfil: solo las que tienen algo, en el orden GitHub, LinkedIn, portafolio. */
+export function joinLinkSlots(slots: LinkSlots): string[] {
+  return LINK_SLOTS.map((slot) => slots[slot].trim()).filter((link) => link !== '');
+}
+
 /** Normaliza un idioma ("Inglés (C1)"); null si está vacío o es demasiado largo. */
 export function normalizeLanguage(raw: string): string | null {
   const value = raw.replace(/\s+/g, ' ').trim();
