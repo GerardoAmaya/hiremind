@@ -1,10 +1,11 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import type { BehavioralRoundDetail, Evidence } from '@hiremind/shared';
 import { cn, formatClock, MonoLabel, ScoreReadout, SegmentedMeter, StatusChip } from '@hiremind/ui';
 import { useDateFormat } from '@/features/shell/format';
 import {
+  competencyAverage,
   competencyMeter,
   displayScore,
   recommendationTone,
@@ -28,8 +29,10 @@ export function EvaluationSummary({
 }) {
   const t = useTranslations('interviewDetail.evaluation');
   const dates = useDateFormat();
+  const format = useFormatter();
   const score = displayScore(detail);
   const result = evaluation.result;
+  const average = competencyAverage(detail.evaluation);
 
   return (
     <div className="space-y-6">
@@ -45,6 +48,15 @@ export function EvaluationSummary({
             tone={recommendationTone(result.recommendation)}
             label={t(`recommendation.${result.recommendation}`)}
           />
+          {average ? (
+            <p className="font-mono text-xs tabular-nums text-text-3">
+              {t('average', {
+                average: format.number(average.average, { maximumFractionDigits: 1 }),
+                scored: average.scored,
+                total: average.total,
+              })}
+            </p>
+          ) : null}
         </div>
         <p className="text-pretty text-sm leading-relaxed text-text-2">{result.summary}</p>
       </div>

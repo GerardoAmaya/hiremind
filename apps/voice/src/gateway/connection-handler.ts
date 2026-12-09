@@ -163,6 +163,13 @@ export class VoiceConnectionHandler {
   private nextTimeMark = 0;
   private endRequested = false;
   private farewellTriggered = false;
+  /**
+   * La despedida ya terminó (turno completo tras `end_interview`). Lo que el modelo genere después
+   * no es parte de la entrevista: a veces reacciona a la respuesta de la función y vuelve a saludar.
+   */
+  private farewellTurnDone = false;
+  /** Ya se descartó audio posterior a la despedida: su transcripción tampoco se guarda. */
+  private afterFarewellOutput = false;
   // F6 · Resaltados relayados al navegador (línea de tiempo de la repetición).
   private readonly highlights: DefenseHighlightInput[] = [];
 
@@ -627,6 +634,10 @@ export class VoiceConnectionHandler {
 
   /** Cascada con voz del navegador: frase para sintetizar allá (y estimación de su duración). */
   private onInterviewerSpeak(text: string): void {
+    if (this.farewellTurnDone) {
+      this.afterFarewellOutput = true;
+      return;
+    }
     this.send({ type: 'speak', text });
     const t = this.elapsed();
     if (!this.interviewerSpeaking) this.beginInterviewerTurn(t);
@@ -698,6 +709,10 @@ export class VoiceConnectionHandler {
   }
 
   private onInterviewerAudio(pcm: Buffer): void {
+    if (this.farewellTurnDone) {
+      this.afterFarewellOutput = true;
+      return;
+    }
     this.sendRaw(pcm);
     const t = this.elapsed();
     if (!this.interviewerSpeaking) this.beginInterviewerTurn(t);
@@ -723,6 +738,8 @@ export class VoiceConnectionHandler {
   }
 
   private onTranscript(speaker: 'candidate' | 'interviewer', text: string): void {
+    // Texto de un turno que empezó después de la despedida: no se muestra ni se guarda.
+    if (speaker === 'interviewer' && this.afterFarewellOutput) return;
     const t = this.elapsed();
     let hint: number | undefined;
     if (speaker === 'candidate') {
@@ -752,7 +769,11 @@ export class VoiceConnectionHandler {
       this.session?.sendToolResponse(id, name, { error: 'unknown_function' });
       return;
     }
-    this.session?.sendToolResponse(id, name, { output: 'ok' });
+    // La respuesta le recuerda al modelo que ya no debe hablar (si no, suele seguir generando).
+    this.session?.sendToolResponse(id, name, {
+      output: 'ok',
+      note: 'The interview is closed. Do not say anything else.',
+    });
     if (this.endRequested) return;
     this.endRequested = true;
     this.deps.logger.log(`voice session ${this.sessionId} interviewer requested end`);
@@ -831,7 +852,10 @@ export class VoiceConnectionHandler {
     this.listeningTimer = this.after(Math.max(0, playbackEnd - t), () => {
       if (!this.interviewerSpeaking) this.setState('listening');
     });
-    if (this.endRequested) this.finishFarewell();
+    if (this.endRequested) {
+      this.farewellTurnDone = true;
+      this.finishFarewell();
+    }
   }
 
   // -------------------------------------------------------------------------------------------

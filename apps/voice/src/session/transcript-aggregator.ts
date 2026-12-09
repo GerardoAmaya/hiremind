@@ -20,9 +20,15 @@ interface OpenTurn {
 const MAX_SEGMENT_CHARS = 4_000;
 const MAX_SEGMENTS = 2_000;
 
-/** Junta espacios y recorta: así llega el texto definitivo. */
+/**
+ * Marcas que la transcripción del proveedor mete cuando no hay habla ("<no speech>", "{pause}",
+ * "<noise>"): no son palabras de nadie y ensucian los subtítulos y la evaluación.
+ */
+const TRANSCRIPT_MARKERS = /<\s*(?:no[ _]?speech|noise|silence)\s*>|\{\s*pause\s*\}/gi;
+
+/** Quita las marcas sin habla, junta espacios y recorta: así llega el texto definitivo. */
 export function normalizeTranscript(raw: string): string {
-  return raw.replace(/\s+/g, ' ').trim();
+  return raw.replace(TRANSCRIPT_MARKERS, ' ').replace(/\s+/g, ' ').trim();
 }
 
 /**
@@ -52,7 +58,8 @@ export class TranscriptAggregator {
   ): TranscriptMessage | null {
     let turn = this.open.get(speaker);
     if (!turn) {
-      if (chunk.trim() === '') return null;
+      // Un fragmento vacío o que solo trae marcas sin habla no abre un turno.
+      if (normalizeTranscript(chunk) === '') return null;
       const startMs = Math.max(0, Math.min(atMs, startHintMs ?? atMs));
       turn = { turnId: this.nextTurnId++, speaker, startMs, raw: '', lastMs: atMs };
       this.open.set(speaker, turn);

@@ -159,5 +159,8 @@ describe('TranscriptAggregator', () => {
 
   it('normalizes whitespace', () => {
     expect(normalizeTranscript('  a \n b  ')).toBe('a b');
+    // Marcas del proveedor cuando no hay habla: no son texto de nadie.
+    expect(normalizeTranscript('<no speech>{pause}')).toBe('');
+    expect(normalizeTranscript('Hola <noise> Camila {pause}')).toBe('Hola Camila');
   });
 });
