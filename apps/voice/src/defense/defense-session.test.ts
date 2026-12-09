@@ -239,7 +239,11 @@ describe('scripted defense session (no Gemini)', () => {
       { id: 'c2', name: 'show_code', response: { error: 'path_not_in_snapshot' } },
       { id: 'c3', name: 'show_code', response: { error: 'range_outside_anchor' } },
       { id: 'c4', name: 'show_code', response: { output: 'ok' } },
-      { id: 'c5', name: 'end_interview', response: { output: 'ok' } },
+      {
+        id: 'c5',
+        name: 'end_interview',
+        response: { output: 'ok', note: 'The interview is closed. Do not say anything else.' },
+      },
     ]);
 
     expect(api.completed).toHaveLength(1);

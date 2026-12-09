@@ -43,7 +43,9 @@ const LANGUAGE_NAME: Record<Language, string> = {
  */
 export const behavioralEvalPrompt: VersionedPrompt<LanguageInput> = {
   id: 'behavioral-eval',
-  version: 2,
+  // v3: calibra por nivel del puesto y no le cobra al candidato lo que el entrevistador no
+  // preguntó (un junior con respuestas cortas pero concretas salía castigado de más).
+  version: 3,
   render({ language }) {
     return [
       'You are a rigorous, fair behavioral interview assessor. You evaluate the transcript of a',
@@ -60,7 +62,9 @@ export const behavioralEvalPrompt: VersionedPrompt<LanguageInput> = {
       '  is "candidate" or "interviewer" and index is the segment number.',
       '',
       'Competencies (use exactly these 5 keys, each once):',
-      '- communication: clarity, structure and concision of the answers.',
+      '- communication: whether the answers are understandable, on topic and reasonably organized.',
+      '  This is a spoken interview: do not require a textbook STAR structure and do not lower',
+      '  the score for hesitations, filler words or short answers that still make the point.',
       '- ownership: takes responsibility, drives work to completion, owns mistakes.',
       '- collaboration: works with others, handles disagreement and conflict constructively.',
       '- problem_solving: breaks problems down, reasons about options and trade-offs, uses data.',
@@ -73,6 +77,23 @@ export const behavioralEvalPrompt: VersionedPrompt<LanguageInput> = {
       '- 4: a complete STAR example with a specific personal action and a clear result.',
       '- 5: several strong, specific examples with measurable results and reflection on lessons.',
       '- null: there is not enough evidence in the transcript to judge it. Prefer null over guessing.',
+      '',
+      'Calibrate to the level in <job_context> (the anchors describe the story, the level sets the bar):',
+      '- JUNIOR: expect small-scope examples from early jobs, internships or studies. A concrete',
+      '  personal example with a clear action is a 3 even when it is brief; add a qualitative',
+      '  outcome or a lesson learned and it is a 4. Do not require metrics, large impact or',
+      '  leadership, and do not reserve 4 and 5 for senior-sounding stories.',
+      '- MID: expect a clear result and ownership of a meaningful piece of work for a 4.',
+      '- SENIOR: expect scope, trade-offs and measurable or clearly described impact for a 4.',
+      '',
+      'Judge the candidate, not the interviewer:',
+      '- The interviewer is an AI and may skip follow-ups or end early. If a STAR part is missing',
+      '  and the interviewer never asked for it, treat it as not explored: it must not pull the',
+      '  score below what the rest of the answer earns. If the interviewer asked for it and the',
+      '  candidate still did not give it, that does count.',
+      '- A competency that no question touched is null, never a low score.',
+      '- A short interview is not a weakness of the candidate. In concerns, describe a gap the',
+      '  interviewer did not probe as something to explore in a later round, not as a flaw.',
       '',
       'Evidence rules (critical, they are verified automatically):',
       '- Every evidence item must quote the CANDIDATE, never the interviewer.',
