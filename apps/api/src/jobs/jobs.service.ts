@@ -6,6 +6,8 @@ import {
   isTechnicalQuestionCountValid,
   isTemplateAllowed,
   jobDraftSchema,
+  POSTING_LIST_MAX_ITEMS,
+  postingItemSchema,
   roundWeightsSchema,
   technicalInterviewQuestionSchema,
   technicalInterviewWeightsSchema,
@@ -65,12 +67,38 @@ export function assertCategoryTemplate(
 }
 
 /** Sugerencia de la IA: sin categoría válida para la plantilla, se ajusta o se descarta. */
-function sanitizeDraft(draft: JobDraft): JobDraft {
+function sanitizeDraft(raw: JobDraft): JobDraft {
+  // Listas de publicación: solo puntos válidos (largo, sin caracteres de control), sin repetir y
+  // hasta el máximo. Así el formulario nunca recibe algo que luego rechace al guardar.
+  const draft: JobDraft = {
+    ...raw,
+    responsibilities: cleanPostingList(raw.responsibilities),
+    requirements: cleanPostingList(raw.requirements),
+    benefits: cleanPostingList(raw.benefits),
+    workplaceType: raw.workplaceType ?? null,
+    employmentType: raw.employmentType ?? null,
+  };
   const { category, ...rest } = draft;
   if (category === undefined) return rest;
   if (isTemplateAllowed(category, draft.template)) return draft;
   const fallback = TEMPLATES_BY_CATEGORY[category][0];
   return { ...rest, category, template: fallback };
+}
+
+function cleanPostingList(items: readonly string[] | undefined): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of items ?? []) {
+    // El modelo a veces antepone viñetas o numeración: se quitan.
+    const parsed = postingItemSchema.safeParse(item.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, ''));
+    if (!parsed.success) continue;
+    const key = parsed.data.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(parsed.data);
+    if (out.length >= POSTING_LIST_MAX_ITEMS) break;
+  }
+  return out;
 }
 
 /** Quita las llaves con undefined (exactOptionalPropertyTypes): un PATCH solo toca lo enviado. */

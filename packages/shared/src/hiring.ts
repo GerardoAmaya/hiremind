@@ -4,7 +4,12 @@ import { errorCodeSchema, localeSchema } from './auth.js';
 import { roundStatusSchema, roundTypeSchema } from './behavioral.js';
 import { challengeTemplateKeySchema } from './challenge.js';
 import { isTemplateAllowed, jobCategorySchema, SUPPORTED_JOB_CATEGORIES } from './roles.js';
-import { jobPostingFields, jobPostingResponseFields } from './job-posting.js';
+import {
+  employmentTypeSchema,
+  jobPostingFields,
+  jobPostingResponseFields,
+  workplaceTypeSchema,
+} from './job-posting.js';
 import {
   PAGE_LIMIT_DEFAULT,
   PAGE_LIMIT_MAX,
@@ -302,6 +307,15 @@ export const jobDraftSchema = z.object({
   template: challengeTemplateSchema,
   /** F4.5: categoría sugerida (opcional; la API la descarta si no cuadra con la plantilla). */
   category: jobCategorySchema.optional(),
+  /**
+   * Datos de publicación que el asistente saca del texto del reclutador (opcionales: una API vieja
+   * no los manda). Las listas llegan ya limpias de la API (puntos válidos, hasta el máximo).
+   */
+  responsibilities: z.array(z.string()).optional(),
+  requirements: z.array(z.string()).optional(),
+  benefits: z.array(z.string()).optional(),
+  workplaceType: workplaceTypeSchema.nullable().optional(),
+  employmentType: employmentTypeSchema.nullable().optional(),
 });
 export type JobDraft = z.infer<typeof jobDraftSchema>;
 

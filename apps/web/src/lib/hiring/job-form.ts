@@ -121,7 +121,16 @@ export function templatesFor(category: JobCategory): JobTemplate[] {
 
 /** Categoría que corresponde a una plantilla (para el borrador de la IA, que solo trae plantilla). */
 export function categoryOfTemplate(template: JobTemplate): JobCategory {
-  return template === 'QA' ? 'QA' : template === 'PRODUCT' ? 'PRODUCT' : 'ENGINEERING';
+  switch (template) {
+    case 'QA':
+    case 'PRODUCT':
+    case 'ACCOUNTING':
+    case 'AUDIT':
+    case 'HR':
+      return template;
+    default:
+      return 'ENGINEERING';
+  }
 }
 
 /**
@@ -150,10 +159,14 @@ export function stackProblem(stack: readonly string[]): StackProblem | null {
 
 /** Vuelca el borrador de la IA en el formulario sin tocar lo que no propone (pesos, personas). */
 export function applyDraft(form: JobForm, draft: JobDraft): JobForm {
-  // Si la plantilla propuesta no encaja con la categoría elegida, manda la plantilla.
-  const category = isTemplateAllowed(form.category, draft.template)
-    ? form.category
-    : categoryOfTemplate(draft.template);
+  // Manda la categoría que propone el asistente si encaja con su plantilla; si no, la del
+  // formulario cuando sirve, y si tampoco, la que corresponde a la plantilla.
+  const category =
+    draft.category !== undefined && isTemplateAllowed(draft.category, draft.template)
+      ? draft.category
+      : isTemplateAllowed(form.category, draft.template)
+        ? form.category
+        : categoryOfTemplate(draft.template);
   return {
     ...form,
     title: draft.title,
@@ -162,6 +175,25 @@ export function applyDraft(form: JobForm, draft: JobDraft): JobForm {
     stackText: draft.stack.join(', '),
     category,
     template: draft.template,
+    posting: applyDraftPosting(form.posting, draft),
+  };
+}
+
+/**
+ * Datos de publicación del borrador: una lista que el asistente trae llena reemplaza a la del
+ * formulario; una vacía (o una API vieja que no la manda) deja lo que ya había. La modalidad y el
+ * tipo de contrato solo cambian si el texto los decía. Salario y ubicación nunca se tocan.
+ */
+function applyDraftPosting(posting: PostingForm, draft: JobDraft): PostingForm {
+  const list = (next: readonly string[] | undefined, current: readonly string[]) =>
+    next !== undefined && next.length > 0 ? [...next] : current;
+  return {
+    ...posting,
+    responsibilities: list(draft.responsibilities, posting.responsibilities),
+    requirements: list(draft.requirements, posting.requirements),
+    benefits: list(draft.benefits, posting.benefits),
+    workplaceType: draft.workplaceType ?? posting.workplaceType,
+    employmentType: draft.employmentType ?? posting.employmentType,
   };
 }
 

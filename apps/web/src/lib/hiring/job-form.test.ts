@@ -57,6 +57,37 @@ describe('job form', () => {
     });
   });
 
+  it('fills the posting lists from the draft and keeps what the draft leaves empty', () => {
+    const base = emptyJobForm('es');
+    const form = {
+      ...base,
+      posting: { ...base.posting, benefits: ['Seguro médico'], city: 'San Salvador' },
+    };
+    const next = applyDraft(form, {
+      title: 'Analista contable',
+      description: 'Apoya el cierre mensual y las conciliaciones bancarias del área.',
+      level: 'JUNIOR',
+      stack: ['Excel'],
+      template: 'ACCOUNTING',
+      category: 'ACCOUNTING',
+      responsibilities: ['Conciliar cuentas bancarias', 'Registrar asientos de ajuste'],
+      requirements: ['Excel intermedio'],
+      benefits: [],
+      workplaceType: 'HYBRID',
+      employmentType: null,
+    });
+    expect(next.posting).toMatchObject({
+      responsibilities: ['Conciliar cuentas bancarias', 'Registrar asientos de ajuste'],
+      requirements: ['Excel intermedio'],
+      // El texto no decía beneficios: se conservan los que ya estaban.
+      benefits: ['Seguro médico'],
+      workplaceType: 'HYBRID',
+      employmentType: null,
+      city: 'San Salvador',
+    });
+    expect(next.category).toBe('ACCOUNTING');
+  });
+
   it('filters personas by role and language and drops mismatches on language change', () => {
     expect(personasFor(personas, 'BEHAVIORAL', 'es')).toEqual([P.bEs]);
     const form = {
