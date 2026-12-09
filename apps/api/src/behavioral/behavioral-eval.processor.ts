@@ -4,6 +4,7 @@ import {
   behavioralCompetencySchema,
   behavioralEvaluationSchema,
   behavioralScore,
+  effectiveTechnicalQuestionCount,
   evaluateRoundJobSchema,
   speakerSchema,
   type BehavioralEvaluation,
@@ -122,6 +123,7 @@ export class BehavioralEvalProcessor implements OnModuleInit {
                   language: true,
                   category: true,
                   technicalQuestions: true,
+                  behavioralTechnicalQuestions: true,
                 },
               },
             },
@@ -140,10 +142,17 @@ export class BehavioralEvalProcessor implements OnModuleInit {
         orderBy: { seq: 'asc' },
         select: { speaker: true, text: true },
       });
-      const { language, ...jobContext } = round.interview.job;
+      // La evaluación recibe la cantidad EFECTIVA (la lista escrita manda sobre el número).
+      const { language, behavioralTechnicalQuestions, ...jobContext } = round.interview.job;
       return {
         language,
-        job: jobContext,
+        job: {
+          ...jobContext,
+          technicalQuestions: effectiveTechnicalQuestionCount(
+            behavioralTechnicalQuestions,
+            jobContext.technicalQuestions,
+          ),
+        },
         segments: rows.flatMap((s) => {
           const speaker = speakerSchema.safeParse(s.speaker);
           return speaker.success ? [{ speaker: speaker.data, text: s.text }] : [];

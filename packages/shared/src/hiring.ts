@@ -162,6 +162,36 @@ export const TECHNICAL_QUESTIONS_MAX = 3;
 export const DEFAULT_TECHNICAL_QUESTIONS = 2;
 export const technicalQuestionsSchema = z.number().int().min(0).max(TECHNICAL_QUESTIONS_MAX);
 
+/**
+ * Preguntas técnicas cortas escritas por el reclutador para la ronda conductual (opcional, 0..3).
+ * Una sola línea de 10 a 300 caracteres, sin caracteres de control. Lista vacía = el entrevistador
+ * las inventa a partir del CV (comportamiento de siempre, con `technicalQuestions`).
+ * Regla de consistencia: con N > 0 preguntas escritas, la cantidad efectiva es N y la API fija
+ * `technicalQuestions = N` (ver `effectiveTechnicalQuestionCount`).
+ */
+export const BEHAVIORAL_QUESTION_TEXT_MIN = 10;
+export const BEHAVIORAL_QUESTION_TEXT_MAX = 300;
+export const behavioralTechnicalQuestionSchema = z
+  .string()
+  .trim()
+  .min(BEHAVIORAL_QUESTION_TEXT_MIN)
+  .max(BEHAVIORAL_QUESTION_TEXT_MAX)
+  .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]+$/u, {
+    error: 'must be a single line without control characters',
+  });
+export const behavioralTechnicalQuestionListSchema = z
+  .array(behavioralTechnicalQuestionSchema)
+  .max(TECHNICAL_QUESTIONS_MAX);
+
+/** Cantidad efectiva de preguntas técnicas de la ronda conductual: la lista escrita manda. */
+export function effectiveTechnicalQuestionCount(
+  written: readonly string[] | null | undefined,
+  configured: number,
+): number {
+  const count = written?.length ?? 0;
+  return count > 0 ? Math.min(count, TECHNICAL_QUESTIONS_MAX) : configured;
+}
+
 // Campos de una vacante sin valores por defecto: la base de jobInput (crear) y de jobPatch (editar).
 const jobFields = {
   title,
@@ -178,6 +208,7 @@ const jobFields = {
   defensePersonaId: id,
   status: jobStatusSchema,
   technicalQuestions: technicalQuestionsSchema,
+  behavioralTechnicalQuestions: behavioralTechnicalQuestionListSchema,
   // Modo de evaluación técnica (ver technical-interview.ts). Con TECHNICAL_INTERVIEW no hay reto,
   // calificación ni defensa; la API fuerza `technicalQuestions` a 0 (redundante con la entrevista).
   evaluationMode: evaluationModeSchema,
@@ -199,6 +230,7 @@ export const jobInputSchema = z
     weights: jobFields.weights.default(DEFAULT_ROUND_WEIGHTS),
     status: jobFields.status.default('DRAFT'),
     technicalQuestions: jobFields.technicalQuestions.default(DEFAULT_TECHNICAL_QUESTIONS),
+    behavioralTechnicalQuestions: jobFields.behavioralTechnicalQuestions.default([]),
     evaluationMode: jobFields.evaluationMode.default(DEFAULT_EVALUATION_MODE),
     technicalInterviewQuestions: jobFields.technicalInterviewQuestions.default([]),
     technicalInterviewWeights: jobFields.technicalInterviewWeights.default(
@@ -258,6 +290,8 @@ export const jobSchema = z.object({
   defensePersonaId: id,
   status: jobStatusSchema,
   technicalQuestions: technicalQuestionsSchema,
+  // Con default para tolerar una API anterior durante un despliegue.
+  behavioralTechnicalQuestions: z.array(z.string()).default([]),
   // Respuestas: con valores por defecto para tolerar una API anterior durante un despliegue.
   evaluationMode: evaluationModeSchema.default(DEFAULT_EVALUATION_MODE),
   technicalInterviewQuestions: z.array(technicalInterviewQuestionSchema).default([]),

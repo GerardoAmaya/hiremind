@@ -12,6 +12,8 @@ import {
   jobSummarySchema,
   personaListSchema,
   signedUrlSchema,
+  behavioralQuestionRegenerateResponseSchema,
+  behavioralQuestionsGenerateResponseSchema,
   technicalQuestionRegenerateResponseSchema,
   technicalQuestionsGenerateResponseSchema,
   type Candidate,
@@ -34,6 +36,10 @@ import {
   type Page,
   type Persona,
   type SignedUrl,
+  type BehavioralQuestionRegenerateRequest,
+  type BehavioralQuestionRegenerateResponse,
+  type BehavioralQuestionsGenerateRequest,
+  type BehavioralQuestionsGenerateResponse,
   type TechnicalQuestionRegenerateRequest,
   type TechnicalQuestionRegenerateResponse,
   type TechnicalQuestionsGenerateRequest,
@@ -97,6 +103,30 @@ export function createHiringApi(client: ApiClient = apiClient) {
       return client.json(`${org(orgId)}/jobs/technical-questions/regenerate`, {
         body,
         schema: technicalQuestionRegenerateResponseSchema,
+        signal,
+      });
+    },
+    /** Ronda conductual: la IA propone de 1 a 3 preguntas técnicas cortas (solo texto). */
+    generateBehavioralQuestions(
+      orgId: string,
+      body: BehavioralQuestionsGenerateRequest,
+      signal?: AbortSignal,
+    ): Promise<BehavioralQuestionsGenerateResponse> {
+      return client.json(`${org(orgId)}/jobs/behavioral-technical-questions/generate`, {
+        body,
+        schema: behavioralQuestionsGenerateResponseSchema,
+        signal,
+      });
+    },
+    /** Regenera una sola pregunta corta (`index`) sin repetir las demás. */
+    regenerateBehavioralQuestion(
+      orgId: string,
+      body: BehavioralQuestionRegenerateRequest,
+      signal?: AbortSignal,
+    ): Promise<BehavioralQuestionRegenerateResponse> {
+      return client.json(`${org(orgId)}/jobs/behavioral-technical-questions/regenerate`, {
+        body,
+        schema: behavioralQuestionRegenerateResponseSchema,
         signal,
       });
     },

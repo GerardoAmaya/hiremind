@@ -9,6 +9,7 @@ import {
   candidateProfileSchema,
   ROUND_CLOSING_END_REASONS,
   SIGNED_URL_TTL_SECONDS,
+  effectiveTechnicalQuestionCount,
   speakerSchema,
   type ApiEnv,
   type BehavioralRoundDetail,
@@ -287,6 +288,7 @@ export class BehavioralService {
               language: true,
               category: true,
               technicalQuestions: true,
+              behavioralTechnicalQuestions: true,
               behavioralPersona: { select: { name: true, personality: true, voice: true } },
             },
           },
@@ -362,7 +364,11 @@ export class BehavioralService {
           stack: job.stack,
           description: job.description,
           category: job.category,
-          technicalQuestions: job.technicalQuestions,
+          technicalQuestions: effectiveTechnicalQuestionCount(
+            job.behavioralTechnicalQuestions,
+            job.technicalQuestions,
+          ),
+          writtenQuestions: job.behavioralTechnicalQuestions,
         },
         candidate: {
           name: interview.candidate.name,

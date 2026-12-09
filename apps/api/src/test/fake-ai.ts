@@ -204,6 +204,7 @@ export const fakeAiRequests: AiRequestBuilders = {
   defenseEval: (input) => aiRequestBuilders.defenseEval(input),
   // Modo TECHNICAL_INTERVIEW: constructores reales (puros, sin red).
   technicalQuestions: (input) => aiRequestBuilders.technicalQuestions(input),
+  behavioralQuestions: (input) => aiRequestBuilders.behavioralQuestions(input),
   technicalEval: (input) => aiRequestBuilders.technicalEval(input),
 };
 
