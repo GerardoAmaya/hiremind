@@ -24,6 +24,7 @@ import { candidateChallengeStatus } from '../candidate-challenge-state.js';
 import { CandidateDeliverableService, lockDeliverable } from '../candidate-deliverable.service.js';
 import { XLSX_CONTENT_TYPE } from './case-workbook.js';
 import { candidateAccountingCase, candidateAuditCase } from './role-cases.js';
+import { readCasePrefill } from './case-answer-sheets.js';
 import { inspectEvidence } from './xlsx-evidence.js';
 
 const invalidSession = () => unauthorized('Invalid or expired session');
@@ -245,6 +246,13 @@ export class CandidateCaseService {
       throw conflict('The case can no longer be edited');
     }
     if (result.previous !== null) await this.storage.delete(result.previous).catch(() => undefined);
-    return { uploadedAt: result.uploadedAt.toISOString(), sizeBytes: file.buffer.byteLength };
+    // Ayuda opcional: si llenó las hojas de respuestas, se devuelven para rellenar el formulario.
+    // No se guarda ni se califica: el candidato lo revisa y entrega desde la página.
+    const prefill = await readCasePrefill(file.buffer);
+    return {
+      uploadedAt: result.uploadedAt.toISOString(),
+      sizeBytes: file.buffer.byteLength,
+      ...(prefill === null ? {} : { prefill }),
+    };
   }
 }

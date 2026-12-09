@@ -9,6 +9,7 @@ import type {
   AuditCaseAnswersDraft,
   CandidateCase,
   CaseEvidenceView,
+  CasePrefill,
 } from '@hiremind/shared';
 import { Button, Notice, Skeleton } from '@hiremind/ui';
 import { candidateApi } from '@/lib/api/candidate';
@@ -19,9 +20,12 @@ import {
   accountingBackup,
   accountingFromDraft,
   accountingToDraft,
+  accountingWithPrefill,
   auditBackup,
   auditFromDraft,
   auditToDraft,
+  auditWithPrefill,
+  prefillCounts,
   validateAccounting,
   validateAudit,
   type AccountingEditor,
@@ -322,6 +326,7 @@ function CaseWorkspace<E, D, A>({
   validate,
   save,
   submitAnswers,
+  withPrefill,
   scenario,
   renderEditor,
 }: WorkspaceProps & {
@@ -333,6 +338,8 @@ function CaseWorkspace<E, D, A>({
   validate: (state: E) => { ok: true; data: A } | { ok: false; errors: DeliverableErrors };
   save: (draft: D) => Promise<{ savedAt: string }>;
   submitAnswers: (answers: A) => Promise<CandidateCase>;
+  /** Formulario con lo leído del Excel aplicado, o null si el libro no trae este tipo de caso. */
+  withPrefill: (state: E, prefill: CasePrefill) => E | null;
   scenario: ReactNode;
   renderEditor: (props: {
     state: E;
@@ -346,6 +353,9 @@ function CaseWorkspace<E, D, A>({
   const issue = useIssueText();
   const fieldLabel = useCaseFieldLabel();
   const [evidence, setEvidence] = useState<CaseEvidenceView | null>(data.evidence);
+  // Hojas de respuestas leídas del Excel recién subido: se ofrecen, no se aplican solas.
+  const [prefill, setPrefill] = useState<CasePrefill | null>(null);
+  const [prefilled, setPrefilled] = useState(false);
 
   const ws = useTimedEditor<E, D>({
     scope,
@@ -480,11 +490,44 @@ function CaseWorkspace<E, D, A>({
         })}
         <EvidenceUpload
           evidence={evidence}
-          onUploaded={setEvidence}
+          onUploaded={(view) => {
+            setEvidence({ uploadedAt: view.uploadedAt, sizeBytes: view.sizeBytes });
+            const usable =
+              view.prefill !== undefined && withPrefill(ws.editor, view.prefill) !== null;
+            setPrefill(usable && view.prefill !== undefined ? view.prefill : null);
+            setPrefilled(false);
+          }}
           onConflict={ws.lock}
           onSessionLost={onSessionLost}
           disabled={ws.timeUp}
         />
+        <div aria-live="polite">
+          {prefill !== null && !ws.timeUp ? (
+            <Notice tone="info" label={tc('prefill.label')}>
+              <p>{tc(`prefill.found.${data.template}`, prefillCounts(prefill))}</p>
+              <p className="mt-1 text-text-3">{tc('prefill.replaces')}</p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="mt-3"
+                onClick={() => {
+                  const next = withPrefill(ws.editor, prefill);
+                  if (next !== null) ws.change(next);
+                  setPrefill(null);
+                  setPrefilled(true);
+                }}
+              >
+                {tc('prefill.apply')}
+              </Button>
+            </Notice>
+          ) : null}
+          {prefilled ? (
+            <Notice tone="pass" label={tc('prefill.doneLabel')}>
+              {tc('prefill.done')}
+            </Notice>
+          ) : null}
+        </div>
       </div>
     </WorkspaceShell>
   );
@@ -504,6 +547,7 @@ function AccountingWorkspace(props: WorkspaceProps) {
       validate={validateAccounting}
       save={(draft) => caseApi.saveDraft(draft)}
       submitAnswers={(answers) => caseApi.submit(answers)}
+      withPrefill={accountingWithPrefill}
       scenario={
         <>
           <AccountingScenario content={scenario} idPrefix="ws-acc" dense />
@@ -529,6 +573,7 @@ function AuditWorkspace(props: WorkspaceProps) {
       validate={validateAudit}
       save={(draft) => caseApi.saveDraft(draft)}
       submitAnswers={(answers) => caseApi.submit(answers)}
+      withPrefill={auditWithPrefill}
       scenario={
         <>
           <AuditScenario content={scenario} idPrefix="ws-aud" dense />

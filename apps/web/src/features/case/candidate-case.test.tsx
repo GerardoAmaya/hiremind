@@ -342,6 +342,48 @@ describe('CandidateCaseView · evidence', () => {
     expect(await screen.findByText(/Workbook received .+ · 2 KB/)).toBeTruthy();
     expect(screen.queryByText('my-work.xlsx')).toBeNull();
   });
+
+  it('offers to fill the form with the answer sheets and applies them on request', async () => {
+    mockFetch([
+      interview,
+      { method: 'GET', path: PATH, status: 200, body: inProgressCase() },
+      {
+        method: 'POST',
+        path: `${PATH}/evidence`,
+        status: 200,
+        body: {
+          uploadedAt: '2026-12-03T10:20:00.000Z',
+          sizeBytes: 2048,
+          prefill: {
+            accounting: {
+              reconciliationItems: [
+                { transactionRef: 'BK-0012', kind: 'BANK_FEE', amount: 35.5 },
+                { transactionRef: 'LB-0040', kind: 'DEPOSIT_IN_TRANSIT', amount: 1250 },
+              ],
+              adjustingEntries: [{ account: '6105 Comisiones', debit: 35.5 }],
+            },
+          },
+        },
+      },
+    ]);
+    vi.stubGlobal('XMLHttpRequest', undefined);
+    renderWithIntl(<CandidateCaseView />);
+    await screen.findByRole('timer', { name: 'Time left' });
+    fireEvent.change(screen.getByLabelText('Working file (.xlsx)'), {
+      target: { files: fileList(new File(['PK'], 'my-work.xlsx')) },
+    });
+    // Se ofrece, no se aplica solo: el formulario sigue como estaba hasta que lo pida.
+    expect(
+      await screen.findByText(/2 reconciling items and 1 entry line in the answer sheets/),
+    ).toBeTruthy();
+    expect(screen.queryByDisplayValue('BK-0012')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Fill the form' }));
+    expect(screen.getByDisplayValue('BK-0012')).toBeTruthy();
+    expect(screen.getByDisplayValue('LB-0040')).toBeTruthy();
+    expect(screen.getByDisplayValue('6105 Comisiones')).toBeTruthy();
+    expect(screen.getByText(/Review the tables above before you submit/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Fill the form' })).toBeNull();
+  });
 });
 
 describe('CandidateCaseView · audit editors', () => {

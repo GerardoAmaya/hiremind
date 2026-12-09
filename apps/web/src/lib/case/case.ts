@@ -14,6 +14,7 @@ import {
   type AuditCaseAnswers,
   type AuditCaseAnswersDraft,
   type AuditDeviationType,
+  type CasePrefill,
 } from '@hiremind/shared';
 import { createBackupStore, issuesToErrors } from '@/lib/deliverable/backup';
 import { localId, type DeliverableErrors } from '@/lib/deliverable/deliverable';
@@ -537,4 +538,55 @@ export function checkEvidence(file: Pick<File, 'name' | 'size' | 'type'>): Evide
   if (file.size === 0) return { ok: false, reason: 'empty' };
   if (file.size > CASE_EVIDENCE_MAX_BYTES) return { ok: false, reason: 'size' };
   return { ok: true };
+}
+
+// ---------- Prellenado desde el Excel ----------
+
+/**
+ * Aplica al formulario lo leído de las hojas de respuestas del Excel. Solo reemplaza las tablas
+ * (partidas y asientos); la nota redactada se conserva. null si el libro no traía contabilidad.
+ */
+export function accountingWithPrefill(
+  state: AccountingEditor,
+  prefill: CasePrefill,
+): AccountingEditor | null {
+  if (prefill.accounting === undefined) return null;
+  return accountingFromDraft({ ...accountingToDraft(state), ...prefill.accounting });
+}
+
+/**
+ * Igual para auditoría: reemplaza las transacciones de la muestra (y su tamaño si faltaba) y las
+ * excepciones; el método, la justificación y los hallazgos se conservan.
+ */
+export function auditWithPrefill(state: AuditEditor, prefill: CasePrefill): AuditEditor | null {
+  if (prefill.audit === undefined) return null;
+  const draft = auditToDraft(state);
+  const refs = prefill.audit.sample?.transactionRefs ?? [];
+  return auditFromDraft({
+    ...draft,
+    exceptions: prefill.audit.exceptions ?? draft.exceptions,
+    sample:
+      refs.length > 0
+        ? {
+            ...draft.sample,
+            transactionRefs: refs,
+            // El tamaño declarado manda; si aún no lo puso, es el de la lista.
+            size: draft.sample?.size ?? Math.min(refs.length, CASE_LIMITS.sampleRefs),
+          }
+        : draft.sample,
+  });
+}
+
+/** Cuántas filas trae el prellenado (para avisarle al candidato antes de aplicarlo). */
+export function prefillCounts(prefill: CasePrefill): { first: number; second: number } {
+  if (prefill.accounting !== undefined) {
+    return {
+      first: prefill.accounting.reconciliationItems?.length ?? 0,
+      second: prefill.accounting.adjustingEntries?.length ?? 0,
+    };
+  }
+  return {
+    first: prefill.audit?.sample?.transactionRefs?.length ?? 0,
+    second: prefill.audit?.exceptions?.length ?? 0,
+  };
 }
