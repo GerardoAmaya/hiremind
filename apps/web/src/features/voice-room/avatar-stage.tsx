@@ -15,6 +15,9 @@ const MODE_TONE = {
   speaking: 'amber',
 } as const;
 
+/** Fondo de la sala de voz (SVG propio, ya desenfocado): la entrevistadora se ve en una oficina. */
+const AVATAR_BACKDROP = '/backdrops/office.svg';
+
 /**
  * Escenario del entrevistador. Con WebGL y un modelo .glb carga TalkingHead (three se importa de
  * forma diferida); si no, el anillo 2D. El estado (escuchando, pensando, hablando) siempre se
@@ -86,7 +89,26 @@ export function AvatarStage({
       data-theme="dark"
       className="relative aspect-[4/3] w-full overflow-hidden bg-code sm:aspect-[16/10]"
     >
+      {/* Fondo de oficina detrás del avatar 3D (el lienzo es transparente). Solo con el avatar: el
+          modo 2D y la carga siguen sobre el fondo oscuro, que también queda si la imagen falla. */}
+      {load === 'avatar' ? (
+        // eslint-disable-next-line @next/next/no-img-element -- SVG estático y decorativo: next/image no aporta nada.
+        <img
+          src={AVATAR_BACKDROP}
+          alt=""
+          aria-hidden
+          decoding="async"
+          className="absolute inset-0 size-full object-cover"
+        />
+      ) : null}
       <div ref={containerRef} className={cn('absolute inset-0', load !== 'avatar' && 'hidden')} />
+      {/* Velo arriba y abajo: el nombre y las etiquetas se leen igual sobre el fondo. */}
+      {load === 'avatar' ? (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-linear-to-b from-code/70 via-transparent to-code/60"
+        />
+      ) : null}
       {load !== 'avatar' ? (
         <div className="absolute inset-0">
           <LevelOrb
