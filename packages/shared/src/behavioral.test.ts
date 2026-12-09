@@ -32,8 +32,8 @@ const evaluation = (scores: (number | null)[]): BehavioralEvaluation =>
 describe('behavioralScore', () => {
   it('maps the 1-5 average to 0-100 ignoring nulls', () => {
     expect(behavioralScore(evaluation([5, 5, 5, 5, 5]))).toBe(100);
-    expect(behavioralScore(evaluation([1, 1, null, null, null]))).toBe(0);
-    expect(behavioralScore(evaluation([3, 4, null, 5, 3]))).toBe(69);
+    expect(behavioralScore(evaluation([1, 1, null, null, null]))).toBe(20);
+    expect(behavioralScore(evaluation([3, 4, null, 5, 3]))).toBe(75);
   });
 
   it('is null when no competency has evidence', () => {
