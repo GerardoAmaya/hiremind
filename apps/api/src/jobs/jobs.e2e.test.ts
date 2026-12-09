@@ -192,7 +192,15 @@ describe('jobs and personas (e2e)', () => {
         language: 'es',
       });
       expect(res.status).toBe(200);
-      expect((await res.json()) as JobDraft).toEqual(SAMPLE_DRAFT);
+      // El borrador de muestra no trae datos de publicación: salen vacíos, nunca inventados.
+      expect((await res.json()) as JobDraft).toEqual({
+        ...SAMPLE_DRAFT,
+        responsibilities: [],
+        requirements: [],
+        benefits: [],
+        workplaceType: null,
+        employmentType: null,
+      });
       expect(t.ai.calls).toEqual([{ task: 'job_draft', organizationId: orgId }]);
       await withPg(TEST_DB.migrationUrl, async (pg) => {
         const { rows } = await pg.query<{ promptRef: string; success: boolean }>(

@@ -4,12 +4,14 @@ import { promptRef, type LanguageInput, type VersionedPrompt } from './types.js'
 
 /**
  * Convierte la descripción libre del reclutador en un borrador de vacante (F2). Desde la v3
- * (F4.5) también sugiere la categoría del puesto.
+ * (F4.5) también sugiere la categoría del puesto. La v4 conoce las seis categorías (antes mandaba
+ * a contabilidad, auditoría y RRHH a la más parecida de tres) y devuelve los datos de publicación
+ * (responsabilidades, requisitos, beneficios, modalidad y tipo de contrato).
  * El brief llega entre etiquetas y se trata como dato: no puede cambiar las reglas.
  */
 export const jobDraftPrompt: VersionedPrompt<LanguageInput> = {
   id: 'job-draft',
-  version: 3,
+  version: 4,
   render({ language }) {
     const languageName = language === 'es' ? 'Spanish (neutral Latin American)' : 'English';
     return [
@@ -35,10 +37,24 @@ export const jobDraftPrompt: VersionedPrompt<LanguageInput> = {
       '- stack: 1 to 15 technologies named in or clearly implied by the brief, each a short canonical',
       '  name (e.g. "TypeScript", "PostgreSQL"), most important first.',
       '- category: the kind of role. ENGINEERING for software developers; QA for quality assurance',
-      '  or test automation roles; PRODUCT for product owners and product managers. If it is none of',
-      '  these (auditor, accountant, HR), still answer the closest of the three.',
+      '  or test automation roles; PRODUCT for product owners and product managers; ACCOUNTING for',
+      '  accountants and bookkeeping or finance analysts; AUDIT for internal or external auditors;',
+      '  HR for recruiters and people or talent roles. If it is none of these, answer the closest.',
       '- template must match the category: ENGINEERING -> API for backend-only roles or FULLSTACK',
-      '  when the role includes frontend work; QA -> QA; PRODUCT -> PRODUCT.',
+      '  when the role includes frontend work; QA -> QA; PRODUCT -> PRODUCT;',
+      '  ACCOUNTING -> ACCOUNTING; AUDIT -> AUDIT; HR -> HR.',
+      '- For non-software roles, stack lists the tools and domain skills instead of technologies',
+      '  (e.g. "Excel", "Bank reconciliations", "IFRS").',
+      '- responsibilities: 3 to 8 short bullet items (one line each, 2 to 200 characters, no',
+      '  numbering, no trailing period needed) with what the person will do, taken from the brief',
+      '  or clearly implied by the role.',
+      '- requirements: 3 to 8 short bullet items with the skills and experience the role needs.',
+      `- Write responsibilities, requirements and benefits in ${languageName}.`,
+      '- benefits: ONLY the benefits the brief states (same bullet format). If the brief states',
+      '  none, answer an empty list. Never invent benefits.',
+      '- workplaceType: REMOTE, HYBRID or ONSITE only if the brief says it; otherwise null.',
+      '- employmentType: FULL_TIME, PART_TIME, CONTRACT or INTERNSHIP only if the brief says it;',
+      '  otherwise null.',
       '',
       'Answer only with the JSON object that matches the requested schema.',
     ].join('\n');
