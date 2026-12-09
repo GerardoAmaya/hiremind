@@ -338,21 +338,24 @@ function Board({
                 {
                   id: 'expires',
                   header: t('columns.expires'),
-                  className: 'hidden md:table-cell whitespace-nowrap font-mono text-xs text-text-3',
+                  className: 'hidden xl:table-cell whitespace-nowrap font-mono text-xs text-text-3',
                   cell: (i) => (i.status === 'INVITED' ? dates.dateTime(i.linkExpiresAt) : '—'),
                 },
                 {
                   id: 'created',
                   header: t('columns.created'),
-                  className: 'hidden lg:table-cell whitespace-nowrap font-mono text-xs text-text-3',
+                  className:
+                    'hidden 2xl:table-cell whitespace-nowrap font-mono text-xs text-text-3',
                   cell: (i) => dates.date(i.createdAt),
                 },
                 {
                   id: 'actions',
                   header: t('columns.actions'),
-                  className: 'text-right whitespace-nowrap',
+                  // Hasta cinco acciones por fila: pueden pasar a una segunda línea en vez de
+                  // empujar la tabla fuera de la pantalla y cortar los últimos botones.
+                  className: 'text-right',
                   cell: (i) => (
-                    <span className="inline-flex gap-2">
+                    <span className="inline-flex min-w-56 flex-wrap justify-end gap-2">
                       <Link
                         href={`/app/interviews/${i.id}`}
                         aria-label={t('openFor', { name: i.candidateName })}
