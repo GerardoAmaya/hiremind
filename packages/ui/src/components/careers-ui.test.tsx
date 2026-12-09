@@ -293,7 +293,7 @@ describe('careers redesign components', () => {
     expect(renderToStaticMarkup(<BrandMark name="Acme" />)).toContain('text-amber-text');
   });
 
-  it('ProcessTrack horizontal keeps the readable order and arms the draw only when asked', () => {
+  it('ProcessTrack keeps the readable order and arms the draw only when asked', () => {
     const steps = [
       { id: 'a', title: 'Apply', detail: 'Send your CV', meta: '2 min' },
       { id: 'b', title: 'Talk', detail: 'Voice chat', meta: '20 min' },
@@ -307,7 +307,10 @@ describe('careers redesign components', () => {
     expect(screen.getAllByRole('listitem')[1]?.textContent).toContain('2. Talk');
     rerender(<ProcessTrack label="Process" steps={steps} orientation="horizontal" reveal />);
     expect(screen.getByRole('list', { name: 'Process' }).getAttribute('data-reveal')).toBe('track');
+    // En vertical también: los pasos entran en secuencia al llegar a la vista.
     rerender(<ProcessTrack label="Process" steps={steps} reveal />);
+    expect(screen.getByRole('list', { name: 'Process' }).getAttribute('data-reveal')).toBe('track');
+    rerender(<ProcessTrack label="Process" steps={steps} />);
     expect(screen.getByRole('list', { name: 'Process' }).hasAttribute('data-reveal')).toBe(false);
   });
 
