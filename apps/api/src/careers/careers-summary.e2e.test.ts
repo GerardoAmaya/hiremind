@@ -142,8 +142,10 @@ describe('careers public summary fields: process, opted-in salary, benefits (e2e
         expect.arrayContaining([hidden.id, shown.id]),
       );
       expect(raw).not.toContain('salary');
+      // El monto como número suelto, no como parte de un UUID o una fecha: un id al azar puede
+      // traer esos mismos dígitos y la prueba fallaba de vez en cuando sin que hubiera fuga.
       for (const amount of [HIDDEN_SALARY.min, HIDDEN_SALARY.max, SHOWN_SALARY.max]) {
-        expect(raw).not.toContain(String(amount));
+        expect(raw).not.toMatch(new RegExp(`(?<![0-9a-fA-F-])${String(amount)}(?![0-9a-fA-F-])`));
       }
     });
   });
