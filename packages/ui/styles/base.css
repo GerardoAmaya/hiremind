@@ -712,3 +712,146 @@
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * CountUp mode="css" (cifras que deben ir reales en el HTML del servidor, p. ej. la tira de
+ * /careers). El número real va como texto (rastreadores, sin JS, lectores de pantalla) y encima,
+ * aria-hidden, un contador que pinta --hm-count-n con counter() y lo anima de 0 al valor desde el
+ * primer pintado: sin JS, sin hidratar y sin "0" previo. El valor llega por clases de dígito
+ * (centenas, decenas, unidades: hm-count-h4 hm-count-t2 hm-count-o7), así no hace falta style="".
+ * --hm-count-on solo vale 1 si el navegador registra @property: sin soporte (la animación de
+ * --hm-count-n sería discreta y mostraría 0 a mitad) se ve el número estático.
+ */
+@property --hm-count-n {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --hm-count-on {
+  syntax: '<integer>';
+  inherits: true;
+  initial-value: 1;
+}
+
+@layer components {
+  .hm-count {
+    position: relative;
+    display: inline-block;
+  }
+  .hm-count-final {
+    opacity: calc(1 - var(--hm-count-on, 0));
+  }
+  .hm-count-run {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    white-space: nowrap;
+    opacity: var(--hm-count-on, 0);
+    --hm-count-to: calc(
+      var(--hm-count-h, 0) * 100 + var(--hm-count-t, 0) * 10 + var(--hm-count-o, 0)
+    );
+    --hm-count-n: var(--hm-count-to);
+    counter-reset: hm-count var(--hm-count-n);
+    animation: hm-count 1200ms var(--hm-ease-out) 150ms backwards;
+  }
+  .hm-count-run::before {
+    content: counter(hm-count);
+  }
+  .hm-count-h1 {
+    --hm-count-h: 1;
+  }
+  .hm-count-h2 {
+    --hm-count-h: 2;
+  }
+  .hm-count-h3 {
+    --hm-count-h: 3;
+  }
+  .hm-count-h4 {
+    --hm-count-h: 4;
+  }
+  .hm-count-h5 {
+    --hm-count-h: 5;
+  }
+  .hm-count-h6 {
+    --hm-count-h: 6;
+  }
+  .hm-count-h7 {
+    --hm-count-h: 7;
+  }
+  .hm-count-h8 {
+    --hm-count-h: 8;
+  }
+  .hm-count-h9 {
+    --hm-count-h: 9;
+  }
+  .hm-count-t1 {
+    --hm-count-t: 1;
+  }
+  .hm-count-t2 {
+    --hm-count-t: 2;
+  }
+  .hm-count-t3 {
+    --hm-count-t: 3;
+  }
+  .hm-count-t4 {
+    --hm-count-t: 4;
+  }
+  .hm-count-t5 {
+    --hm-count-t: 5;
+  }
+  .hm-count-t6 {
+    --hm-count-t: 6;
+  }
+  .hm-count-t7 {
+    --hm-count-t: 7;
+  }
+  .hm-count-t8 {
+    --hm-count-t: 8;
+  }
+  .hm-count-t9 {
+    --hm-count-t: 9;
+  }
+  .hm-count-o1 {
+    --hm-count-o: 1;
+  }
+  .hm-count-o2 {
+    --hm-count-o: 2;
+  }
+  .hm-count-o3 {
+    --hm-count-o: 3;
+  }
+  .hm-count-o4 {
+    --hm-count-o: 4;
+  }
+  .hm-count-o5 {
+    --hm-count-o: 5;
+  }
+  .hm-count-o6 {
+    --hm-count-o: 6;
+  }
+  .hm-count-o7 {
+    --hm-count-o: 7;
+  }
+  .hm-count-o8 {
+    --hm-count-o: 8;
+  }
+  .hm-count-o9 {
+    --hm-count-o: 9;
+  }
+}
+
+@keyframes hm-count {
+  from {
+    --hm-count-n: 0;
+  }
+}
+
+/* Movimiento reducido: solo el número estático, sin contador encima. */
+@media (prefers-reduced-motion: reduce) {
+  .hm-count-run {
+    display: none;
+  }
+  .hm-count-final {
+    opacity: 1;
+  }
+}
