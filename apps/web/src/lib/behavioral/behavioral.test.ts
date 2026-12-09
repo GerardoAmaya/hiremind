@@ -203,7 +203,7 @@ describe('recruiter detail', () => {
   });
 
   it('falls back to the shared score formula when the API score is missing', () => {
-    expect(displayScore(detail)).toBe(69);
+    expect(displayScore(detail)).toBe(75);
     expect(displayScore({ ...detail, score: 81.6 })).toBe(82);
     expect(displayScore({ ...detail, evaluation: null })).toBeNull();
   });

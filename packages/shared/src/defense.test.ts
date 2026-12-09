@@ -181,8 +181,8 @@ describe('defenseScore', () => {
   });
 
   it('averages coverage and the scored dimensions per asked question', () => {
-    // (50 + 100 + 50) / 3 = 66.7
-    expect(defenseScore(evaluation([question()]))).toBe(67);
+    // (50 + 100 + 60) / 3 = 70 (las dimensiones se leen sobre 5: 3 de 5 = 60)
+    expect(defenseScore(evaluation([question()]))).toBe(70);
   });
 
   it('ignores questions that were not asked and returns null without any part', () => {

@@ -438,7 +438,7 @@ export type DefenseEvaluationResult = z.infer<typeof defenseEvaluationResultSche
 
 /**
  * Puntaje 0-100 de la defensa. Por pregunta hecha: promedio de las partes disponibles
- * (cobertura de puntos clave en %, y comprensión, comunicación y coherencia de 1-5 -> 0-100).
+ * (cobertura de puntos clave en %, y comprensión, comunicación y coherencia de 1-5, leídas sobre 5: 4 de 5 = 80).
  * El total es el promedio de las preguntas con alguna parte. null si no hay ninguna.
  */
 export function defenseScore(
@@ -452,7 +452,8 @@ export function defenseScore(
       parts.push((q.keyPoints.filter((k) => k.covered).length / q.keyPoints.length) * 100);
     }
     for (const d of [q.understanding, q.communication, q.coherence]) {
-      if (d.score !== null) parts.push(((d.score - 1) / 4) * 100);
+      // Lectura directa sobre 5 (4 de 5 = 80), igual que la ronda conductual.
+      if (d.score !== null) parts.push((d.score / 5) * 100);
     }
     if (parts.length > 0) perQuestion.push(parts.reduce((a, b) => a + b, 0) / parts.length);
   }

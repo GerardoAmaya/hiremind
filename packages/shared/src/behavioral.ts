@@ -386,12 +386,14 @@ export const behavioralRoundDetailSchema = z.object({
 export type BehavioralRoundDetail = z.infer<typeof behavioralRoundDetailSchema>;
 
 /**
- * Puntaje 0-100 de la ronda: promedio de las competencias con puntaje (1-5 -> 0-100).
+ * Puntaje 0-100 de la ronda: promedio de las competencias con puntaje, leído directo sobre 5
+ * (4 de 5 = 80). Antes se estiraba la escala (1 -> 0, 3 -> 50, 4 -> 75) y un candidato sólido se
+ * leía como reprobado; el mínimo ahora es 20, no 0.
  * null si ninguna competencia tiene evidencia. Lo usan la API (para guardar) y la web (para mostrar).
  */
 export function behavioralScore(evaluation: BehavioralEvaluation): number | null {
   const scored = evaluation.competencies.map((c) => c.score).filter((s): s is number => s !== null);
   if (scored.length === 0) return null;
   const avg = scored.reduce((a, b) => a + b, 0) / scored.length;
-  return Math.round(((avg - 1) / 4) * 100);
+  return Math.round((avg / 5) * 100);
 }
