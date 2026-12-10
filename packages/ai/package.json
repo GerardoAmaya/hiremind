@@ -17,8 +17,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.16.0",
-    "@google/genai": "^3.6.1",
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@google/genai": "^3.7.0",
     "@hiremind/shared": "workspace:*",
     "zod": "^4.6.7"
   },

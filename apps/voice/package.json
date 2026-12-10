@@ -13,7 +13,7 @@
     "probe:latency": "node scripts/latency-probe.mjs"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1184.0",
+    "@aws-sdk/client-s3": "^3.1185.0",
     "@hiremind/ai": "workspace:*",
     "@hiremind/shared": "workspace:*",
     "@nestjs/common": "^12.6.3",
@@ -30,7 +30,7 @@
     "@hiremind/config": "workspace:*",
     "@nestjs/cli": "^12.0.15",
     "@nestjs/testing": "^12.6.3",
-    "@swc/core": "^1.16.22",
+    "@swc/core": "^1.16.30",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
     "@types/supertest": "^7.2.1",
