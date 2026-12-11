@@ -16,6 +16,13 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
+  /* Capturas por tema (.hm-shot-dark / .hm-shot-light en base.css): cuál se muestra */
+  --hm-shot-dark: block;
+  --hm-shot-light: none;
+  /* Brillo que recorre el texto de acento (.hm-shimmer-text) y fuerza de la luz ambiente (.hm-aurora) */
+  --hm-shimmer-peak: #ffe7b8;
+  --hm-aurora-strength: 1;
+
   --hm-bg: #0b0c0e;
   --hm-grid: #15181d;
   --hm-panel: #121418;
@@ -48,6 +55,12 @@
 [data-theme='light'] {
   color-scheme: light;
 
+  /* Capturas por tema: en claro se muestra la clara */
+  --hm-shot-dark: none;
+  --hm-shot-light: block;
+  --hm-shimmer-peak: #b87a00;
+  --hm-aurora-strength: 0.75;
+
   --hm-bg: #f3f4f6;
   --hm-grid: #e4e6eb;
   --hm-panel: #ffffff;
@@ -75,6 +88,12 @@
 @media (prefers-color-scheme: light) {
   [data-theme='system'] {
     color-scheme: light;
+
+    /* Capturas por tema: en claro se muestra la clara */
+    --hm-shot-dark: none;
+    --hm-shot-light: block;
+    --hm-shimmer-peak: #b87a00;
+    --hm-aurora-strength: 0.75;
 
     --hm-bg: #f3f4f6;
     --hm-grid: #e4e6eb;
@@ -108,6 +127,12 @@
   :root,
   [data-theme] {
     color-scheme: light;
+
+    /* Capturas por tema: en claro se muestra la clara */
+    --hm-shot-dark: none;
+    --hm-shot-light: block;
+    --hm-shimmer-peak: #b87a00;
+    --hm-aurora-strength: 0.75;
 
     --hm-bg: #f3f4f6;
     --hm-grid: #e4e6eb;
@@ -143,6 +168,8 @@
 
   /* Resplandor bajo un aparato de muestra (PhoneFrame): luz ámbar, no sombra negra */
   --hm-shadow-device: 0 44px 70px -48px color-mix(in oklab, var(--hm-amber) 45%, transparent);
+  /* Lo mismo bajo una ventana de muestra (WindowFrame): más ancha, así que más tenue */
+  --hm-shadow-window: 0 40px 70px -52px color-mix(in oklab, var(--hm-amber) 34%, transparent);
 
   /* Editor y terminal: oscuros en ambos modos (sus contenedores llevan data-theme='dark') */
   --hm-code-bg: #0b0c0e;

@@ -6,8 +6,8 @@ export type PhoneFrameProps = HTMLAttributes<HTMLDivElement>;
 /**
  * Teléfono para mostrar una captura de la app en móvil (pantalla 390 × 844). Dibuja el cuerpo, el
  * bisel, los botones laterales y el resplandor ámbar de abajo; el contenido (una imagen que llena
- * la pantalla) va como hijo. El ancho lo decide quien lo usa con `className`. La pantalla es una
- * isla oscura (data-theme='dark'): el aparato se ve igual en ambos temas, como el editor.
+ * la pantalla) va como hijo. El ancho lo decide quien lo usa con `className`. El cuerpo es oscuro
+ * en ambos temas (es un aparato); la captura de adentro puede seguir al tema de la página.
  * Decorativo: el texto alternativo va en la imagen.
  */
 export function PhoneFrame({ className, children, ...props }: PhoneFrameProps) {
@@ -27,10 +27,7 @@ export function PhoneFrame({ className, children, ...props }: PhoneFrameProps) {
         className="absolute -right-[3px] top-[24%] h-[14%] w-[3px] rounded-r-sm bg-control"
       />
       <div className="rounded-[2.4rem] bg-code p-[7px] shadow-hm-device ring-1 ring-control">
-        <div
-          data-theme="dark"
-          className="relative aspect-[390/844] overflow-hidden rounded-[1.95rem] bg-background"
-        >
+        <div className="relative aspect-[390/844] overflow-hidden rounded-[1.95rem] bg-code">
           {children}
         </div>
       </div>

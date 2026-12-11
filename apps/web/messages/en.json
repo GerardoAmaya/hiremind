@@ -4981,6 +4981,7 @@
     "nav": {
       "label": "Page sections",
       "flow": "How it works",
+      "product": "Inside",
       "sample": "Sample",
       "security": "Security",
       "login": "Log in",
@@ -4990,11 +4991,29 @@
     "heroLogin": "Sign in",
     "titleLead": "The full technical interview, led by AI.",
     "titleAccent": "With evidence.",
-    "lede": "Voice with an avatar, a real challenge with hidden tests, code review, a defense on the candidate's own code and a report where every score cites its line or its minute of audio.",
+    "lede": "Voice with an avatar, a real challenge with hidden tests, code review, a defense on the candidate's own code and a report where <mark>every score cites its line or its minute of audio</mark>.",
     "facts": {
       "noSignup": "No sign-up",
       "fictional": "Fictional company and candidates",
       "liveRound": "1 live 3-min round"
+    },
+    "stats": {
+      "stages": {
+        "label": "stages",
+        "note": "from the first question to the verdict"
+      },
+      "roles": {
+        "label": "roles",
+        "note": "engineering, QA, product and more"
+      },
+      "stories": {
+        "label": "stories per challenge",
+        "note": "60 minutes, with hidden tests"
+      },
+      "languages": {
+        "label": "languages",
+        "note": "Spanish and English, voice included"
+      }
     },
     "demo": {
       "cta": "Try the demo (2 min)",
@@ -5772,6 +5791,49 @@
         }
       }
     },
+    "product": {
+      "eyebrow": "Inside",
+      "title": "Every score, with its proof.",
+      "lede": "Screenshots of the real console, with the demo's sample interview (the console is shown in Spanish).",
+      "report": {
+        "eyebrow": "Report",
+        "title": "The verdict, and what it's made of.",
+        "body": "A 0 to 100 score weighted across the four parts of the interview. The AI can only pick a verdict inside the band that score allows; a person can change it, with a reason.",
+        "p1": "Weights per opening: behavioral, tests, review and defense",
+        "p2": "The AI proposes and the recruiter decides; every adjustment stays in the history",
+        "p3": "A PDF of the report and a link to share it",
+        "window": "hiremind · report for Valeria Ortiz",
+        "alt": "A candidate's report: final score of 78.9 out of 100 with a bar showing what it is made of, a Hire verdict inside its band and the table of the four parts with weight, score and points."
+      },
+      "star": {
+        "eyebrow": "Behavioral round",
+        "title": "What they said, with the exact minute.",
+        "body": "Lucía sorts each answer into Situation, Task, Action and Result. What the person did not mention is marked as such, not made up.",
+        "p1": "Each story quotes the exact words and their minute in the audio",
+        "p2": "Completeness percentage per story",
+        "window": "hiremind · behavioral round · STAR stories",
+        "alt": "Two STAR stories from the behavioral round: each split into situation, task, action and result, with verbatim quotes and their audio minute; in the second one, task and result read \"Not mentioned\"."
+      },
+      "review": {
+        "eyebrow": "Code review",
+        "title": "Comments on the real diff.",
+        "body": "The AI reviews what the person pushed to their repository and comments line by line, with severity, category and a concrete suggestion.",
+        "p1": "Comments anchored to file and line",
+        "p2": "Step through them with J and K, hands on the keyboard",
+        "window": "hiremind · code review · tickets.service.ts",
+        "alt": "Diff of tickets.service.ts with a comment on line 22: medium severity, validation and errors category, and a code suggestion."
+      },
+      "tests": {
+        "caption": "Hidden tests per user story and acceptance criterion.",
+        "window": "hiremind · challenge grading",
+        "alt": "Challenge grading: 79 out of 100, score per part (hidden tests, code review and static signals) and test results per user story and criterion."
+      },
+      "rubric": {
+        "caption": "A seven-dimension rubric; every grade cites file and line.",
+        "window": "hiremind · code review rubric",
+        "alt": "Code review rubric with seven dimensions graded 1 to 4; each with its explanation and a file-and-line citation."
+      }
+    },
     "mobile": {
       "eyebrow": "On the phone",
       "title": "The interview fits in your pocket.",
@@ -5891,6 +5953,7 @@
       }
     },
     "closing": {
+      "eyebrow": "Live demo",
       "title": "Try it as a recruiter in 2 minutes.",
       "body": "A demo company just for you, with a complete interview ready and one live voice round."
     },

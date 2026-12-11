@@ -936,3 +936,161 @@
     opacity: 1;
   }
 }
+
+/*
+ * Landing: ambiente y acentos (todo CSS, sin estilos inline; quietos con prefers-reduced-motion).
+ * - .hm-shot-dark / .hm-shot-light: par de capturas de la app; se ve la del tema activo (tokens.css).
+ * - .hm-aurora: dos luces (ámbar y cian) que derivan despacio detrás de la cuadrícula. Son
+ *   degradados radiales movidos con transform (sin filter: blur), así que no cuestan repintado.
+ * - .hm-shimmer-text: un brillo recorre el texto de acento cada pocos segundos.
+ * - .hm-marker: subrayado de marcatextos que se traza al cargar.
+ * - .hm-float: el panel del hero flota unos píxeles.
+ */
+.hm-shot-dark {
+  display: var(--hm-shot-dark);
+}
+.hm-shot-light {
+  display: var(--hm-shot-light);
+}
+
+.hm-aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: var(--hm-aurora-strength);
+  mask-image: linear-gradient(to bottom, black 55%, transparent);
+}
+.hm-aurora > span {
+  position: absolute;
+  width: 48rem;
+  height: 48rem;
+  border-radius: 9999px;
+}
+.hm-aurora-amber {
+  top: -20rem;
+  left: -14rem;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--hm-amber) 20%, transparent),
+    transparent
+  );
+}
+.hm-aurora-cyan {
+  top: -4rem;
+  right: -16rem;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--hm-cyan) 14%, transparent),
+    transparent
+  );
+}
+/* Variante centrada (cierre de la página): una sola luz ámbar detrás del texto. */
+.hm-aurora-center {
+  top: 50%;
+  left: 50%;
+  margin: -24rem 0 0 -24rem;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--hm-amber) 16%, transparent),
+    transparent
+  );
+}
+
+.hm-shimmer-text {
+  background: linear-gradient(
+      100deg,
+      var(--hm-amber-text) 0 42%,
+      var(--hm-shimmer-peak) 50%,
+      var(--hm-amber-text) 58% 100%
+    )
+    100% 0 / 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hm-marker {
+  background: linear-gradient(
+      color-mix(in oklab, var(--hm-amber) 36%, transparent),
+      color-mix(in oklab, var(--hm-amber) 36%, transparent)
+    )
+    no-repeat 0 92% / 100% 0.42em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  color: var(--foreground);
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .hm-aurora-amber {
+    animation: hm-aurora-a 24s ease-in-out infinite alternate;
+  }
+  .hm-aurora-cyan {
+    animation: hm-aurora-b 30s ease-in-out infinite alternate;
+  }
+  .hm-aurora-center {
+    animation: hm-aurora-c 18s ease-in-out infinite alternate;
+  }
+  .hm-shimmer-text {
+    animation: hm-shimmer 6s ease-in-out 1.2s infinite;
+  }
+  .hm-marker {
+    animation: hm-marker 900ms var(--hm-ease-out) 700ms both;
+  }
+  .hm-float {
+    animation: hm-float 7s ease-in-out infinite alternate;
+  }
+}
+/* Alto contraste e impresión: texto de acento sólido (un degradado recortado no se imprime bien). */
+@media (forced-colors: active), print {
+  .hm-shimmer-text {
+    background: none;
+    color: var(--hm-amber-text);
+  }
+  .hm-aurora {
+    display: none;
+  }
+}
+
+@keyframes hm-aurora-a {
+  to {
+    transform: translate3d(10rem, 6rem, 0) scale(1.14);
+  }
+}
+@keyframes hm-aurora-b {
+  to {
+    transform: translate3d(-9rem, -3rem, 0) scale(0.9);
+  }
+}
+@keyframes hm-aurora-c {
+  from {
+    transform: scale(0.9);
+  }
+  to {
+    transform: scale(1.12);
+  }
+}
+@keyframes hm-shimmer {
+  0%,
+  45% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: 0% 0;
+  }
+}
+@keyframes hm-marker {
+  from {
+    background-size: 0% 0.42em;
+  }
+}
+@keyframes hm-float {
+  to {
+    transform: translateY(-8px);
+  }
+}
+
+/* Sin desvanecido inferior (cierre de la landing: la luz va centrada). */
+.hm-aurora-full {
+  mask-image: none;
+}
