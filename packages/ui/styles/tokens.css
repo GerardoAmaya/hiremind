@@ -141,6 +141,9 @@
   --hm-google-yellow: #fbbc05;
   --hm-google-red: #ea4335;
 
+  /* Resplandor bajo un aparato de muestra (PhoneFrame): luz ámbar, no sombra negra */
+  --hm-shadow-device: 0 44px 70px -48px color-mix(in oklab, var(--hm-amber) 45%, transparent);
+
   /* Editor y terminal: oscuros en ambos modos (sus contenedores llevan data-theme='dark') */
   --hm-code-bg: #0b0c0e;
   --hm-code-text: #ecedee;

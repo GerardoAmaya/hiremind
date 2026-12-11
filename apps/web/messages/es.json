@@ -5776,6 +5776,12 @@
       "eyebrow": "En el teléfono",
       "title": "La entrevista cabe en el bolsillo.",
       "lede": "El candidato ve la vacante, aplica y conversa con Lucía desde el navegador del celular, sin instalar nada. El reclutador revisa el informe donde esté.",
+      "gallery": "Capturas de la app en el celular",
+      "caption": {
+        "careers": "Candidato · empleos",
+        "room": "Candidato · ronda con Lucía",
+        "report": "Reclutador · informe"
+      },
       "alt": {
         "careers": "Página de empleos de una empresa vista en el celular",
         "room": "Sala de la ronda conductual con Lucía, vista en el celular",

@@ -64,6 +64,8 @@
 
   /* Sombra de capas flotantes (paleta de comandos, diálogos) */
   --shadow-hm-pop: var(--hm-shadow-pop);
+  /* Resplandor ámbar bajo un aparato de muestra (PhoneFrame) */
+  --shadow-hm-device: var(--hm-shadow-device);
 }
 
 /* Animaciones del sistema (utilidades animate-hm-*). Todas se apagan con prefers-reduced-motion. */
