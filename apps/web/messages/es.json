@@ -4981,6 +4981,7 @@
     "nav": {
       "label": "Secciones de la página",
       "flow": "Cómo funciona",
+      "product": "Por dentro",
       "sample": "Ejemplo",
       "security": "Seguridad",
       "login": "Entrar",
@@ -4990,11 +4991,29 @@
     "heroLogin": "Iniciar sesión",
     "titleLead": "La entrevista técnica completa, conducida por IA.",
     "titleAccent": "Con evidencia.",
-    "lede": "Voz con avatar, un reto real con tests ocultos, code review, defensa sobre el propio código y un informe donde cada puntaje cita su línea o su minuto de audio.",
+    "lede": "Voz con avatar, un reto real con tests ocultos, code review, defensa sobre el propio código y un informe donde <mark>cada puntaje cita su línea o su minuto de audio</mark>.",
     "facts": {
       "noSignup": "Sin registro",
       "fictional": "Empresa y candidatos ficticios",
       "liveRound": "1 ronda en vivo de 3 min"
+    },
+    "stats": {
+      "stages": {
+        "label": "etapas",
+        "note": "de la primera pregunta al veredicto"
+      },
+      "roles": {
+        "label": "roles",
+        "note": "ingeniería, QA, producto y más"
+      },
+      "stories": {
+        "label": "HUs por reto",
+        "note": "60 minutos, con tests ocultos"
+      },
+      "languages": {
+        "label": "idiomas",
+        "note": "español e inglés, voz incluida"
+      }
     },
     "demo": {
       "cta": "Probar el demo (2 min)",
@@ -5772,6 +5791,49 @@
         }
       }
     },
+    "product": {
+      "eyebrow": "Por dentro",
+      "title": "Cada puntaje, con su prueba.",
+      "lede": "Capturas de la consola real, con la entrevista de ejemplo del demo.",
+      "report": {
+        "eyebrow": "Informe",
+        "title": "El veredicto, y de qué está hecho.",
+        "body": "Un puntaje de 0 a 100 ponderado por las cuatro partes de la entrevista. La IA solo puede elegir un veredicto dentro de la banda que le permite ese puntaje; una persona puede cambiarlo, con motivo.",
+        "p1": "Pesos por vacante: conductual, tests, review y defensa",
+        "p2": "La IA propone y el reclutador decide; cada ajuste queda en el historial",
+        "p3": "PDF del informe y enlace para compartirlo",
+        "window": "hiremind · informe de Valeria Ortiz",
+        "alt": "Informe de una candidata: puntaje final de 78.9 sobre 100 con la barra de qué lo compone, veredicto Contratar dentro de su banda y la tabla de las cuatro partes con peso, puntaje y puntos."
+      },
+      "star": {
+        "eyebrow": "Ronda conductual",
+        "title": "Lo que dijo, con el minuto exacto.",
+        "body": "Lucía ordena cada respuesta en Situación, Tarea, Acción y Resultado. Lo que la persona no mencionó queda marcado como tal, no inventado.",
+        "p1": "Cada historia cita la frase textual y su minuto del audio",
+        "p2": "Porcentaje de completitud por historia",
+        "window": "hiremind · ronda conductual · historias STAR",
+        "alt": "Dos historias STAR de la ronda conductual: cada una dividida en situación, tarea, acción y resultado, con citas textuales y su minuto de audio; en la segunda, tarea y resultado dicen \"No lo mencionó\"."
+      },
+      "review": {
+        "eyebrow": "Code review",
+        "title": "Comentarios sobre el diff real.",
+        "body": "La IA revisa lo que la persona entregó en su repositorio y comenta línea por línea, con severidad, categoría y una sugerencia concreta.",
+        "p1": "Comentarios anclados a archivo y línea",
+        "p2": "Se recorren con J y K, sin soltar el teclado",
+        "window": "hiremind · code review · tickets.service.ts",
+        "alt": "Diff del archivo tickets.service.ts con un comentario en la línea 22 de severidad media, categoría validación y errores, y una sugerencia de código."
+      },
+      "tests": {
+        "caption": "Tests ocultos por HU y por criterio de aceptación.",
+        "window": "hiremind · calificación del reto",
+        "alt": "Calificación del reto: 79 sobre 100, puntaje por parte (tests ocultos, code review y señales estáticas) y resultado de los tests por historia de usuario y criterio."
+      },
+      "rubric": {
+        "caption": "Rúbrica de siete dimensiones; cada nota cita archivo y línea.",
+        "window": "hiremind · rúbrica del code review",
+        "alt": "Rúbrica del code review con siete dimensiones calificadas de 1 a 4; cada una con su explicación y una cita de archivo y línea."
+      }
+    },
     "mobile": {
       "eyebrow": "En el teléfono",
       "title": "La entrevista cabe en el bolsillo.",
@@ -5891,6 +5953,7 @@
       }
     },
     "closing": {
+      "eyebrow": "Demo en vivo",
       "title": "Pruébalo como reclutador en 2 minutos.",
       "body": "Una empresa demo solo para ti, con una entrevista completa lista y una ronda en vivo por voz."
     },
