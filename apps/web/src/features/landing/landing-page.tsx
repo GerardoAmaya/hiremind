@@ -3,8 +3,12 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
 import {
   buttonVariants,
+  cn,
+  Icon,
+  type IconName,
   MonoLabel,
   PhoneFrame,
+  ScrollReveal,
   TerminalLog,
   type TerminalLine,
 } from '@hiremind/ui';
@@ -41,6 +45,16 @@ const STACK = [
   'GitHub Actions',
   'Vercel',
   'Cloud Run',
+] as const;
+
+/**
+ * Teléfonos de la sección móvil, en orden de lectura. El punto de la leyenda sigue el código de
+ * color del sistema: cian para lo que ve el candidato, ámbar para lo del reclutador.
+ */
+const PHONES = [
+  { id: 'careers', src: '/landing/phone-empleos.webp', side: 'left', tone: 'candidate' },
+  { id: 'room', src: '/landing/phone-sala.webp', side: 'center', tone: 'candidate' },
+  { id: 'report', src: '/landing/phone-informe.webp', side: 'right', tone: 'recruiter' },
 ] as const;
 
 /**
@@ -187,26 +201,66 @@ export async function LandingPage({
         </section>
 
         {/* En el teléfono */}
-        <section aria-labelledby="mobile-title" className="scroll-mt-20 space-y-10 py-14">
+        <section aria-labelledby="mobile-title" className="scroll-mt-20 py-14">
           <SectionHead
             index="03"
             id="mobile-title"
             eyebrow={t('mobile.eyebrow')}
             title={t('mobile.title')}
             lede={t('mobile.lede')}
+            icon="smartphone"
+            align="center"
           />
-          {/* Tres capturas reales en móvil. En pantallas chicas solo la del centro; las de los
-              lados aparecen desde sm, giradas y un poco más abajo. */}
-          <div className="flex items-end justify-center gap-4 sm:gap-6 lg:gap-10">
-            <PhoneFrame className="hidden w-44 -rotate-6 sm:block lg:w-56">
-              <PhoneShot src="/landing/phone-empleos.webp" alt={t('mobile.alt.careers')} />
-            </PhoneFrame>
-            <PhoneFrame className="w-60 sm:w-56 lg:w-72">
-              <PhoneShot src="/landing/phone-sala.webp" alt={t('mobile.alt.room')} />
-            </PhoneFrame>
-            <PhoneFrame className="hidden w-44 rotate-6 sm:block lg:w-56">
-              <PhoneShot src="/landing/phone-informe.webp" alt={t('mobile.alt.report')} />
-            </PhoneFrame>
+          <div className="relative">
+            {/* Luz ámbar detrás de los aparatos: los despega de la cuadrícula. */}
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 top-[12%] -z-10 mx-auto h-3/4 max-w-4xl bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--hm-amber)_9%,transparent),transparent)]"
+            />
+            {/* Tres capturas reales en móvil. Hasta md es un carrusel con imán: la sala de Lucía
+                va primero y las otras asoman a los lados. Desde md, las tres juntas: la del centro
+                al frente y las laterales solapadas, giradas y un poco más abajo. */}
+            <div
+              role="group"
+              aria-label={t('mobile.gallery')}
+              tabIndex={0}
+              className="-mx-4 mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto px-[max(14vw,calc(50vw-150px))] pb-6 pt-2 [scrollbar-width:none] sm:-mx-6 md:mx-0 md:mt-14 md:justify-center md:gap-0 md:overflow-visible md:px-0 md:pb-16"
+            >
+              {PHONES.map(({ id, src, side, tone }) => (
+                <figure
+                  key={id}
+                  data-reveal="card"
+                  className={cn(
+                    'w-[72vw] max-w-[300px] shrink-0 snap-center md:w-[250px] lg:w-[290px]',
+                    side === 'center' && 'z-10 order-first md:order-none',
+                    side === 'left' && 'md:-mr-8 md:translate-y-10 md:[--hm-reveal-index:1]',
+                    side === 'right' && 'md:-ml-8 md:translate-y-10 md:[--hm-reveal-index:2]',
+                  )}
+                >
+                  <PhoneFrame
+                    className={cn(
+                      side === 'left' && 'md:-rotate-6 md:scale-90',
+                      side === 'right' && 'md:rotate-6 md:scale-90',
+                    )}
+                  >
+                    <PhoneShot src={src} alt={t(`mobile.alt.${id}`)} />
+                  </PhoneFrame>
+                  {/* Las laterales bajan 2.5rem: la leyenda del centro baja lo mismo y quedan en línea. */}
+                  <figcaption
+                    className={cn(
+                      'label-mono mt-5 flex items-center justify-center gap-2 text-text-2',
+                      side === 'center' && 'md:mt-[3.75rem]',
+                    )}
+                  >
+                    <span
+                      aria-hidden
+                      className={cn('size-1.5', tone === 'candidate' ? 'bg-candidate' : 'bg-amber')}
+                    />
+                    {t(`mobile.caption.${id}`)}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -248,6 +302,9 @@ export async function LandingPage({
           <DemoLauncher turnstileSiteKey={turnstileSiteKey} size="md" className="shrink-0" />
         </section>
       </main>
+
+      {/* Revela títulos y teléfonos al entrar en pantalla (mejora progresiva, sin estilos inline). */}
+      <ScrollReveal />
 
       <footer className="border-t border-border">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
@@ -295,8 +352,9 @@ export async function LandingPage({
 
 /**
  * Captura dentro del marco de teléfono. <img> a propósito: next/image con `fill` escribe estilos
- * en línea y la CSP de la app solo admite estilos con nonce. Son WebP de unos 55 KB, ya al tamaño
- * que se muestra, y cargan en diferido porque la sección queda debajo del primer pantallazo.
+ * en línea y la CSP de la app solo admite estilos con nonce. Son WebP de unos 55 KB al doble del
+ * ancho en que se muestran (nítidas en pantallas de alta densidad) y cargan en diferido porque la
+ * sección queda debajo del primer pantallazo.
  */
 function PhoneShot({ src, alt }: { src: string; alt: string }) {
   return (
@@ -319,23 +377,38 @@ function SectionHead({
   eyebrow,
   title,
   lede,
+  icon,
+  align = 'start',
 }: {
   index: string;
   id: string;
   eyebrow: string;
   title: string;
   lede: string;
+  icon?: IconName;
+  align?: 'start' | 'center';
 }) {
   return (
-    <div className="max-w-2xl space-y-3">
-      <p className="label-mono text-amber-text">{`${index} // ${eyebrow}`}</p>
+    <div
+      data-reveal="block"
+      className={cn('max-w-2xl space-y-3', align === 'center' && 'mx-auto text-center')}
+    >
+      <p
+        className={cn(
+          'label-mono flex items-center gap-2 text-amber-text',
+          align === 'center' && 'justify-center',
+        )}
+      >
+        {icon !== undefined && <Icon name={icon} size={14} />}
+        {`${index} // ${eyebrow}`}
+      </p>
       <h2
         id={id}
         className="text-balance font-condensed text-4xl font-semibold leading-tight tracking-tight sm:text-5xl"
       >
         {title}
       </h2>
-      <p className="text-text-2">{lede}</p>
+      <p className="text-pretty text-text-2">{lede}</p>
     </div>
   );
 }
