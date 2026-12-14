@@ -229,6 +229,14 @@ export const platformAiSpendQuerySchema = z.strictObject({
 });
 export type PlatformAiSpendQuery = z.infer<typeof platformAiSpendQuerySchema>;
 
+/** Lo mismo para el OWNER de una empresa: solo la suya, así que no se agrupa ni filtra por empresa. */
+export const orgAiSpendGroupBySchema = z.enum(['task', 'job', 'interview']);
+export type OrgAiSpendGroupBy = z.infer<typeof orgAiSpendGroupBySchema>;
+export const orgAiSpendQuerySchema = platformAiSpendQuerySchema
+  .omit({ orgId: true })
+  .extend({ groupBy: orgAiSpendGroupBySchema.default('task') });
+export type OrgAiSpendQuery = z.infer<typeof orgAiSpendQuerySchema>;
+
 /** Clave YYYY-MM (UTC) de una fecha. */
 export function aiSpendMonthKey(date: Date): string {
   return `${String(date.getUTCFullYear())}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;

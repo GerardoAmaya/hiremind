@@ -242,6 +242,7 @@
       "jobs": "Jobs",
       "candidates": "Candidates",
       "interviews": "Interviews",
+      "aiSpend": "AI spend",
       "integrations": "Integrations",
       "admin": "Platform panel",
       "applications": "Applications"
@@ -256,6 +257,7 @@
       "inviteInterview": "invite interview magic link invitar",
       "interviewDetail": "interview detail behavioral recording",
       "integrations": "github integraciones integrations repo settings ajustes",
+      "aiSpend": "ai spend tokens cost usage",
       "admin": "admin platform plataforma super companies orgs",
       "compareCandidates": "compare candidates matrix ranking job side by side",
       "archivedCandidates": "archived hidden restore candidates archivados",
@@ -4957,6 +4959,8 @@
     },
     "aiSpend": {
       "metaTitle": "AI spend",
+      "orgEyebrow": "Your company",
+      "orgLede": "How much AI costs in your company by task, job and interview, month by month.",
       "eyebrow": "05 // Platform",
       "title": "AI spend",
       "lede": "What AI costs by task, company, job and interview. Aggregates only: no candidate names.",

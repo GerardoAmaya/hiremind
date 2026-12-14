@@ -242,6 +242,7 @@
       "jobs": "Vacantes",
       "candidates": "Candidatos",
       "interviews": "Entrevistas",
+      "aiSpend": "Gasto de IA",
       "integrations": "Integraciones",
       "admin": "Panel de la plataforma",
       "applications": "Aplicaciones"
@@ -256,6 +257,7 @@
       "inviteInterview": "invitar entrevista magic link invite",
       "interviewDetail": "entrevista detalle conductual grabación",
       "integrations": "github integraciones integrations repo settings ajustes",
+      "aiSpend": "gasto ia tokens costo consumo uso spend",
       "admin": "admin plataforma platform super empresas orgs",
       "compareCandidates": "comparar candidatos matriz ranking vacante lado a lado",
       "archivedCandidates": "archivados archived ocultos restaurar candidatos",
@@ -4957,6 +4959,8 @@
     },
     "aiSpend": {
       "metaTitle": "Gasto de IA",
+      "orgEyebrow": "Tu empresa",
+      "orgLede": "Cuánto gasta la IA en tu empresa por tarea, vacante y entrevista, mes a mes.",
       "eyebrow": "05 // Plataforma",
       "title": "Gasto de IA",
       "lede": "Cuánto gasta la IA por tarea, empresa, vacante y entrevista. Solo agregados: sin nombres de candidatos.",

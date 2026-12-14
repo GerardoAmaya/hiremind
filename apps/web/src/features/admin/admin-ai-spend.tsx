@@ -34,8 +34,19 @@ import { adminApi } from '@/lib/api/admin';
 import { useAdminFormat } from './format';
 import { Pagination } from './pagination';
 
-const BASE = '/admin/ai-spend';
-const GROUPS: readonly PlatformAiSpendGroupBy[] = ['task', 'org', 'job', 'interview'];
+const PLATFORM_GROUPS: readonly PlatformAiSpendGroupBy[] = ['task', 'org', 'job', 'interview'];
+const ORG_GROUPS: readonly PlatformAiSpendGroupBy[] = ['task', 'job', 'interview'];
+/** `platform`: todas las empresas (super admin). `org`: solo la empresa del OWNER. */
+export type SpendScope = 'platform' | 'org';
+
+export interface AiSpendPanelProps {
+  readonly scope: SpendScope;
+  /** Ruta de la página (el estado se escribe en su query). */
+  readonly base: string;
+  /** Clave de caché y carga: la query ya viene serializada con `spendApiQuery`. */
+  readonly cacheKey: string;
+  readonly load: (query: string, signal: AbortSignal) => Promise<PlatformAiSpend>;
+}
 /** Celdas de la barra de participación en el costo total. */
 const SHARE_CELLS = 10;
 
@@ -45,25 +56,51 @@ const SHARE_CELLS = 10;
  * nombres de candidatos.
  */
 export function AdminAiSpend() {
+  return (
+    <AiSpendPanel
+      scope="platform"
+      base="/admin/ai-spend"
+      cacheKey="admin:ai-spend"
+      load={(query, signal) => adminApi.aiSpend(query, signal)}
+    />
+  );
+}
+
+/** La misma vista para la plataforma y para el OWNER de una empresa (sin la dimensión empresa). */
+export function AiSpendPanel({ scope, base, cacheKey, load }: AiSpendPanelProps) {
   const t = useTranslations('admin.aiSpend');
   const router = useRouter();
   const searchParams = useSearchParams();
-  const state = parseSpendState(searchParams);
+  const groups = scope === 'org' ? ORG_GROUPS : PLATFORM_GROUPS;
+  const parsed = parseSpendState(searchParams);
+  // En una empresa no existe agrupar ni filtrar por empresa: lo que venga en la URL se descarta.
+  const state: SpendState =
+    scope === 'org'
+      ? {
+          ...parsed,
+          orgId: null,
+          groupBy: groups.includes(parsed.groupBy) ? parsed.groupBy : 'task',
+        }
+      : parsed;
   const query = spendApiQuery(state);
   const navigate = (patch: Partial<SpendState>) => {
-    router.replace(`${BASE}${spendStateToSearch({ ...state, page: 1, ...patch })}`, {
+    router.replace(`${base}${spendStateToSearch({ ...state, page: 1, ...patch })}`, {
       scroll: false,
     });
   };
-  const { state: resource, reload } = useResource(`admin:ai-spend:${query}`, (signal) =>
-    adminApi.aiSpend(query, signal),
+  const { state: resource, reload } = useResource(`${cacheKey}:${query}`, (signal) =>
+    load(query, signal),
   );
   const months = aiSpendMonths(new Date());
   const month = state.month ?? months[0] ?? '';
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow={t('eyebrow')} title={t('title')} lede={t('lede')} />
+      <PageHeader
+        eyebrow={t(scope === 'org' ? 'orgEyebrow' : 'eyebrow')}
+        title={t('title')}
+        lede={t(scope === 'org' ? 'orgLede' : 'lede')}
+      />
 
       <div className="flex flex-wrap items-end gap-x-6 gap-y-4 border border-border bg-panel p-4">
         <SegmentedControl
@@ -75,7 +112,7 @@ export function AdminAiSpend() {
           onChange={(groupBy) => {
             navigate({ groupBy });
           }}
-          options={GROUPS.map((value) => ({ value, label: t(`groupBy.${value}`) }))}
+          options={groups.map((value) => ({ value, label: t(`groupBy.${value}`) }))}
         />
         <SelectField
           id="ai-spend-month"
@@ -125,6 +162,7 @@ export function AdminAiSpend() {
         >
           {(data) => (
             <SpendBody
+              scope={scope}
               data={data}
               onPage={(page) => {
                 navigate({ page });
@@ -137,7 +175,15 @@ export function AdminAiSpend() {
   );
 }
 
-function SpendBody({ data, onPage }: { data: PlatformAiSpend; onPage: (page: number) => void }) {
+function SpendBody({
+  scope,
+  data,
+  onPage,
+}: {
+  scope: SpendScope;
+  data: PlatformAiSpend;
+  onPage: (page: number) => void;
+}) {
   const t = useTranslations('admin.aiSpend');
   const f = useAdminFormat();
   const totals = data.totals;
@@ -175,7 +221,7 @@ function SpendBody({ data, onPage }: { data: PlatformAiSpend; onPage: (page: num
         ))}
       </dl>
       <div className="space-y-3">
-        <SpendTable data={data} />
+        <SpendTable scope={scope} data={data} />
         <Pagination
           page={data.page}
           pageSize={data.pageSize || SPEND_PAGE_SIZE}
@@ -188,7 +234,7 @@ function SpendBody({ data, onPage }: { data: PlatformAiSpend; onPage: (page: num
   );
 }
 
-function SpendTable({ data }: { data: PlatformAiSpend }) {
+function SpendTable({ scope, data }: { scope: SpendScope; data: PlatformAiSpend }) {
   const t = useTranslations('admin.aiSpend');
   const f = useAdminFormat();
   const num = 'text-right';
@@ -197,7 +243,7 @@ function SpendTable({ data }: { data: PlatformAiSpend }) {
       id: 'name',
       header: t(`columns.${data.groupBy}`),
       rowHeader: true,
-      cell: (row) => <RowName groupBy={data.groupBy} row={row} />,
+      cell: (row) => <RowName scope={scope} groupBy={data.groupBy} row={row} />,
     },
     { id: 'calls', header: t('columns.calls'), className: num, cell: (r) => f.int(r.calls) },
     {
@@ -238,7 +284,15 @@ function SpendTable({ data }: { data: PlatformAiSpend }) {
   );
 }
 
-function RowName({ groupBy, row }: { groupBy: PlatformAiSpendGroupBy; row: PlatformAiSpendItem }) {
+function RowName({
+  scope,
+  groupBy,
+  row,
+}: {
+  scope: SpendScope;
+  groupBy: PlatformAiSpendGroupBy;
+  row: PlatformAiSpendItem;
+}) {
   const t = useTranslations('admin.aiSpend');
   const ts = useTranslations('admin.aiSpend.interviewStatuses');
   // Las claves de tarea vienen de la API (pueden ser nuevas): next-intl solo tipa claves literales.
@@ -284,15 +338,28 @@ function RowName({ groupBy, row }: { groupBy: PlatformAiSpendGroupBy; row: Platf
     return (
       <span className="block">
         <span className="block font-medium">{row.deleted ? t('deletedJob') : row.label}</span>
-        <span className={sub}>{row.secondaryLabel ?? t('none')}</span>
+        {scope === 'platform' ? (
+          <span className={sub}>{row.secondaryLabel ?? t('none')}</span>
+        ) : null}
       </span>
     );
   }
   return (
     <span className="block">
-      <span className="block font-mono font-medium">{row.label}</span>
+      {scope === 'org' && row.key !== null && !row.deleted ? (
+        <Link
+          href={`/app/interviews/${encodeURIComponent(row.key)}`}
+          className="block font-mono font-medium hover:text-amber-text"
+        >
+          {row.label}
+        </Link>
+      ) : (
+        <span className="block font-mono font-medium">{row.label}</span>
+      )}
       <span className={sub}>
-        {[row.secondaryLabel, row.orgName].filter(Boolean).join(' · ') || t('none')}
+        {[row.secondaryLabel, scope === 'platform' ? row.orgName : null]
+          .filter(Boolean)
+          .join(' · ') || t('none')}
       </span>
       {row.deleted ? (
         <span className={sub}>{t('deletedInterview')}</span>

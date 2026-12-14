@@ -44,6 +44,8 @@ import {
   type TechnicalQuestionRegenerateResponse,
   type TechnicalQuestionsGenerateRequest,
   type TechnicalQuestionsGenerateResponse,
+  platformAiSpendSchema,
+  type PlatformAiSpend,
 } from '@hiremind/shared';
 import { apiClient, type ApiClient } from './client';
 import { collectPages, toQuery, type PageParams } from './page-query';
@@ -224,6 +226,13 @@ export function createHiringApi(client: ApiClient = apiClient) {
     getCandidate(orgId: string, candidateId: string, signal?: AbortSignal): Promise<Candidate> {
       return client.json(`${org(orgId)}/candidates/${seg(candidateId)}`, {
         schema: candidateSchema,
+        signal,
+      });
+    },
+    /** Gasto de IA de la empresa (solo OWNER). La query viene de `spendApiQuery`. */
+    getAiSpend(orgId: string, query: string, signal?: AbortSignal): Promise<PlatformAiSpend> {
+      return client.json(`${org(orgId)}/ai-spend${query}`, {
+        schema: platformAiSpendSchema,
         signal,
       });
     },

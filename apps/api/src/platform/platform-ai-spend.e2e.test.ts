@@ -77,6 +77,26 @@ describe('platform AI spend', () => {
     expect((await new HttpClient(t.baseUrl).get('/v1/admin/ai-spend')).status).toBe(401);
   });
 
+  it('an OWNER reads the spend of their own company only', async () => {
+    const path = `/v1/orgs/${orgId}/ai-spend`;
+    const res = await owner.client.get(`${path}?groupBy=task`);
+    expect(res.status).toBe(200);
+    const body = platformAiSpendSchema.parse(await res.json());
+    expect(body.totals.calls).toBe(4);
+    expect(body.totals.costUsd).toBeCloseTo(1, 6);
+    // Sin la dimensión empresa: ni agrupar por ella ni pedir la de otra.
+    expect((await owner.client.get(`${path}?groupBy=org`)).status).toBe(400);
+    expect((await owner.client.get(`${path}?orgId=${admin.session.organization.id}`)).status).toBe(
+      400,
+    );
+    // Anti-BOLA: el OWNER de otra empresa no entra a esta, y la suya no trae estas llamadas.
+    expect([403, 404]).toContain((await admin.client.get(path)).status);
+    const own = await admin.client.get(`/v1/orgs/${admin.session.organization.id}/ai-spend`);
+    const ownBody = platformAiSpendSchema.parse(await own.json());
+    expect(ownBody.items.some((i) => i.key === 'code_review')).toBe(false);
+    expect((await new HttpClient(t.baseUrl).get(path)).status).toBe(401);
+  });
+
   it('validates the query with a whitelist', async () => {
     for (const q of [
       'groupBy=candidate',
