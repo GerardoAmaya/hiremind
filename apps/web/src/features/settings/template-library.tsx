@@ -134,149 +134,155 @@ export function TemplateLibrary({
   const full = items.length >= max;
 
   return (
-    <section aria-labelledby="github-templates-title" className="space-y-4">
-      <div className="space-y-1 border-b border-border pb-3">
-        <h2 id="github-templates-title" className="label-mono text-text-3">
-          {t('title')} <span className="text-text-3">· {t('optional')}</span>
-        </h2>
-        <p className="text-sm text-text-2">{t('lede')}</p>
-      </div>
-      <div aria-live="polite">{error ? <Notice tone="fail">{te(error)}</Notice> : null}</div>
+    <section aria-label={t('title')}>
+      {/* Cerrado si no hay plantillas: la pantalla queda solo con la conexión. */}
+      <details key={items.length > 0 ? 'open' : 'closed'} open={items.length > 0}>
+        <summary className="label-mono cursor-pointer text-text-3">{t('advanced')}</summary>
+        <div className="mt-4 space-y-4">
+          <div className="space-y-1 border-b border-border pb-3">
+            <h2 id="github-templates-title" className="label-mono text-text-3">
+              {t('title')} <span className="text-text-3">· {t('optional')}</span>
+            </h2>
+            <p className="text-sm text-text-2">{t('lede')}</p>
+          </div>
+          <div aria-live="polite">{error ? <Notice tone="fail">{te(error)}</Notice> : null}</div>
 
-      {load.status === 'loading' ? (
-        <Skeleton className="h-24" />
-      ) : load.status === 'error' ? (
-        <div className="space-y-3">
-          <Notice tone="fail">{te(load.kind)}</Notice>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setLoad({ status: 'loading' });
-              setNonce((n) => n + 1);
+          {load.status === 'loading' ? (
+            <Skeleton className="h-24" />
+          ) : load.status === 'error' ? (
+            <div className="space-y-3">
+              <Notice tone="fail">{te(load.kind)}</Notice>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setLoad({ status: 'loading' });
+                  setNonce((n) => n + 1);
+                }}
+              >
+                {tc('retry')}
+              </Button>
+            </div>
+          ) : (
+            <>
+              <p className="font-mono text-xs text-text-3">
+                {t('count', { count: items.length, max })}
+              </p>
+              {items.length === 0 ? (
+                <p className="border border-dashed border-border p-4 text-sm text-text-2">
+                  {t('empty')}
+                </p>
+              ) : (
+                <ul className="space-y-3">
+                  {items.map((template) => (
+                    <li key={template.id} className="space-y-3 border border-border bg-panel p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <p className="min-w-0 space-y-0.5">
+                          <span className="block truncate font-mono text-sm">
+                            {template.repo.fullName}
+                          </span>
+                          <span className="block font-mono text-xs text-text-3">
+                            {t('branch', { branch: template.repo.defaultBranch })}
+                          </span>
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <StatusChip
+                            tone={template.lastValidation?.ok ? 'pass' : 'amber'}
+                            label={template.lastValidation?.ok ? t('valid') : t('invalid')}
+                          />
+                          {editable ? (
+                            <>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                loading={busy?.kind === 'revalidate' && busy.id === template.id}
+                                disabled={busy !== null}
+                                onClick={() => void revalidate(template)}
+                              >
+                                {t('revalidate')}
+                              </Button>
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                disabled={busy !== null}
+                                onClick={() => {
+                                  setRemoving(template);
+                                }}
+                              >
+                                {t('remove')}
+                              </Button>
+                            </>
+                          ) : null}
+                        </div>
+                      </div>
+                      <details
+                        className="group"
+                        open={items.length === 1 || !template.lastValidation?.ok}
+                      >
+                        <summary className="label-mono cursor-pointer text-text-3">
+                          {t('details')}
+                        </summary>
+                        <div className="mt-3">
+                          <RepoValidation
+                            validation={template.lastValidation}
+                            repoFullName={template.repo.fullName}
+                            defaultBranch={template.repo.defaultBranch}
+                            accountLogin={accountLogin}
+                          />
+                        </div>
+                      </details>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {editable ? (
+                full ? (
+                  <Notice tone="info">{t('full')}</Notice>
+                ) : (
+                  <div className="space-y-2">
+                    <h3 className="label-mono text-text-3">{t('import')}</h3>
+                    <p className="text-sm text-text-2">{t('importHint')}</p>
+                    <RepoPicker
+                      selectedId={null}
+                      manageUrl={manageUrl}
+                      busy={busy?.kind === 'import'}
+                      onSelect={(id) => void importRepo(id)}
+                      onSessionLost={onSessionLost}
+                    />
+                    {busy?.kind === 'import' ? (
+                      <p role="status" className="label-mono text-amber-text">
+                        {t('importing')}
+                      </p>
+                    ) : null}
+                  </div>
+                )
+              ) : canEdit ? (
+                <Notice tone="info">{t('inactive')}</Notice>
+              ) : (
+                <Notice tone="info">{t('readOnly')}</Notice>
+              )}
+            </>
+          )}
+
+          <ConfirmDialog
+            open={removing !== null}
+            title={t('removeTitle')}
+            confirmLabel={t('removeConfirm')}
+            cancelLabel={t('removeCancel')}
+            tone="danger"
+            busy={busy?.kind === 'remove'}
+            onConfirm={() => {
+              if (removing) void remove(removing);
+            }}
+            onCancel={() => {
+              setRemoving(null);
             }}
           >
-            {tc('retry')}
-          </Button>
+            {t('removeBody', { repo: removing?.repo.fullName ?? '' })}
+          </ConfirmDialog>
         </div>
-      ) : (
-        <>
-          <p className="font-mono text-xs text-text-3">
-            {t('count', { count: items.length, max })}
-          </p>
-          {items.length === 0 ? (
-            <p className="border border-dashed border-border p-4 text-sm text-text-2">
-              {t('empty')}
-            </p>
-          ) : (
-            <ul className="space-y-3">
-              {items.map((template) => (
-                <li key={template.id} className="space-y-3 border border-border bg-panel p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="min-w-0 space-y-0.5">
-                      <span className="block truncate font-mono text-sm">
-                        {template.repo.fullName}
-                      </span>
-                      <span className="block font-mono text-xs text-text-3">
-                        {t('branch', { branch: template.repo.defaultBranch })}
-                      </span>
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <StatusChip
-                        tone={template.lastValidation?.ok ? 'pass' : 'amber'}
-                        label={template.lastValidation?.ok ? t('valid') : t('invalid')}
-                      />
-                      {editable ? (
-                        <>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            loading={busy?.kind === 'revalidate' && busy.id === template.id}
-                            disabled={busy !== null}
-                            onClick={() => void revalidate(template)}
-                          >
-                            {t('revalidate')}
-                          </Button>
-                          <Button
-                            variant="danger"
-                            size="sm"
-                            disabled={busy !== null}
-                            onClick={() => {
-                              setRemoving(template);
-                            }}
-                          >
-                            {t('remove')}
-                          </Button>
-                        </>
-                      ) : null}
-                    </div>
-                  </div>
-                  <details
-                    className="group"
-                    open={items.length === 1 || !template.lastValidation?.ok}
-                  >
-                    <summary className="label-mono cursor-pointer text-text-3">
-                      {t('details')}
-                    </summary>
-                    <div className="mt-3">
-                      <RepoValidation
-                        validation={template.lastValidation}
-                        repoFullName={template.repo.fullName}
-                        defaultBranch={template.repo.defaultBranch}
-                        accountLogin={accountLogin}
-                      />
-                    </div>
-                  </details>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {editable ? (
-            full ? (
-              <Notice tone="info">{t('full')}</Notice>
-            ) : (
-              <div className="space-y-2">
-                <h3 className="label-mono text-text-3">{t('import')}</h3>
-                <p className="text-sm text-text-2">{t('importHint')}</p>
-                <RepoPicker
-                  selectedId={null}
-                  manageUrl={manageUrl}
-                  busy={busy?.kind === 'import'}
-                  onSelect={(id) => void importRepo(id)}
-                  onSessionLost={onSessionLost}
-                />
-                {busy?.kind === 'import' ? (
-                  <p role="status" className="label-mono text-amber-text">
-                    {t('importing')}
-                  </p>
-                ) : null}
-              </div>
-            )
-          ) : canEdit ? (
-            <Notice tone="info">{t('inactive')}</Notice>
-          ) : (
-            <Notice tone="info">{t('readOnly')}</Notice>
-          )}
-        </>
-      )}
-
-      <ConfirmDialog
-        open={removing !== null}
-        title={t('removeTitle')}
-        confirmLabel={t('removeConfirm')}
-        cancelLabel={t('removeCancel')}
-        tone="danger"
-        busy={busy?.kind === 'remove'}
-        onConfirm={() => {
-          if (removing) void remove(removing);
-        }}
-        onCancel={() => {
-          setRemoving(null);
-        }}
-      >
-        {t('removeBody', { repo: removing?.repo.fullName ?? '' })}
-      </ConfirmDialog>
+      </details>
     </section>
   );
 }

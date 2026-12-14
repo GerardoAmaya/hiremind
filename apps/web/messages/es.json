@@ -4011,6 +4011,7 @@
       "count": "{count} de {max} plantillas",
       "empty": "No necesitas hacer nada aquí: tus vacantes ya usan la plantilla de HireMind.",
       "optional": "opcional",
+      "advanced": "Avanzado · usar una plantilla propia (opcional)",
       "import": "Importar un repositorio",
       "importHint": "Elige un repositorio de tu organización. Se valida al importarlo.",
       "importing": "Importando y validando…",

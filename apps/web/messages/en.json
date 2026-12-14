@@ -4011,6 +4011,7 @@
       "count": "{count} of {max} templates",
       "empty": "Nothing to do here: your jobs already use the HireMind template.",
       "optional": "optional",
+      "advanced": "Advanced · use your own template (optional)",
       "import": "Import a repository",
       "importHint": "Pick a repository from your organization. It is validated on import.",
       "importing": "Importing and validating…",
