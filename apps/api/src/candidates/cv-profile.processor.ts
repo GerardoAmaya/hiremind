@@ -7,6 +7,7 @@ import {
   AiQuotaService,
   type AiRequestBuilders,
 } from '../ai/ai.providers.js';
+import { extractPdfLinks, profileLinksFromPdf } from '../candidate-account/pdf-links.js';
 import { DbService } from '../db/db.service.js';
 import { JobQueue } from '../queue/job-queue.js';
 import { StorageService } from '../storage/storage.service.js';
@@ -67,6 +68,8 @@ export class CvProfileProcessor implements OnModuleInit {
     if (candidate?.cvKey == null || candidate.profileStatus !== 'PENDING') return;
 
     const pdf = await this.storage.get(candidate.cvKey);
+    // Perfiles de GitHub y LinkedIn enlazados en el PDF: lectura local, sin IA y sin visitarlos.
+    const links = profileLinksFromPdf(await extractPdfLinks(pdf).catch(() => []));
     await this.quota.assertAvailable(job.organizationId);
     const request = this.requests.cvProfile({ pdf });
     const result = await this.ai.run(request, { organizationId: job.organizationId });
@@ -79,6 +82,7 @@ export class CvProfileProcessor implements OnModuleInit {
         data: {
           profileStatus: 'READY',
           profile: profile.data,
+          links,
           profilePromptRef: request.promptRef,
         },
       }),

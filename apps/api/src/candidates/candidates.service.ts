@@ -161,7 +161,8 @@ export class CandidatesService {
       }),
     }));
     if (row === null) throw candidateNotFound();
-    const links = [...new Set(applications.flatMap((a) => a.links))].slice(
+    // Primero los del CV, luego los de sus aplicaciones; sin duplicados.
+    const links = [...new Set([...row.links, ...applications.flatMap((a) => a.links)])].slice(
       0,
       CANDIDATE_LINKS_SHOWN,
     );

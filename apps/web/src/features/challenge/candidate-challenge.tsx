@@ -539,26 +539,37 @@ function InProgressView({
           </h2>
           {repoUrl ? (
             <>
-              <a
-                href={repoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block break-all font-mono text-sm text-candidate underline-offset-4 hover:underline"
-              >
-                {repoUrl.replace('https://', '')} ↗
-              </a>
-              <p className="border-l-2 border-amber pl-3 text-sm text-text-2">
-                {t('invitation')}{' '}
-                <a
-                  href={invitationUrl(repoUrl)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-candidate underline"
-                >
-                  {t('invitationLink')}
-                </a>
-                .
-              </p>
+              {/* Primero la invitación: sin aceptarla, GitHub responde 404 al abrir el repo. */}
+              <ol className="space-y-4">
+                <li className="space-y-2">
+                  <p className="label-mono text-amber-text">{t('stepAccept')}</p>
+                  <a
+                    href={invitationUrl(repoUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={buttonVariants({ size: 'sm' })}
+                  >
+                    {t('invitationLink')} ↗
+                  </a>
+                  <p className="text-xs text-text-3">{t('invitation')}</p>
+                </li>
+                <li className="space-y-2">
+                  <p className="label-mono text-amber-text">{t('stepOpen')}</p>
+                  <a
+                    href={repoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block break-all font-mono text-sm text-candidate underline-offset-4 hover:underline"
+                  >
+                    {repoUrl.replace('https://', '')} ↗
+                  </a>
+                  <p className="text-xs text-text-3">
+                    {challenge.githubUsername
+                      ? t('repoNotFoundAs', { username: challenge.githubUsername })
+                      : t('repoNotFound')}
+                  </p>
+                </li>
+              </ol>
               {challenge.deliveryBranch ? (
                 <p
                   className="border-l-2 border-candidate pl-3 text-sm text-text-2"
