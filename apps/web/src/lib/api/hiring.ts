@@ -214,11 +214,11 @@ export function createHiringApi(client: ApiClient = apiClient) {
       });
     },
     /** multipart: name, email y el archivo `cv` (PDF). */
-    createCandidate(orgId: string, input: CandidateInput, cv: Blob, fileName: string) {
+    createCandidate(orgId: string, input: CandidateInput, cv?: Blob, fileName?: string) {
       const form = new FormData();
       form.set('name', input.name);
       form.set('email', input.email);
-      form.set('cv', cv, fileName);
+      if (cv) form.set('cv', cv, fileName ?? 'cv.pdf');
       return client.json(`${org(orgId)}/candidates`, { body: form, schema: candidateSchema });
     },
     getCandidate(orgId: string, candidateId: string, signal?: AbortSignal): Promise<Candidate> {

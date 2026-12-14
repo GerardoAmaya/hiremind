@@ -823,7 +823,8 @@
     "profileStatus": {
       "PENDING": "Processing",
       "READY": "Ready",
-      "FAILED": "Failed"
+      "FAILED": "Failed",
+      "NONE": "No CV"
     },
     "showArchived": "Show archived",
     "showArchivedDetail": "Archived candidates are hidden from the list and cannot be invited until restored.",
@@ -847,10 +848,10 @@
     "serverRejected": "The server rejected the data or the file. Check that the CV is a valid PDF.",
     "name": "Full name",
     "email": "Email",
-    "cv": "CV (PDF)",
+    "cv": "CV as PDF (optional)",
     "dropTitle": "Drop the PDF here",
     "dropBody": "or click to choose a file",
-    "cvHint": "PDF only, up to {mb} MB. Stored privately and only opened through expiring links.",
+    "cvHint": "Optional: without a CV, the interview does not lean on past experience. PDF only, up to {mb} MB. Stored privately and only opened through expiring links.",
     "fileErrors": {
       "empty": "The file is empty.",
       "type": "Only PDF files are accepted.",
@@ -895,6 +896,9 @@
     "aiDisclaimer": "AI-generated profile based on the CV. It may contain mistakes: check it during the interview.",
     "cvTitle": "Original CV",
     "noCv": "No CV attached.",
+    "noProfileTag": "No CV",
+    "noProfileTitle": "This candidate was added without a CV.",
+    "noProfileBody": "There is no extracted profile. The interview works the same: the interviewer asks without leaning on the CV.",
     "viewCv": "View CV",
     "renewCv": "Get a new link",
     "openCv": "Open CV",

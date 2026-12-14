@@ -31,7 +31,6 @@ import {
   OrgAccessGuard,
   RolesGuard,
 } from '../auth/guards.js';
-import { badRequest } from '../common/api-error.js';
 import { RateLimit, RateLimitGuard } from '../common/rate-limit/rate-limit.guard.js';
 import { UuidParamPipe } from '../common/uuid-param.pipe.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
@@ -101,7 +100,8 @@ export class CandidatesController {
     @Body(new ZodValidationPipe(candidateInputSchema)) body: CandidateInput,
     @UploadedFile() file: UploadedCv | undefined,
   ): Promise<Candidate> {
-    if (file === undefined) throw badRequest('A CV file is required');
+    // El CV es opcional: sin archivo, el candidato se crea sin perfil extraído.
+    if (file === undefined) return this.candidates.create(auth, body, null);
     assertPdf(file.buffer);
     return this.candidates.create(auth, body, file.buffer);
   }

@@ -305,6 +305,7 @@ enum ProfileStatus {
   PENDING
   READY
   FAILED
+  NONE
 }
 
 enum InterviewStatus {

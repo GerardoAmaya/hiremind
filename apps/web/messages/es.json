@@ -823,7 +823,8 @@
     "profileStatus": {
       "PENDING": "Procesando",
       "READY": "Listo",
-      "FAILED": "Falló"
+      "FAILED": "Falló",
+      "NONE": "Sin CV"
     },
     "showArchived": "Mostrar archivados",
     "showArchivedDetail": "Los candidatos archivados no aparecen en la lista ni se pueden invitar hasta restaurarlos.",
@@ -847,10 +848,10 @@
     "serverRejected": "El servidor rechazó los datos o el archivo. Revisa que el CV sea un PDF válido.",
     "name": "Nombre completo",
     "email": "Correo",
-    "cv": "CV (PDF)",
+    "cv": "CV en PDF (opcional)",
     "dropTitle": "Arrastra el PDF aquí",
     "dropBody": "o pulsa para elegir un archivo",
-    "cvHint": "Solo PDF, hasta {mb} MB. Se guarda en almacenamiento privado y solo se abre con enlaces que caducan.",
+    "cvHint": "Opcional: sin CV, la entrevista no se apoya en la experiencia previa. Solo PDF, hasta {mb} MB. Se guarda en almacenamiento privado y solo se abre con enlaces que caducan.",
     "fileErrors": {
       "empty": "El archivo está vacío.",
       "type": "Solo se aceptan archivos PDF.",
@@ -895,6 +896,9 @@
     "aiDisclaimer": "Perfil generado por IA a partir del CV. Puede contener errores: contrástalo en la entrevista.",
     "cvTitle": "CV original",
     "noCv": "Sin CV adjunto.",
+    "noProfileTag": "Sin CV",
+    "noProfileTitle": "Este candidato se agregó sin CV.",
+    "noProfileBody": "No hay perfil extraído. La entrevista funciona igual: la entrevistadora pregunta sin apoyarse en el CV.",
     "viewCv": "Ver CV",
     "renewCv": "Generar enlace nuevo",
     "openCv": "Abrir CV",
