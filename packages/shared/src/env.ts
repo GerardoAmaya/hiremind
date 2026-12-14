@@ -103,6 +103,8 @@ const apiEnvObject = z.object({
   GEMINI_TEXT_MODEL: optionalString(1),
   ANTHROPIC_API_KEY: optionalString(20),
   ANTHROPIC_MODEL: optionalString(1),
+  /** Modelo de Claude para generar retos (por defecto claude-sonnet-5-5, la mitad que Opus). */
+  ANTHROPIC_CHALLENGE_MODEL: optionalString(1),
   // Tope global de gasto mensual en IA de pago (USD) y cuota diaria de llamadas por empresa.
   AI_MONTHLY_BUDGET_USD: z.coerce.number().min(0).max(1000).default(5),
   AI_DAILY_CALLS_PER_ORG: z.coerce.number().int().min(0).max(10_000).default(50),

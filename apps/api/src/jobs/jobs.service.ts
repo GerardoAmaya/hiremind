@@ -1,3 +1,4 @@
+import { likeLiteral } from '../common/like.js';
 import { Inject, Injectable } from '@nestjs/common';
 import type { AiService } from '@hiremind/ai';
 import { AiError } from '@hiremind/ai';
@@ -243,6 +244,9 @@ export class JobsService {
         where: {
           AND: [
             query.status === undefined ? {} : { status: query.status },
+            query.q === undefined
+              ? {}
+              : { title: { contains: likeLiteral(query.q), mode: 'insensitive' } },
             keysetAfter(query.cursor, 'createdAt'),
           ],
         },

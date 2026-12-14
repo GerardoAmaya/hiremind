@@ -28,6 +28,13 @@ export interface ComboboxProps<V extends string> {
   readonly disabled?: boolean | undefined;
   /** Mientras se guarda la elección: deshabilita y marca aria-busy. */
   readonly busy?: boolean | undefined;
+  /**
+   * Muestra la opción elegida dentro del campo cuando no se está escribiendo (uso como selector
+   * de formulario). Sin esto el campo solo muestra `placeholder`.
+   */
+  readonly showSelected?: boolean | undefined;
+  /** Mensaje de error del campo (lo marca inválido y lo anuncia). */
+  readonly error?: string | undefined;
   readonly className?: string | undefined;
 }
 
@@ -70,11 +77,15 @@ export function Combobox<V extends string>({
   onSelect,
   disabled = false,
   busy = false,
+  showSelected = false,
+  error,
   className,
 }: ComboboxProps<V>) {
   const baseId = useId();
   const listId = `${id}-list`;
   const hintId = hint ? `${id}-hint` : undefined;
+  const errorId = error ? `${id}-error` : undefined;
+  const selected = showSelected ? options.find((o) => o.value === value) : undefined;
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -179,13 +190,14 @@ export function Combobox<V extends string>({
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={activeOptionId}
-            aria-describedby={hintId}
+            aria-describedby={[hintId, errorId].filter(Boolean).join(' ') || undefined}
+            aria-invalid={error ? true : undefined}
             aria-busy={busy || undefined}
             autoComplete="off"
             spellCheck={false}
             disabled={inactive}
             value={query}
-            placeholder={placeholder}
+            placeholder={selected ? selected.label : placeholder}
             onChange={(event) => {
               setQuery(event.target.value);
               openAt(0);
@@ -203,7 +215,13 @@ export function Combobox<V extends string>({
               setOpen(false);
             }}
             onKeyDown={onKeyDown}
-            className="h-10 w-full min-w-0 bg-transparent px-3 font-mono text-sm text-inset-foreground placeholder:text-text-3 focus:outline-none"
+            className={cn(
+              'h-10 w-full min-w-0 bg-transparent px-3 font-mono text-sm text-inset-foreground focus:outline-none',
+              // La opción elegida se lee como valor; al enfocar vuelve a verse como sugerencia.
+              selected
+                ? 'placeholder:text-inset-foreground focus:placeholder:text-text-3'
+                : 'placeholder:text-text-3',
+            )}
           />
           <span
             aria-hidden
@@ -284,6 +302,11 @@ export function Combobox<V extends string>({
       {hint ? (
         <p id={hintId} className="text-xs text-text-3">
           {hint}
+        </p>
+      ) : null}
+      {error ? (
+        <p id={errorId} role="alert" className="text-sm text-fail">
+          {error}
         </p>
       ) : null}
     </div>

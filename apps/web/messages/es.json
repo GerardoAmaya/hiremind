@@ -23,6 +23,13 @@
         "system": "Tema: sistema"
       }
     },
+    "pager": {
+      "prev": "Anterior",
+      "next": "Siguiente",
+      "status": "Página {page}",
+      "loading": "Cargando la página siguiente…",
+      "error": "No se pudo cargar la página siguiente. Intenta de nuevo."
+    },
     "pagination": {
       "more": "Cargar más",
       "loading": "Cargando…",
@@ -317,6 +324,16 @@
     "loading": "Cargando vacantes",
     "tableCaption": "Vacantes de la organización",
     "empty": "Todavía no hay vacantes.",
+    "filters": {
+      "label": "Filtrar vacantes",
+      "search": "Buscar por título",
+      "placeholder": "Buscar vacante",
+      "clear": "Borrar búsqueda",
+      "status": "Estado",
+      "all": "Todas",
+      "empty": "Ninguna vacante coincide con el filtro.",
+      "pagerLabel": "Páginas de vacantes"
+    },
     "emptyCta": "Crear la primera",
     "columns": {
       "title": "Vacante",
@@ -1000,6 +1017,8 @@
     "job": "Vacante",
     "candidate": "Candidato",
     "pickJob": "Elige una vacante",
+    "noMatch": "Nada coincide con la búsqueda.",
+    "chosen": "elegido",
     "pickCandidate": "Elige un candidato",
     "submit": "Enviar invitación",
     "submitting": "Enviando",
@@ -2062,6 +2081,9 @@
       },
       "failedNote": "Esto no bloquea publicar el reto ni iniciar entrevistas.",
       "retry": "Reintentar",
+      "missing": "Esta vacante todavía no tiene un repositorio en tu organización de GitHub.",
+      "create": "Crear repositorio",
+      "createFailed": "No se pudo crear. Necesitas una organización de GitHub conectada y activa en Integraciones, y un reto de código ya validado.",
       "retryFailed": "No se pudo reintentar. Intenta de nuevo.",
       "viewer": "Ver el contenido del repositorio",
       "viewerError": "No se pudo cargar el contenido.",

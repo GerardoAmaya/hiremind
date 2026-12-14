@@ -54,9 +54,6 @@ export function VacancyRepo({
   const [current, setCurrent] = useState<JobRepoView | null | undefined>(repo);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  if (!current) return null;
-  const url = githubRepoUrl(current.fullName);
-
   const retry = async () => {
     setBusy(true);
     setError(false);
@@ -68,6 +65,26 @@ export function VacancyRepo({
       setBusy(false);
     }
   };
+
+  // Vacante anterior a los repos por vacante (o creada sin GitHub conectado): se ofrece crearlo.
+  if (!current) {
+    return (
+      <section
+        aria-labelledby="vacancy-repo"
+        className="space-y-3 border border-dashed border-border p-4"
+      >
+        <h3 id="vacancy-repo" className="label-mono text-text-3">
+          {t('title')}
+        </h3>
+        <p className="text-sm text-text-2">{t('missing')}</p>
+        {error ? <Notice tone="warn">{t('createFailed')}</Notice> : null}
+        <Button variant="outline" size="sm" loading={busy} onClick={() => void retry()}>
+          {t('create')}
+        </Button>
+      </section>
+    );
+  }
+  const url = githubRepoUrl(current.fullName);
 
   return (
     <section aria-labelledby="vacancy-repo" className="space-y-3 border border-border bg-panel p-4">
