@@ -4,13 +4,10 @@ import { challengeErrorKind, createChallengeApi } from '../api/challenge';
 import { createApiClient } from '../api/client';
 import { ApiError } from '../api/errors';
 import {
-<<<<<<< HEAD
-  readableRunnerLog,
-=======
   estimatedProgress,
+  readableRunnerLog,
   formatElapsed,
   hasValidationPhase,
->>>>>>> origin/main
   challengeStepOf,
   displayTestName,
   generationSteps,
@@ -195,7 +192,33 @@ describe('challenge helpers', () => {
   });
 });
 
-<<<<<<< HEAD
+describe('estimated generation progress', () => {
+  it('stays in the first half while generating and in the second while validating', () => {
+    const gen = (elapsedSeconds: number) =>
+      estimatedProgress({ template: 'FULLSTACK', validating: false, elapsedSeconds });
+    const val = (elapsedSeconds: number) =>
+      estimatedProgress({ template: 'FULLSTACK', validating: true, elapsedSeconds });
+    expect(gen(0)).toBe(0);
+    expect(gen(3600)).toBe(45);
+    expect(val(0)).toBe(45);
+    expect(val(60)).toBeGreaterThan(45);
+    expect(val(36000)).toBe(95);
+    expect(gen(60)).toBeLessThan(gen(120));
+  });
+
+  it('uses a single phase for templates without a runner validation', () => {
+    expect(hasValidationPhase('PRODUCT')).toBe(false);
+    expect(
+      estimatedProgress({ template: 'PRODUCT', validating: false, elapsedSeconds: 36000 }),
+    ).toBe(95);
+  });
+
+  it('formats elapsed time as m:ss', () => {
+    expect(formatElapsed(0)).toBe('0:00');
+    expect(formatElapsed(134)).toBe('2:14');
+  });
+});
+
 describe('readableRunnerLog', () => {
   it('joins each request with its response and keeps non-JSON lines', () => {
     const log = [
@@ -230,31 +253,5 @@ describe('readableRunnerLog', () => {
       'line 58',
       'line 59',
     ]);
-=======
-describe('estimated generation progress', () => {
-  it('stays in the first half while generating and in the second while validating', () => {
-    const gen = (elapsedSeconds: number) =>
-      estimatedProgress({ template: 'FULLSTACK', validating: false, elapsedSeconds });
-    const val = (elapsedSeconds: number) =>
-      estimatedProgress({ template: 'FULLSTACK', validating: true, elapsedSeconds });
-    expect(gen(0)).toBe(0);
-    expect(gen(3600)).toBe(45);
-    expect(val(0)).toBe(45);
-    expect(val(60)).toBeGreaterThan(45);
-    expect(val(36000)).toBe(95);
-    expect(gen(60)).toBeLessThan(gen(120));
-  });
-
-  it('uses a single phase for templates without a runner validation', () => {
-    expect(hasValidationPhase('PRODUCT')).toBe(false);
-    expect(
-      estimatedProgress({ template: 'PRODUCT', validating: false, elapsedSeconds: 36000 }),
-    ).toBe(95);
-  });
-
-  it('formats elapsed time as m:ss', () => {
-    expect(formatElapsed(0)).toBe('0:00');
-    expect(formatElapsed(134)).toBe('2:14');
->>>>>>> origin/main
   });
 });

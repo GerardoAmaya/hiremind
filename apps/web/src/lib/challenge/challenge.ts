@@ -283,7 +283,38 @@ export function sortBugs<T extends { key: string }>(bugs: readonly T[]): T[] {
   return [...bugs].sort((a, b) => keyNumber(a.key) - keyNumber(b.key));
 }
 
-<<<<<<< HEAD
+/** Plantillas cuyo reto pasa por el runner después de generarse (dos fases). */
+export function hasValidationPhase(template: string): boolean {
+  return template === 'API' || template === 'FULLSTACK' || template === 'QA';
+}
+
+/** Duración habitual de cada fase (segundos): solo para estimar el avance en pantalla. */
+const TYPICAL_GENERATE_SECONDS = 120;
+const TYPICAL_VALIDATE_SECONDS = 180;
+
+/**
+ * Avance estimado (0..99) de una generación en curso. La fase da el tramo (generar: primera mitad;
+ * validar: segunda) y el tiempo transcurrido lo recorre de forma asintótica: avanza rápido al
+ * inicio, se frena si la fase se alarga y nunca llega al final por sí solo.
+ */
+export function estimatedProgress(input: {
+  template: string;
+  validating: boolean;
+  elapsedSeconds: number;
+}): number {
+  const twoPhases = hasValidationPhase(input.template);
+  const [from, to] = !twoPhases ? [0, 95] : input.validating ? [45, 95] : [0, 45];
+  const typical = input.validating ? TYPICAL_VALIDATE_SECONDS : TYPICAL_GENERATE_SECONDS;
+  const within = 1 - Math.exp(-Math.max(0, input.elapsedSeconds) / typical);
+  return Math.min(99, Math.round(from + (to - from) * within));
+}
+
+/** Tiempo transcurrido como m:ss. */
+export function formatElapsed(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  return `${String(Math.floor(safe / 60))}:${String(safe % 60).padStart(2, '0')}`;
+}
+
 /** Una línea de la salida del runner ya interpretada para mostrarla. */
 export interface RunnerLogLine {
   readonly kind: 'ok' | 'fail' | 'info' | 'output';
@@ -349,36 +380,4 @@ export function readableRunnerLog(log: string, max = 40): RunnerLogLine[] {
   // Peticiones que no llegaron a responder (la app se cayó o el log se cortó).
   for (const request of pending.values()) lines.push({ kind: 'info', text: request });
   return lines.slice(-max);
-=======
-/** Plantillas cuyo reto pasa por el runner después de generarse (dos fases). */
-export function hasValidationPhase(template: string): boolean {
-  return template === 'API' || template === 'FULLSTACK' || template === 'QA';
-}
-
-/** Duración habitual de cada fase (segundos): solo para estimar el avance en pantalla. */
-const TYPICAL_GENERATE_SECONDS = 120;
-const TYPICAL_VALIDATE_SECONDS = 180;
-
-/**
- * Avance estimado (0..99) de una generación en curso. La fase da el tramo (generar: primera mitad;
- * validar: segunda) y el tiempo transcurrido lo recorre de forma asintótica: avanza rápido al
- * inicio, se frena si la fase se alarga y nunca llega al final por sí solo.
- */
-export function estimatedProgress(input: {
-  template: string;
-  validating: boolean;
-  elapsedSeconds: number;
-}): number {
-  const twoPhases = hasValidationPhase(input.template);
-  const [from, to] = !twoPhases ? [0, 95] : input.validating ? [45, 95] : [0, 45];
-  const typical = input.validating ? TYPICAL_VALIDATE_SECONDS : TYPICAL_GENERATE_SECONDS;
-  const within = 1 - Math.exp(-Math.max(0, input.elapsedSeconds) / typical);
-  return Math.min(99, Math.round(from + (to - from) * within));
-}
-
-/** Tiempo transcurrido como m:ss. */
-export function formatElapsed(seconds: number): string {
-  const safe = Math.max(0, Math.floor(seconds));
-  return `${String(Math.floor(safe / 60))}:${String(safe % 60).padStart(2, '0')}`;
->>>>>>> origin/main
 }

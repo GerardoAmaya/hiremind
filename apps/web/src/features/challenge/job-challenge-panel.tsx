@@ -38,11 +38,8 @@ import {
   estimatedProgress,
   formatElapsed,
   generationSteps,
-<<<<<<< HEAD
   readableRunnerLog,
-=======
   hasValidationPhase,
->>>>>>> origin/main
   visibleValidationStep,
   groupHiddenTests,
   isGenerating,
