@@ -10,7 +10,25 @@ export interface LlmProvidersConfig {
   readonly anthropicApiKey?: string | undefined;
   readonly anthropicModel?: string | undefined;
   readonly anthropicEffort?: AnthropicEffort | undefined;
+  /** Modelo de Claude para generar retos (por defecto DEFAULT_CHALLENGE_MODEL). */
+  readonly anthropicChallengeModel?: string | undefined;
 }
+
+/**
+ * Generar un reto escribe unos 30 mil tokens (historias, tests ocultos y solución de referencia):
+ * con Sonnet cuesta la mitad que con Opus. Las evaluaciones siguen en el modelo principal.
+ */
+export const DEFAULT_CHALLENGE_MODEL = 'claude-sonnet-5-5';
+
+export const CHALLENGE_GENERATION_TASKS = [
+  'challenge_gen',
+  'challenge_gen_qa',
+  'challenge_gen_product',
+  'challenge_gen_accounting',
+  'challenge_gen_audit',
+  'challenge_gen_hr',
+  'challenge_gen_org_repo',
+] as const satisfies readonly AiTask[];
 
 /** Construye los proveedores reales a partir de la configuración (variables de entorno). */
 export function createLlmProviders(
@@ -24,6 +42,12 @@ export function createLlmProviders(
       apiKey: config.anthropicApiKey,
       model: config.anthropicModel,
       effort: config.anthropicEffort,
+      taskModels: Object.fromEntries(
+        CHALLENGE_GENERATION_TASKS.map((task) => [
+          task,
+          config.anthropicChallengeModel ?? DEFAULT_CHALLENGE_MODEL,
+        ]),
+      ),
     });
   }
   return providers;

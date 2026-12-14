@@ -298,6 +298,7 @@ export function createConfiguredAiService(env: ApiEnv, recorder: AiCallRecorder)
     geminiTextModel: env.GEMINI_TEXT_MODEL,
     anthropicApiKey: env.ANTHROPIC_API_KEY,
     anthropicModel: env.ANTHROPIC_MODEL,
+    anthropicChallengeModel: env.ANTHROPIC_CHALLENGE_MODEL,
   });
   return createAiService({
     providers,

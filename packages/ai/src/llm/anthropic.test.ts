@@ -111,6 +111,28 @@ describe('AnthropicProvider', () => {
     expect(params.output_config.effort).toBe('medium');
   });
 
+  it('uses the per-task model when one is set, and the main model otherwise', async () => {
+    const { client, parse } = mockClient(() =>
+      Promise.resolve({ model: 'x', stop_reason: 'end_turn', parsed_output: null, usage }),
+    );
+    const provider = new AnthropicProvider({
+      client,
+      model: 'claude-opus-5-5',
+      taskModels: { job_draft: 'claude-haiku-5-5' },
+    });
+    await provider.generateStructured(jobRequest).catch(() => undefined);
+    await provider
+      .generateStructured(buildCvProfileRequest({ pdf: new Uint8Array([1]) }))
+      .catch(() => undefined);
+    const [first] = parse.mock.calls[0] as [ParseParams];
+    const [second] = parse.mock.calls[1] as [ParseParams];
+    expect(first.model).toBe('claude-haiku-5-5');
+    // Los fallbacks del servidor se deciden por el modelo de ESTA llamada.
+    expect(first.fallbacks).toBeUndefined();
+    expect(second.model).toBe('claude-opus-5-5');
+    expect(second.fallbacks).toBe('default');
+  });
+
   it.each(['refusal', 'max_tokens'])('treats stop_reason %s as invalid_output', async (reason) => {
     const { client } = mockClient(() =>
       Promise.resolve({
