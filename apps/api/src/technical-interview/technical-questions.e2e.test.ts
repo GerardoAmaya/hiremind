@@ -259,7 +259,7 @@ describe('technical interview mode: jobs and question assistant (e2e, FakeAi)', 
 
     it('validates the body in a whitelist (400) and never calls the AI', async () => {
       const bad = [
-        { job: CONTEXT, count: 4 },
+        { job: CONTEXT, count: 2 },
         { job: CONTEXT, count: 9 },
         { job: { ...CONTEXT, url: 'http://evil.test' } },
         { job: CONTEXT, extra: 1 },

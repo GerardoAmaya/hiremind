@@ -55,7 +55,7 @@ export async function technicalInterviewJourney(
   // Sin preguntas no se avanza: el editor explica el mínimo.
   await next.click();
   await expect(
-    page.getByText(t('jobWizard.technical.errors.count', { min: '5', max: '8' })),
+    page.getByText(t('jobWizard.technical.errors.count', { min: '3', max: '8' })),
   ).toBeVisible();
   for (const [i, text] of QUESTIONS.entries()) {
     await page.getByRole('button', { name: `+ ${t('jobWizard.technical.add')}` }).click();
