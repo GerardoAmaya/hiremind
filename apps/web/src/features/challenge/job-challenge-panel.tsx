@@ -35,6 +35,7 @@ import { isApiError } from '@/lib/api/errors';
 import {
   displayTestName,
   generationSteps,
+  visibleValidationStep,
   groupHiddenTests,
   isGenerating,
   productGenerationSteps,
@@ -437,24 +438,32 @@ function useGenerationLog(detail: ChallengeDetail): TerminalEntry[] {
       meta: t(`stepStatus.${steps[0]}`),
     },
   ];
-  (['reference', 'template'] as const).forEach((key, index) => {
-    const step = steps[index + 1] as StepStatus;
-    const run = runs[index] ?? null;
-    entries.push({
-      id: `${attempt}-${key}-${step}`,
-      kind: STEP_KIND[step],
-      text: t(`steps.${key}`),
-      meta:
-        run && run.outcome === 'completed'
-          ? t('counts', { passed: run.passed, failed: run.failed })
-          : t(`stepStatus.${step}`),
-    });
+  // Una sola línea de validación: la corrida contra la plantilla vacía se hace igual, pero no se
+  // muestra como paso aparte (su estado va dentro de esta línea).
+  const step = visibleValidationStep(detail);
+  const [reference, template] = runs;
+  entries.push({
+    id: `${attempt}-reference-${step}`,
+    kind: STEP_KIND[step],
+    text: t('steps.reference'),
+    // Los conteos son los de la referencia. Si lo que falló fue la corrida oculta, se muestra el
+    // estado (un "3 pasaron · 0 fallaron" junto a un fallo confundiría).
+    meta:
+      reference?.outcome === 'completed' && (step !== 'fail' || reference.ok === false)
+        ? t('counts', { passed: reference.passed, failed: reference.failed })
+        : t(`stepStatus.${step}`),
+  });
+  for (const [key, run] of [
+    ['reference', reference],
+    ['template', template],
+  ] as const) {
     if (run?.outcome === 'error') {
       entries.push({ id: `${attempt}-${key}-error`, kind: 'fail', text: t('runError') });
     }
-    const tail = run ? tailLines(run.logTail) : '';
+    // El registro de la plantilla solo se enseña si esa corrida falló (para poder diagnosticar).
+    const tail = run && (key === 'reference' || step === 'fail') ? tailLines(run.logTail) : '';
     if (tail) entries.push({ id: `${attempt}-${key}-log`, kind: 'output', text: tail });
-  });
+  }
   return entries;
 }
 

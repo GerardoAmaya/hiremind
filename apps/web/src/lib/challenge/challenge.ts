@@ -66,6 +66,23 @@ export function generationSteps(
   return ['ok', runStatus(reference, false), runStatus(template, false)];
 }
 
+/**
+ * Lo que se muestra de la validación en la terminal: una sola línea (la de la solución de
+ * referencia). La corrida contra la plantilla vacía se sigue haciendo y sigue contando, pero no
+ * tiene línea propia: su estado se suma aquí. Falla si cualquiera de las dos falla y solo queda
+ * en "ok" cuando pasaron las dos.
+ */
+export function visibleValidationStep(
+  detail: Pick<ChallengeDetail, 'status' | 'validation'>,
+): StepStatus {
+  const [, reference, template] = generationSteps(detail);
+  if (reference === 'fail' || template === 'fail') return 'fail';
+  if (reference === 'ok' && template === 'ok') return 'ok';
+  if (reference === 'running' || template === 'running') return 'running';
+  // Referencia lista y plantilla aún en cola: para quien mira, la validación sigue en curso.
+  return reference === 'ok' ? 'running' : 'pending';
+}
+
 export interface CriterionTests {
   readonly criterionKey: string;
   readonly names: readonly string[];
