@@ -41,7 +41,7 @@ const COUNTS = ['5', '6', '7', '8'] as const;
 type Busy = { readonly kind: 'generate' } | { readonly kind: 'regenerate'; readonly key: string };
 
 /**
- * Editor de las preguntas fijas de la entrevista técnica: la IA propone 5 a 8 (con sus puntos
+ * Editor de las preguntas fijas de la entrevista técnica: la IA propone 3 a 8 (con sus puntos
  * esperados) o el reclutador las escribe; se editan, reordenan (botones o Alt+↑/↓ en el asa),
  * borran, agregan y se regenera una sola sin repetir las demás. Las mismas para todos los
  * candidatos de la vacante; los puntos esperados nunca llegan al entrevistador, solo a la

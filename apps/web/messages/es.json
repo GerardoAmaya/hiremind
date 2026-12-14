@@ -663,7 +663,7 @@
         },
         "TECHNICAL_INTERVIEW": {
           "label": "Entrevista técnica",
-          "description": "Tras la ronda conductual, entre 5 y 8 preguntas técnicas fijas por voz, de unos 25 minutos. Sin reto."
+          "description": "Tras la ronda conductual, entre 3 y 8 preguntas técnicas fijas por voz, de hasta unos 25 minutos. Sin reto."
         }
       }
     },

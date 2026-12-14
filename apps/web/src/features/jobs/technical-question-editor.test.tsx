@@ -78,7 +78,7 @@ describe('TechnicalQuestionEditor', () => {
     await screen.findByRole('textbox', { name: 'Question 7' });
     expect(latest).toHaveLength(7);
     expect(latest[1]?.expectedPoints).toBe('Trade-offs and metrics.');
-    expect(screen.getByText('7 of 5 to 8 questions')).toBeTruthy();
+    expect(screen.getByText('7 of 3 to 8 questions')).toBeTruthy();
     const [, init] = fetch.mock.calls[0] ?? [];
     expect(JSON.parse(String(init?.body))).toEqual({ job: context, count: 7 });
   });
@@ -157,10 +157,10 @@ describe('TechnicalQuestionEditor', () => {
     renderWithIntl(
       <Harness
         error
-        initial={[...rowsFromQuestions([1, 2, 3, 4].map(question)), ...rowsFromQuestions([])]}
+        initial={[...rowsFromQuestions([1, 2].map(question)), ...rowsFromQuestions([])]}
       />,
     );
-    expect(screen.getByText('The technical interview needs 5 to 8 questions.')).toBeTruthy();
+    expect(screen.getByText('The technical interview needs 3 to 8 questions.')).toBeTruthy();
   });
 
   it('is read-only once a candidate started the technical interview', () => {

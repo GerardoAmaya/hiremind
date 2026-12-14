@@ -82,7 +82,7 @@ export function createHiringApi(client: ApiClient = apiClient) {
     draftJob(orgId: string, body: JobDraftRequest, signal?: AbortSignal): Promise<JobDraft> {
       return client.json(`${org(orgId)}/jobs/draft`, { body, schema: jobDraftSchema, signal });
     },
-    /** Modo TECHNICAL_INTERVIEW: la IA propone 5-8 preguntas con sus puntos esperados. */
+    /** Modo TECHNICAL_INTERVIEW: la IA propone 3-8 preguntas con sus puntos esperados. */
     generateTechnicalQuestions(
       orgId: string,
       body: TechnicalQuestionsGenerateRequest,

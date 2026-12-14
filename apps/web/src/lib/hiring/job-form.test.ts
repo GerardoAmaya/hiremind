@@ -6,6 +6,7 @@ import {
   emptyJobForm,
   jobRejection,
   keepMatchingPersonas,
+  withDefaultPersonas,
   parseStack,
   stackProblem,
   personasFor,
@@ -99,6 +100,18 @@ describe('job form', () => {
     expect(switched.behavioralPersonaId).toBe('');
     expect(switched.defensePersonaId).toBe('');
     expect(keepMatchingPersonas(form, personas)).toEqual(form);
+  });
+
+  it('preselects the first interviewer of each round and keeps an existing choice', () => {
+    const empty = emptyJobForm('es');
+    const filled = withDefaultPersonas(empty, personas);
+    expect(filled.behavioralPersonaId).toBe(personasFor(personas, 'BEHAVIORAL', 'es')[0]?.id);
+    expect(filled.defensePersonaId).toBe(personasFor(personas, 'DEFENSE', 'es')[0]?.id);
+    expect(filled.behavioralPersonaId).not.toBe('');
+    // Lo ya elegido no cambia; sin entrevistadores para el idioma, queda vacío (y el paso lo pide).
+    const chosen = { ...empty, behavioralPersonaId: 'otra' };
+    expect(withDefaultPersonas(chosen, personas).behavioralPersonaId).toBe('otra');
+    expect(withDefaultPersonas(empty, []).defensePersonaId).toBe('');
   });
 
   it('validates each step only with its own fields', () => {

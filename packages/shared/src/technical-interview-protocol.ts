@@ -16,8 +16,8 @@ export const evaluationModeSchema = z.enum(['CHALLENGE', 'TECHNICAL_INTERVIEW'])
 export type EvaluationMode = z.infer<typeof evaluationModeSchema>;
 export const DEFAULT_EVALUATION_MODE: EvaluationMode = 'CHALLENGE';
 
-/** Preguntas de la entrevista técnica: el reclutador elige entre 5 y 8 (6 por defecto). */
-export const TECHNICAL_INTERVIEW_MIN_QUESTIONS = 5;
+/** Preguntas de la entrevista técnica: el reclutador elige entre 3 y 8 (6 por defecto). */
+export const TECHNICAL_INTERVIEW_MIN_QUESTIONS = 3;
 export const TECHNICAL_INTERVIEW_MAX_QUESTIONS = 8;
 export const DEFAULT_TECHNICAL_INTERVIEW_QUESTIONS = 6;
 export const TECHNICAL_QUESTION_TEXT_MIN = 10;

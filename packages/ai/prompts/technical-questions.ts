@@ -21,7 +21,7 @@ import { blockData, inlineData } from './untrusted.js';
 
 export interface TechnicalQuestionsInput {
   readonly job: TechnicalQuestionContext;
-  /** Cantidad a generar (5..8), o 1 al regenerar una sola. */
+  /** Cantidad a generar (3..8), o 1 al regenerar una sola. */
   readonly count: number;
   /** Preguntas que ya están en la lista (al regenerar una): la nueva no las repite. */
   readonly keep: readonly string[];

@@ -40,7 +40,7 @@ describe('job evaluation mode (contract)', () => {
     expect(job.weights).toEqual({ behavioral: 20, tests: 30, review: 25, defense: 25 });
   });
 
-  it('accepts TECHNICAL_INTERVIEW for every category with 5 to 8 questions', () => {
+  it('accepts TECHNICAL_INTERVIEW for every category with 3 to 8 questions', () => {
     for (const n of [5, 6, 8]) {
       const job = jobInputSchema.safeParse({
         ...baseJob,
@@ -51,8 +51,8 @@ describe('job evaluation mode (contract)', () => {
     }
   });
 
-  it('rejects TECHNICAL_INTERVIEW with fewer than 5 or more than 8 questions', () => {
-    for (const n of [0, 4, 9]) {
+  it('rejects TECHNICAL_INTERVIEW with fewer than 3 or more than 8 questions', () => {
+    for (const n of [0, 2, 9]) {
       const job = jobInputSchema.safeParse({
         ...baseJob,
         evaluationMode: 'TECHNICAL_INTERVIEW',
@@ -138,9 +138,10 @@ describe('question generation contracts', () => {
     language: 'en',
   } as const;
 
-  it('defaults the count to 6 and bounds it to 5..8', () => {
+  it('defaults the count to 6 and bounds it to 3..8', () => {
     expect(technicalQuestionsGenerateRequestSchema.parse({ job }).count).toBe(6);
-    expect(technicalQuestionsGenerateRequestSchema.safeParse({ job, count: 4 }).success).toBe(
+    expect(technicalQuestionsGenerateRequestSchema.safeParse({ job, count: 3 }).success).toBe(true);
+    expect(technicalQuestionsGenerateRequestSchema.safeParse({ job, count: 2 }).success).toBe(
       false,
     );
     expect(technicalQuestionsGenerateRequestSchema.safeParse({ job, count: 9 }).success).toBe(
