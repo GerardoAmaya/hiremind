@@ -81,7 +81,12 @@ export class CandidatesService {
         orderBy: keysetOrder('createdAt'),
         take: keysetTake(query),
       });
-      const page = toPage(rows, query, (r) => r.createdAt, (r) => toCandidate(r));
+      const page = toPage(
+        rows,
+        query,
+        (r) => r.createdAt,
+        (r) => toCandidate(r),
+      );
       const latest = new Map<string, HiringDecision>();
       if (page.items.length > 0) {
         // Una fila por candidato: la entrevista más nueva (DISTINCT ON con el mismo orden).
