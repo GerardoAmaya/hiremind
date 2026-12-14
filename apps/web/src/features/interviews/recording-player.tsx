@@ -13,6 +13,7 @@ import {
 import type { SignedUrl, TranscriptSegment } from '@hiremind/shared';
 import {
   Button,
+  cn,
   ConversationStrip,
   formatClock,
   MonoLabel,
@@ -46,6 +47,7 @@ export function RecordingPlayer({
   personaName,
   candidateName,
   markers,
+  fillViewport = false,
   ref,
 }: {
   /** Pide la URL firmada de la grabación de ESTA ronda (conductual o defensa). */
@@ -56,6 +58,8 @@ export function RecordingPlayer({
   personaName: string;
   candidateName: string;
   markers: readonly StripMarker[];
+  /** En pantallas anchas la transcripción ocupa el alto de la ventana (columna fija al hacer scroll). */
+  fillViewport?: boolean;
   ref?: Ref<PlayerHandle>;
 }) {
   const t = useTranslations('interviewDetail.player');
@@ -260,7 +264,13 @@ export function RecordingPlayer({
         {segments.length === 0 ? (
           <p className="px-4 py-6 text-sm text-text-3">{t('emptyTranscript')}</p>
         ) : (
-          <ol className="max-h-[32rem] overflow-y-auto py-1" aria-label={t('transcript')}>
+          <ol
+            className={cn(
+              'max-h-[32rem] overflow-y-auto py-1',
+              fillViewport && 'lg:max-h-[max(18rem,calc(100dvh-21rem))]',
+            )}
+            aria-label={t('transcript')}
+          >
             {segments.map((segment, i) => (
               <li
                 key={segment.index}

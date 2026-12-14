@@ -1,7 +1,9 @@
 import {
+  githubRepoFullNameSchema,
   githubSetupResultSchema,
   type ChallengeTemplateKey,
   type GithubConnectionResponse,
+  type GithubTemplateListResponse,
   ownChallengeLevel,
   type HiremindConfig,
   type OrgRepoRuntime,
@@ -89,6 +91,8 @@ export const CODE_TEMPLATES: readonly ChallengeTemplateKey[] = ['API', 'FULLSTAC
 export const ORG_REPO_TEMPLATES: readonly ChallengeTemplateKey[] = ['API'];
 
 export interface OrgRepoOption {
+  /** Id de la plantilla importada (lo que se manda al generar). */
+  readonly templateId: string;
   readonly repoFullName: string;
   readonly commitSha: string;
   readonly runtime: OrgRepoRuntime;
@@ -99,21 +103,36 @@ export interface OrgRepoOption {
 }
 
 /**
- * Repo propio elegible para generar: función activa, conexión ACTIVE, repo elegido y su última
- * validación correcta. Si falta algo, null (la API respondería 409).
+ * Plantillas importadas elegibles para una vacante: conexión activa y última validación correcta.
+ * Una plantilla inválida no se ofrece (la API respondería 409).
  */
-export function usableOrgRepo(response: GithubConnectionResponse | null): OrgRepoOption | null {
-  const connection = response?.enabled ? response.connection : null;
-  if (!connection || connection.status !== 'ACTIVE' || !connection.repo) return null;
-  const validation = connection.lastValidation;
-  if (!validation?.ok) return null;
-  return {
-    repoFullName: connection.repo.fullName,
-    commitSha: validation.commitSha,
-    runtime: validation.config.runtime,
-    level: ownChallengeLevel(validation.config),
-    storyCount: validation.storyCount ?? null,
-  };
+export function usableTemplates(
+  connection: GithubConnectionResponse | null,
+  templates: GithubTemplateListResponse | null,
+): OrgRepoOption[] {
+  const active = connection?.enabled ? connection.connection : null;
+  if (!active || active.status !== 'ACTIVE' || active.accountType !== 'Organization') return [];
+  return (templates?.items ?? []).flatMap((item) => {
+    const validation = item.lastValidation;
+    if (!validation?.ok) return [];
+    return [
+      {
+        templateId: item.id,
+        repoFullName: item.repo.fullName,
+        commitSha: validation.commitSha,
+        runtime: validation.config.runtime,
+        level: ownChallengeLevel(validation.config),
+        storyCount: validation.storyCount ?? null,
+      },
+    ];
+  });
+}
+
+/** URL del repo en GitHub armada SOLO a partir de un `owner/name` validado (nunca de texto libre). */
+export function githubRepoUrl(fullName: string): string | null {
+  return githubRepoFullNameSchema.safeParse(fullName).success
+    ? `https://github.com/${fullName}`
+    : null;
 }
 
 // ---------------------------------------------------------------------------------------------

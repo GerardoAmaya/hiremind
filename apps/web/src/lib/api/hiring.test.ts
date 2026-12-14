@@ -54,6 +54,7 @@ const candidate: Candidate = {
   hasCv: true,
   profileStatus: 'PENDING',
   profile: null,
+  links: [],
   archivedAt: null,
   createdAt: now,
 };

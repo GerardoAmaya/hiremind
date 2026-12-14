@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { audit } from '../audit/audit.js';
 import type { RepoValidationResult } from '@hiremind/shared';
 import { DbService, type DbContextHandle, type Tx } from '../db/db.service.js';
-import { pushCutoff } from './candidate-challenge-state.js';
+import { deliveryRef, pushCutoff } from './candidate-challenge-state.js';
 import { latestOnTimeSha, lockCandidateRepo } from './candidate-challenge.service.js';
 
 /** Eventos que el contrato acepta; cualquier otro se ignora con 204. */
@@ -149,6 +149,7 @@ export class GitHubWebhookService {
           id: true,
           interviewId: true,
           defaultBranch: true,
+          deliveryBranch: true,
           baseSha: true,
           startedAt: true,
           deadlineAt: true,
@@ -157,11 +158,9 @@ export class GitHubWebhookService {
           submittedSha: true,
         },
       });
-      // Solo la rama por defecto de un reto ya iniciado (el commit de CHALLENGE.md llega antes).
-      if (
-        repo.startedAt === null ||
-        push.data.ref !== `refs/heads/${repo.defaultBranch ?? 'main'}`
-      ) {
+      // Solo la rama de entrega de un reto ya iniciado (repos nuevos: `solution`; repos anteriores:
+      // la rama por defecto). Un push solo a `main` nunca cuenta como entrega.
+      if (repo.startedAt === null || push.data.ref !== deliveryRef(repo)) {
         return 'ignored';
       }
       const cutoff = pushCutoff(repo);

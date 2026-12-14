@@ -23,6 +23,13 @@
         "system": "Theme: system"
       }
     },
+    "pager": {
+      "prev": "Previous",
+      "next": "Next",
+      "status": "Page {page}",
+      "loading": "Loading the next page…",
+      "error": "Could not load the next page. Try again."
+    },
     "pagination": {
       "more": "Load more",
       "loading": "Loading…",
@@ -242,6 +249,7 @@
       "jobs": "Jobs",
       "candidates": "Candidates",
       "interviews": "Interviews",
+      "aiSpend": "AI spend",
       "integrations": "Integrations",
       "admin": "Platform panel",
       "applications": "Applications"
@@ -256,6 +264,7 @@
       "inviteInterview": "invite interview magic link invitar",
       "interviewDetail": "interview detail behavioral recording",
       "integrations": "github integraciones integrations repo settings ajustes",
+      "aiSpend": "ai spend tokens cost usage",
       "admin": "admin platform plataforma super companies orgs",
       "compareCandidates": "compare candidates matrix ranking job side by side",
       "archivedCandidates": "archived hidden restore candidates archivados",
@@ -315,6 +324,16 @@
     "loading": "Loading jobs",
     "tableCaption": "Organization jobs",
     "empty": "No jobs yet.",
+    "filters": {
+      "label": "Filter jobs",
+      "search": "Search by title",
+      "placeholder": "Search jobs",
+      "clear": "Clear search",
+      "status": "Status",
+      "all": "All",
+      "empty": "No job matches the filter.",
+      "pagerLabel": "Job pages"
+    },
     "emptyCta": "Create the first one",
     "columns": {
       "title": "Job",
@@ -663,7 +682,7 @@
         },
         "TECHNICAL_INTERVIEW": {
           "label": "Technical interview",
-          "description": "After the behavioral round, 5 to 8 fixed technical questions by voice, about 25 minutes. No challenge."
+          "description": "After the behavioral round, 3 to 8 fixed technical questions by voice, up to about 25 minutes. No challenge."
         }
       }
     },
@@ -823,7 +842,8 @@
     "profileStatus": {
       "PENDING": "Processing",
       "READY": "Ready",
-      "FAILED": "Failed"
+      "FAILED": "Failed",
+      "NONE": "No CV"
     },
     "showArchived": "Show archived",
     "showArchivedDetail": "Archived candidates are hidden from the list and cannot be invited until restored.",
@@ -847,10 +867,10 @@
     "serverRejected": "The server rejected the data or the file. Check that the CV is a valid PDF.",
     "name": "Full name",
     "email": "Email",
-    "cv": "CV (PDF)",
+    "cv": "CV as PDF (optional)",
     "dropTitle": "Drop the PDF here",
     "dropBody": "or click to choose a file",
-    "cvHint": "PDF only, up to {mb} MB. Stored privately and only opened through expiring links.",
+    "cvHint": "Optional: without a CV, the interview does not lean on past experience. PDF only, up to {mb} MB. Stored privately and only opened through expiring links.",
     "fileErrors": {
       "empty": "The file is empty.",
       "type": "Only PDF files are accepted.",
@@ -895,6 +915,11 @@
     "aiDisclaimer": "AI-generated profile based on the CV. It may contain mistakes: check it during the interview.",
     "cvTitle": "Original CV",
     "noCv": "No CV attached.",
+    "noProfileTag": "No CV",
+    "noProfileTitle": "This candidate was added without a CV.",
+    "noProfileBody": "There is no extracted profile. The interview works the same: the interviewer asks without leaning on the CV.",
+    "linksTitle": "Links",
+    "linksNote": "Taken from their application or from the links in their CV. HireMind does not visit or verify them.",
     "viewCv": "View CV",
     "renewCv": "Get a new link",
     "openCv": "Open CV",
@@ -992,6 +1017,8 @@
     "job": "Job",
     "candidate": "Candidate",
     "pickJob": "Pick a job",
+    "noMatch": "Nothing matches the search.",
+    "chosen": "chosen",
     "pickCandidate": "Pick a candidate",
     "submit": "Send invitation",
     "submitting": "Sending",
@@ -1599,8 +1626,9 @@
       "meta": "Model {model} · prompt {prompt} · {discarded, plural, =0 {no evidence discarded} one {# quote discarded for not appearing in the transcript} other {# quotes discarded for not appearing in the transcript}} · {at}",
       "stories": "STAR stories ({n})",
       "noStories": "The evaluator found no complete stories.",
-      "completeness": "{pct}% complete",
-      "completenessLabel": "STAR completeness",
+      "completeness": "STAR structure {pct}%",
+      "completenessLabel": "STAR structure",
+      "storiesNote": "The percentage measures how many parts of the story are present (situation, task, action, result), not whether the answer was good. Quality is scored in the competencies.",
       "star": {
         "situation": {
           "letter": "S",
@@ -1897,6 +1925,18 @@
     "generate": "Generate challenge",
     "generating": "Queuing",
     "live": {
+      "progress": {
+        "phase": "Step {n} of {total}",
+        "generating": "The AI is writing the challenge",
+        "validating": "The runner is validating the challenge",
+        "estimate": "~{percent}% estimated",
+        "elapsed": "{time} elapsed",
+        "meter": "Estimated generation progress",
+        "generatingDetail": "User stories with their criteria, the API contract and the hidden tests are written, then checked against the challenge rules.",
+        "validatingDetail": "On GitHub Actions the reference solution is installed and started, and the hidden tests run against it. All must pass for the challenge to be valid.",
+        "generatingTypical": "This step usually takes 1 to 3 minutes.",
+        "validatingTypical": "This step usually takes 2 to 5 minutes. The percentage is a time-based estimate; the real result shows in the terminal below."
+      },
       "title": "Generating the challenge",
       "lede": "This takes a few minutes. You can leave this page: the process keeps running on the server.",
       "terminalTitle": "runner // generation and validation",
@@ -1941,7 +1981,8 @@
       "pending": "Pending",
       "promptVersion": "Prompt {version}",
       "attempt": "Attempt {n}",
-      "showLog": "Runner output",
+      "showLog": "What the tests did",
+      "logHint": "Each line is a request the test suite made to the app, with the response code and time. A 400 or 404 may be exactly what the check expected.",
       "qa": "Reference tests vs. correct app and each bug",
       "qaOk": "All bugs detected",
       "perBug": "Result per seeded bug",
@@ -2000,10 +2041,10 @@
       "apiOnlyFullstack": "Fullstack roles use the HireMind template for now: own-repository challenges are HTTP API only in this phase.",
       "builtin": {
         "label": "HireMind template",
-        "description": "Our curated {template} template."
+        "description": "A new repository is generated for this vacancy in your organization ({template} template)."
       },
       "orgRepo": {
-        "label": "Our repo",
+        "label": "Your organization’s template",
         "description": "{repo} @ {sha} · {runtime}",
         "apiOnlyBadge": "API only"
       },
@@ -2022,6 +2063,42 @@
       "title": "Generation stopped",
       "body": "The job switched to a voice technical interview and generation stopped before it started: no AI was spent. If the job uses a challenge again, you can generate it.",
       "action": "Generate challenge"
+    },
+    "repo": {
+      "title": "Vacancy repository",
+      "status": {
+        "PENDING": "Creating",
+        "SYNCED": "Ready",
+        "FAILED": "Failed"
+      },
+      "lastSync": "Last sync {date}",
+      "neverSynced": "Not synced yet",
+      "errors": {
+        "github_unavailable": "GitHub didn’t respond. Try again in a moment.",
+        "github_denied": "The GitHub app isn’t allowed to create or write the repository in your organization. Check the app’s permissions.",
+        "template_unavailable": "The HireMind base template couldn’t be read.",
+        "content_unavailable": "The repository contents couldn’t be built.",
+        "internal": "Something failed on our side."
+      },
+      "failedNote": "This doesn’t block publishing the challenge or starting interviews.",
+      "retry": "Retry",
+      "missing": "This job does not have a repository in your GitHub organization yet.",
+      "create": "Create repository",
+      "createFailed": "Could not create it. You need an active GitHub organization connected in Integrations and a validated code challenge.",
+      "retryFailed": "The retry failed. Try again.",
+      "viewer": "View the repository contents",
+      "viewerError": "The contents couldn’t be loaded.",
+      "readme": "README (CHALLENGE.md)",
+      "files": "Repository files",
+      "pickFile": "Pick a file to see its contents.",
+      "truncated": "List truncated",
+      "fileTruncated": "Content truncated.",
+      "example": {
+        "summary": "Example of the README the vacancy repository will have",
+        "badge": "EXAMPLE",
+        "note": "A sample with the real structure. The repository is created in your organization once GitHub is connected and the challenge is validated, with your real stories.",
+        "body": "# Challenge title\n\n## How to run it\n1. Install dependencies: `npm ci`\n2. Start the app: `npm start` (listens on `PORT`, answers `GET /health`)\n\n## How to deliver\nPush to the default branch before the deadline. Only pushes received on time count.\n\n## User stories\n(The challenge stories go here with their Given / When / Then criteria)\n\n## API contract\n(The table of routes, HTTP codes and responses goes here)\n\n## Rules\n(Time available, AI assistant policy and permissions)\n"
+      }
     }
   },
   "candidateChallenge": {
@@ -2081,8 +2158,12 @@
       "deadline": "Due at {time}",
       "repoTitle": "Your repository",
       "repoOpen": "Open on GitHub",
-      "invitation": "Accept the GitHub invitation before cloning. It arrives by email and is also on",
-      "invitationLink": "the invitations page",
+      "invitation": "It also arrives at the email of your GitHub account.",
+      "invitationLink": "Accept the invitation",
+      "stepAccept": "1 · Accept the invitation",
+      "stepOpen": "2 · Open and clone your repository",
+      "repoNotFound": "If GitHub shows a 404, you have not accepted the invitation yet or you are signed in with another account.",
+      "repoNotFoundAs": "If GitHub shows a 404, you have not accepted the invitation yet or you are not signed in as @{username}.",
       "repoPending": "We're creating your repository. It will show up here in a few seconds.",
       "pushesTitle": "Pushes received",
       "pushesHint": "Refreshes every 10 s. Reception time is what counts.",
@@ -2104,7 +2185,8 @@
       "expired": {
         "title": "Time's up.",
         "body": "We're closing your repository and recording your last push on time. This page refreshes by itself."
-      }
+      },
+      "deliveryBranch": "Deliver ONLY on the “{branch}” branch, which already exists in your repository (if you don’t see it, create it with that name from main: it counts the same). Check it out, commit and open a Pull Request into main. The main branch does not count: pushes to main are ignored and the last on-time commit on “{branch}” is graded."
     },
     "submitted": {
       "label": "Submitted",
@@ -3680,14 +3762,14 @@
     "metaTitle": "GitHub integration",
     "eyebrow": "05 // Integrations · GitHub",
     "title": "GitHub",
-    "lede": "Connect your company’s GitHub to use your own repository as the base of technical challenges.",
+    "lede": "Connect your company’s GitHub organization. HireMind creates one repository per vacancy there, plus each candidate’s repository; your code never leaves your GitHub.",
     "loading": "Loading the GitHub connection",
     "readOnlyLabel": "READ",
     "readOnly": "Only the OWNER can change this integration. You can see its status and the base repository.",
     "toast": {
       "dismiss": "Dismiss notice",
       "connected": "GitHub connected",
-      "connectedBody": "Now pick the base repository.",
+      "connectedBody": "Now import the repositories you want to use as templates.",
       "errorTitle": "GitHub was not connected",
       "reasons": {
         "invalid_state": "The connection link expired or was opened in another browser. Start again from this page.",
@@ -3703,7 +3785,12 @@
       "repoInvalidBody": "{repo} didn’t pass validation. Check the problems below.",
       "homeSaved": "Saved where candidate repositories live",
       "disconnected": "GitHub disconnected",
-      "disconnectedBody": "The app is still installed on GitHub; uninstall it there if you no longer need it."
+      "disconnectedBody": "The app is still installed on GitHub; uninstall it there if you no longer need it.",
+      "templateImported": "Template imported",
+      "templateImportedBody": "{repo} is ready to use in your vacancies.",
+      "templateInvalid": "The template needs changes",
+      "templateInvalidBody": "{repo} didn’t pass validation. Check the problems.",
+      "templateRemoved": "Template removed"
     },
     "errors": {
       "disabled": "The GitHub integration isn’t configured on this server.",
@@ -3717,17 +3804,17 @@
       "generic": "Something failed on our side. Please try again."
     },
     "connect": {
-      "title": "Use your own repository",
-      "body": "HireMind reads your repository, writes the user stories and hidden tests on top of your code and validates them in the same isolated sandbox as our templates.",
+      "title": "Connect your GitHub organization",
+      "body": "HireMind creates a private repository per vacancy and each candidate’s repository in your organization. You can optionally import your own repositories as challenge templates.",
       "stepsLabel": "How it works",
       "steps": {
-        "install": "Install the HireMind GitHub App in your organization and give it access only to the repository you want to use.",
-        "config": "Add a hiremind.yml at the root that says how to install, start and health-check the app.",
-        "pick": "Pick the repository here. We validate it right away.",
-        "generate": "When you generate a challenge for an API role, choose “Our repo”."
+        "install": "Install the HireMind GitHub App in your organization and give it access to the repositories you choose.",
+        "vacancy": "When a vacancy’s challenge is validated, HireMind creates its repository in your organization.",
+        "candidates": "Each candidate gets a private repository inside your organization.",
+        "templates": "Optional: import your own repositories as templates for your vacancies."
       },
       "privacyTitle": "Your code stays yours",
-      "privacy": "The app only gets read access to the repositories you select. You can also keep each candidate’s repository inside your own organization.",
+      "privacy": "The app only gets read access to the repositories you select. Candidate repositories are created inside your own organization.",
       "privacyQuote": "Your code never leaves your GitHub.",
       "action": "Connect GitHub",
       "actionHint": "You’ll go to GitHub to approve the installation and come back here.",
@@ -3763,7 +3850,8 @@
       "branch": "branch {branch}",
       "loadMore": "Load more repositories",
       "loadingRepos": "Loading repositories",
-      "noRepos": "The app can’t see any repository yet. On GitHub, give the HireMind app access to the repository you want.",
+      "noRepos": "There are no repositories to import right now. If you want to use your own template, give the HireMind app access to that repository on GitHub and it will show up here.",
+      "manageAccess": "Manage access on GitHub",
       "none": "No repository selected yet.",
       "selected": "Selected",
       "revalidate": "Revalidate",
@@ -3952,6 +4040,37 @@
       "confirmBody": "HireMind stops reading {account}. The app stays installed on GitHub until you uninstall it there.",
       "confirm": "Disconnect",
       "cancel": "Go back"
+    },
+    "explain": {
+      "title": "What connecting GitHub gives you",
+      "vacancy": "One repository per vacancy in your organization, with the starting point the candidate will see.",
+      "candidates": "Candidate repositories are created inside your organization.",
+      "private": "Your code never leaves your GitHub: the app only reads the repositories you give it."
+    },
+    "templates": {
+      "title": "Your organization’s templates",
+      "lede": "Import repositories from your organization to use as a challenge base. Each needs a hiremind.yml; we validate it on import. Each vacancy picks its template.",
+      "count": "{count} of {max} templates",
+      "empty": "Nothing to do here: your jobs already use the HireMind template.",
+      "optional": "optional",
+      "advanced": "Advanced · use your own template (optional)",
+      "import": "Import a repository",
+      "importHint": "Pick a repository from your organization. It is validated on import.",
+      "importing": "Importing and validating…",
+      "valid": "Valid",
+      "invalid": "Needs changes",
+      "revalidate": "Revalidate",
+      "revalidating": "Validating",
+      "remove": "Remove",
+      "removeTitle": "Remove the template?",
+      "removeBody": "{repo} stops being offered in vacancies. Challenges already generated with it don’t change.",
+      "removeConfirm": "Remove",
+      "removeCancel": "Go back",
+      "full": "You reached the template limit. Remove one to import another.",
+      "details": "See validation",
+      "branch": "branch {branch}",
+      "readOnly": "Only the OWNER can import or remove templates.",
+      "inactive": "Templates are paused while the connection isn’t active."
     }
   },
   "notifications": {
@@ -4426,7 +4545,8 @@
         "overview": "Overview",
         "orgs": "Organizations",
         "users": "People",
-        "audit": "Audit log"
+        "audit": "Audit log",
+        "aiSpend": "AI spend"
       },
       "keywords": {
         "overview": "overview resumen cost ai spend platform",
@@ -4434,8 +4554,10 @@
         "users": "people users personas accounts suspend access",
         "audit": "audit log bitácora changes",
         "console": "console app company",
-        "createOrg": "new company create organization nueva empresa owner invite"
-      }
+        "createOrg": "new company create organization nueva empresa owner invite",
+        "aiSpend": "ai spend cost job interview tokens gasto vacante"
+      },
+      "back": "Back to the company console"
     },
     "overview": {
       "metaTitle": "Platform overview",
@@ -4482,8 +4604,13 @@
         "total": "Total",
         "showTable": "Show data table",
         "hideTable": "Hide table",
-        "empty": "No AI spend in this period."
-      }
+        "empty": "No AI spend in this period.",
+        "tablePagerLabel": "Daily table pages",
+        "prev": "Previous",
+        "next": "Next",
+        "pageStatus": "Page {page} of {pages}"
+      },
+      "spendLink": "See spend by job and interview"
     },
     "budget": {
       "title": "Monthly AI cap",
@@ -4642,6 +4769,10 @@
           "github__installation_suspend": "The GitHub app was suspended",
           "github__installation_unsuspend": "The GitHub app was reactivated",
           "github__repo_removed": "Removed a GitHub repository",
+          "github__vacancy_repo_created": "Created a vacancy repository on GitHub",
+          "github__vacancy_repo_updated": "Updated a vacancy repository on GitHub",
+          "github__template_imported": "Imported a GitHub template",
+          "github__template_removed": "Removed a GitHub template",
           "github__repo_selected": "Selected a GitHub repository",
           "grade__failed": "Grading failed",
           "grade__ready": "Grading is ready",
@@ -4697,7 +4828,8 @@
           "voice_session__expired": "A voice session expired unfinished",
           "voice_session__redeemed": "A voice session was opened"
         }
-      }
+      },
+      "spendLink": "See spend by job and interview"
     },
     "suspend": {
       "reason": "Reason",
@@ -4941,6 +5073,98 @@
       "none": "default",
       "system": "System",
       "to": "becomes"
+    },
+    "aiSpend": {
+      "metaTitle": "AI spend",
+      "orgEyebrow": "Your company",
+      "orgLede": "How much AI costs in your company by task, job and interview, month by month.",
+      "eyebrow": "05 // Platform",
+      "title": "AI spend",
+      "lede": "What AI costs by task, company, job and interview. Aggregates only: no candidate names.",
+      "loading": "Loading AI spend",
+      "unavailable": "AI spend by job and interview is not available yet. Try again in a few minutes.",
+      "month": "Month",
+      "orgFilter": "Filtered to one company",
+      "clearOrg": "Clear filter",
+      "none": "—",
+      "groupBy": {
+        "legend": "Group by",
+        "task": "By task",
+        "org": "By company",
+        "job": "By job",
+        "interview": "By interview"
+      },
+      "totals": {
+        "cost": "Cost",
+        "calls": "Calls",
+        "tokens": "Tokens (in / out)",
+        "average": "Average per interview",
+        "failedDetail": "{n} failed",
+        "tokensDetail": "input / output",
+        "averageDetail": "{n, plural, one {# interview with spend} other {# interviews with spend}}"
+      },
+      "columns": {
+        "task": "Task",
+        "org": "Company",
+        "job": "Job",
+        "interview": "Interview",
+        "calls": "Calls",
+        "failed": "Failed",
+        "tokens": "Tokens",
+        "cost": "Cost",
+        "share": "Share of total"
+      },
+      "tableCaption": "AI spend ({group}) · {period}",
+      "pagination": "AI spend pages",
+      "empty": "No AI spend in this period.",
+      "unattributed": {
+        "task": "No task",
+        "org": "No company",
+        "job": "No job",
+        "interview": "No interview"
+      },
+      "unattributedHint": "Unattributed spend (CVs, drafts, question generators)",
+      "deletedOrg": "Deleted company",
+      "deletedJob": "Deleted job",
+      "deletedInterview": "Deleted interview",
+      "tasks": {
+        "cv_profile": "Profile from CV",
+        "job_draft": "Job draft",
+        "behavioral_eval": "Behavioral evaluation",
+        "challenge_gen": "Challenge generation",
+        "challenge_gen_qa": "QA challenge generation",
+        "challenge_gen_product": "Product case generation",
+        "challenge_gen_accounting": "Accounting case generation",
+        "challenge_gen_audit": "Audit case generation",
+        "challenge_gen_hr": "HR case generation",
+        "challenge_gen_org_repo": "Challenge on the company repo",
+        "code_review": "Code review",
+        "grade_product": "Product case grading",
+        "grade_hr": "HR case grading",
+        "grade_case_writing": "Case writing grading",
+        "match_bug_report": "Bug report matching",
+        "defense_bank": "Defense question bank",
+        "defense_eval": "Defense evaluation",
+        "technical_questions": "Technical questions",
+        "technical_eval": "Technical interview evaluation",
+        "report_verdict": "Report verdict",
+        "candidate_feedback": "Candidate summary",
+        "candidate_profile_import": "Candidate profile import",
+        "behavioral_questions": "Behavioral questions"
+      },
+      "interviewStatuses": {
+        "INVITED": "Invited",
+        "CONSENTED": "Consented",
+        "BEHAVIORAL": "Behavioral round",
+        "CHALLENGE": "Challenge",
+        "GRADING": "Grading",
+        "DEFENSE": "Defense",
+        "TECHNICAL": "Technical interview",
+        "EVALUATING": "Evaluating",
+        "COMPLETED": "Completed",
+        "EXPIRED": "Expired",
+        "CANCELLED": "Cancelled"
+      }
     }
   },
   "demo": {
@@ -4981,6 +5205,7 @@
     "nav": {
       "label": "Page sections",
       "flow": "How it works",
+      "product": "Inside",
       "sample": "Sample",
       "security": "Security",
       "login": "Log in",
@@ -4990,11 +5215,29 @@
     "heroLogin": "Sign in",
     "titleLead": "The full technical interview, led by AI.",
     "titleAccent": "With evidence.",
-    "lede": "Voice with an avatar, a real challenge with hidden tests, code review, a defense on the candidate's own code and a report where every score cites its line or its minute of audio.",
+    "lede": "Voice with an avatar, a real challenge with hidden tests, code review, a defense on the candidate's own code and a report where <mark>every score cites its line or its minute of audio</mark>.",
     "facts": {
       "noSignup": "No sign-up",
       "fictional": "Fictional company and candidates",
       "liveRound": "1 live 3-min round"
+    },
+    "stats": {
+      "stages": {
+        "label": "stages",
+        "note": "from the first question to the verdict"
+      },
+      "roles": {
+        "label": "roles",
+        "note": "engineering, QA, product and more"
+      },
+      "stories": {
+        "label": "stories per challenge",
+        "note": "60 minutes, with hidden tests"
+      },
+      "languages": {
+        "label": "languages",
+        "note": "Spanish and English, voice included"
+      }
     },
     "demo": {
       "cta": "Try the demo (2 min)",
@@ -5772,10 +6015,59 @@
         }
       }
     },
+    "product": {
+      "eyebrow": "Inside",
+      "title": "Every score, with its proof.",
+      "lede": "Screenshots of the real console, with the demo's sample interview (the console is shown in Spanish).",
+      "report": {
+        "eyebrow": "Report",
+        "title": "The verdict, and what it's made of.",
+        "body": "A 0 to 100 score weighted across the four parts of the interview. The AI can only pick a verdict inside the band that score allows; a person can change it, with a reason.",
+        "p1": "Weights per opening: behavioral, tests, review and defense",
+        "p2": "The AI proposes and the recruiter decides; every adjustment stays in the history",
+        "p3": "A PDF of the report and a link to share it",
+        "window": "hiremind · report for Valeria Ortiz",
+        "alt": "A candidate's report: final score of 78.9 out of 100 with a bar showing what it is made of, a Hire verdict inside its band and the table of the four parts with weight, score and points."
+      },
+      "star": {
+        "eyebrow": "Behavioral round",
+        "title": "What they said, with the exact minute.",
+        "body": "Lucía sorts each answer into Situation, Task, Action and Result. What the person did not mention is marked as such, not made up.",
+        "p1": "Each story quotes the exact words and their minute in the audio",
+        "p2": "Completeness percentage per story",
+        "window": "hiremind · behavioral round · STAR stories",
+        "alt": "Two STAR stories from the behavioral round: each split into situation, task, action and result, with verbatim quotes and their audio minute; in the second one, task and result read \"Not mentioned\"."
+      },
+      "review": {
+        "eyebrow": "Code review",
+        "title": "Comments on the real diff.",
+        "body": "The AI reviews what the person pushed to their repository and comments line by line, with severity, category and a concrete suggestion.",
+        "p1": "Comments anchored to file and line",
+        "p2": "Step through them with J and K, hands on the keyboard",
+        "window": "hiremind · code review · tickets.service.ts",
+        "alt": "Diff of tickets.service.ts with a comment on line 22: medium severity, validation and errors category, and a code suggestion."
+      },
+      "tests": {
+        "caption": "Hidden tests per user story and acceptance criterion.",
+        "window": "hiremind · challenge grading",
+        "alt": "Challenge grading: 79 out of 100, score per part (hidden tests, code review and static signals) and test results per user story and criterion."
+      },
+      "rubric": {
+        "caption": "A seven-dimension rubric; every grade cites file and line.",
+        "window": "hiremind · code review rubric",
+        "alt": "Code review rubric with seven dimensions graded 1 to 4; each with its explanation and a file-and-line citation."
+      }
+    },
     "mobile": {
       "eyebrow": "On the phone",
       "title": "The interview fits in your pocket.",
       "lede": "Candidates view the opening, apply and talk to Lucía from their phone's browser, with nothing to install. Recruiters review the report wherever they are.",
+      "gallery": "Screenshots of the app on a phone",
+      "caption": {
+        "careers": "Candidate · careers",
+        "room": "Candidate · round with Lucía",
+        "report": "Recruiter · report"
+      },
       "alt": {
         "careers": "A company careers page on a phone",
         "room": "The behavioral round room with Lucía on a phone",
@@ -5885,6 +6177,7 @@
       }
     },
     "closing": {
+      "eyebrow": "Live demo",
       "title": "Try it as a recruiter in 2 minutes.",
       "body": "A demo company just for you, with a complete interview ready and one live voice round."
     },

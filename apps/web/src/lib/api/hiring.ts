@@ -44,6 +44,8 @@ import {
   type TechnicalQuestionRegenerateResponse,
   type TechnicalQuestionsGenerateRequest,
   type TechnicalQuestionsGenerateResponse,
+  platformAiSpendSchema,
+  type PlatformAiSpend,
 } from '@hiremind/shared';
 import { apiClient, type ApiClient } from './client';
 import { collectPages, toQuery, type PageParams } from './page-query';
@@ -63,6 +65,8 @@ export interface CandidateListParams extends PageParams {
 
 export interface JobListParams extends PageParams {
   readonly status?: Job['status'] | undefined;
+  /** Búsqueda por título. */
+  readonly q?: string | undefined;
 }
 
 const seg = encodeURIComponent;
@@ -82,7 +86,7 @@ export function createHiringApi(client: ApiClient = apiClient) {
     draftJob(orgId: string, body: JobDraftRequest, signal?: AbortSignal): Promise<JobDraft> {
       return client.json(`${org(orgId)}/jobs/draft`, { body, schema: jobDraftSchema, signal });
     },
-    /** Modo TECHNICAL_INTERVIEW: la IA propone 5-8 preguntas con sus puntos esperados. */
+    /** Modo TECHNICAL_INTERVIEW: la IA propone 3-8 preguntas con sus puntos esperados. */
     generateTechnicalQuestions(
       orgId: string,
       body: TechnicalQuestionsGenerateRequest,
@@ -132,7 +136,12 @@ export function createHiringApi(client: ApiClient = apiClient) {
     },
     /** Una página de vacantes (las más nuevas primero). */
     listJobs(orgId: string, signal?: AbortSignal, params: JobListParams = {}): Promise<Page<Job>> {
-      const qs = toQuery({ status: params.status, cursor: params.cursor, limit: params.limit });
+      const qs = toQuery({
+        status: params.status,
+        q: params.q,
+        cursor: params.cursor,
+        limit: params.limit,
+      });
       return client.json(`${org(orgId)}/jobs${qs}`, { schema: jobListSchema, signal });
     },
     /** Todas las vacantes (acotado) para selectores y filtros; `status` filtra en la API. */
@@ -214,16 +223,23 @@ export function createHiringApi(client: ApiClient = apiClient) {
       });
     },
     /** multipart: name, email y el archivo `cv` (PDF). */
-    createCandidate(orgId: string, input: CandidateInput, cv: Blob, fileName: string) {
+    createCandidate(orgId: string, input: CandidateInput, cv?: Blob, fileName?: string) {
       const form = new FormData();
       form.set('name', input.name);
       form.set('email', input.email);
-      form.set('cv', cv, fileName);
+      if (cv) form.set('cv', cv, fileName ?? 'cv.pdf');
       return client.json(`${org(orgId)}/candidates`, { body: form, schema: candidateSchema });
     },
     getCandidate(orgId: string, candidateId: string, signal?: AbortSignal): Promise<Candidate> {
       return client.json(`${org(orgId)}/candidates/${seg(candidateId)}`, {
         schema: candidateSchema,
+        signal,
+      });
+    },
+    /** Gasto de IA de la empresa (solo OWNER). La query viene de `spendApiQuery`. */
+    getAiSpend(orgId: string, query: string, signal?: AbortSignal): Promise<PlatformAiSpend> {
+      return client.json(`${org(orgId)}/ai-spend${query}`, {
+        schema: platformAiSpendSchema,
         signal,
       });
     },

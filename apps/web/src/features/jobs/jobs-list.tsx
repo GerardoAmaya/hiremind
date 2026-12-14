@@ -2,19 +2,32 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import type { Job } from '@hiremind/shared';
-import { buttonVariants, DataTable, PageHeader, StatusChip, Tag } from '@hiremind/ui';
+import { useEffect, useId, useState } from 'react';
+import { JOB_SEARCH_MAX, type Job } from '@hiremind/shared';
+import {
+  buttonVariants,
+  DataTable,
+  PageHeader,
+  Pager,
+  SearchInput,
+  SegmentedControl,
+  StatusChip,
+  Tag,
+} from '@hiremind/ui';
 import { useDateFormat } from '@/features/shell/format';
 import { LoadState } from '@/features/shell/load-state';
 import { CareersLinkPanel } from '@/features/careers/careers-link-panel';
 import { useSession } from '@/features/shell/session-context';
-import { ListLoadMore } from '@/features/shell/list-load-more';
 import { useCursorList } from '@/features/shell/use-cursor-list';
+import { usePagedList } from '@/features/shell/use-paged-list';
 import { hiringApi } from '@/lib/api/hiring';
 import { jobTone } from '@/lib/hiring/status';
 
-/** Vacantes por página: la lista se lee de un vistazo y "Cargar más" trae el resto. */
+/** Vacantes por página. */
 const JOBS_PAGE_SIZE = 10;
+const SEARCH_DEBOUNCE_MS = 250;
+const STATUS_FILTERS = ['all', 'OPEN', 'DRAFT', 'CLOSED'] as const;
+type StatusFilter = (typeof STATUS_FILTERS)[number];
 
 export function JobsList() {
   const t = useTranslations('jobs');
@@ -22,9 +35,31 @@ export function JobsList() {
   const ts = useTranslations('jobs.statuses');
   const { organization } = useSession();
   const dates = useDateFormat();
-  const list = useCursorList(`jobs:${organization.id}`, (cursor, signal) =>
-    hiringApi.listJobs(organization.id, signal, { cursor, limit: JOBS_PAGE_SIZE }),
+  const tp = useTranslations('common.pager');
+  const uid = useId();
+  const [query, setQuery] = useState('');
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<StatusFilter>('all');
+  // La búsqueda espera a que se deje de escribir para no pedir una lista por tecla.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearch(query.trim());
+    }, SEARCH_DEBOUNCE_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [query]);
+  const listKey = `jobs:${organization.id}:${status}:${search}`;
+  const list = useCursorList(listKey, (cursor, signal) =>
+    hiringApi.listJobs(organization.id, signal, {
+      status: status === 'all' ? undefined : status,
+      q: search || undefined,
+      cursor,
+      limit: JOBS_PAGE_SIZE,
+    }),
   );
+  const paged = usePagedList(listKey, list, JOBS_PAGE_SIZE);
+  const filtered = search !== '' || status !== 'all';
 
   return (
     <div className="space-y-8">
@@ -40,24 +75,56 @@ export function JobsList() {
       />
       {/* La página pública de empleos se gestiona desde donde se publican las vacantes. */}
       <CareersLinkPanel />
+      <search aria-label={t('filters.label')} className="flex flex-wrap items-end gap-4">
+        <div className="flex min-w-0 flex-1 items-stretch border border-control bg-panel sm:max-w-md">
+          <SearchInput
+            id={`${uid}-q`}
+            label={t('filters.search')}
+            placeholder={t('filters.placeholder')}
+            clearLabel={t('filters.clear')}
+            shortcut="/"
+            maxLength={JOB_SEARCH_MAX}
+            value={query}
+            onValueChange={setQuery}
+            className="min-w-0 flex-1"
+          />
+        </div>
+        <div className="overflow-x-auto">
+          <SegmentedControl<StatusFilter>
+            name="jobs-status-filter"
+            legend={t('filters.status')}
+            size="sm"
+            className="min-w-max"
+            value={status}
+            onChange={setStatus}
+            options={STATUS_FILTERS.map((value) => ({
+              value,
+              label: value === 'all' ? t('filters.all') : ts(value),
+            }))}
+          />
+        </div>
+      </search>
       <LoadState resource={list.resource} onRetry={list.reload} loadingLabel={t('loading')}>
-        {(jobs) => (
-          <div data-tour="jobs-table">
+        {() => (
+          <div data-tour="jobs-table" className="space-y-3">
             <DataTable<Job>
               caption={t('tableCaption')}
-              rows={jobs}
-              loadingRows={list.loadingMore ? 3 : 0}
+              rows={paged.rows}
               rowKey={(job) => job.id}
               empty={
-                <span className="space-y-3">
-                  <span className="block">{t('empty')}</span>
-                  <Link
-                    href="/app/jobs/new"
-                    className="font-mono text-xs text-amber-text underline"
-                  >
-                    {t('emptyCta')}
-                  </Link>
-                </span>
+                filtered ? (
+                  t('filters.empty')
+                ) : (
+                  <span className="space-y-3">
+                    <span className="block">{t('empty')}</span>
+                    <Link
+                      href="/app/jobs/new"
+                      className="font-mono text-xs text-amber-text underline"
+                    >
+                      {t('emptyCta')}
+                    </Link>
+                  </span>
+                )
               }
               columns={[
                 {
@@ -127,7 +194,23 @@ export function JobsList() {
                 },
               ]}
             />
-            <ListLoadMore list={list} />
+            {paged.pages > 1 || paged.page > 1 ? (
+              <Pager
+                page={paged.page}
+                pages={paged.pages}
+                onPage={paged.go}
+                label={t('filters.pagerLabel')}
+                labels={{
+                  prev: tp('prev'),
+                  next: tp('next'),
+                  status: paged.loadingNext
+                    ? tp('loading')
+                    : list.moreError
+                      ? tp('error')
+                      : tp('status', { page: paged.page }),
+                }}
+              />
+            ) : null}
           </div>
         )}
       </LoadState>

@@ -8,6 +8,7 @@ export {
 } from './components/google-sign-in';
 export { HudFrame, type HudFrameProps } from './components/hud-frame';
 export { PhoneFrame, type PhoneFrameProps } from './components/phone-frame';
+export { WindowFrame, type WindowFrameProps } from './components/window-frame';
 export { MonoLabel } from './components/mono-label';
 export { Notice, type NoticeProps } from './components/notice';
 export {
@@ -220,6 +221,7 @@ export {
   type ChartCategory,
   type ChartSeries,
   type ChartTone,
+  type StackedBarChartPagerLabels,
   type StackedBarChartProps,
 } from './components/stacked-bar-chart';
 export { Tour, type TourLabels, type TourProps, type TourStep } from './components/tour';
@@ -240,3 +242,9 @@ export {
   type ResolvedTheme,
   type ThemePreference,
 } from './theme';
+export {
+  MarkdownView,
+  parseMarkdown,
+  type MarkdownBlock,
+  type MarkdownViewProps,
+} from './components/markdown-view';

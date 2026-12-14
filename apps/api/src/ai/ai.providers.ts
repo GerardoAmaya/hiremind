@@ -233,6 +233,9 @@ export class PrismaAiCallRecorder implements AiCallRecorder {
       errorCode: call.errorCode,
       // F5: solo un id opaco (p. ej. `grade:<uuid>`), acotado.
       correlationId: call.correlationId?.slice(0, 80) ?? null,
+      // Atribución del gasto: ids opacos sin FK (el historial sobrevive a los borrados).
+      jobId: call.jobId ?? null,
+      interviewId: call.interviewId ?? null,
     };
     if (call.organizationId === null) {
       // createMany: sin RETURNING. La política de lectura de AiCall no deja ver filas sin empresa
@@ -295,6 +298,7 @@ export function createConfiguredAiService(env: ApiEnv, recorder: AiCallRecorder)
     geminiTextModel: env.GEMINI_TEXT_MODEL,
     anthropicApiKey: env.ANTHROPIC_API_KEY,
     anthropicModel: env.ANTHROPIC_MODEL,
+    anthropicChallengeModel: env.ANTHROPIC_CHALLENGE_MODEL,
   });
   return createAiService({
     providers,

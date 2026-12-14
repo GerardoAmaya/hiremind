@@ -7,6 +7,7 @@ import {
   AiQuotaService,
   type AiRequestBuilders,
 } from '../ai/ai.providers.js';
+import { extractPdfLinks, profileLinksFromPdf } from '../candidate-account/pdf-links.js';
 import { DbService } from '../db/db.service.js';
 import { JobQueue } from '../queue/job-queue.js';
 import { StorageService } from '../storage/storage.service.js';
@@ -72,6 +73,9 @@ export class CvProfileProcessor implements OnModuleInit {
     const result = await this.ai.run(request, { organizationId: job.organizationId });
     const profile = candidateProfileSchema.safeParse(result);
     if (!profile.success) throw new AiError('invalid_output', 'CV profile failed validation');
+    // Perfiles de GitHub y LinkedIn enlazados en el PDF: lectura local, sin IA y sin visitarlos.
+    // Va DESPUÉS de la IA: corre en un worker y no debe retrasar la llamada ni su registro.
+    const links = profileLinksFromPdf(await extractPdfLinks(pdf).catch(() => []));
 
     await this.db.asOrg(job.organizationId, (tx) =>
       tx.candidate.updateMany({
@@ -79,6 +83,7 @@ export class CvProfileProcessor implements OnModuleInit {
         data: {
           profileStatus: 'READY',
           profile: profile.data,
+          links,
           profilePromptRef: request.promptRef,
         },
       }),

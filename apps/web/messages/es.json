@@ -23,6 +23,13 @@
         "system": "Tema: sistema"
       }
     },
+    "pager": {
+      "prev": "Anterior",
+      "next": "Siguiente",
+      "status": "Página {page}",
+      "loading": "Cargando la página siguiente…",
+      "error": "No se pudo cargar la página siguiente. Intenta de nuevo."
+    },
     "pagination": {
       "more": "Cargar más",
       "loading": "Cargando…",
@@ -242,6 +249,7 @@
       "jobs": "Vacantes",
       "candidates": "Candidatos",
       "interviews": "Entrevistas",
+      "aiSpend": "Gasto de IA",
       "integrations": "Integraciones",
       "admin": "Panel de la plataforma",
       "applications": "Aplicaciones"
@@ -256,6 +264,7 @@
       "inviteInterview": "invitar entrevista magic link invite",
       "interviewDetail": "entrevista detalle conductual grabación",
       "integrations": "github integraciones integrations repo settings ajustes",
+      "aiSpend": "gasto ia tokens costo consumo uso spend",
       "admin": "admin plataforma platform super empresas orgs",
       "compareCandidates": "comparar candidatos matriz ranking vacante lado a lado",
       "archivedCandidates": "archivados archived ocultos restaurar candidatos",
@@ -315,6 +324,16 @@
     "loading": "Cargando vacantes",
     "tableCaption": "Vacantes de la organización",
     "empty": "Todavía no hay vacantes.",
+    "filters": {
+      "label": "Filtrar vacantes",
+      "search": "Buscar por título",
+      "placeholder": "Buscar vacante",
+      "clear": "Borrar búsqueda",
+      "status": "Estado",
+      "all": "Todas",
+      "empty": "Ninguna vacante coincide con el filtro.",
+      "pagerLabel": "Páginas de vacantes"
+    },
     "emptyCta": "Crear la primera",
     "columns": {
       "title": "Vacante",
@@ -663,7 +682,7 @@
         },
         "TECHNICAL_INTERVIEW": {
           "label": "Entrevista técnica",
-          "description": "Tras la ronda conductual, entre 5 y 8 preguntas técnicas fijas por voz, de unos 25 minutos. Sin reto."
+          "description": "Tras la ronda conductual, entre 3 y 8 preguntas técnicas fijas por voz, de hasta unos 25 minutos. Sin reto."
         }
       }
     },
@@ -823,7 +842,8 @@
     "profileStatus": {
       "PENDING": "Procesando",
       "READY": "Listo",
-      "FAILED": "Falló"
+      "FAILED": "Falló",
+      "NONE": "Sin CV"
     },
     "showArchived": "Mostrar archivados",
     "showArchivedDetail": "Los candidatos archivados no aparecen en la lista ni se pueden invitar hasta restaurarlos.",
@@ -847,10 +867,10 @@
     "serverRejected": "El servidor rechazó los datos o el archivo. Revisa que el CV sea un PDF válido.",
     "name": "Nombre completo",
     "email": "Correo",
-    "cv": "CV (PDF)",
+    "cv": "CV en PDF (opcional)",
     "dropTitle": "Arrastra el PDF aquí",
     "dropBody": "o pulsa para elegir un archivo",
-    "cvHint": "Solo PDF, hasta {mb} MB. Se guarda en almacenamiento privado y solo se abre con enlaces que caducan.",
+    "cvHint": "Opcional: sin CV, la entrevista no se apoya en la experiencia previa. Solo PDF, hasta {mb} MB. Se guarda en almacenamiento privado y solo se abre con enlaces que caducan.",
     "fileErrors": {
       "empty": "El archivo está vacío.",
       "type": "Solo se aceptan archivos PDF.",
@@ -895,6 +915,11 @@
     "aiDisclaimer": "Perfil generado por IA a partir del CV. Puede contener errores: contrástalo en la entrevista.",
     "cvTitle": "CV original",
     "noCv": "Sin CV adjunto.",
+    "noProfileTag": "Sin CV",
+    "noProfileTitle": "Este candidato se agregó sin CV.",
+    "noProfileBody": "No hay perfil extraído. La entrevista funciona igual: la entrevistadora pregunta sin apoyarse en el CV.",
+    "linksTitle": "Enlaces",
+    "linksNote": "Tomados de su aplicación o de los enlaces de su CV. HireMind no los visita ni los verifica.",
     "viewCv": "Ver CV",
     "renewCv": "Generar enlace nuevo",
     "openCv": "Abrir CV",
@@ -992,6 +1017,8 @@
     "job": "Vacante",
     "candidate": "Candidato",
     "pickJob": "Elige una vacante",
+    "noMatch": "Nada coincide con la búsqueda.",
+    "chosen": "elegido",
     "pickCandidate": "Elige un candidato",
     "submit": "Enviar invitación",
     "submitting": "Enviando",
@@ -1599,8 +1626,9 @@
       "meta": "Modelo {model} · prompt {prompt} · {discarded, plural, =0 {sin evidencias descartadas} one {# evidencia descartada por no aparecer en la transcripción} other {# evidencias descartadas por no aparecer en la transcripción}} · {at}",
       "stories": "Historias STAR ({n})",
       "noStories": "El evaluador no identificó historias completas.",
-      "completeness": "{pct}% completa",
-      "completenessLabel": "Completitud STAR",
+      "completeness": "Estructura STAR {pct}%",
+      "completenessLabel": "Estructura STAR",
+      "storiesNote": "El porcentaje mide cuántas partes de la historia están presentes (situación, tarea, acción, resultado), no si la respuesta fue buena. La calidad se puntúa en las competencias.",
       "star": {
         "situation": {
           "letter": "S",
@@ -1897,6 +1925,18 @@
     "generate": "Generar reto",
     "generating": "Encolando",
     "live": {
+      "progress": {
+        "phase": "Paso {n} de {total}",
+        "generating": "La IA está escribiendo el reto",
+        "validating": "El runner está validando el reto",
+        "estimate": "~{percent}% estimado",
+        "elapsed": "lleva {time}",
+        "meter": "Avance estimado de la generación",
+        "generatingDetail": "Se escriben las historias de usuario con sus criterios, el contrato de la API y los tests ocultos, y se revisa que cumplan las reglas del reto.",
+        "validatingDetail": "En GitHub Actions se instala la solución de referencia, se arranca y se corren los tests ocultos contra ella. Todos deben pasar para dar el reto por válido.",
+        "generatingTypical": "Este paso suele tardar de 1 a 3 minutos.",
+        "validatingTypical": "Este paso suele tardar de 2 a 5 minutos. El porcentaje es una estimación por tiempo; el resultado real aparece en la terminal de abajo."
+      },
       "title": "Generando el reto",
       "lede": "Tarda unos minutos. Puedes salir de esta página: el proceso sigue en el servidor.",
       "terminalTitle": "runner // generación y validación",
@@ -1941,7 +1981,8 @@
       "pending": "Pendiente",
       "promptVersion": "Prompt {version}",
       "attempt": "Intento {n}",
-      "showLog": "Salida del runner",
+      "showLog": "Qué hicieron los tests",
+      "logHint": "Cada línea es una petición que hicieron las pruebas a la app, con el código de respuesta y el tiempo. Un 400 o un 404 puede ser justo lo que la prueba esperaba.",
       "qa": "Tests de referencia vs. app correcta y cada falla",
       "qaOk": "Todas las fallas detectadas",
       "perBug": "Resultado por falla sembrada",
@@ -2000,10 +2041,10 @@
       "apiOnlyFullstack": "Los puestos fullstack usan por ahora la plantilla de HireMind: los retos sobre repositorio propio son solo de API HTTP en esta fase.",
       "builtin": {
         "label": "Plantilla de HireMind",
-        "description": "Nuestra plantilla curada {template}."
+        "description": "Se genera un repositorio nuevo para esta vacante en tu organización (plantilla {template})."
       },
       "orgRepo": {
-        "label": "Nuestro repo",
+        "label": "Plantilla de tu organización",
         "description": "{repo} @ {sha} · {runtime}",
         "apiOnlyBadge": "Solo API"
       },
@@ -2022,6 +2063,42 @@
       "title": "Generación detenida",
       "body": "La vacante pasó a entrevista técnica por voz y la generación se detuvo antes de empezar: no se gastó IA. Si la vacante vuelve a usar reto, puedes generarlo.",
       "action": "Generar reto"
+    },
+    "repo": {
+      "title": "Repositorio de la vacante",
+      "status": {
+        "PENDING": "Creando",
+        "SYNCED": "Listo",
+        "FAILED": "Falló"
+      },
+      "lastSync": "Última sincronización {date}",
+      "neverSynced": "Aún sin sincronizar",
+      "errors": {
+        "github_unavailable": "GitHub no respondió. Intenta de nuevo en un momento.",
+        "github_denied": "La app de GitHub no tiene permiso para crear o escribir el repositorio en tu organización. Revisa los permisos de la app.",
+        "template_unavailable": "No se pudo leer la plantilla base de HireMind.",
+        "content_unavailable": "No se pudo armar el contenido del repositorio.",
+        "internal": "Algo falló de nuestro lado."
+      },
+      "failedNote": "Esto no bloquea publicar el reto ni iniciar entrevistas.",
+      "retry": "Reintentar",
+      "missing": "Esta vacante todavía no tiene un repositorio en tu organización de GitHub.",
+      "create": "Crear repositorio",
+      "createFailed": "No se pudo crear. Necesitas una organización de GitHub conectada y activa en Integraciones, y un reto de código ya validado.",
+      "retryFailed": "No se pudo reintentar. Intenta de nuevo.",
+      "viewer": "Ver el contenido del repositorio",
+      "viewerError": "No se pudo cargar el contenido.",
+      "readme": "README (CHALLENGE.md)",
+      "files": "Archivos del repositorio",
+      "pickFile": "Elige un archivo para ver su contenido.",
+      "truncated": "Lista recortada",
+      "fileTruncated": "Contenido recortado.",
+      "example": {
+        "summary": "Ejemplo del README que tendrá el repositorio de la vacante",
+        "badge": "EJEMPLO",
+        "note": "Es una muestra con la estructura real. El repositorio se crea en tu organización cuando conectas GitHub y se valida el reto, con tus historias reales.",
+        "body": "# Título del reto\n\n## Cómo correrlo\n1. Instala las dependencias: `npm ci`\n2. Arranca la app: `npm start` (escucha en `PORT`, responde `GET /health`)\n\n## Cómo entregar\nHaz push a la rama por defecto antes de la hora límite. Solo cuentan los pushes recibidos a tiempo.\n\n## Historias de usuario\n(Aquí van las HUs del reto con sus criterios Dado / Cuando / Entonces)\n\n## Contrato de la API\n(Aquí va la tabla de rutas, códigos HTTP y respuestas)\n\n## Reglas\n(Tiempo disponible, uso de asistentes de IA y permisos)\n"
+      }
     }
   },
   "candidateChallenge": {
@@ -2081,8 +2158,12 @@
       "deadline": "Vence a las {time}",
       "repoTitle": "Tu repositorio",
       "repoOpen": "Abrir en GitHub",
-      "invitation": "Acepta la invitación de GitHub antes de clonar. Llega a tu correo y también está en",
-      "invitationLink": "la página de invitaciones",
+      "invitation": "También llega al correo de tu cuenta de GitHub.",
+      "invitationLink": "Aceptar la invitación",
+      "stepAccept": "1 · Acepta la invitación",
+      "stepOpen": "2 · Abre y clona tu repositorio",
+      "repoNotFound": "Si GitHub muestra 404, todavía no aceptaste la invitación o entraste con otra cuenta.",
+      "repoNotFoundAs": "Si GitHub muestra 404, todavía no aceptaste la invitación o no entraste como @{username}.",
       "repoPending": "Estamos creando tu repositorio. Aparecerá aquí en unos segundos.",
       "pushesTitle": "Pushes recibidos",
       "pushesHint": "Se actualiza cada 10 s. Cuenta la hora de recepción.",
@@ -2104,7 +2185,8 @@
       "expired": {
         "title": "Se acabó el tiempo.",
         "body": "Estamos cerrando tu repositorio y registrando tu último push a tiempo. Esta página se actualiza sola."
-      }
+      },
+      "deliveryBranch": "Entrega SOLO en la rama «{branch}», que ya existe en tu repositorio (si no la ves, créala con ese nombre desde main: cuenta igual). Haz checkout, commitea y abre un Pull Request hacia main. La rama main no cuenta: los pushes a main se ignoran y se califica el último commit de «{branch}» recibido a tiempo."
     },
     "submitted": {
       "label": "Entregado",
@@ -3680,14 +3762,14 @@
     "metaTitle": "Integración con GitHub",
     "eyebrow": "05 // Integraciones · GitHub",
     "title": "GitHub",
-    "lede": "Conecta el GitHub de tu empresa para usar tu propio repositorio como base de los retos técnicos.",
+    "lede": "Conecta la organización de GitHub de tu empresa. HireMind crea ahí un repositorio por vacante y los repositorios de los candidatos; tu código nunca sale de tu GitHub.",
     "loading": "Cargando la conexión con GitHub",
     "readOnlyLabel": "LECTURA",
     "readOnly": "Solo el OWNER puede cambiar esta integración. Puedes ver su estado y el repositorio base.",
     "toast": {
       "dismiss": "Cerrar aviso",
       "connected": "GitHub conectado",
-      "connectedBody": "Ahora elige el repositorio base.",
+      "connectedBody": "Ahora importa los repositorios que quieras usar como plantillas.",
       "errorTitle": "No se conectó GitHub",
       "reasons": {
         "invalid_state": "El enlace de conexión venció o se abrió en otro navegador. Empieza de nuevo desde esta página.",
@@ -3703,7 +3785,12 @@
       "repoInvalidBody": "{repo} no pasó la validación. Revisa los problemas de abajo.",
       "homeSaved": "Se guardó dónde viven los repos de los candidatos",
       "disconnected": "GitHub desconectado",
-      "disconnectedBody": "La app sigue instalada en GitHub; desinstálala allí si ya no la necesitas."
+      "disconnectedBody": "La app sigue instalada en GitHub; desinstálala allí si ya no la necesitas.",
+      "templateImported": "Plantilla importada",
+      "templateImportedBody": "{repo} está lista para usarse en tus vacantes.",
+      "templateInvalid": "La plantilla necesita cambios",
+      "templateInvalidBody": "{repo} no pasó la validación. Revisa los problemas.",
+      "templateRemoved": "Plantilla quitada"
     },
     "errors": {
       "disabled": "La integración con GitHub no está configurada en este servidor.",
@@ -3717,17 +3804,17 @@
       "generic": "Algo falló de nuestro lado. Inténtalo de nuevo."
     },
     "connect": {
-      "title": "Usa tu propio repositorio",
-      "body": "HireMind lee tu repositorio, escribe las historias de usuario y los tests ocultos sobre tu código y los valida en el mismo sandbox aislado que nuestras plantillas.",
+      "title": "Conecta tu organización de GitHub",
+      "body": "HireMind crea en tu organización un repositorio privado por vacante y los repositorios de cada candidato. Opcionalmente puedes importar repositorios tuyos como plantillas de reto.",
       "stepsLabel": "Cómo funciona",
       "steps": {
-        "install": "Instala la GitHub App de HireMind en tu organización y dale acceso solo al repositorio que quieres usar.",
-        "config": "Agrega un hiremind.yml en la raíz que diga cómo instalar, arrancar y comprobar la app.",
-        "pick": "Elige el repositorio aquí. Lo validamos al momento.",
-        "generate": "Al generar un reto para un puesto API, elige “Nuestro repo”."
+        "install": "Instala la app de GitHub de HireMind en tu organización y dale acceso a los repositorios que quieras.",
+        "vacancy": "Al validar el reto de una vacante, HireMind crea su repositorio en tu organización.",
+        "candidates": "Cada candidato recibe su repositorio privado dentro de tu organización.",
+        "templates": "Opcional: importa repositorios tuyos como plantillas para tus vacantes."
       },
       "privacyTitle": "Tu código sigue siendo tuyo",
-      "privacy": "La app solo recibe acceso de lectura a los repositorios que elijas. También puedes dejar el repositorio de cada candidato dentro de tu propia organización.",
+      "privacy": "La app solo recibe acceso de lectura a los repositorios que elijas. Los repositorios de los candidatos se crean dentro de tu propia organización.",
       "privacyQuote": "Su código no sale de su GitHub.",
       "action": "Conectar GitHub",
       "actionHint": "Irás a GitHub para aprobar la instalación y volverás aquí.",
@@ -3763,7 +3850,8 @@
       "branch": "rama {branch}",
       "loadMore": "Cargar más repositorios",
       "loadingRepos": "Cargando repositorios",
-      "noRepos": "La app todavía no ve ningún repositorio. En GitHub, da acceso a la app de HireMind al repositorio que quieres.",
+      "noRepos": "No hay repositorios para importar por ahora. Si quieres usar una plantilla propia, da acceso a la app de HireMind a ese repositorio en GitHub y aparecerá aquí.",
+      "manageAccess": "Administrar acceso en GitHub",
       "none": "Aún no hay un repositorio elegido.",
       "selected": "Elegido",
       "revalidate": "Revalidar",
@@ -3952,6 +4040,37 @@
       "confirmBody": "HireMind deja de leer {account}. La app sigue instalada en GitHub hasta que la desinstales allí.",
       "confirm": "Desconectar",
       "cancel": "Volver"
+    },
+    "explain": {
+      "title": "Qué te da conectar GitHub",
+      "vacancy": "Un repositorio por vacante en tu organización, con el punto de partida que verá el candidato.",
+      "candidates": "Los repositorios de los candidatos se crean dentro de tu organización.",
+      "private": "Tu código nunca sale de tu GitHub: la app solo lee los repositorios que le des."
+    },
+    "templates": {
+      "title": "Plantillas de tu organización",
+      "lede": "Importa repositorios de tu organización para usarlos como base de un reto. Cada uno necesita un hiremind.yml; lo validamos al importarlo. Cada vacante elige su plantilla.",
+      "count": "{count} de {max} plantillas",
+      "empty": "No necesitas hacer nada aquí: tus vacantes ya usan la plantilla de HireMind.",
+      "optional": "opcional",
+      "advanced": "Avanzado · usar una plantilla propia (opcional)",
+      "import": "Importar un repositorio",
+      "importHint": "Elige un repositorio de tu organización. Se valida al importarlo.",
+      "importing": "Importando y validando…",
+      "valid": "Válida",
+      "invalid": "Necesita cambios",
+      "revalidate": "Revalidar",
+      "revalidating": "Validando",
+      "remove": "Quitar",
+      "removeTitle": "¿Quitar la plantilla?",
+      "removeBody": "{repo} deja de ofrecerse en las vacantes. Los retos ya generados con ella no cambian.",
+      "removeConfirm": "Quitar",
+      "removeCancel": "Volver",
+      "full": "Llegaste al máximo de plantillas. Quita una para importar otra.",
+      "details": "Ver validación",
+      "branch": "rama {branch}",
+      "readOnly": "Solo el OWNER puede importar o quitar plantillas.",
+      "inactive": "Las plantillas se pausan mientras la conexión no esté activa."
     }
   },
   "notifications": {
@@ -4426,7 +4545,8 @@
         "overview": "Resumen",
         "orgs": "Empresas",
         "users": "Personas",
-        "audit": "Bitácora"
+        "audit": "Bitácora",
+        "aiSpend": "Gasto de IA"
       },
       "keywords": {
         "overview": "resumen overview costo ia gasto plataforma",
@@ -4434,8 +4554,10 @@
         "users": "personas usuarios users people cuentas suspender acceso",
         "audit": "bitácora audit log cambios",
         "console": "consola app empresa",
-        "createOrg": "nueva empresa crear alta organización new company owner invitar"
-      }
+        "createOrg": "nueva empresa crear alta organización new company owner invitar",
+        "aiSpend": "gasto ia costo vacante entrevista tokens"
+      },
+      "back": "Volver a la consola de la empresa"
     },
     "overview": {
       "metaTitle": "Resumen de la plataforma",
@@ -4482,8 +4604,13 @@
         "total": "Total",
         "showTable": "Ver tabla de datos",
         "hideTable": "Ocultar tabla",
-        "empty": "Sin gasto de IA en este periodo."
-      }
+        "empty": "Sin gasto de IA en este periodo.",
+        "tablePagerLabel": "Páginas de la tabla por día",
+        "prev": "Anterior",
+        "next": "Siguiente",
+        "pageStatus": "Página {page} de {pages}"
+      },
+      "spendLink": "Ver el gasto por vacante y entrevista"
     },
     "budget": {
       "title": "Tope mensual de IA",
@@ -4642,6 +4769,10 @@
           "github__installation_suspend": "Se suspendió la app de GitHub",
           "github__installation_unsuspend": "Se reactivó la app de GitHub",
           "github__repo_removed": "Quitó un repositorio de GitHub",
+          "github__vacancy_repo_created": "Creó el repositorio de una vacante en GitHub",
+          "github__vacancy_repo_updated": "Actualizó el repositorio de una vacante en GitHub",
+          "github__template_imported": "Importó una plantilla de GitHub",
+          "github__template_removed": "Quitó una plantilla de GitHub",
           "github__repo_selected": "Eligió un repositorio de GitHub",
           "grade__failed": "Falló la calificación",
           "grade__ready": "Quedó lista la calificación",
@@ -4697,7 +4828,8 @@
           "voice_session__expired": "Venció una sesión de voz sin terminar",
           "voice_session__redeemed": "Se abrió una sesión de voz"
         }
-      }
+      },
+      "spendLink": "Ver el gasto por vacante y entrevista"
     },
     "suspend": {
       "reason": "Motivo",
@@ -4941,6 +5073,98 @@
       "none": "por defecto",
       "system": "Sistema",
       "to": "pasa a"
+    },
+    "aiSpend": {
+      "metaTitle": "Gasto de IA",
+      "orgEyebrow": "Tu empresa",
+      "orgLede": "Cuánto gasta la IA en tu empresa por tarea, vacante y entrevista, mes a mes.",
+      "eyebrow": "05 // Plataforma",
+      "title": "Gasto de IA",
+      "lede": "Cuánto gasta la IA por tarea, empresa, vacante y entrevista. Solo agregados: sin nombres de candidatos.",
+      "loading": "Cargando el gasto de IA",
+      "unavailable": "El gasto de IA por vacante y entrevista todavía no está disponible. Vuelve a intentarlo en unos minutos.",
+      "month": "Mes",
+      "orgFilter": "Filtrado por una empresa",
+      "clearOrg": "Quitar filtro",
+      "none": "—",
+      "groupBy": {
+        "legend": "Agrupar por",
+        "task": "Por tarea",
+        "org": "Por empresa",
+        "job": "Por vacante",
+        "interview": "Por entrevista"
+      },
+      "totals": {
+        "cost": "Costo",
+        "calls": "Llamadas",
+        "tokens": "Tokens (entrada / salida)",
+        "average": "Promedio por entrevista",
+        "failedDetail": "{n} fallidas",
+        "tokensDetail": "entrada / salida",
+        "averageDetail": "{n, plural, one {# entrevista con gasto} other {# entrevistas con gasto}}"
+      },
+      "columns": {
+        "task": "Tarea",
+        "org": "Empresa",
+        "job": "Vacante",
+        "interview": "Entrevista",
+        "calls": "Llamadas",
+        "failed": "Fallidas",
+        "tokens": "Tokens",
+        "cost": "Costo",
+        "share": "Parte del total"
+      },
+      "tableCaption": "Gasto de IA ({group}) · {period}",
+      "pagination": "Páginas del gasto de IA",
+      "empty": "Sin gasto de IA en este periodo.",
+      "unattributed": {
+        "task": "Sin tarea",
+        "org": "Sin empresa",
+        "job": "Sin vacante",
+        "interview": "Sin entrevista"
+      },
+      "unattributedHint": "Gasto sin atribuir (CV, borradores, generadores de preguntas)",
+      "deletedOrg": "Empresa eliminada",
+      "deletedJob": "Vacante eliminada",
+      "deletedInterview": "Entrevista eliminada",
+      "tasks": {
+        "cv_profile": "Perfil desde el CV",
+        "job_draft": "Borrador de vacante",
+        "behavioral_eval": "Evaluación conductual",
+        "challenge_gen": "Generación de reto",
+        "challenge_gen_qa": "Generación de reto QA",
+        "challenge_gen_product": "Generación de caso de producto",
+        "challenge_gen_accounting": "Generación de caso de contabilidad",
+        "challenge_gen_audit": "Generación de caso de auditoría",
+        "challenge_gen_hr": "Generación de caso de RR. HH.",
+        "challenge_gen_org_repo": "Generación de reto sobre el repo de la empresa",
+        "code_review": "Code review",
+        "grade_product": "Calificación de caso de producto",
+        "grade_hr": "Calificación de caso de RR. HH.",
+        "grade_case_writing": "Calificación de caso escrito",
+        "match_bug_report": "Cotejo de reporte de bugs",
+        "defense_bank": "Banco de preguntas de la defensa",
+        "defense_eval": "Evaluación de la defensa",
+        "technical_questions": "Preguntas técnicas",
+        "technical_eval": "Evaluación de la entrevista técnica",
+        "report_verdict": "Veredicto del informe",
+        "candidate_feedback": "Resumen para el candidato",
+        "candidate_profile_import": "Importación de perfil de candidato",
+        "behavioral_questions": "Preguntas conductuales"
+      },
+      "interviewStatuses": {
+        "INVITED": "Invitada",
+        "CONSENTED": "Con consentimiento",
+        "BEHAVIORAL": "Ronda conductual",
+        "CHALLENGE": "Reto",
+        "GRADING": "Calificando",
+        "DEFENSE": "Defensa",
+        "TECHNICAL": "Entrevista técnica",
+        "EVALUATING": "Evaluando",
+        "COMPLETED": "Completada",
+        "EXPIRED": "Vencida",
+        "CANCELLED": "Cancelada"
+      }
     }
   },
   "demo": {
@@ -4981,6 +5205,7 @@
     "nav": {
       "label": "Secciones de la página",
       "flow": "Cómo funciona",
+      "product": "Por dentro",
       "sample": "Ejemplo",
       "security": "Seguridad",
       "login": "Entrar",
@@ -4990,11 +5215,29 @@
     "heroLogin": "Iniciar sesión",
     "titleLead": "La entrevista técnica completa, conducida por IA.",
     "titleAccent": "Con evidencia.",
-    "lede": "Voz con avatar, un reto real con tests ocultos, code review, defensa sobre el propio código y un informe donde cada puntaje cita su línea o su minuto de audio.",
+    "lede": "Voz con avatar, un reto real con tests ocultos, code review, defensa sobre el propio código y un informe donde <mark>cada puntaje cita su línea o su minuto de audio</mark>.",
     "facts": {
       "noSignup": "Sin registro",
       "fictional": "Empresa y candidatos ficticios",
       "liveRound": "1 ronda en vivo de 3 min"
+    },
+    "stats": {
+      "stages": {
+        "label": "etapas",
+        "note": "de la primera pregunta al veredicto"
+      },
+      "roles": {
+        "label": "roles",
+        "note": "ingeniería, QA, producto y más"
+      },
+      "stories": {
+        "label": "HUs por reto",
+        "note": "60 minutos, con tests ocultos"
+      },
+      "languages": {
+        "label": "idiomas",
+        "note": "español e inglés, voz incluida"
+      }
     },
     "demo": {
       "cta": "Probar el demo (2 min)",
@@ -5772,10 +6015,59 @@
         }
       }
     },
+    "product": {
+      "eyebrow": "Por dentro",
+      "title": "Cada puntaje, con su prueba.",
+      "lede": "Capturas de la consola real, con la entrevista de ejemplo del demo.",
+      "report": {
+        "eyebrow": "Informe",
+        "title": "El veredicto, y de qué está hecho.",
+        "body": "Un puntaje de 0 a 100 ponderado por las cuatro partes de la entrevista. La IA solo puede elegir un veredicto dentro de la banda que le permite ese puntaje; una persona puede cambiarlo, con motivo.",
+        "p1": "Pesos por vacante: conductual, tests, review y defensa",
+        "p2": "La IA propone y el reclutador decide; cada ajuste queda en el historial",
+        "p3": "PDF del informe y enlace para compartirlo",
+        "window": "hiremind · informe de Valeria Ortiz",
+        "alt": "Informe de una candidata: puntaje final de 78.9 sobre 100 con la barra de qué lo compone, veredicto Contratar dentro de su banda y la tabla de las cuatro partes con peso, puntaje y puntos."
+      },
+      "star": {
+        "eyebrow": "Ronda conductual",
+        "title": "Lo que dijo, con el minuto exacto.",
+        "body": "Lucía ordena cada respuesta en Situación, Tarea, Acción y Resultado. Lo que la persona no mencionó queda marcado como tal, no inventado.",
+        "p1": "Cada historia cita la frase textual y su minuto del audio",
+        "p2": "Porcentaje de completitud por historia",
+        "window": "hiremind · ronda conductual · historias STAR",
+        "alt": "Dos historias STAR de la ronda conductual: cada una dividida en situación, tarea, acción y resultado, con citas textuales y su minuto de audio; en la segunda, tarea y resultado dicen \"No lo mencionó\"."
+      },
+      "review": {
+        "eyebrow": "Code review",
+        "title": "Comentarios sobre el diff real.",
+        "body": "La IA revisa lo que la persona entregó en su repositorio y comenta línea por línea, con severidad, categoría y una sugerencia concreta.",
+        "p1": "Comentarios anclados a archivo y línea",
+        "p2": "Se recorren con J y K, sin soltar el teclado",
+        "window": "hiremind · code review · tickets.service.ts",
+        "alt": "Diff del archivo tickets.service.ts con un comentario en la línea 22 de severidad media, categoría validación y errores, y una sugerencia de código."
+      },
+      "tests": {
+        "caption": "Tests ocultos por HU y por criterio de aceptación.",
+        "window": "hiremind · calificación del reto",
+        "alt": "Calificación del reto: 79 sobre 100, puntaje por parte (tests ocultos, code review y señales estáticas) y resultado de los tests por historia de usuario y criterio."
+      },
+      "rubric": {
+        "caption": "Rúbrica de siete dimensiones; cada nota cita archivo y línea.",
+        "window": "hiremind · rúbrica del code review",
+        "alt": "Rúbrica del code review con siete dimensiones calificadas de 1 a 4; cada una con su explicación y una cita de archivo y línea."
+      }
+    },
     "mobile": {
       "eyebrow": "En el teléfono",
       "title": "La entrevista cabe en el bolsillo.",
       "lede": "El candidato ve la vacante, aplica y conversa con Lucía desde el navegador del celular, sin instalar nada. El reclutador revisa el informe donde esté.",
+      "gallery": "Capturas de la app en el celular",
+      "caption": {
+        "careers": "Candidato · empleos",
+        "room": "Candidato · ronda con Lucía",
+        "report": "Reclutador · informe"
+      },
       "alt": {
         "careers": "Página de empleos de una empresa vista en el celular",
         "room": "Sala de la ronda conductual con Lucía, vista en el celular",
@@ -5885,6 +6177,7 @@
       }
     },
     "closing": {
+      "eyebrow": "Demo en vivo",
       "title": "Pruébalo como reclutador en 2 minutos.",
       "body": "Una empresa demo solo para ti, con una entrevista completa lista y una ronda en vivo por voz."
     },

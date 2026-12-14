@@ -197,6 +197,25 @@ describe('challenge engine: generation and validation (e2e)', () => {
       expect((await owner.post(`${base(job.id)}/publish`)).status).toBe(409);
     });
 
+    it('a validation that never reports back times out into FAILED and can be regenerated', async () => {
+      const job = await createChallengeJob(owner, orgId);
+      t.ai.respond('challenge_gen', () => sampleGeneratedChallenge());
+      expect((await generate(job.id)).status).toBe(202);
+      await t.queue.drain();
+      expect((await getChallenge(owner, orgId, job.id)).status).toBe('VALIDATING');
+      // Reciente: sigue en curso. Sin novedades desde hace más del tope: se da por perdida.
+      await sql(
+        `UPDATE "Challenge" SET "updatedAt" = now() - interval '2 hours' WHERE "jobId" = $1`,
+        [job.id],
+      );
+      const failed = await getChallenge(owner, orgId, job.id);
+      expect(failed).toMatchObject({ status: 'FAILED', failureReason: 'runner_timeout' });
+      expect((await generate(job.id)).status).toBe(202);
+      // La generación nueva se procesa aquí: si quedara en cola, consumiría la respuesta de IA
+      // que prepara la prueba siguiente.
+      await t.queue.drain();
+    });
+
     it('feeds semantic validation errors back to the AI and retries', async () => {
       const job = await createChallengeJob(owner, orgId);
       const prompts: string[] = [];

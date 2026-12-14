@@ -85,6 +85,8 @@ import {
   GitHubUserAuth,
   HttpGitHubUserAuth,
 } from './challenge/org-repo/github-user-auth.js';
+import { InitialTreeSources } from './challenge/initial-tree.js';
+import { JobRepoService } from './challenge/job-repo/job-repo.service.js';
 import { OrgRepoSnapshotService } from './challenge/org-repo/org-repo-snapshot.service.js';
 import { DefenseAi, FixtureDefenseAi, ServiceDefenseAi } from './defense/defense-ai.js';
 import { DefenseBankProcessor } from './defense/defense-bank.processor.js';
@@ -127,6 +129,7 @@ import { DemoController } from './demo/demo.controller.js';
 import { DemoSweepService } from './demo/demo-sweep.service.js';
 import { DemoService } from './demo/demo.service.js';
 import { TurnstileVerifier } from './demo/turnstile.js';
+import { OrgAiSpendController } from './platform/org-ai-spend.controller.js';
 import { PlatformAdminController } from './platform/platform-admin.controller.js';
 import { PlatformAdminGuard } from './platform/platform-admin.guard.js';
 import { PlatformAdminService } from './platform/platform-admin.service.js';
@@ -244,6 +247,7 @@ export class AppModule {
         PublicReportShareController,
         DemoController,
         PlatformAdminController,
+        OrgAiSpendController,
         CareersPublicController,
         ApplicationsController,
         CareersSettingsController,
@@ -311,6 +315,8 @@ export class AppModule {
         },
         GithubConnectionService,
         OrgRepoSnapshotService,
+        InitialTreeSources,
+        JobRepoService,
         ChallengeGenerationProcessor,
         ChallengeService,
         CandidateChallengeService,

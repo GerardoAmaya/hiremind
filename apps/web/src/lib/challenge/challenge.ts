@@ -66,6 +66,23 @@ export function generationSteps(
   return ['ok', runStatus(reference, false), runStatus(template, false)];
 }
 
+/**
+ * Lo que se muestra de la validación en la terminal: una sola línea (la de la solución de
+ * referencia). La corrida contra la plantilla vacía se sigue haciendo y sigue contando, pero no
+ * tiene línea propia: su estado se suma aquí. Falla si cualquiera de las dos falla y solo queda
+ * en "ok" cuando pasaron las dos.
+ */
+export function visibleValidationStep(
+  detail: Pick<ChallengeDetail, 'status' | 'validation'>,
+): StepStatus {
+  const [, reference, template] = generationSteps(detail);
+  if (reference === 'fail' || template === 'fail') return 'fail';
+  if (reference === 'ok' && template === 'ok') return 'ok';
+  if (reference === 'running' || template === 'running') return 'running';
+  // Referencia lista y plantilla aún en cola: para quien mira, la validación sigue en curso.
+  return reference === 'ok' ? 'running' : 'pending';
+}
+
 export interface CriterionTests {
   readonly criterionKey: string;
   readonly names: readonly string[];
@@ -264,4 +281,103 @@ export function severityLevel(severity: 'LOW' | 'MEDIUM' | 'HIGH'): 1 | 2 | 3 {
 /** Fallas ordenadas por número (BUG-2 antes de BUG-10). */
 export function sortBugs<T extends { key: string }>(bugs: readonly T[]): T[] {
   return [...bugs].sort((a, b) => keyNumber(a.key) - keyNumber(b.key));
+}
+
+/** Plantillas cuyo reto pasa por el runner después de generarse (dos fases). */
+export function hasValidationPhase(template: string): boolean {
+  return template === 'API' || template === 'FULLSTACK' || template === 'QA';
+}
+
+/** Duración habitual de cada fase (segundos): solo para estimar el avance en pantalla. */
+const TYPICAL_GENERATE_SECONDS = 120;
+const TYPICAL_VALIDATE_SECONDS = 180;
+
+/**
+ * Avance estimado (0..99) de una generación en curso. La fase da el tramo (generar: primera mitad;
+ * validar: segunda) y el tiempo transcurrido lo recorre de forma asintótica: avanza rápido al
+ * inicio, se frena si la fase se alarga y nunca llega al final por sí solo.
+ */
+export function estimatedProgress(input: {
+  template: string;
+  validating: boolean;
+  elapsedSeconds: number;
+}): number {
+  const twoPhases = hasValidationPhase(input.template);
+  const [from, to] = !twoPhases ? [0, 95] : input.validating ? [45, 95] : [0, 45];
+  const typical = input.validating ? TYPICAL_VALIDATE_SECONDS : TYPICAL_GENERATE_SECONDS;
+  const within = 1 - Math.exp(-Math.max(0, input.elapsedSeconds) / typical);
+  return Math.min(99, Math.round(from + (to - from) * within));
+}
+
+/** Tiempo transcurrido como m:ss. */
+export function formatElapsed(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  return `${String(Math.floor(safe / 60))}:${String(safe % 60).padStart(2, '0')}`;
+}
+
+/** Una línea de la salida del runner ya interpretada para mostrarla. */
+export interface RunnerLogLine {
+  readonly kind: 'ok' | 'fail' | 'info' | 'output';
+  readonly text: string;
+  readonly meta?: string;
+}
+
+const text = (value: unknown, max: number): string =>
+  typeof value === 'string' ? value.slice(0, max) : '';
+
+/**
+ * Vuelve legible la salida del runner. La app del reto escribe un JSON por línea (pino): cada
+ * petición de los tests ocultos sale como "incoming request" + "request completed". Se juntan por
+ * `reqId` en una sola línea "POST /api/leads" con su código y tiempo. Lo que no sea JSON se deja
+ * tal cual. Un 4xx no es un error: muchas veces es justo lo que el test esperaba; solo un 5xx se
+ * marca como fallo.
+ */
+export function readableRunnerLog(log: string, max = 40): RunnerLogLine[] {
+  const pending = new Map<string, string>();
+  const lines: RunnerLogLine[] = [];
+  for (const raw of log.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line === '') continue;
+    let entry: Record<string, unknown> | null = null;
+    if (line.startsWith('{')) {
+      try {
+        const parsed: unknown = JSON.parse(line);
+        if (typeof parsed === 'object' && parsed !== null)
+          entry = parsed as Record<string, unknown>;
+      } catch {
+        entry = null;
+      }
+    }
+    if (entry === null) {
+      lines.push({ kind: 'output', text: line });
+      continue;
+    }
+    const reqId = text(entry.reqId, 40);
+    const req = entry.req as Record<string, unknown> | undefined;
+    const res = entry.res as Record<string, unknown> | undefined;
+    if (req && typeof req === 'object' && text(req.method, 10) !== '') {
+      pending.set(reqId, `${text(req.method, 10)} ${text(req.url, 120)}`);
+      continue;
+    }
+    if (res && typeof res === 'object' && typeof res.statusCode === 'number') {
+      const status = res.statusCode;
+      const ms = typeof entry.responseTime === 'number' ? entry.responseTime : null;
+      lines.push({
+        kind: status >= 500 ? 'fail' : status >= 400 ? 'info' : 'ok',
+        text: pending.get(reqId) ?? text(entry.msg, 160),
+        meta:
+          ms === null
+            ? String(status)
+            : `${String(status)} · ${ms < 10 ? ms.toFixed(1) : String(Math.round(ms))} ms`,
+      });
+      pending.delete(reqId);
+      continue;
+    }
+    const level = typeof entry.level === 'number' ? entry.level : 30;
+    const message = text(entry.msg, 200);
+    if (message !== '') lines.push({ kind: level >= 50 ? 'fail' : 'info', text: message });
+  }
+  // Peticiones que no llegaron a responder (la app se cayó o el log se cortó).
+  for (const request of pending.values()) lines.push({ kind: 'info', text: request });
+  return lines.slice(-max);
 }

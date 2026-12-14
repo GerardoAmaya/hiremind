@@ -313,8 +313,18 @@ export type Job = z.infer<typeof jobSchema>;
 export const jobListSchema = pageSchema(jobSchema);
 
 /** Query de la lista de vacantes: estado opcional (los selectores piden solo OPEN) + página. */
+/** Largo máximo de la búsqueda por título en la lista de vacantes. */
+export const JOB_SEARCH_MAX = 100;
+
 export const jobListQuerySchema = z.strictObject({
   status: jobStatusSchema.optional(),
+  /** Búsqueda por título (contiene, sin distinguir mayúsculas). Vacía no filtra. */
+  q: z
+    .string()
+    .trim()
+    .max(JOB_SEARCH_MAX)
+    .transform((value) => (value === '' ? undefined : value))
+    .optional(),
   ...pageQueryFields,
 });
 export type JobListQuery = z.infer<typeof jobListQuerySchema>;
@@ -379,7 +389,7 @@ export const candidateInputSchema = z.strictObject({
 });
 export type CandidateInput = z.infer<typeof candidateInputSchema>;
 
-export const profileStatusSchema = z.enum(['PENDING', 'READY', 'FAILED']);
+export const profileStatusSchema = z.enum(['PENDING', 'READY', 'FAILED', 'NONE']);
 
 /** Perfil extraído del CV por IA (validado con Zod en packages/ai antes de guardarse). */
 export const candidateProfileSchema = z.object({
@@ -409,6 +419,11 @@ export const candidateSchema = z.object({
   hasCv: z.boolean(),
   profileStatus: profileStatusSchema,
   profile: candidateProfileSchema.nullable(),
+  /**
+   * Enlaces (GitHub, LinkedIn, portafolio) que el aspirante dio al aplicar a esta empresa. Solo en
+   * la ficha; texto que el servidor nunca visita. Opcional por el desfase de despliegue.
+   */
+  links: z.array(z.string()).default([]),
   /** Archivado a nivel empresa: oculto por defecto y sin entrevistas nuevas (no borra datos). */
   archivedAt: isoDate.nullable(),
   createdAt: isoDate,

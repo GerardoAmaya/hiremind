@@ -18,6 +18,7 @@ import {
   type ChallengeTemplateKey,
   type ChallengeTemplateSource,
   type ChallengeType,
+  RUNNER_MAX_SECONDS,
   type RunnerResult,
   type SignedUrl,
 } from '@hiremind/shared';
@@ -55,6 +56,7 @@ import { GradingService } from '../grading/grading.service.js';
 import { TestRunner } from './runner/test-runner.js';
 import { StorageService } from '../storage/storage.service.js';
 import { decryptCaseKey } from './case/case-key.js';
+import { JobRepoService, jobRepoView, jobRepoViewSelect } from './job-repo/job-repo.service.js';
 import { GithubConnectionService } from './org-repo/github-connection.service.js';
 
 const hiddenTestNamesSchema = z.array(
@@ -104,6 +106,7 @@ export function sourceView(templateSource: unknown): ChallengeSourceView | undef
 
 const challengeSelect = {
   id: true,
+  organizationId: true,
   templateSource: true,
   jobId: true,
   type: true,
@@ -176,6 +179,12 @@ function roleCaseViews(
  * las fallas QA nunca salen. Los casos PRODUCT, HR, ACCOUNTING y AUDIT salen completos (rúbrica,
  * puntos clave, trampas, errores sembrados y la clave descifrada).
  */
+/**
+ * Sin novedades durante este tiempo, una generación en curso se da por perdida. Holgado: dos
+ * corridas de validación (tope RUNNER_MAX_SECONDS cada una) más la cola de GitHub Actions.
+ */
+export const CHALLENGE_STALE_MS = (2 * RUNNER_MAX_SECONDS + 10 * 60) * 1000;
+
 async function loadDetail(
   tx: Tx,
   jobId: string,
@@ -208,6 +217,12 @@ async function loadDetail(
   const productCase = generatedProductCaseSchema.safeParse(challenge.productCase);
   const source = sourceView(challenge.templateSource);
   const failureDetail = decodeFailureDetail(challenge);
+  const vacancyRepo = jobRepoView(
+    await tx.jobRepository.findUnique({
+      where: { organizationId_jobId: { organizationId: challenge.organizationId, jobId } },
+      select: jobRepoViewSelect,
+    }),
+  );
   return {
     id: challenge.id,
     jobId: challenge.jobId,
@@ -235,6 +250,7 @@ async function loadDetail(
     publishedAt: challenge.publishedAt?.toISOString() ?? null,
     updatedAt: challenge.updatedAt.toISOString(),
     ...(source === undefined ? {} : { source }),
+    vacancyRepo,
     ...(failureDetail === undefined ? {} : { failureDetail }),
     qa: challenge.template === 'QA' ? { bugs: bugs.success ? bugs.data : [] } : null,
     product: challenge.template === 'PRODUCT' && productCase.success ? productCase.data : null,
@@ -256,6 +272,7 @@ export class ChallengeService implements OnModuleInit {
     private readonly storage: StorageService,
     private readonly grading: GradingService,
     private readonly connections: GithubConnectionService,
+    private readonly jobRepos: JobRepoService,
     @Inject(API_ENV) private readonly env: ApiEnv,
     private readonly policy: OrgPolicyService,
   ) {}
@@ -294,7 +311,45 @@ export class ChallengeService implements OnModuleInit {
     return { url, expiresAt: expiresAt.toISOString() };
   }
 
+  /**
+   * Una generación o validación sin novedades desde hace CHALLENGE_STALE_MS quedó huérfana (el
+   * runner murió sin llamar al callback, o la tarea se perdió): pasa a FAILED para que se pueda
+   * regenerar. Un resultado que llegue tarde se descarta porque el reto ya no está VALIDATING.
+   */
+  private async expireStale(jobId: string): Promise<void> {
+    await this.db.tenant(async (tx) => {
+      const stale = await tx.challenge.findFirst({
+        where: {
+          jobId,
+          status: { in: ['GENERATING', 'VALIDATING'] },
+          updatedAt: { lt: new Date(Date.now() - CHALLENGE_STALE_MS) },
+        },
+        select: { id: true, organizationId: true, generation: true },
+      });
+      if (stale === null) return;
+      await lockChallenge(tx, stale.id);
+      const updated = await tx.challenge.updateMany({
+        where: {
+          id: stale.id,
+          generation: stale.generation,
+          status: { in: ['GENERATING', 'VALIDATING'] },
+        },
+        data: { status: 'FAILED', failureReason: 'runner_timeout' },
+      });
+      if (updated.count !== 1) return;
+      await audit(tx, {
+        organizationId: stale.organizationId,
+        actorId: null,
+        action: 'challenge.failed',
+        targetType: 'Challenge',
+        targetId: stale.id,
+        after: { reason: 'runner_timeout' },
+      });
+    });
+  }
+
   async detail(jobId: string): Promise<ChallengeDetailWithRoles> {
+    await this.expireStale(jobId);
     const detail = await this.db.tenant((tx) => loadDetail(tx, jobId, this.env.HIDDEN_TESTS_KEY));
     if (detail === null) throw notFound('Challenge not found');
     return detail;
@@ -314,6 +369,7 @@ export class ChallengeService implements OnModuleInit {
     // Modo TECHNICAL_INTERVIEW: sin reto de código. Se corta antes de la cuota y de la IA.
     await this.assertChallengeMode(jobId);
     await this.quota.assertAvailable(auth.orgId);
+    await this.expireStale(jobId);
     const now = new Date();
     // F4.6: el repo de la empresa se fija (HEAD + hiremind.yml validado) ANTES de la transacción:
     // son llamadas a GitHub. Solo vacantes API (retos HTTP; sin Playwright en F4.6).
@@ -331,7 +387,7 @@ export class ChallengeService implements OnModuleInit {
         );
       }
       if (!this.generator.ready) throw challengeEngineUnavailable();
-      orgSource = await this.connections.pinForGeneration();
+      orgSource = await this.connections.pinForGeneration(request.source.templateId);
     }
     const result = await this.db.tenant(async (tx) => {
       const job = await tx.job.findUnique({
@@ -461,6 +517,31 @@ export class ChallengeService implements OnModuleInit {
 
   /** READY_FOR_REVIEW -> PUBLISHED (decisión del reclutador). */
   async publish(auth: AuthContext, jobId: string): Promise<ChallengeDetailWithRoles> {
+    const published = await this.publishChallenge(auth, jobId);
+    // El repo de la vacante nunca bloquea publicar: syncQuietly no lanza y el estado queda guardado.
+    await this.jobRepos.syncQuietly(auth.orgId, jobId, auth.userId);
+    return (
+      (await this.db.tenant((tx) => loadDetail(tx, jobId, this.env.HIDDEN_TESTS_KEY))) ?? published
+    );
+  }
+
+  vacancyFiles(auth: AuthContext, jobId: string) {
+    return this.jobRepos.files(auth, jobId);
+  }
+
+  vacancyFile(auth: AuthContext, jobId: string, path: string) {
+    return this.jobRepos.file(auth, jobId, path);
+  }
+
+  /** Reintento del repo de la vacante (OWNER y RECRUITER, como el resto del reto). */
+  retryVacancyRepo(auth: AuthContext, jobId: string) {
+    return this.jobRepos.retry(auth, jobId);
+  }
+
+  private async publishChallenge(
+    auth: AuthContext,
+    jobId: string,
+  ): Promise<ChallengeDetailWithRoles> {
     return this.db.tenant(async (tx) => {
       // Modo TECHNICAL_INTERVIEW: un reto generado antes del cambio de modo se guarda, pero no se
       // publica (la vacante no lo usa).
@@ -657,6 +738,9 @@ export class ChallengeService implements OnModuleInit {
       await this.grading.onRunnerResult(organizationId, runId);
     } else if (regenerate !== null) {
       await this.generator.enqueue(organizationId, regenerate.challengeId, regenerate.generation);
+    } else {
+      // Reto validado: el repo de la vacante (si hay conexión) se crea o se actualiza. Nunca falla.
+      await this.jobRepos.syncAfterRun(organizationId, runId);
     }
   }
 

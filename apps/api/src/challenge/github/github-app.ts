@@ -477,6 +477,20 @@ export class HttpGitHubGateway extends GitHubGateway {
     await this.call('PATCH', `${base}/refs/${ref}`, { sha, force: true });
   }
 
+  async protectBranch(repo: string, branch: string): Promise<void> {
+    assertRepoFullName(repo);
+    assertBranch(branch);
+    const ref = branch.split('/').map(encodeURIComponent).join('/');
+    await this.call('PUT', `/repos/${repoPath(repo)}/branches/${ref}/protection`, {
+      required_status_checks: null,
+      enforce_admins: false,
+      required_pull_request_reviews: { required_approving_review_count: 0 },
+      restrictions: null,
+      allow_force_pushes: false,
+      allow_deletions: false,
+    });
+  }
+
   async findOrCreatePullRequest(
     repo: string,
     input: { head: string; base: string; title: string; body: string },

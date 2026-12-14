@@ -1,3 +1,4 @@
+import { likeLiteral } from '../common/like.js';
 import { Injectable, Logger } from '@nestjs/common';
 import {
   candidateProfileSchema,
@@ -26,7 +27,11 @@ import { CV_PROFILE_JOB, type CvProfileJob } from './cv-profile.processor.js';
 
 const candidateNotFound = () => notFound('Candidate not found');
 
-export function toCandidate(row: CandidateRow): Candidate {
+/** Aplicaciones recientes de las que se toman los enlaces de la ficha, y tope de enlaces. */
+const CANDIDATE_LINK_APPLICATIONS = 5;
+const CANDIDATE_LINKS_SHOWN = 6;
+
+export function toCandidate(row: CandidateRow, links: readonly string[] = []): Candidate {
   const profile = row.profile === null ? null : candidateProfileSchema.safeParse(row.profile);
   return {
     id: row.id,
@@ -35,6 +40,7 @@ export function toCandidate(row: CandidateRow): Candidate {
     hasCv: row.cvKey !== null,
     profileStatus: row.profileStatus,
     profile: profile?.success === true ? profile.data : null,
+    links: [...links],
     archivedAt: row.archivedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
   };
@@ -66,8 +72,8 @@ export class CandidatesService {
               ? {}
               : {
                   OR: [
-                    { name: { contains: query.q, mode: 'insensitive' } },
-                    { email: { contains: query.q, mode: 'insensitive' } },
+                    { name: { contains: likeLiteral(query.q), mode: 'insensitive' } },
+                    { email: { contains: likeLiteral(query.q), mode: 'insensitive' } },
                   ],
                 },
             keysetAfter(query.cursor, 'createdAt'),
@@ -76,7 +82,12 @@ export class CandidatesService {
         orderBy: keysetOrder('createdAt'),
         take: keysetTake(query),
       });
-      const page = toPage(rows, query, (r) => r.createdAt, toCandidate);
+      const page = toPage(
+        rows,
+        query,
+        (r) => r.createdAt,
+        (r) => toCandidate(r),
+      );
       const latest = new Map<string, HiringDecision>();
       if (page.items.length > 0) {
         // Una fila por candidato: la entrevista más nueva (DISTINCT ON con el mismo orden).
@@ -140,31 +151,49 @@ export class CandidatesService {
   }
 
   async get(candidateId: string): Promise<Candidate> {
-    const row = await this.db.tenant((tx) =>
-      tx.candidate.findUnique({ where: { id: candidateId } }),
-    );
+    const { row, applications } = await this.db.tenant(async (tx) => ({
+      row: await tx.candidate.findUnique({ where: { id: candidateId } }),
+      // Enlaces que el aspirante dio al aplicar (solo aplicaciones confirmadas de esta empresa).
+      applications: await tx.application.findMany({
+        where: { candidateId, status: { not: 'PENDING_CONFIRMATION' } },
+        orderBy: { createdAt: 'desc' },
+        take: CANDIDATE_LINK_APPLICATIONS,
+        select: { links: true },
+      }),
+    }));
     if (row === null) throw candidateNotFound();
-    return toCandidate(row);
+    // Primero los del CV, luego los de sus aplicaciones; sin duplicados.
+    const links = [...new Set([...row.links, ...applications.flatMap((a) => a.links)])].slice(
+      0,
+      CANDIDATE_LINKS_SHOWN,
+    );
+    return toCandidate(row, links);
   }
 
   /**
    * Crea el candidato con su CV (ya validado como PDF). El archivo se sube primero con una llave
    * aleatoria; si la fila no se crea, se borra. La extracción del perfil corre en segundo plano.
    */
-  async create(auth: AuthContext, input: CandidateInput, cv: Uint8Array): Promise<Candidate> {
+  async create(
+    auth: AuthContext,
+    input: CandidateInput,
+    cv: Uint8Array | null,
+  ): Promise<Candidate> {
     // F8: en una demo, solo correos de dominio reservado (nunca personas reales) y CV más chico.
     if (await this.policy.isDemo(auth.orgId)) {
-      if (!isDemoSafeEmail(input.email) || cv.byteLength > DEMO_UPLOAD_MAX_BYTES) {
+      if (!isDemoSafeEmail(input.email) || (cv !== null && cv.byteLength > DEMO_UPLOAD_MAX_BYTES)) {
         throw demoFeatureDisabled();
       }
     }
-    const key = candidateCvKey(auth.orgId);
-    await this.storage.put({
-      key,
-      body: cv,
-      contentType: 'application/pdf',
-      contentDisposition: 'inline; filename="cv.pdf"',
-    });
+    const key = cv === null ? null : candidateCvKey(auth.orgId);
+    if (key !== null && cv !== null) {
+      await this.storage.put({
+        key,
+        body: cv,
+        contentType: 'application/pdf',
+        contentDisposition: 'inline; filename="cv.pdf"',
+      });
+    }
 
     let row: CandidateRow;
     try {
@@ -175,8 +204,8 @@ export class CandidatesService {
             name: input.name,
             email: input.email,
             cvKey: key,
-            cvSizeBytes: cv.byteLength,
-            profileStatus: 'PENDING',
+            cvSizeBytes: cv?.byteLength ?? null,
+            profileStatus: cv === null ? 'NONE' : 'PENDING',
             createdById: auth.userId,
           },
         });
@@ -190,15 +219,19 @@ export class CandidatesService {
         return created;
       });
     } catch (error) {
-      await this.storage.delete(key).catch(() => {
-        this.logger.warn('Could not delete orphan CV object');
-      });
+      if (key !== null) {
+        await this.storage.delete(key).catch(() => {
+          this.logger.warn('Could not delete orphan CV object');
+        });
+      }
       if (isUniqueViolation(error)) throw conflict('A candidate with this email already exists');
       throw error;
     }
 
-    const job: CvProfileJob = { organizationId: auth.orgId, candidateId: row.id };
-    await this.queue.enqueue(CV_PROFILE_JOB, job);
+    if (cv !== null) {
+      const job: CvProfileJob = { organizationId: auth.orgId, candidateId: row.id };
+      await this.queue.enqueue(CV_PROFILE_JOB, job);
+    }
     return toCandidate(row);
   }
 

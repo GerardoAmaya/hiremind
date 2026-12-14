@@ -1,5 +1,6 @@
 'use client';
 
+import { safeExternalLink } from '@/lib/hiring/links';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -56,15 +57,7 @@ export function parseInboxFilters(params: URLSearchParams): {
   };
 }
 
-/** Solo http(s): los links los escribe el aspirante y se pintan como texto con enlace inerte. */
-export function safeExternalLink(raw: string): string | null {
-  try {
-    const url = new URL(raw);
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : null;
-  } catch {
-    return null;
-  }
-}
+export { safeExternalLink };
 
 /**
  * Bandeja de aplicaciones de la página pública. Lista a la izquierda y detalle a la derecha (en

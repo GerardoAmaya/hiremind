@@ -3,6 +3,12 @@ import {
   challengeDetailWithRolesSchema,
   challengeTemplateKeySchema,
   signedUrlSchema,
+  jobRepoViewSchema,
+  vacancyFileResponseSchema,
+  vacancyFilesResponseSchema,
+  type JobRepoView,
+  type VacancyFileResponse,
+  type VacancyFilesResponse,
   type CandidateChallenge as F4CandidateChallenge,
   type ChallengeGenerateRequest,
   type ChallengeDetailWithRoles,
@@ -65,6 +71,30 @@ export function createChallengeApi(client: ApiClient = apiClient) {
     /** F4.5b: URL firmada y corta del Excel de un reto CASE (404 si no hay). */
     workbook(orgId: string, jobId: string): Promise<SignedUrl> {
       return client.json(`${base(orgId, jobId)}/workbook`, { schema: signedUrlSchema });
+    },
+    /** Reintenta crear o actualizar el repo de la vacante en la organización de la empresa. */
+    retryRepository(orgId: string, jobId: string): Promise<JobRepoView> {
+      return client.json(`${base(orgId, jobId)}/repository/retry`, {
+        method: 'POST',
+        schema: jobRepoViewSchema,
+      });
+    },
+    /** Visor de solo lectura: archivos del árbol inicial (copia guardada, nunca GitHub). */
+    vacancyFiles(
+      orgId: string,
+      jobId: string,
+      signal?: AbortSignal,
+    ): Promise<VacancyFilesResponse> {
+      return client.json(`${base(orgId, jobId)}/repository/files`, {
+        schema: vacancyFilesResponseSchema,
+        signal,
+      });
+    },
+    vacancyFile(orgId: string, jobId: string, path: string): Promise<VacancyFileResponse> {
+      const query = new URLSearchParams({ path }).toString();
+      return client.json(`${base(orgId, jobId)}/repository/file?${query}`, {
+        schema: vacancyFileResponseSchema,
+      });
     },
     /** Solo desde READY_FOR_REVIEW. */
     publish(orgId: string, jobId: string): Promise<ChallengeDetail> {

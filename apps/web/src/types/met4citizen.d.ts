@@ -9,9 +9,20 @@ declare module '@met4citizen/talkinghead' {
     avatarMood?: string;
     modelFPS?: number;
     modelPixelRatio?: number;
+    cameraDistance?: number;
+    lightAmbientColor?: number;
     lightAmbientIntensity?: number;
     lightDirectColor?: number;
     lightDirectIntensity?: number;
+    lightDirectPhi?: number;
+    lightDirectTheta?: number;
+    lightSpotColor?: number;
+    lightSpotIntensity?: number;
+    lightSpotPhi?: number;
+    lightSpotTheta?: number;
+    lightSpotDispersion?: number;
+    avatarIdleEyeContact?: number;
+    avatarSpeakingEyeContact?: number;
     update?: ((dt: number) => void) | null;
   }
 

@@ -22,6 +22,7 @@ import {
   type StatusChipTone,
   type TerminalEntry,
   type TerminalEntryKind,
+  SegmentedMeter,
 } from '@hiremind/ui';
 import { useDateFormat } from '@/features/shell/format';
 import { EXPIRED_LOGIN } from '@/features/shell/use-resource';
@@ -34,7 +35,12 @@ import {
 import { isApiError } from '@/lib/api/errors';
 import {
   displayTestName,
+  estimatedProgress,
+  formatElapsed,
   generationSteps,
+  readableRunnerLog,
+  hasValidationPhase,
+  visibleValidationStep,
   groupHiddenTests,
   isGenerating,
   productGenerationSteps,
@@ -54,13 +60,15 @@ import { HrCaseReview } from './hr-case';
 import { ProductCase, ProductRubric } from './product-case';
 import { DetectionMark, QaBugs } from './qa-bugs';
 import {
+  BUILTIN_CHOICE,
   orgRepoAllowed,
   showsSourceChoice,
   SourcePicker,
   SourceSummary,
-  useOrgRepoOption,
-  type SourceKind,
+  useOrgTemplates,
+  type SourceChoice,
 } from './challenge-source';
+import { ReadmeExample, VacancyRepo } from './vacancy-repo';
 
 /** Errores de acción: los del reto más los de F4.6 al generar sobre el repo propio. */
 type PanelError = ChallengeErrorKind | 'orgRepoConflict' | 'orgRepoUnsupported';
@@ -103,8 +111,8 @@ export function JobChallengePanel({
   const [actionError, setActionError] = useState<PanelError | null>(null);
   // F4.6: origen del reto (plantilla de HireMind o repo propio validado de la empresa).
   const [orgRepoNonce, setOrgRepoNonce] = useState(0);
-  const orgRepo = useOrgRepoOption(template, orgRepoNonce);
-  const [sourceChoice, setSourceChoice] = useState<SourceKind | null>(null);
+  const templates = useOrgTemplates(template, orgRepoNonce);
+  const [sourceChoice, setSourceChoice] = useState<SourceChoice | null>(null);
 
   const [sessionLost, setSessionLost] = useState(false);
 
@@ -154,11 +162,18 @@ export function JobChallengePanel({
 
   // La elección solo aparece con un repo propio validado; si no, siempre plantilla de HireMind.
   // Por defecto se repite el origen del reto actual (al regenerar).
-  const pickerVisible = showsSourceChoice(template, orgRepo);
-  const source: SourceKind =
-    pickerVisible && orgRepoAllowed(template)
-      ? (sourceChoice ?? (detail?.source?.kind === 'org_repo' ? 'org_repo' : 'builtin'))
-      : 'builtin';
+  const pickerVisible = showsSourceChoice(template, templates);
+  // Por defecto se repite la base del reto actual si sigue entre las plantillas importadas.
+  const previous: SourceChoice =
+    detail?.source?.kind === 'org_repo'
+      ? (() => {
+          const repo = detail.source.repoFullName;
+          const same = templates.find((x) => x.repoFullName === repo);
+          return same ? { kind: 'org_repo', templateId: same.templateId } : BUILTIN_CHOICE;
+        })()
+      : BUILTIN_CHOICE;
+  const source: SourceChoice =
+    pickerVisible && orgRepoAllowed(template) ? (sourceChoice ?? previous) : BUILTIN_CHOICE;
 
   const run = async (action: 'generate' | 'publish') => {
     setBusy(action);
@@ -170,7 +185,7 @@ export function JobChallengePanel({
               orgId,
               jobId,
               // Sin elección visible no se manda cuerpo: la API usa la plantilla de la vacante.
-              pickerVisible ? { source: { kind: source } } : undefined,
+              pickerVisible ? { source } : undefined,
             )
           : await challengeApi.publish(orgId, jobId);
       setState({ status: 'ready', detail: next });
@@ -180,7 +195,7 @@ export function JobChallengePanel({
         setSessionLost(true);
         return;
       }
-      const ownRepo = action === 'generate' && source === 'org_repo';
+      const ownRepo = action === 'generate' && source.kind === 'org_repo';
       if (ownRepo && isApiError(error) && error.status === 422) {
         setActionError('orgRepoUnsupported');
       } else if (ownRepo && kind === 'conflict') {
@@ -204,7 +219,7 @@ export function JobChallengePanel({
       <SourcePicker
         name={name}
         template={template}
-        orgRepo={orgRepo}
+        templates={templates}
         value={source}
         onChange={setSourceChoice}
       />
@@ -346,6 +361,8 @@ const NONE_ITEMS: Partial<Record<ChallengeTemplateKey, readonly NoneItem[]>> & {
   HR: ['hrCase', 'hrTraps', 'hrRubric'],
 };
 
+const CODE_TEMPLATE_KEYS: readonly ChallengeTemplateKey[] = ['API', 'FULLSTACK', 'QA'];
+
 function NoneView({
   template,
   busy,
@@ -389,6 +406,7 @@ function NoneView({
         ))}
       </ol>
       {sourcePicker}
+      {CODE_TEMPLATE_KEYS.includes(template) ? <ReadmeExample /> : null}
       <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-text-3">
           {t('note', { n: DEFAULT_ORG_CHALLENGE_GENERATIONS_PER_DAY })}
@@ -437,24 +455,32 @@ function useGenerationLog(detail: ChallengeDetail): TerminalEntry[] {
       meta: t(`stepStatus.${steps[0]}`),
     },
   ];
-  (['reference', 'template'] as const).forEach((key, index) => {
-    const step = steps[index + 1] as StepStatus;
-    const run = runs[index] ?? null;
-    entries.push({
-      id: `${attempt}-${key}-${step}`,
-      kind: STEP_KIND[step],
-      text: t(`steps.${key}`),
-      meta:
-        run && run.outcome === 'completed'
-          ? t('counts', { passed: run.passed, failed: run.failed })
-          : t(`stepStatus.${step}`),
-    });
+  // Una sola línea de validación: la corrida contra la plantilla vacía se hace igual, pero no se
+  // muestra como paso aparte (su estado va dentro de esta línea).
+  const step = visibleValidationStep(detail);
+  const [reference, template] = runs;
+  entries.push({
+    id: `${attempt}-reference-${step}`,
+    kind: STEP_KIND[step],
+    text: t('steps.reference'),
+    // Los conteos son los de la referencia. Si lo que falló fue la corrida oculta, se muestra el
+    // estado (un "3 pasaron · 0 fallaron" junto a un fallo confundiría).
+    meta:
+      reference?.outcome === 'completed' && (step !== 'fail' || reference.ok === false)
+        ? t('counts', { passed: reference.passed, failed: reference.failed })
+        : t(`stepStatus.${step}`),
+  });
+  for (const [key, run] of [
+    ['reference', reference],
+    ['template', template],
+  ] as const) {
     if (run?.outcome === 'error') {
       entries.push({ id: `${attempt}-${key}-error`, kind: 'fail', text: t('runError') });
     }
-    const tail = run ? tailLines(run.logTail) : '';
+    // El registro de la plantilla solo se enseña si esa corrida falló (para poder diagnosticar).
+    const tail = run && (key === 'reference' || step === 'fail') ? tailLines(run.logTail) : '';
     if (tail) entries.push({ id: `${attempt}-${key}-log`, kind: 'output', text: tail });
-  });
+  }
   return entries;
 }
 
@@ -542,6 +568,55 @@ function caseLog(detail: ChallengeDetail, attempt: number, t: LiveT): TerminalEn
   ];
 }
 
+/**
+ * Avance ESTIMADO de la generación: la API solo informa la fase (generando o validando) y cuándo
+ * empezó, así que el porcentaje sale de la fase y del tiempo transcurrido frente a la duración
+ * habitual. Se rotula como estimado y nunca llega a 100 hasta que el servidor confirma.
+ */
+function GenerationProgress({ detail }: { detail: ChallengeDetail }) {
+  const t = useTranslations('jobChallenge.live.progress');
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, []);
+  const validating = detail.status === 'VALIDATING';
+  const elapsedSeconds = Math.max(0, Math.round((now - Date.parse(detail.updatedAt)) / 1000));
+  const percent = estimatedProgress({
+    template: detail.template,
+    validating,
+    elapsedSeconds,
+  });
+  const twoPhases = hasValidationPhase(detail.template);
+  return (
+    <div className="space-y-2 border border-border bg-panel p-4" data-testid="generation-progress">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="label-mono text-amber-text">
+          {twoPhases
+            ? t('phase', { n: validating ? 2 : 1, total: 2 })
+            : t('phase', { n: 1, total: 1 })}
+          {' · '}
+          {validating ? t('validating') : t('generating')}
+        </p>
+        <p className="font-mono text-xs tabular-nums text-text-3">
+          {t('estimate', { percent })} · {t('elapsed', { time: formatElapsed(elapsedSeconds) })}
+        </p>
+      </div>
+      <SegmentedMeter label={t('meter')} value={percent / 100} segments={20} tone="amber" />
+      <p className="text-sm text-text-2">
+        {validating ? t('validatingDetail') : t('generatingDetail')}
+      </p>
+      <p className="text-xs text-text-3">
+        {validating ? t('validatingTypical') : t('generatingTypical')}
+      </p>
+    </div>
+  );
+}
+
 function LiveView({ detail }: { detail: ChallengeDetail }) {
   const t = useTranslations('jobChallenge.live');
   const entries = useGenerationLog(detail);
@@ -551,6 +626,7 @@ function LiveView({ detail }: { detail: ChallengeDetail }) {
         <p className="font-condensed text-2xl font-semibold">{t('title')}</p>
         <p className="text-sm text-text-2">{t('lede')}</p>
       </div>
+      <GenerationProgress detail={detail} />
       <TerminalBlock
         title={t('terminalTitle')}
         label={t('terminalLabel')}
@@ -755,6 +831,11 @@ function ReviewView({
         )}
       </div>
 
+      {/* Solo los retos de código tienen repositorio; los casos (producto, finanzas, RR. HH.) no. */}
+      {detail.vacancyRepo || ['API', 'FULLSTACK', 'QA'].includes(detail.template) ? (
+        <VacancyRepo orgId={orgId} jobId={jobId} repo={detail.vacancyRepo} />
+      ) : null}
+
       {detail.template === 'ACCOUNTING' || detail.template === 'AUDIT' ? (
         <CaseReview detail={detail} orgId={orgId} jobId={jobId} />
       ) : detail.template === 'HR' ? (
@@ -855,11 +936,12 @@ function QaValidationSummary({ detail }: { detail: ChallengeDetail }) {
             <summary className="label-mono cursor-pointer py-1 text-text-3 hover:text-foreground">
               {t('showLog')}
             </summary>
+            <p className="pt-1 text-xs text-text-3">{t('logHint')}</p>
             <TerminalBlock
               className="mt-2"
               title={t('qa')}
               label={t('showLog')}
-              entries={[{ id: 'log', kind: 'output', text: tail }]}
+              entries={runnerLogEntries(run?.logTail ?? '')}
             />
           </details>
         ) : null}
@@ -872,6 +954,16 @@ function runCheck(run: ValidationRun | null): CheckStatus {
   if (!run || run.outcome === 'pending') return 'pending';
   if (run.outcome === 'error' || run.ok === false) return 'fail';
   return 'ok';
+}
+
+/** Salida del runner como líneas legibles de la terminal (una por petición de los tests). */
+function runnerLogEntries(log: string): TerminalEntry[] {
+  return readableRunnerLog(log).map((line, index) => ({
+    id: `log-${String(index)}`,
+    kind: line.kind,
+    text: line.text,
+    meta: line.meta,
+  }));
 }
 
 function ValidationSummary({ detail }: { detail: ChallengeDetail }) {
@@ -918,11 +1010,12 @@ function ValidationSummary({ detail }: { detail: ChallengeDetail }) {
                   <summary className="label-mono cursor-pointer py-1 text-text-3 hover:text-foreground">
                     {t('showLog')}
                   </summary>
+                  <p className="pt-1 text-xs text-text-3">{t('logHint')}</p>
                   <TerminalBlock
                     className="mt-2"
                     title={t(key)}
                     label={t('showLog')}
-                    entries={[{ id: 'log', kind: 'output', text: tail }]}
+                    entries={runnerLogEntries(run?.logTail ?? '')}
                   />
                 </details>
               ) : null}

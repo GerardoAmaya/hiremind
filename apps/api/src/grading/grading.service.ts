@@ -469,7 +469,11 @@ export class GradingService implements OnModuleInit {
   }
 
   private correlation(grade: GradeRow): GradingAiContext {
-    return { organizationId: grade.organizationId, correlationId: `grade:${grade.id}` };
+    return {
+      organizationId: grade.organizationId,
+      correlationId: `grade:${grade.id}`,
+      interviewId: grade.interviewId,
+    };
   }
 
   private event(grade: GradeRow, step: GradeStep, level: GradeEvent['level'], message: string) {
@@ -1490,7 +1494,13 @@ export class GradingService implements OnModuleInit {
       });
       const repo = await tx.candidateRepo.findUnique({
         where: { interviewId: grade.interviewId },
-        select: { repoFullName: true, installationId: true, owner: true },
+        select: {
+          repoFullName: true,
+          installationId: true,
+          owner: true,
+          defaultBranch: true,
+          deliveryBranch: true,
+        },
       });
       const comments = await tx.codeReviewComment.findMany({
         where: { gradeId: grade.id, attempt: row.attempt },
@@ -1514,11 +1524,18 @@ export class GradingService implements OnModuleInit {
       }
     });
     try {
-      await github.ensureBranch(repo, PR_BASE_BRANCH, row.baseSha);
-      await github.ensureBranch(repo, PR_HEAD_BRANCH, row.headSha);
+      // Repos con rama de entrega: la reseña va en el PR PROPIO del candidato (`solution` -> main),
+      // que se reutiliza si ya existe. Repos anteriores: el par de ramas propias de HireMind.
+      const own = ctx.repo.deliveryBranch;
+      const headBranch = own ?? PR_HEAD_BRANCH;
+      const baseBranch = own === null ? PR_BASE_BRANCH : (ctx.repo.defaultBranch ?? 'main');
+      if (own === null) {
+        await github.ensureBranch(repo, PR_BASE_BRANCH, row.baseSha);
+        await github.ensureBranch(repo, PR_HEAD_BRANCH, row.headSha);
+      }
       const pull = await github.findOrCreatePullRequest(repo, {
-        head: PR_HEAD_BRANCH,
-        base: PR_BASE_BRANCH,
+        head: headBranch,
+        base: baseBranch,
         title: 'HireMind code review',
         body: 'Automated code review of the submitted challenge (template commit vs submitted commit).',
       });

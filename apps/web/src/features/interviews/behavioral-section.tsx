@@ -183,16 +183,20 @@ function RoundView({
       ) : null}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <RecordingPlayer
-          ref={playerRef}
-          loadRecording={loadRecording}
-          hasRecording={detail.hasRecording}
-          durationMs={detail.durationMs}
-          segments={segments}
-          personaName={detail.persona.name}
-          candidateName={candidateName}
-          markers={markers}
-        />
+        {/* Fija al hacer scroll: la transcripción acompaña a la evaluación, que es más larga. */}
+        <div className="lg:sticky lg:top-6 lg:self-start">
+          <RecordingPlayer
+            ref={playerRef}
+            loadRecording={loadRecording}
+            hasRecording={detail.hasRecording}
+            durationMs={detail.durationMs}
+            segments={segments}
+            personaName={detail.persona.name}
+            candidateName={candidateName}
+            markers={markers}
+            fillViewport
+          />
+        </div>
         {evaluation ? (
           <EvaluationSummary
             detail={{ ...detail, transcript: segments }}

@@ -95,6 +95,8 @@ model Organization {
   scoreOverrides        ScoreOverride[]
   reportShares          ReportShare[]
   githubConnection      GithubConnection?
+  jobRepositories       JobRepository[]
+  orgTemplates          OrgTemplate[]
   platformAuditLogs     PlatformAuditLog[]
   technicalQuestionSets TechnicalQuestionSet[]
   applications          Application[]
@@ -305,6 +307,7 @@ enum ProfileStatus {
   PENDING
   READY
   FAILED
+  NONE
 }
 
 enum InterviewStatus {
@@ -410,6 +413,7 @@ model Job {
   defensePersona    Persona       @relation("DefensePersona", fields: [defensePersonaId], references: [id], onDelete: Restrict)
   interviews        Interview[]
   challenge         Challenge?
+  jobRepository     JobRepository?
   applications      Application[]
 
   // Llave compuesta: una entrevista solo puede apuntar a una vacante de su misma empresa.
@@ -431,6 +435,8 @@ model Candidate {
   // Perfil extraído por IA (validado con candidateProfileSchema) y la versión del prompt que lo generó.
   profile          Json?
   profilePromptRef String?
+  // Perfiles de GitHub y LinkedIn leídos de los hipervínculos del CV (texto; nunca se visitan).
+  links            String[]        @default([])
   // Archivado por la empresa: oculto por defecto y sin entrevistas nuevas. No borra datos.
   archivedAt       DateTime?       @db.Timestamptz(3)
   // Careers: de dónde vino (alta manual del reclutador o aplicación confirmada).
@@ -938,6 +944,10 @@ model AiCall {
   errorCode      String?
   // F5: agrupa las llamadas de un proceso (p. ej. `grade:<id>`) para guardar sus ids.
   correlationId  String?
+  // Atribución del gasto (panel de la plataforma). Ids opacos SIN llave foránea: el historial de
+  // gasto sobrevive al borrado de la vacante o la entrevista. Nulos si la llamada es de empresa.
+  jobId          String?  @db.Uuid
+  interviewId    String?  @db.Uuid
   createdAt      DateTime @default(now()) @db.Timestamptz(3)
 
   organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -945,6 +955,8 @@ model AiCall {
   @@index([organizationId, createdAt])
   @@index([createdAt])
   @@index([organizationId, correlationId])
+  @@index([createdAt, jobId])
+  @@index([createdAt, interviewId])
 }
 
 // ---------- F4: motor de retos ----------
@@ -1074,6 +1086,9 @@ model CandidateRepo {
   repoFullName   String?   @unique
   repoUrl        String?
   defaultBranch  String?
+  // Rama de entrega (CANDIDATE_DELIVERY_BRANCH) de los repos creados desde este cambio: solo sus
+  // pushes cuentan y el PR de la revisión sale de ella. NULL = repo anterior (cuenta defaultBranch).
+  deliveryBranch String?
   // Commit de la App al subir CHALLENGE.md: nunca cuenta como entrega.
   baseSha        String?
   // F4.6: instalación de la App dueña del repo y su owner. NULL = organización de retos de HireMind;
@@ -1489,6 +1504,62 @@ model GithubConnection {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([organizationId, id])
+}
+
+// Repositorio de la vacante en la organización de GitHub de la empresa (solo con conexión ACTIVE).
+// Lleva exactamente lo que recibe un candidato al empezar (plantilla, CHALLENGE.md, contrato público):
+// nunca tests ocultos ni la solución. Solo agrega: ninguna tabla vieja cambia.
+// Biblioteca de plantillas de la empresa: repos de SU organización de GitHub importados y validados
+// (hiremind.yml). Una vacante elige una de ellas o la plantilla de HireMind. Solo agrega.
+model OrgTemplate {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  organizationId   String   @db.Uuid
+  repoId           BigInt
+  repoFullName     String
+  defaultBranch    String
+  lastValidatedSha String?
+  lastValidation   Json?
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, repoId])
+  @@index([organizationId])
+}
+
+enum JobRepoStatus {
+  PENDING
+  SYNCED
+  FAILED
+}
+
+model JobRepository {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  organizationId String        @db.Uuid
+  jobId          String        @db.Uuid
+  // Instalación y cuenta con las que se creó (el reintento usa la conexión vigente, no esta copia).
+  installationId BigInt
+  owner          String
+  name           String
+  repoId         BigInt?
+  status         JobRepoStatus @default(PENDING)
+  // Código controlado (nunca el mensaje crudo de GitHub).
+  errorCode      String?
+  lastSyncedSha  String?
+  // Huella del árbol publicado: si no cambia, no se crea un commit nuevo (idempotente).
+  contentHash    String?
+  // Árbol inicial publicado (JSON en el almacén de archivos) para el visor de solo lectura.
+  treeKey        String?
+  lastSyncedAt   DateTime?     @db.Timestamptz(3)
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  job          Job          @relation(fields: [organizationId, jobId], references: [organizationId, id], onDelete: Cascade)
+
+  @@unique([organizationId, jobId])
+  @@index([organizationId])
 }
 
 // ---------- F8: plataforma y demo ----------

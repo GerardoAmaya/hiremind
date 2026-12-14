@@ -282,6 +282,8 @@ class DefaultAiService implements AiService {
         success: outcome.errorCode === null,
         errorCode: outcome.errorCode,
         correlationId: context.correlationId ?? null,
+        jobId: context.jobId ?? null,
+        interviewId: context.interviewId ?? null,
       });
     } catch {
       // Registrar no debe tumbar la petición; el aviso no lleva datos de la llamada.

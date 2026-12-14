@@ -29,12 +29,15 @@ export function DemoLauncher({
   size = 'lg',
   className,
   secondary,
+  align = 'start',
 }: {
   turnstileSiteKey?: string | undefined;
   size?: 'md' | 'lg';
   className?: string;
   /** Acción junto al botón principal; por defecto, el enlace a la entrevista de ejemplo. */
   secondary?: ReactNode;
+  /** 'center' centra la fila de acciones (cierre de la landing). */
+  align?: 'start' | 'center';
 }) {
   const t = useTranslations('landing.demo');
   const locale = useLocale();
@@ -68,7 +71,9 @@ export function DemoLauncher({
 
   return (
     <div className={cn('space-y-3', className)}>
-      <div className="flex flex-wrap items-center gap-3">
+      <div
+        className={cn('flex flex-wrap items-center gap-3', align === 'center' && 'justify-center')}
+      >
         <Button
           size={size}
           onClick={() => void start()}

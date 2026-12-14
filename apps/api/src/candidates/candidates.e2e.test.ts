@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { MemoryStorageService } from '../storage/storage.service.js';
 import { SAMPLE_PROFILE, tinyPdf } from '../test/fake-ai.js';
 import { candidateEmail, createCandidate, cvForm } from '../test/hiring-fixtures.js';
+import { pdfWithLinks } from '../test/pdf-fixtures.js';
 import { createTestApp, HttpClient, registerOrg, type TestApp } from '../test/test-app.js';
 import { TEST_DB, withPg } from '../test/test-db.js';
 import { CV_PROFILE_ATTEMPTS } from './cv-profile.processor.js';
@@ -30,6 +31,35 @@ describe('candidates and CV upload (e2e)', () => {
 
   afterAll(async () => {
     await t.close();
+  });
+
+  it('keeps the GitHub and LinkedIn profiles linked inside the CV, without visiting them', async () => {
+    t.ai.respond('cv_profile', () => SAMPLE_PROFILE);
+    const pdf = await pdfWithLinks([
+      [
+        { uri: 'https://www.linkedin.com/in/ana-ejemplo' },
+        { uri: 'https://github.com/ana-ejemplo' },
+        { uri: 'https://github.com/ana-ejemplo/some-repo' },
+        { uri: 'javascript:alert(1)' },
+        { uri: 'mailto:ana@example.test' },
+      ],
+    ]);
+    const form = cvForm({ name: 'Ana Enlaces', email: candidateEmail() }, { bytes: pdf });
+    const res = await owner.client.upload(`/v1/orgs/${orgId}/candidates`, form);
+    expect(res.status).toBe(201);
+    const created = (await res.json()) as Candidate;
+    expect(created.links).toEqual([]);
+    await t.queue.drain();
+    const ready = await getCandidate(created.id);
+    expect(ready.profileStatus).toBe('READY');
+    expect(ready.links).toEqual([
+      'https://github.com/ana-ejemplo',
+      'https://www.linkedin.com/in/ana-ejemplo',
+    ]);
+    // Un CV sin hipervínculos deja la lista vacía.
+    const plain = await createCandidate(owner.client, orgId, {});
+    await t.queue.drain();
+    expect((await getCandidate(plain.id)).links).toEqual([]);
   });
 
   it('stores the CV under a random key and extracts the profile asynchronously', async () => {
@@ -144,12 +174,21 @@ describe('candidates and CV upload (e2e)', () => {
       expect(res.status).toBe(201);
     });
 
-    it('requires the cv file, valid fields and no extra fields', async () => {
+    it('accepts a candidate without a cv; requires valid fields and no extra fields', async () => {
       const noFile = await owner.client.upload(
         path,
         cvForm({ name: 'No file', email: candidateEmail() }, null),
       );
-      expect(noFile.status).toBe(400);
+      expect(noFile.status).toBe(201);
+      const created = (await noFile.json()) as {
+        id: string;
+        hasCv: boolean;
+        profileStatus: string;
+      };
+      expect(created.hasCv).toBe(false);
+      expect(created.profileStatus).toBe('NONE');
+      // Sin CV no hay nada que firmar.
+      expect((await owner.client.get(`${path}/${created.id}/cv`)).status).toBe(404);
       const badEmail = await owner.client.upload(path, cvForm({ name: 'X', email: 'nope' }));
       expect(badEmail.status).toBe(400);
       const extra = await owner.client.upload(
@@ -157,8 +196,15 @@ describe('candidates and CV upload (e2e)', () => {
         cvForm({ name: 'X', email: candidateEmail(), organizationId: orgId }),
       );
       expect(extra.status).toBe(400);
+      // Sin archivo, un cuerpo JSON con los mismos campos válidos crea el candidato sin CV.
       const json = await owner.client.post(path, { name: 'X', email: candidateEmail() });
-      expect(json.status).toBe(400);
+      expect(json.status).toBe(201);
+      const jsonExtra = await owner.client.post(path, {
+        name: 'X',
+        email: candidateEmail(),
+        organizationId: orgId,
+      });
+      expect(jsonExtra.status).toBe(400);
     });
 
     it('rejects a second file or another field name', async () => {

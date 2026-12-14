@@ -5,6 +5,8 @@ import {
   Get,
   HttpCode,
   Inject,
+  Param,
+  Post,
   Put,
   Query,
   Req,
@@ -14,12 +16,16 @@ import {
 import {
   GITHUB_SETTINGS_PATH,
   githubRepoListQuerySchema,
+  importGithubTemplateRequestSchema,
   selectGithubRepoRequestSchema,
   setCandidateRepoHomeRequestSchema,
   type ApiEnv,
   type GithubConnection,
   type GithubConnectionResponse,
   type GithubRepoListResponse,
+  type GithubTemplate,
+  type GithubTemplateListResponse,
+  type ImportGithubTemplateRequest,
   type GithubSetupResult,
   type SelectGithubRepoRequest,
   type SetCandidateRepoHomeRequest,
@@ -36,6 +42,7 @@ import {
   RolesGuard,
 } from '../../auth/guards.js';
 import { RateLimit, RateLimitGuard } from '../../common/rate-limit/rate-limit.guard.js';
+import { UuidParamPipe } from '../../common/uuid-param.pipe.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 import { API_ENV } from '../../config.js';
 import { OrgPolicyService } from '../../platform/org-policy.service.js';
@@ -131,6 +138,49 @@ export class GithubConnectionController {
     query: z.infer<typeof githubRepoListQuerySchema>,
   ): Promise<GithubRepoListResponse> {
     return this.connections.listRepos(query.page);
+  }
+
+  @Get('templates')
+  @UseGuards(AuthGuard, OrgAccessGuard, RolesGuard)
+  @Roles('OWNER', 'RECRUITER')
+  templates(): Promise<GithubTemplateListResponse> {
+    return this.connections.listTemplates();
+  }
+
+  @Post('templates')
+  @HttpCode(201)
+  @UseGuards(AuthGuard, OrgAccessGuard, RolesGuard, RateLimitGuard)
+  @Roles('OWNER')
+  @RateLimit('githubRepoSelect')
+  importTemplate(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(importGithubTemplateRequestSchema))
+    body: ImportGithubTemplateRequest,
+  ): Promise<GithubTemplate> {
+    return this.connections.importTemplate(auth, body.repoId);
+  }
+
+  @Post('templates/:id/revalidate')
+  @HttpCode(200)
+  @UseGuards(AuthGuard, OrgAccessGuard, RolesGuard, RateLimitGuard)
+  @Roles('OWNER')
+  @RateLimit('githubRepoSelect')
+  revalidateTemplate(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', UuidParamPipe) id: string,
+  ): Promise<GithubTemplate> {
+    return this.connections.revalidateTemplate(auth, id);
+  }
+
+  @Delete('templates/:id')
+  @HttpCode(204)
+  @UseGuards(AuthGuard, OrgAccessGuard, RolesGuard)
+  @Roles('OWNER')
+  async removeTemplate(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', UuidParamPipe) id: string,
+  ): Promise<void> {
+    await this.connections.removeTemplate(auth, id);
   }
 
   @Put('connection/repo')

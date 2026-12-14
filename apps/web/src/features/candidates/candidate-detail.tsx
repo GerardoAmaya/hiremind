@@ -31,6 +31,7 @@ import { useResource } from '@/features/shell/use-resource';
 import { hiringApi } from '@/lib/api/hiring';
 import { ApiError, isApiError, type ApiErrorCode } from '@/lib/api/errors';
 import { backoffDelays } from '@/lib/hiring/backoff';
+import { linkLabel, safeExternalLink } from '@/lib/hiring/links';
 import { interviewTone, profileTone } from '@/lib/hiring/status';
 
 const POLL_DELAYS = backoffDelays();
@@ -208,6 +209,11 @@ function Detail({
         <div aria-live="polite">
           {candidate.profileStatus === 'READY' && candidate.profile ? (
             <Profile profile={candidate.profile} />
+          ) : candidate.profileStatus === 'NONE' ? (
+            <Notice tone="info" label={t('noProfileTag')}>
+              <p className="font-medium">{t('noProfileTitle')}</p>
+              <p className="mt-1 text-text-2">{t('noProfileBody')}</p>
+            </Notice>
           ) : candidate.profileStatus === 'FAILED' ? (
             <Notice tone="fail" label={t('failedTag')}>
               <p className="font-medium">{t('failedTitle')}</p>
@@ -239,6 +245,7 @@ function Detail({
         <aside className="space-y-6">
           <CandidateInterviews candidateId={candidate.id} />
           <CvPanel candidate={candidate} />
+          <CandidateLinks links={candidate.links} />
           <dl className="border border-border bg-panel">
             <div className="flex items-center justify-between gap-3 px-5 py-3">
               <dt className="label-mono text-text-3">{t('added')}</dt>
@@ -430,6 +437,45 @@ function CvPanel({ candidate }: { candidate: Candidate }) {
         </Button>
       )}
       {error ? <Notice tone="fail">{apiErrorText(error)}</Notice> : null}
+    </section>
+  );
+}
+
+/** Enlaces que el aspirante dio al aplicar: se pintan como texto, el servidor nunca los visita. */
+function CandidateLinks({ links }: { links: readonly string[] }) {
+  const t = useTranslations('candidateDetail');
+  if (links.length === 0) return null;
+  return (
+    <section
+      aria-labelledby="candidate-links-title"
+      className="space-y-3 border border-border bg-panel p-5"
+    >
+      <h2 id="candidate-links-title" className="label-mono text-text-3">
+        {t('linksTitle')}
+      </h2>
+      <ul className="space-y-2">
+        {links.map((link) => {
+          const href = safeExternalLink(link);
+          return (
+            <li key={link} className="space-y-0.5">
+              <p className="label-mono text-text-3">{linkLabel(link)}</p>
+              {href ? (
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="block break-all font-mono text-xs text-candidate underline underline-offset-4"
+                >
+                  {link}
+                </a>
+              ) : (
+                <span className="block break-all font-mono text-xs text-text-2">{link}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="text-xs text-text-3">{t('linksNote')}</p>
     </section>
   );
 }

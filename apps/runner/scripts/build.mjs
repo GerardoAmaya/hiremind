@@ -11,6 +11,16 @@ await build({
   target: 'node22',
   sourcemap: false,
   legalComments: 'none',
-  banner: { js: '#!/usr/bin/env node' },
+  // El paquete sale en ESM, pero `yaml` (hiremind.yml) se distribuye en CommonJS y hace
+  // `require('process')`. Sin un `require` real, esbuild deja un sustituto que lanza
+  // "Dynamic require of "process" is not supported" al arrancar y el runner muere antes de leer
+  // la petición. `createRequire` se lo da.
+  banner: {
+    js: [
+      '#!/usr/bin/env node',
+      "import { createRequire as __hmCreateRequire } from 'node:module';",
+      'const require = __hmCreateRequire(import.meta.url);',
+    ].join('\n'),
+  },
   logLevel: 'warning',
 });

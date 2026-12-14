@@ -48,7 +48,7 @@ export interface JobForm {
   readonly behavioralTechnicalQuestions: readonly ShortQuestionRow[];
   /** CHALLENGE (reto, calificación y defensa) o TECHNICAL_INTERVIEW (entrevista técnica por voz). */
   readonly evaluationMode: EvaluationMode;
-  /** Preguntas fijas de la entrevista técnica (5 a 8 en ese modo), en crudo. */
+  /** Preguntas fijas de la entrevista técnica (3 a 8 en ese modo), en crudo. */
   readonly technicalInterviewQuestions: readonly QuestionRow[];
   /** Pesos conductual + técnica del modo TECHNICAL_INTERVIEW (suman 100). */
   readonly technicalInterviewWeights: TechnicalInterviewWeights;
@@ -220,6 +220,20 @@ export function keepMatchingPersonas(form: JobForm, personas: readonly Persona[]
       ? form.behavioralPersonaId
       : '',
     defensePersonaId: fits(form.defensePersonaId, 'DEFENSE') ? form.defensePersonaId : '',
+  };
+}
+
+/**
+ * Entrevistadores por defecto: si una ronda no tiene a nadie elegido, queda el primero que encaja
+ * con el idioma de la vacante. Así el paso llega con una opción ya marcada (casi siempre hay una
+ * sola por ronda) y la persona solo cambia si quiere. Lo ya elegido no se toca.
+ */
+export function withDefaultPersonas(form: JobForm, personas: readonly Persona[]): JobForm {
+  const first = (role: Persona['role']) => personasFor(personas, role, form.language)[0]?.id ?? '';
+  return {
+    ...form,
+    behavioralPersonaId: form.behavioralPersonaId || first('BEHAVIORAL'),
+    defensePersonaId: form.defensePersonaId || first('DEFENSE'),
   };
 }
 

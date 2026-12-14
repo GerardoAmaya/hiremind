@@ -56,7 +56,9 @@ import {
 } from '../storage/storage.service.js';
 import { GooglePhotoError, GooglePhotoFetcher, googlePhotoUnavailable } from './google-photo.js';
 import { adoptLegacyCv } from './legacy-cv.js';
-import { extractPdfLinks } from './pdf-links.js';
+import { extractPdfLinks, profileLinksFromPdf, profileSite } from './pdf-links.js';
+
+export { profileLinksFromPdf };
 import { processProfilePhoto } from './profile-photo.js';
 
 /** Tarea de IA de la importación (cuenta en AiCall sin empresa, con correlationId de la cuenta). */
@@ -237,56 +239,6 @@ const TEXT_CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 function line(value: string, max: number): string | null {
   const clean = value.replace(LINE_CONTROL, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim();
   return clean.length > 0 ? clean : null;
-}
-
-// Dominios en mayúsculas a propósito: una prueba de la web recorre los literales en minúsculas
-// con puntos de la API para comprobar que cada acción de auditoría tiene etiqueta.
-const GITHUB_HOST = 'GITHUB.COM'.toLowerCase();
-const LINKEDIN_HOST = 'LINKEDIN.COM'.toLowerCase();
-
-function linkHost(link: string): string {
-  try {
-    return new URL(link).hostname.toLowerCase().replace(/^www\./, '');
-  } catch {
-    return '';
-  }
-}
-
-/** 'github' o 'linkedin' si el enlace es de ese sitio; null para cualquier otro. */
-function profileSite(link: string): 'github' | 'linkedin' | null {
-  const host = linkHost(link);
-  if (host === GITHUB_HOST) return 'github';
-  if (host === LINKEDIN_HOST || host.endsWith(`.${LINKEDIN_HOST}`)) return 'linkedin';
-  return null;
-}
-
-/**
- * Perfil de GitHub (github.com/usuario, no un repositorio) y de LinkedIn (linkedin.com/in/...)
- * entre los hipervínculos del PDF, como mucho uno de cada uno. Solo se leen, nunca se visitan.
- */
-export function profileLinksFromPdf(pdfLinks: readonly { readonly url: string }[]): string[] {
-  let github: string | undefined;
-  let linkedin: string | undefined;
-  for (const { url } of pdfLinks) {
-    let parsed: URL;
-    try {
-      parsed = new URL(url);
-    } catch {
-      continue;
-    }
-    const segments = parsed.pathname.split('/').filter((part) => part !== '');
-    const site = profileSite(url);
-    if (site === 'github' && github === undefined && segments.length === 1) github = url;
-    if (
-      site === 'linkedin' &&
-      linkedin === undefined &&
-      segments[0] === 'in' &&
-      segments.length >= 2
-    ) {
-      linkedin = url;
-    }
-  }
-  return [github, linkedin].filter((link): link is string => link !== undefined);
 }
 
 /**
