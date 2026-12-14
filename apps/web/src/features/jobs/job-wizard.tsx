@@ -41,6 +41,7 @@ import {
   JOB_STEPS,
   jobRejection,
   keepMatchingPersonas,
+  withDefaultPersonas,
   parseStack,
   stackProblem,
   personasFor,
@@ -113,8 +114,9 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
   const uiLocale = useLocale();
   const reduce = useReducedMotion() ?? false;
 
+  // Los entrevistadores llegan preseleccionados (el primero de cada ronda para el idioma).
   const [form, setForm] = useState<JobForm>(() =>
-    emptyJobForm(isLocale(uiLocale) ? uiLocale : 'es'),
+    withDefaultPersonas(emptyJobForm(isLocale(uiLocale) ? uiLocale : 'es'), personas),
   );
   const [step, setStep] = useState(0);
   const [direction, setDirection] = useState(1);
@@ -224,7 +226,10 @@ function Wizard({ orgId, personas }: { orgId: string; personas: Persona[] }) {
   };
 
   const changeLanguage = (language: Locale) => {
-    setForm((current) => keepMatchingPersonas({ ...current, language }, personas));
+    // Al cambiar de idioma se sueltan los que ya no encajan y queda elegido el primero del nuevo.
+    setForm((current) =>
+      withDefaultPersonas(keepMatchingPersonas({ ...current, language }, personas), personas),
+    );
   };
 
   const behavioral = personasFor(personas, 'BEHAVIORAL', form.language);

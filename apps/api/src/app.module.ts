@@ -127,6 +127,7 @@ import { DemoController } from './demo/demo.controller.js';
 import { DemoSweepService } from './demo/demo-sweep.service.js';
 import { DemoService } from './demo/demo.service.js';
 import { TurnstileVerifier } from './demo/turnstile.js';
+import { OrgAiSpendController } from './platform/org-ai-spend.controller.js';
 import { PlatformAdminController } from './platform/platform-admin.controller.js';
 import { PlatformAdminGuard } from './platform/platform-admin.guard.js';
 import { PlatformAdminService } from './platform/platform-admin.service.js';
@@ -244,6 +245,7 @@ export class AppModule {
         PublicReportShareController,
         DemoController,
         PlatformAdminController,
+        OrgAiSpendController,
         CareersPublicController,
         ApplicationsController,
         CareersSettingsController,

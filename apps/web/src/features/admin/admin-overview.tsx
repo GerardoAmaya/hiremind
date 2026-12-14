@@ -114,6 +114,11 @@ function OverviewBody({ data }: { data: PlatformOverview }) {
       </div>
 
       <CostChart data={data} />
+      <p>
+        <Link href="/admin/ai-spend" className="font-mono text-sm text-amber-text hover:underline">
+          {t('spendLink')} →
+        </Link>
+      </p>
 
       <section aria-labelledby="admin-providers" data-tour="admin-providers" className="space-y-3">
         <h2 id="admin-providers" className="label-mono text-text-3">
@@ -215,6 +220,13 @@ function CostChart({ data }: { data: PlatformOverview }) {
           showTableLabel={t('showTable')}
           hideTableLabel={t('hideTable')}
           emptyText={t('empty')}
+          tablePageSize={10}
+          tablePager={{
+            label: t('tablePagerLabel'),
+            prev: t('prev'),
+            next: t('next'),
+            status: (page, pages) => t('pageStatus', { page, pages }),
+          }}
         />
       </div>
     </section>

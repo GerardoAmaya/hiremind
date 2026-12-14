@@ -32,6 +32,9 @@ export interface ReportAiContext {
   organizationId: string;
   /** `report:<id>:<attempt>` o `feedback:<id>`: liga las filas AiCall. */
   correlationId: string;
+  /** Atribución del gasto en AiCall (opcionales). */
+  jobId?: string;
+  interviewId?: string;
 }
 
 /** Entrada del veredicto: la del prompt más el catálogo completo (el modo fixture lo usa). */
@@ -75,6 +78,8 @@ export class ServiceReportAi extends ReportAi {
     const result = await this.ai.runDetailed(request, {
       organizationId: ctx.organizationId,
       correlationId: ctx.correlationId,
+      ...(ctx.jobId === undefined ? {} : { jobId: ctx.jobId }),
+      ...(ctx.interviewId === undefined ? {} : { interviewId: ctx.interviewId }),
     });
     return {
       data: result.data,

@@ -1,4 +1,5 @@
 import {
+  platformAiSpendSchema,
   platformAuditListSchema,
   platformOrgActivityListSchema,
   platformOrgDetailSchema,
@@ -6,6 +7,7 @@ import {
   platformOverviewSchema,
   platformUserDetailSchema,
   platformUserListSchema,
+  type PlatformAiSpend,
   type PlatformAuditAction,
   type PlatformAuditList,
   type PlatformCreateOrgRequest,
@@ -113,6 +115,10 @@ export function createAdminApi(client: ApiClient = apiClient) {
   return {
     overview(signal?: AbortSignal): Promise<PlatformOverview> {
       return client.json('/admin/overview', { schema: platformOverviewSchema, signal });
+    },
+    /** Gasto de IA del mes (query ya serializada con `spendApiQuery`). */
+    aiSpend(query: string, signal?: AbortSignal): Promise<PlatformAiSpend> {
+      return client.json(`/admin/ai-spend${query}`, { schema: platformAiSpendSchema, signal });
     },
     listOrgs(params: OrgListParams, signal?: AbortSignal): Promise<PlatformOrgList> {
       return client.json(`/admin/orgs${orgListQuery(params)}`, {

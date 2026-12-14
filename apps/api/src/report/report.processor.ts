@@ -261,7 +261,7 @@ export class ReportProcessor implements OnModuleInit {
             },
             fullCatalog: interview.catalog,
           },
-          { organizationId: job.organizationId, correlationId },
+          { organizationId: job.organizationId, correlationId, interviewId: interview.id },
         );
         meta = { promptRef: result.promptRef, provider: result.provider, model: result.model };
         const parsed = verdictOutputSchema.safeParse(result.data);
@@ -447,6 +447,7 @@ export class ReportProcessor implements OnModuleInit {
         select: {
           attempt: true,
           status: true,
+          interviewId: true,
           narrative: true,
           candidateFeedbackState: true,
           organization: { select: { candidateFeedback: true } },
@@ -476,6 +477,7 @@ export class ReportProcessor implements OnModuleInit {
         return null;
       }
       return {
+        interviewId: report.interviewId,
         narrative: narrative.data,
         language: report.interview.job.language,
         jobTitle: report.interview.job.title,
@@ -502,7 +504,11 @@ export class ReportProcessor implements OnModuleInit {
         strengths: refs(ctx.narrative.strengths),
         concerns: refs(ctx.narrative.concerns),
       },
-      { organizationId: job.organizationId, correlationId: `feedback:${job.reportId}` },
+      {
+        organizationId: job.organizationId,
+        correlationId: `feedback:${job.reportId}`,
+        interviewId: ctx.interviewId,
+      },
     );
     const parsed = candidateFeedbackOutputSchema.safeParse(result.data);
     if (!parsed.success) throw new AiError('invalid_output', 'Feedback failed validation');

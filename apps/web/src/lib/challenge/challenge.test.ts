@@ -7,6 +7,7 @@ import {
   challengeStepOf,
   displayTestName,
   generationSteps,
+  visibleValidationStep,
   groupHiddenTests,
   safeGithubRepoUrl,
   secondsUntil,
@@ -107,6 +108,15 @@ describe('generation steps', () => {
       run.purpose === 'VALIDATE_TEMPLATE' ? { ...run, ok: false } : run,
     );
     expect(generationSteps({ ...detail, validation: broken })).toEqual(['ok', 'ok', 'fail']);
+    // La línea visible de validación junta las dos corridas: falla si la oculta falla.
+    expect(visibleValidationStep({ ...detail, validation: broken })).toBe('fail');
+    expect(visibleValidationStep(challengeDetail())).toBe('ok');
+    expect(visibleValidationStep(challengeDetail({ status: 'GENERATING', validation: [] }))).toBe(
+      'pending',
+    );
+    expect(visibleValidationStep(challengeDetail({ status: 'VALIDATING', validation: [] }))).toBe(
+      'running',
+    );
   });
 });
 

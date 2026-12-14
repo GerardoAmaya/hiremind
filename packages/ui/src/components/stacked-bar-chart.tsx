@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { cn } from '../cn';
+import { Pager, pageCount } from './pager';
 
 /** Tonos de serie: solo tokens del sistema (relleno SVG y testigo de la leyenda). */
 const tones = {
@@ -34,6 +35,16 @@ export interface ChartCategory {
   readonly label: string;
 }
 
+/** Textos del paginador de la tabla (los pasa quien llama, como el resto de etiquetas). */
+export interface StackedBarChartPagerLabels {
+  /** Nombre accesible del nav del paginador. */
+  readonly label: string;
+  readonly prev: string;
+  readonly next: string;
+  /** Estado anunciado ("Página 2 de 3"). */
+  readonly status: (page: number, pages: number) => string;
+}
+
 export interface StackedBarChartProps {
   readonly categories: readonly ChartCategory[];
   readonly series: readonly ChartSeries[];
@@ -48,6 +59,12 @@ export interface StackedBarChartProps {
   readonly showTableLabel: string;
   readonly hideTableLabel: string;
   readonly emptyText: string;
+  /**
+   * Si se indica, la tabla muestra los días más recientes primero y de a `tablePageSize` filas,
+   * con paginador (requiere `tablePager`). Sin él, la tabla lista todo en orden cronológico.
+   */
+  readonly tablePageSize?: number | undefined;
+  readonly tablePager?: StackedBarChartPagerLabels | undefined;
   readonly className?: string | undefined;
 }
 
@@ -75,9 +92,12 @@ export function StackedBarChart({
   showTableLabel,
   hideTableLabel,
   emptyText,
+  tablePageSize,
+  tablePager,
   className,
 }: StackedBarChartProps) {
   const [showTable, setShowTable] = useState(false);
+  const [tablePage, setTablePage] = useState(1);
   const tableId = useId();
   const valueOf = (category: string, s: string) => {
     const v = values[category]?.[s] ?? 0;
@@ -98,6 +118,18 @@ export function StackedBarChart({
       </p>
     );
   }
+
+  // Tabla paginada: más recientes primero. Las categorías llegan en orden cronológico.
+  const paged = tablePageSize !== undefined && tablePageSize > 0 && tablePager !== undefined;
+  const pages = paged ? pageCount(categories.length, tablePageSize) : 1;
+  const currentPage = Math.min(tablePage, pages);
+  const tableRows = categories.map((category, index) => ({ category, total: totals[index] ?? 0 }));
+  const visibleRows = paged
+    ? tableRows
+        .slice()
+        .reverse()
+        .slice((currentPage - 1) * tablePageSize, currentPage * tablePageSize)
+    : tableRows;
 
   const slot = (PLOT_RIGHT - PLOT_LEFT) / categories.length;
   const barWidth = Math.max(2, slot * 0.68);
@@ -227,7 +259,7 @@ export function StackedBarChart({
             </tr>
           </thead>
           <tbody>
-            {categories.map((category, index) => (
+            {visibleRows.map(({ category, total }) => (
               <tr key={category.id} className="border-b border-border last:border-b-0">
                 <th scope="row" className="px-3 py-1.5 font-mono text-xs font-normal">
                   {category.label}
@@ -238,12 +270,26 @@ export function StackedBarChart({
                   </td>
                 ))}
                 <td className="px-3 py-1.5 text-right font-mono text-xs tabular-nums">
-                  {formatValue(totals[index] ?? 0)}
+                  {formatValue(total)}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+        {paged && pages > 1 ? (
+          <Pager
+            page={currentPage}
+            pages={pages}
+            onPage={setTablePage}
+            label={tablePager.label}
+            labels={{
+              prev: tablePager.prev,
+              next: tablePager.next,
+              status: tablePager.status(currentPage, pages),
+            }}
+            className="border-t border-border px-3 py-2"
+          />
+        ) : null}
       </div>
     </div>
   );

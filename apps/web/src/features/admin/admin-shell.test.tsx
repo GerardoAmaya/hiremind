@@ -69,5 +69,12 @@ describe('AdminShell guard', () => {
       'page',
     );
     expect(screen.getByRole('button', { name: /Take the tour: Platform overview/ })).toBeTruthy();
+    // Salida visible del panel y la nueva sección de gasto de IA.
+    expect(
+      screen.getByRole('link', { name: /Back to the company console/ }).getAttribute('href'),
+    ).toBe('/app');
+    expect(screen.getByRole('link', { name: /AI spend/ }).getAttribute('href')).toBe(
+      '/admin/ai-spend',
+    );
   });
 });

@@ -69,7 +69,8 @@ describe('technical question rows', () => {
     expect(rowProblem(row('A long enough question?', 'p'.repeat(601)))).toBe('pointsLong');
     expect(rowProblem(row('A long enough question?'))).toBeNull();
 
-    expect(questionListProblem(valid(4))).toEqual({ kind: 'count', count: 4 });
+    expect(questionListProblem(valid(2))).toEqual({ kind: 'count', count: 2 });
+    expect(questionListProblem(valid(3))).toBeNull();
     expect(questionListProblem(valid(9))).toEqual({ kind: 'count', count: 9 });
     expect(questionListProblem(valid(6))).toBeNull();
     expect(questionListProblem([...valid(5), row('tiny')])).toEqual({ kind: 'rows', first: 5 });
@@ -100,7 +101,7 @@ describe('job form in TECHNICAL_INTERVIEW mode', () => {
     expect(validateJobStep(base, 1).ok).toBe(true);
   });
 
-  it('requires 5 to 8 valid questions in the evaluation step', () => {
+  it('requires 3 to 8 valid questions in the evaluation step', () => {
     const technical: JobForm = { ...base, evaluationMode: 'TECHNICAL_INTERVIEW' };
     const empty = validateJobStep(technical, 1);
     expect(empty.ok).toBe(false);

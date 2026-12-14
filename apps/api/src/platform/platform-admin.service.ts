@@ -11,6 +11,8 @@ import {
   roleSchema,
   type AiUsage,
   type ApiEnv,
+  type PlatformAiSpend,
+  type PlatformAiSpendQuery,
   type PlatformAuditEntry,
   type PlatformAuditList,
   type PlatformAuditQuery,
@@ -28,6 +30,7 @@ import {
 import { conflict, notFound } from '../common/api-error.js';
 import { API_ENV } from '../config.js';
 import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
+import { runAiSpend } from './ai-spend.query.js';
 import { startOfUtcDay, startOfUtcMonth } from './org-policy.service.js';
 import { PlatformDbService } from './platform-db.service.js';
 
@@ -246,6 +249,19 @@ export class PlatformAdminService {
       pageSize: query.pageSize,
       total: totalRow?.total ?? 0,
     };
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Gasto de IA por tarea, empresa, vacante o entrevista
+  // -------------------------------------------------------------------------------------------
+
+  /**
+   * Gasto de IA de un mes UTC. Igual que el resumen, cuenta TODAS las llamadas (también las de
+   * empresas demo y las sin empresa, como la importación de CV de cuentas de candidato). Solo lee
+   * ids, título de vacante, estado y nombre de empresa: ningún dato de candidatos.
+   */
+  aiSpend(query: PlatformAiSpendQuery, now = new Date()): Promise<PlatformAiSpend> {
+    return runAiSpend(this.db, query, now);
   }
 
   async orgDetail(orgId: string, now = new Date()): Promise<PlatformOrgDetail> {

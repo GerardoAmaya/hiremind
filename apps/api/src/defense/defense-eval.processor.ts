@@ -130,7 +130,11 @@ export class DefenseEvalProcessor implements OnModuleInit {
         })),
         segments: ctx.segments.map((s) => ({ speaker: s.speaker, text: s.text })),
       },
-      { organizationId: job.organizationId, correlationId: `defense-eval:${job.roundId}` },
+      {
+        organizationId: job.organizationId,
+        correlationId: `defense-eval:${job.roundId}`,
+        interviewId: ctx.interviewId,
+      },
     );
     const parsed = defenseEvaluationSchema.safeParse(result.data);
     if (!parsed.success)

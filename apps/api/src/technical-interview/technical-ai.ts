@@ -36,6 +36,9 @@ export interface TechnicalAiContext {
   organizationId: string;
   /** `technical-questions:<orgId>` o `technical-eval:<roundId>`: liga las filas AiCall. */
   correlationId: string;
+  /** Atribución del gasto en AiCall (opcionales). */
+  jobId?: string;
+  interviewId?: string;
 }
 
 /**
@@ -81,6 +84,8 @@ export class ServiceTechnicalAi extends TechnicalAi {
     const result = await this.ai.runDetailed(request, {
       organizationId: ctx.organizationId,
       correlationId: ctx.correlationId,
+      ...(ctx.jobId === undefined ? {} : { jobId: ctx.jobId }),
+      ...(ctx.interviewId === undefined ? {} : { interviewId: ctx.interviewId }),
     });
     return {
       data: result.data,

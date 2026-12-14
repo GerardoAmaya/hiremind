@@ -38,6 +38,9 @@ export interface GradingAiContext {
   organizationId: string;
   /** `grade:<id>`: las filas AiCall quedan ligadas a la calificación. */
   correlationId: string;
+  /** Atribución del gasto en AiCall (opcionales). */
+  jobId?: string;
+  interviewId?: string;
 }
 
 /**
@@ -90,6 +93,8 @@ export class ServiceGradingAi extends GradingAi {
     const result = await this.ai.runDetailed(request, {
       organizationId: ctx.organizationId,
       correlationId: ctx.correlationId,
+      ...(ctx.jobId === undefined ? {} : { jobId: ctx.jobId }),
+      ...(ctx.interviewId === undefined ? {} : { interviewId: ctx.interviewId }),
     });
     return {
       data: result.data,

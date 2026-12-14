@@ -233,6 +233,9 @@ export class PrismaAiCallRecorder implements AiCallRecorder {
       errorCode: call.errorCode,
       // F5: solo un id opaco (p. ej. `grade:<uuid>`), acotado.
       correlationId: call.correlationId?.slice(0, 80) ?? null,
+      // Atribución del gasto: ids opacos sin FK (el historial sobrevive a los borrados).
+      jobId: call.jobId ?? null,
+      interviewId: call.interviewId ?? null,
     };
     if (call.organizationId === null) {
       // createMany: sin RETURNING. La política de lectura de AiCall no deja ver filas sin empresa
