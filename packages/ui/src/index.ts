@@ -221,6 +221,7 @@ export {
   type ChartCategory,
   type ChartSeries,
   type ChartTone,
+  type StackedBarChartPagerLabels,
   type StackedBarChartProps,
 } from './components/stacked-bar-chart';
 export { Tour, type TourLabels, type TourProps, type TourStep } from './components/tour';

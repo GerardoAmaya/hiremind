@@ -4426,7 +4426,8 @@
         "overview": "Resumen",
         "orgs": "Empresas",
         "users": "Personas",
-        "audit": "Bitácora"
+        "audit": "Bitácora",
+        "aiSpend": "Gasto de IA"
       },
       "keywords": {
         "overview": "resumen overview costo ia gasto plataforma",
@@ -4434,8 +4435,10 @@
         "users": "personas usuarios users people cuentas suspender acceso",
         "audit": "bitácora audit log cambios",
         "console": "consola app empresa",
-        "createOrg": "nueva empresa crear alta organización new company owner invitar"
-      }
+        "createOrg": "nueva empresa crear alta organización new company owner invitar",
+        "aiSpend": "gasto ia costo vacante entrevista tokens"
+      },
+      "back": "Volver a la consola de la empresa"
     },
     "overview": {
       "metaTitle": "Resumen de la plataforma",
@@ -4482,8 +4485,13 @@
         "total": "Total",
         "showTable": "Ver tabla de datos",
         "hideTable": "Ocultar tabla",
-        "empty": "Sin gasto de IA en este periodo."
-      }
+        "empty": "Sin gasto de IA en este periodo.",
+        "tablePagerLabel": "Páginas de la tabla por día",
+        "prev": "Anterior",
+        "next": "Siguiente",
+        "pageStatus": "Página {page} de {pages}"
+      },
+      "spendLink": "Ver el gasto por vacante y entrevista"
     },
     "budget": {
       "title": "Tope mensual de IA",
@@ -4697,7 +4705,8 @@
           "voice_session__expired": "Venció una sesión de voz sin terminar",
           "voice_session__redeemed": "Se abrió una sesión de voz"
         }
-      }
+      },
+      "spendLink": "Ver el gasto por vacante y entrevista"
     },
     "suspend": {
       "reason": "Motivo",
@@ -4941,6 +4950,96 @@
       "none": "por defecto",
       "system": "Sistema",
       "to": "pasa a"
+    },
+    "aiSpend": {
+      "metaTitle": "Gasto de IA",
+      "eyebrow": "05 // Plataforma",
+      "title": "Gasto de IA",
+      "lede": "Cuánto gasta la IA por tarea, empresa, vacante y entrevista. Solo agregados: sin nombres de candidatos.",
+      "loading": "Cargando el gasto de IA",
+      "unavailable": "El gasto de IA por vacante y entrevista todavía no está disponible. Vuelve a intentarlo en unos minutos.",
+      "month": "Mes",
+      "orgFilter": "Filtrado por una empresa",
+      "clearOrg": "Quitar filtro",
+      "none": "—",
+      "groupBy": {
+        "legend": "Agrupar por",
+        "task": "Por tarea",
+        "org": "Por empresa",
+        "job": "Por vacante",
+        "interview": "Por entrevista"
+      },
+      "totals": {
+        "cost": "Costo",
+        "calls": "Llamadas",
+        "tokens": "Tokens (entrada / salida)",
+        "average": "Promedio por entrevista",
+        "failedDetail": "{n} fallidas",
+        "tokensDetail": "entrada / salida",
+        "averageDetail": "{n, plural, one {# entrevista con gasto} other {# entrevistas con gasto}}"
+      },
+      "columns": {
+        "task": "Tarea",
+        "org": "Empresa",
+        "job": "Vacante",
+        "interview": "Entrevista",
+        "calls": "Llamadas",
+        "failed": "Fallidas",
+        "tokens": "Tokens",
+        "cost": "Costo",
+        "share": "Parte del total"
+      },
+      "tableCaption": "Gasto de IA ({group}) · {period}",
+      "pagination": "Páginas del gasto de IA",
+      "empty": "Sin gasto de IA en este periodo.",
+      "unattributed": {
+        "task": "Sin tarea",
+        "org": "Sin empresa",
+        "job": "Sin vacante",
+        "interview": "Sin entrevista"
+      },
+      "unattributedHint": "Gasto sin atribuir (CV, borradores, generadores de preguntas)",
+      "deletedOrg": "Empresa eliminada",
+      "deletedJob": "Vacante eliminada",
+      "deletedInterview": "Entrevista eliminada",
+      "tasks": {
+        "cv_profile": "Perfil desde el CV",
+        "job_draft": "Borrador de vacante",
+        "behavioral_eval": "Evaluación conductual",
+        "challenge_gen": "Generación de reto",
+        "challenge_gen_qa": "Generación de reto QA",
+        "challenge_gen_product": "Generación de caso de producto",
+        "challenge_gen_accounting": "Generación de caso de contabilidad",
+        "challenge_gen_audit": "Generación de caso de auditoría",
+        "challenge_gen_hr": "Generación de caso de RR. HH.",
+        "challenge_gen_org_repo": "Generación de reto sobre el repo de la empresa",
+        "code_review": "Code review",
+        "grade_product": "Calificación de caso de producto",
+        "grade_hr": "Calificación de caso de RR. HH.",
+        "grade_case_writing": "Calificación de caso escrito",
+        "match_bug_report": "Cotejo de reporte de bugs",
+        "defense_bank": "Banco de preguntas de la defensa",
+        "defense_eval": "Evaluación de la defensa",
+        "technical_questions": "Preguntas técnicas",
+        "technical_eval": "Evaluación de la entrevista técnica",
+        "report_verdict": "Veredicto del informe",
+        "candidate_feedback": "Resumen para el candidato",
+        "candidate_profile_import": "Importación de perfil de candidato",
+        "behavioral_questions": "Preguntas conductuales"
+      },
+      "interviewStatuses": {
+        "INVITED": "Invitada",
+        "CONSENTED": "Con consentimiento",
+        "BEHAVIORAL": "Ronda conductual",
+        "CHALLENGE": "Reto",
+        "GRADING": "Calificando",
+        "DEFENSE": "Defensa",
+        "TECHNICAL": "Entrevista técnica",
+        "EVALUATING": "Evaluando",
+        "COMPLETED": "Completada",
+        "EXPIRED": "Vencida",
+        "CANCELLED": "Cancelada"
+      }
     }
   },
   "demo": {

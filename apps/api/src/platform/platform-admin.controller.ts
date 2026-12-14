@@ -10,6 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  platformAiSpendQuerySchema,
   platformAuditQuerySchema,
   platformCreateOrgRequestSchema,
   platformInviteRequestSchema,
@@ -19,6 +20,8 @@ import {
   platformSuspendRequestSchema,
   platformUserListQuerySchema,
   platformUserSuspendRequestSchema,
+  type PlatformAiSpend,
+  type PlatformAiSpendQuery,
   type PlatformAuditList,
   type PlatformCreateOrg,
   type PlatformInvite,
@@ -71,6 +74,14 @@ export class PlatformAdminController {
     @Query(new ZodValidationPipe(platformOrgListQuerySchema)) query: PlatformOrgListQuery,
   ): Promise<PlatformOrgList> {
     return this.admin.listOrgs(query);
+  }
+
+  @Get('ai-spend')
+  @RateLimit('platformAdmin')
+  aiSpend(
+    @Query(new ZodValidationPipe(platformAiSpendQuerySchema)) query: PlatformAiSpendQuery,
+  ): Promise<PlatformAiSpend> {
+    return this.admin.aiSpend(query);
   }
 
   @Post('orgs')

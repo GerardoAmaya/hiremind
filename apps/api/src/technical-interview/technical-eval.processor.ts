@@ -113,7 +113,11 @@ export class TechnicalEvalProcessor implements OnModuleInit {
         })),
         segments: ctx.segments.map((s) => ({ speaker: s.speaker, text: s.text })),
       },
-      { organizationId: job.organizationId, correlationId: `technical-eval:${job.roundId}` },
+      {
+        organizationId: job.organizationId,
+        correlationId: `technical-eval:${job.roundId}`,
+        interviewId: ctx.interviewId,
+      },
     );
     // Se revalida aunque el proveedor ya validó: la implementación fixture no pasa por AiService.
     const parsed = technicalInterviewEvaluationSchema.safeParse(result.data);

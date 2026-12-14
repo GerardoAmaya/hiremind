@@ -36,6 +36,9 @@ export interface DefenseAiContext {
   organizationId: string;
   /** `defense-bank:<id>:<attempt>` o `defense-eval:<roundId>`: liga las filas AiCall. */
   correlationId: string;
+  /** Atribución del gasto en AiCall (opcionales). */
+  jobId?: string;
+  interviewId?: string;
 }
 
 /**
@@ -75,6 +78,8 @@ export class ServiceDefenseAi extends DefenseAi {
     const result = await this.ai.runDetailed(request, {
       organizationId: ctx.organizationId,
       correlationId: ctx.correlationId,
+      ...(ctx.jobId === undefined ? {} : { jobId: ctx.jobId }),
+      ...(ctx.interviewId === undefined ? {} : { interviewId: ctx.interviewId }),
     });
     return {
       data: result.data,
