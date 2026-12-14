@@ -45,13 +45,14 @@ type SessionState =
   | { status: 'ready'; session: SessionResponse };
 
 /** Secciones de la consola. `key` es la tecla del atajo G + tecla. */
-const NAV = [
+const ALL_NAV = [
   { id: 'dashboard', href: '/app', key: 'D' },
   { id: 'jobs', href: '/app/jobs', key: 'J' },
   { id: 'candidates', href: '/app/candidates', key: 'C' },
   { id: 'applications', href: '/app/applications', key: 'A' },
   { id: 'interviews', href: '/app/interviews', key: 'I' },
   { id: 'integrations', href: '/app/settings/github', key: 'S' },
+  { id: 'aiSpend', href: '/app/settings/ai-spend', key: 'U' },
 ] as const;
 
 function isActive(pathname: string, href: string): boolean {
@@ -231,12 +232,15 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
   const themeCommands = useThemeCommands();
 
   const currentJobId = jobIdFromPath(pathname);
+  // El gasto de IA es solo del OWNER (la API se lo niega al resto).
+  const isOwner = session.role === 'OWNER';
+  const nav = useMemo(() => ALL_NAV.filter((item) => item.id !== 'aiSpend' || isOwner), [isOwner]);
 
   const commands = useMemo<Command[]>(() => {
     const go = t('groupGo');
     const act = t('groupActions');
     return [
-      ...NAV.map((item) => ({
+      ...nav.map((item) => ({
         id: `go-${item.id}`,
         label: t(`items.${item.id}`),
         group: go,
@@ -378,13 +382,14 @@ function Frame({ session, children }: { session: SessionResponse; children: Reac
     logout,
     interviews,
     session.user.isPlatformAdmin,
+    nav,
     tours,
     themeCommands,
     currentJobId,
   ]);
 
   const navLinks = (variant: 'rail' | 'bar') =>
-    NAV.map((item, index) => {
+    nav.map((item, index) => {
       const active = isActive(pathname, item.href);
       return (
         <li key={item.id} className={variant === 'bar' ? 'shrink-0' : undefined}>
@@ -632,7 +637,7 @@ function useGoShortcuts(push: (href: string) => void, enabled: boolean) {
       }
       if (Date.now() > armedUntil) return;
       armedUntil = 0;
-      const item = NAV.find((n) => n.key === key);
+      const item = ALL_NAV.find((n) => n.key === key);
       if (item) {
         event.preventDefault();
         push(item.href);

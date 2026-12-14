@@ -58,4 +58,46 @@ describe('StackedBarChart', () => {
     expect(screen.getByText('No data')).toBeTruthy();
     expect(screen.queryByRole('img')).toBeNull();
   });
+
+  describe('paginated table', () => {
+    const days = Array.from({ length: 25 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`);
+    const PAGED = {
+      ...BASE,
+      categories: days.map((id) => ({ id, label: id.slice(-2) })),
+      values: Object.fromEntries(days.map((id) => [id, { anthropic: 1 }])),
+      tablePageSize: 10,
+      tablePager: {
+        label: 'Daily table pages',
+        prev: 'Previous',
+        next: 'Next',
+        status: (page: number, pages: number) => `Page ${String(page)} of ${String(pages)}`,
+      },
+    };
+    const rowLabels = () =>
+      within(screen.getByRole('table', { name: 'Cost per day' }))
+        .getAllByRole('row')
+        .slice(1)
+        .map((r) => within(r).getAllByRole('rowheader')[0]?.textContent);
+
+    it('shows the most recent days first, a page at a time', () => {
+      render(<StackedBarChart {...PAGED} />);
+      expect(rowLabels()).toEqual(['25', '24', '23', '22', '21', '20', '19', '18', '17', '16']);
+      expect(screen.getByText('Page 1 of 3')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+      expect(rowLabels()[0]).toBe('15');
+      expect(screen.getByText('Page 2 of 3')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+      expect(rowLabels()).toHaveLength(5);
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: /Next/ }).disabled).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: /Previous/ }));
+      expect(screen.getByText('Page 2 of 3')).toBeTruthy();
+    });
+
+    it('keeps the full chronological table when tablePageSize is not passed', () => {
+      render(<StackedBarChart {...PAGED} tablePageSize={undefined} />);
+      expect(rowLabels()).toHaveLength(25);
+      expect(rowLabels()[0]).toBe('01');
+      expect(screen.queryByRole('navigation', { name: 'Daily table pages' })).toBeNull();
+    });
+  });
 });

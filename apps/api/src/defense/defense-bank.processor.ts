@@ -207,6 +207,7 @@ export class DefenseBankProcessor implements OnModuleInit {
     const result = await this.ai.bank(ctx.input, {
       organizationId: job.organizationId,
       correlationId: bankCorrelationId(job.bankId, job.attempt),
+      interviewId: ctx.bank.interviewId,
     });
     // La IA ya validó con el esquema; se revalida porque aquí se decide qué se guarda.
     const output = defenseBankOutputSchema.safeParse(result.data);

@@ -151,20 +151,26 @@ export class CandidatesService {
    * Crea el candidato con su CV (ya validado como PDF). El archivo se sube primero con una llave
    * aleatoria; si la fila no se crea, se borra. La extracción del perfil corre en segundo plano.
    */
-  async create(auth: AuthContext, input: CandidateInput, cv: Uint8Array): Promise<Candidate> {
+  async create(
+    auth: AuthContext,
+    input: CandidateInput,
+    cv: Uint8Array | null,
+  ): Promise<Candidate> {
     // F8: en una demo, solo correos de dominio reservado (nunca personas reales) y CV más chico.
     if (await this.policy.isDemo(auth.orgId)) {
-      if (!isDemoSafeEmail(input.email) || cv.byteLength > DEMO_UPLOAD_MAX_BYTES) {
+      if (!isDemoSafeEmail(input.email) || (cv !== null && cv.byteLength > DEMO_UPLOAD_MAX_BYTES)) {
         throw demoFeatureDisabled();
       }
     }
-    const key = candidateCvKey(auth.orgId);
-    await this.storage.put({
-      key,
-      body: cv,
-      contentType: 'application/pdf',
-      contentDisposition: 'inline; filename="cv.pdf"',
-    });
+    const key = cv === null ? null : candidateCvKey(auth.orgId);
+    if (key !== null && cv !== null) {
+      await this.storage.put({
+        key,
+        body: cv,
+        contentType: 'application/pdf',
+        contentDisposition: 'inline; filename="cv.pdf"',
+      });
+    }
 
     let row: CandidateRow;
     try {
@@ -175,8 +181,8 @@ export class CandidatesService {
             name: input.name,
             email: input.email,
             cvKey: key,
-            cvSizeBytes: cv.byteLength,
-            profileStatus: 'PENDING',
+            cvSizeBytes: cv?.byteLength ?? null,
+            profileStatus: cv === null ? 'NONE' : 'PENDING',
             createdById: auth.userId,
           },
         });
@@ -190,15 +196,19 @@ export class CandidatesService {
         return created;
       });
     } catch (error) {
-      await this.storage.delete(key).catch(() => {
-        this.logger.warn('Could not delete orphan CV object');
-      });
+      if (key !== null) {
+        await this.storage.delete(key).catch(() => {
+          this.logger.warn('Could not delete orphan CV object');
+        });
+      }
       if (isUniqueViolation(error)) throw conflict('A candidate with this email already exists');
       throw error;
     }
 
-    const job: CvProfileJob = { organizationId: auth.orgId, candidateId: row.id };
-    await this.queue.enqueue(CV_PROFILE_JOB, job);
+    if (cv !== null) {
+      const job: CvProfileJob = { organizationId: auth.orgId, candidateId: row.id };
+      await this.queue.enqueue(CV_PROFILE_JOB, job);
+    }
     return toCandidate(row);
   }
 

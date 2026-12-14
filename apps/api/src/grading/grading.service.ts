@@ -469,7 +469,11 @@ export class GradingService implements OnModuleInit {
   }
 
   private correlation(grade: GradeRow): GradingAiContext {
-    return { organizationId: grade.organizationId, correlationId: `grade:${grade.id}` };
+    return {
+      organizationId: grade.organizationId,
+      correlationId: `grade:${grade.id}`,
+      interviewId: grade.interviewId,
+    };
   }
 
   private event(grade: GradeRow, step: GradeStep, level: GradeEvent['level'], message: string) {

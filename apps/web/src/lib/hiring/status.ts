@@ -81,7 +81,13 @@ export function jobTone(status: Job['status']): Tone {
 }
 
 export function profileTone(status: Candidate['profileStatus']): Tone {
-  return status === 'READY' ? 'pass' : status === 'FAILED' ? 'fail' : 'amber';
+  return status === 'READY'
+    ? 'pass'
+    : status === 'FAILED'
+      ? 'fail'
+      : status === 'NONE'
+        ? 'neutral'
+        : 'amber';
 }
 
 /**

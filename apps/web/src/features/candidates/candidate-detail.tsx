@@ -208,6 +208,11 @@ function Detail({
         <div aria-live="polite">
           {candidate.profileStatus === 'READY' && candidate.profile ? (
             <Profile profile={candidate.profile} />
+          ) : candidate.profileStatus === 'NONE' ? (
+            <Notice tone="info" label={t('noProfileTag')}>
+              <p className="font-medium">{t('noProfileTitle')}</p>
+              <p className="mt-1 text-text-2">{t('noProfileBody')}</p>
+            </Notice>
           ) : candidate.profileStatus === 'FAILED' ? (
             <Notice tone="fail" label={t('failedTag')}>
               <p className="font-medium">{t('failedTitle')}</p>

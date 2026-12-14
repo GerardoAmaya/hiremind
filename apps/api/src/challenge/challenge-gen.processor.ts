@@ -213,6 +213,9 @@ export async function nextAttemptOrFail(
   return null;
 }
 
+/** Trabajo de la cola más la vacante (opcional) a la que se atribuye el gasto de IA. */
+type AttributedJob = GenerateChallengeJob & { jobId?: string };
+
 interface GenerationInput<T extends ChallengeTemplateKey = ChallengeTemplateKey> {
   template: T;
   attempt: number;
@@ -317,11 +320,13 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
     );
   }
 
-  async process(job: GenerateChallengeJob): Promise<void> {
+  async process(queued: GenerateChallengeJob): Promise<void> {
+    let job: AttributedJob = queued;
     const input = await this.db.asOrg(job.organizationId, async (tx) => {
       const row = await tx.challenge.findUnique({
         where: { id: job.challengeId },
         select: {
+          jobId: true,
           status: true,
           generation: true,
           attempt: true,
@@ -357,6 +362,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
       }
       const source = challengeTemplateSourceSchema.parse(row.templateSource);
       return {
+        jobId: row.jobId,
         input: {
           // org_repo (F4.6) solo existe para vacantes API: usa su arnés de tests.
           template: source.kind === 'builtin' ? source.key : ('API' as const),
@@ -368,6 +374,8 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
       };
     });
     if (input === null) return;
+    // El gasto de la generación se atribuye a la vacante sin consultas extra (ya estaba cargada).
+    job = { ...job, jobId: input.jobId };
     if (input.source.kind === 'org_repo') {
       await this.processOrgRepo(job, input.input, input.source);
       return;
@@ -375,7 +383,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
     return this.processBuiltin(job, input.input);
   }
 
-  private async processBuiltin(job: GenerateChallengeJob, input: GenerationInput): Promise<void> {
+  private async processBuiltin(job: AttributedJob, input: GenerationInput): Promise<void> {
     const { template } = input;
     if (template === 'QA') return this.processQa(job, { ...input, template });
     if (template === 'PRODUCT') return this.processProduct(job, { ...input, template });
@@ -389,7 +397,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
 
   /** API y FULLSTACK (F4): tests ocultos + solución, validados contra referencia y plantilla. */
   private async processCode(
-    job: GenerateChallengeJob,
+    job: AttributedJob,
     input: GenerationInput<CodeTemplateKey>,
   ): Promise<void> {
     const produced = this.useSamples
@@ -494,7 +502,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
    * mismo y la referencia debe pasar todo y el snapshot tal cual fallar cada test de HU.
    */
   private async processOrgRepo(
-    job: GenerateChallengeJob,
+    job: AttributedJob,
     input: GenerationInput,
     source: OrgRepoTemplateSource,
   ): Promise<void> {
@@ -694,7 +702,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
    * volver, ChallengeService guarda los nombres etiquetados como tests esperados.
    */
   private async processOwnTests(
-    job: GenerateChallengeJob,
+    job: AttributedJob,
     input: GenerationInput,
     source: OrgRepoTemplateSource,
     ctx: { installationId: number; snapshot: readonly SnapshotEntry[]; stories: UserStory[] },
@@ -803,7 +811,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
    * controlada con el motivo por HU (sin reintentos: la empresa debe aclarar la historia).
    */
   private async ownStoryTests(
-    job: GenerateChallengeJob,
+    job: AttributedJob,
     input: GenerationInput,
     source: OrgRepoTemplateSource,
     snapshot: readonly SnapshotEntry[],
@@ -876,7 +884,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
    * propias no se pueden usar). `detail` (reto propio) queda para la empresa en failureDetail.
    */
   private async failGeneration(
-    job: GenerateChallengeJob,
+    job: AttributedJob,
     reason: string,
     detail?: readonly ChallengeFailureDetail[],
   ): Promise<void> {
@@ -912,7 +920,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
    * fallas cifrados, la referencia y la app con TODAS las fallas (la del candidato), y se pide UNA
    * corrida VALIDATE_QA con cada falla sola y todas juntas como variantes.
    */
-  private async processQa(job: GenerateChallengeJob, input: GenerationInput<'QA'>): Promise<void> {
+  private async processQa(job: AttributedJob, input: GenerationInput<'QA'>): Promise<void> {
     const produced: Produced<GeneratedQaChallenge> | null = this.useSamples
       ? {
           generated: await loadSampleQaChallenge(),
@@ -1039,7 +1047,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
    * guarda en la base y el reto pasa directo a READY_FOR_REVIEW.
    */
   private async processProduct(
-    job: GenerateChallengeJob,
+    job: AttributedJob,
     input: GenerationInput<'PRODUCT'>,
   ): Promise<void> {
     const produced: Produced<GeneratedProductCase> | null = this.useSamples
@@ -1136,7 +1144,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
    * HR (F4.5b): como PRODUCT. Caso validado solo con reglas semánticas (sin runner); se guarda en
    * la base (roleCase) y el reto pasa directo a READY_FOR_REVIEW.
    */
-  private async processHr(job: GenerateChallengeJob, input: GenerationInput<'HR'>): Promise<void> {
+  private async processHr(job: AttributedJob, input: GenerationInput<'HR'>): Promise<void> {
     const produced = this.useSamples
       ? await this.fixture('HR', loadSampleHrCase)
       : await this.runAi(
@@ -1167,7 +1175,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
    * datos. El Excel va a R2 y la clave se guarda cifrada (AAD = id del reto).
    */
   private async processCase(
-    job: GenerateChallengeJob,
+    job: AttributedJob,
     input: GenerationInput<'ACCOUNTING' | 'AUDIT'>,
   ): Promise<void> {
     const language = input.job.language;
@@ -1264,7 +1272,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
 
   /** Guarda el contenido validado y pasa a READY_FOR_REVIEW (solo si sigue siendo esta generación). */
   private async markReady(
-    job: GenerateChallengeJob,
+    job: AttributedJob,
     input: GenerationInput,
     produced: Produced<unknown>,
     data: Prisma.ChallengeUpdateInput,
@@ -1318,14 +1326,17 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
    * reencolado o marcado FAILED.
    */
   private async runAi<T>(
-    job: GenerateChallengeJob,
+    job: AttributedJob,
     request: StructuredRequest<T>,
     schema: z.ZodType<T>,
   ): Promise<Produced<T> | null> {
     await this.quota.assertAvailable(job.organizationId);
     let result;
     try {
-      result = await this.ai.runDetailed(request, { organizationId: job.organizationId });
+      result = await this.ai.runDetailed(request, {
+        organizationId: job.organizationId,
+        ...(job.jobId === undefined ? {} : { jobId: job.jobId }),
+      });
     } catch (error) {
       // Salida inválida tras los reintentos del servicio: cuenta como un intento fallido más.
       if (error instanceof AiError && error.code === 'invalid_output') {
@@ -1364,7 +1375,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
 
   /** Reto de código generado por la IA. null = intento fallido ya reencolado o marcado FAILED. */
   private fromAi(
-    job: GenerateChallengeJob,
+    job: AttributedJob,
     input: GenerationInput<CodeTemplateKey>,
   ): Promise<Produced | null> {
     return this.runAi(
@@ -1383,7 +1394,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
 
   /** Pide las corridas de validación. Si el runner no responde, el reto queda FAILED. */
   private async dispatchRuns(
-    job: GenerateChallengeJob,
+    job: AttributedJob,
     template: ChallengeTemplateKey,
     plan: DispatchPlan,
   ): Promise<void> {
@@ -1452,7 +1463,7 @@ export class ChallengeGenerationProcessor implements OnModuleInit {
   }
 
   /** Sin más reintentos (cuota, tope, proveedor caído): FAILED con el código controlado. */
-  private async markFailed(job: GenerateChallengeJob, error: unknown): Promise<void> {
+  private async markFailed(job: AttributedJob, error: unknown): Promise<void> {
     const reason = error instanceof AiError ? error.code : 'internal_error';
     await this.db.asOrg(job.organizationId, async (tx) => {
       await lockChallenge(tx, job.challengeId);

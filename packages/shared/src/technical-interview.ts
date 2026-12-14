@@ -35,7 +35,7 @@ const isoDate = z.iso.datetime();
  *   reto, sin calificación y sin defensa. Las preguntas cortas de la ronda conductual se fuerzan a
  *   0 (`technicalQuestions`), porque serían redundantes.
  *
- * Preguntas (comparabilidad): las MISMAS para todo candidato de la vacante, entre 5 y 8 (6 por
+ * Preguntas (comparabilidad): las MISMAS para todo candidato de la vacante, entre 3 y 8 (6 por
  * defecto), en el orden que fija el reclutador. Cada una lleva una nota opcional de "qué cubre una
  * buena respuesta" (`expectedPoints`), que la IA puede sugerir y que se usa para calificar (nunca
  * llega al entrevistador de voz). El reclutador las genera con IA y las edita (texto, orden,

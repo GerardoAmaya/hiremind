@@ -307,6 +307,7 @@ enum ProfileStatus {
   PENDING
   READY
   FAILED
+  NONE
 }
 
 enum InterviewStatus {
@@ -941,6 +942,10 @@ model AiCall {
   errorCode      String?
   // F5: agrupa las llamadas de un proceso (p. ej. `grade:<id>`) para guardar sus ids.
   correlationId  String?
+  // Atribución del gasto (panel de la plataforma). Ids opacos SIN llave foránea: el historial de
+  // gasto sobrevive al borrado de la vacante o la entrevista. Nulos si la llamada es de empresa.
+  jobId          String?  @db.Uuid
+  interviewId    String?  @db.Uuid
   createdAt      DateTime @default(now()) @db.Timestamptz(3)
 
   organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -948,6 +953,8 @@ model AiCall {
   @@index([organizationId, createdAt])
   @@index([createdAt])
   @@index([organizationId, correlationId])
+  @@index([createdAt, jobId])
+  @@index([createdAt, interviewId])
 }
 
 // ---------- F4: motor de retos ----------

@@ -26,6 +26,8 @@ import { pageQueryFields, pageSchema } from './pagination.js';
  * - GET   /v1/admin/overview                                  -> 200 platformOverview
  * - GET   /v1/admin/orgs?q&status&includeDemo&sort&order&page&pageSize
  *                                                             -> 200 platformOrgList
+ * - GET   /v1/admin/ai-spend?groupBy&month&orgId&page&pageSize -> 200 platformAiSpend | 400
+ *        Gasto de IA del mes por tarea, empresa, vacante o entrevista (sin datos de candidatos).
  * - GET   /v1/admin/orgs/:orgId                               -> 200 platformOrgDetail | 404
  * - GET   /v1/admin/orgs/:orgId/activity?cursor&limit         -> 200 platformOrgActivityList | 404
  *        Actividad de la empresa (AuditLog) paginada por cursor, la más nueva primero.
@@ -205,6 +207,98 @@ export const platformOrgListSchema = z.object({
   ...pagination,
 });
 export type PlatformOrgList = z.infer<typeof platformOrgListSchema>;
+
+// ---------- Gasto de IA ----------
+
+/** Cómo se agrupa el gasto de IA del mes. */
+export const platformAiSpendGroupBySchema = z.enum(['task', 'org', 'job', 'interview']);
+export type PlatformAiSpendGroupBy = z.infer<typeof platformAiSpendGroupBySchema>;
+
+/** Meses consultables hacia atrás (el actual cuenta como uno). */
+export const PLATFORM_AI_SPEND_MONTHS = 12;
+
+const aiSpendMonthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+
+export const platformAiSpendQuerySchema = z.strictObject({
+  groupBy: platformAiSpendGroupBySchema.default('task'),
+  /** YYYY-MM (UTC). Sin valor: el mes en curso. La API rechaza meses fuera de la ventana. */
+  month: aiSpendMonthSchema.optional(),
+  orgId: z.uuid().optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(PLATFORM_PAGE_SIZE_MAX).default(20),
+});
+export type PlatformAiSpendQuery = z.infer<typeof platformAiSpendQuerySchema>;
+
+/** Lo mismo para el OWNER de una empresa: solo la suya, así que no se agrupa ni filtra por empresa. */
+export const orgAiSpendGroupBySchema = z.enum(['task', 'job', 'interview']);
+export type OrgAiSpendGroupBy = z.infer<typeof orgAiSpendGroupBySchema>;
+export const orgAiSpendQuerySchema = platformAiSpendQuerySchema
+  .omit({ orgId: true })
+  .extend({ groupBy: orgAiSpendGroupBySchema.default('task') });
+export type OrgAiSpendQuery = z.infer<typeof orgAiSpendQuerySchema>;
+
+/** Clave YYYY-MM (UTC) de una fecha. */
+export function aiSpendMonthKey(date: Date): string {
+  return `${String(date.getUTCFullYear())}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+/** Los meses consultables, del más reciente al más antiguo. */
+export function aiSpendMonths(now: Date): string[] {
+  return Array.from({ length: PLATFORM_AI_SPEND_MONTHS }, (_, i) =>
+    aiSpendMonthKey(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1))),
+  );
+}
+
+export const platformAiSpendTotalsSchema = z.object({
+  calls: count,
+  failedCalls: count,
+  inputTokens: count,
+  outputTokens: count,
+  costUsd: usd,
+  /** Entrevistas distintas con gasto atribuido en el período. */
+  interviewsWithSpend: count,
+  /** Costo atribuido a entrevistas / entrevistas con gasto. Nulo si no hay ninguna. */
+  avgCostPerInterviewUsd: usd.nullable(),
+});
+export type PlatformAiSpendTotals = z.infer<typeof platformAiSpendTotalsSchema>;
+
+/**
+ * Fila de gasto. Nunca lleva datos de candidatos: la entrevista se muestra por su id corto, el
+ * título de la vacante, la empresa y el estado.
+ */
+export const platformAiSpendItemSchema = z.object({
+  /** task: la clave de la tarea; org/job/interview: el id. Nulo en la fila "sin atribuir". */
+  key: z.string().max(120).nullable(),
+  /** task: nulo (la web lo traduce); org: nombre; job: título; interview: id corto. */
+  label: z.string().max(200).nullable(),
+  /** job: empresa; interview: título de la vacante. */
+  secondaryLabel: z.string().max(200).nullable(),
+  orgId: z.uuid().nullable(),
+  orgName: z.string().max(200).nullable(),
+  status: interviewStatusSchema.nullable().default(null),
+  /** Gasto sin vacante/entrevista/empresa (la etiqueta la pone la web). */
+  unattributed: z.boolean().default(false),
+  /** La vacante o entrevista ya no existe (el gasto se conserva). */
+  deleted: z.boolean().default(false),
+  calls: count,
+  failedCalls: count,
+  inputTokens: count,
+  outputTokens: count,
+  costUsd: usd,
+  /** Fracción del costo total del filtro (0 a 1). */
+  share: z.number().min(0).max(1),
+});
+export type PlatformAiSpendItem = z.infer<typeof platformAiSpendItemSchema>;
+
+export const platformAiSpendSchema = z.object({
+  groupBy: platformAiSpendGroupBySchema,
+  /** YYYY-MM (UTC) del período devuelto. */
+  period: aiSpendMonthSchema,
+  totals: platformAiSpendTotalsSchema,
+  items: z.array(platformAiSpendItemSchema),
+  ...pagination,
+});
+export type PlatformAiSpend = z.infer<typeof platformAiSpendSchema>;
 
 // ---------- Bitácora ----------
 
