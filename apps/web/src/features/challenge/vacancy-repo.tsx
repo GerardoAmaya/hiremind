@@ -1,12 +1,30 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import type { JobRepoView, VacancyFileResponse, VacancyFilesResponse } from '@hiremind/shared';
-import { Button, MonoLabel, Notice, Skeleton, StatusChip, type StatusChipTone } from '@hiremind/ui';
+import {
+  Button,
+  cn,
+  MarkdownView,
+  MonoLabel,
+  Notice,
+  Skeleton,
+  StatusChip,
+  type StatusChipTone,
+} from '@hiremind/ui';
 import { useDateFormat } from '@/features/shell/format';
 import { challengeApi } from '@/lib/api/challenge';
 import { githubRepoUrl } from '@/lib/github/github';
+
+// El editor (CodeMirror) se descarga solo al abrir un archivo.
+const CodeView = lazy(() => import('@hiremind/ui/code-view'));
+
+/** Nonce de la CSP de esta página (CodeMirror lo necesita para sus estilos). */
+function pageNonce(): string {
+  if (typeof document === 'undefined') return '';
+  return document.querySelector<HTMLElement>('script[nonce], style[nonce]')?.nonce ?? '';
+}
 
 const STATUS_TONE: Record<JobRepoView['status'], StatusChipTone> = {
   SYNCED: 'pass',
@@ -140,6 +158,8 @@ function RepoViewer({ orgId, jobId }: { orgId: string; jobId: string }) {
   const [open, setOpen] = useState(false);
   const [files, setFiles] = useState<VacancyFilesResponse | 'loading' | 'error' | null>(null);
   const [file, setFile] = useState<VacancyFileResponse | 'loading' | 'error' | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [nonce] = useState(pageNonce);
 
   const toggle = (next: boolean) => {
     setOpen(next);
@@ -154,6 +174,7 @@ function RepoViewer({ orgId, jobId }: { orgId: string; jobId: string }) {
     }
   };
   const view = (path: string) => {
+    setSelected(path);
     setFile('loading');
     challengeApi
       .vacancyFile(orgId, jobId, path)
@@ -182,13 +203,16 @@ function RepoViewer({ orgId, jobId }: { orgId: string; jobId: string }) {
           {files.readme === null ? null : (
             <div className="space-y-1">
               <MonoLabel className="text-text-3">{t('readme')}</MonoLabel>
-              <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words border border-border bg-bg p-3 font-mono text-xs text-text-2">
-                {files.readme}
-              </pre>
+              <div className="max-h-[32rem] overflow-auto border border-border bg-panel p-5">
+                <MarkdownView source={files.readme} />
+              </div>
             </div>
           )}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
-            <ul aria-label={t('files')} className="max-h-72 space-y-1 overflow-auto">
+            <ul
+              aria-label={t('files')}
+              className="max-h-[28rem] overflow-auto border border-border bg-panel py-1"
+            >
               {files.files.map((entry) => (
                 <li key={entry.path}>
                   <button
@@ -196,7 +220,13 @@ function RepoViewer({ orgId, jobId }: { orgId: string; jobId: string }) {
                     onClick={() => {
                       view(entry.path);
                     }}
-                    className="w-full truncate text-left font-mono text-xs text-text-2 hover:text-text focus-visible:outline-2 focus-visible:outline-amber"
+                    aria-current={selected === entry.path ? 'true' : undefined}
+                    className={cn(
+                      'w-full truncate border-l-2 py-1 pl-2 text-left font-mono text-xs focus-visible:outline-2 focus-visible:outline-amber',
+                      selected === entry.path
+                        ? 'border-amber bg-amber/10 text-foreground'
+                        : 'border-transparent text-text-2 hover:border-border hover:text-foreground',
+                    )}
                   >
                     {entry.path}
                   </button>
@@ -214,9 +244,17 @@ function RepoViewer({ orgId, jobId }: { orgId: string; jobId: string }) {
               ) : (
                 <div className="space-y-1">
                   <MonoLabel className="text-text-3">{file.path}</MonoLabel>
-                  <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words border border-border bg-bg p-3 font-mono text-xs text-text-2">
-                    {file.content}
-                  </pre>
+                  <Suspense fallback={<Skeleton className="h-64" />}>
+                    <CodeView
+                      path={file.path}
+                      content={file.content}
+                      highlight={null}
+                      nonce={nonce}
+                      reducedMotion
+                      label={file.path}
+                      className="h-[28rem] border border-border"
+                    />
+                  </Suspense>
                   {file.truncated ? (
                     <p className="text-xs text-text-3">{t('fileTruncated')}</p>
                   ) : null}

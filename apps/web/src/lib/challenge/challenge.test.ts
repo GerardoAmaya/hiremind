@@ -5,6 +5,7 @@ import { createApiClient } from '../api/client';
 import { ApiError } from '../api/errors';
 import {
   estimatedProgress,
+  readableRunnerLog,
   formatElapsed,
   hasValidationPhase,
   challengeStepOf,
@@ -215,5 +216,42 @@ describe('estimated generation progress', () => {
   it('formats elapsed time as m:ss', () => {
     expect(formatElapsed(0)).toBe('0:00');
     expect(formatElapsed(134)).toBe('2:14');
+  });
+});
+
+describe('readableRunnerLog', () => {
+  it('joins each request with its response and keeps non-JSON lines', () => {
+    const log = [
+      '{"level":30,"reqId":"req-1","req":{"method":"POST","url":"/api/leads"},"msg":"incoming request"}',
+      '{"level":30,"reqId":"req-1","res":{"statusCode":201},"responseTime":0.5875,"msg":"request completed"}',
+      '{"level":30,"reqId":"req-2","req":{"method":"GET","url":"/api/nope"},"msg":"incoming request"}',
+      '{"level":30,"reqId":"req-2","res":{"statusCode":404},"responseTime":12.4,"msg":"request completed"}',
+      '{"level":30,"reqId":"req-3","req":{"method":"GET","url":"/api/stats"},"msg":"incoming request"}',
+      '{"level":30,"reqId":"req-3","res":{"statusCode":500},"responseTime":3,"msg":"request completed"}',
+      '{"level":50,"msg":"boom"}',
+      'Tests  11 passed',
+      '{"level":30,"reqId":"req-4","req":{"method":"GET","url":"/health"},"msg":"incoming request"}',
+      '{not json',
+    ].join('\n');
+    expect(readableRunnerLog(log)).toEqual([
+      { kind: 'ok', text: 'POST /api/leads', meta: '201 · 0.6 ms' },
+      { kind: 'info', text: 'GET /api/nope', meta: '404 · 12 ms' },
+      { kind: 'fail', text: 'GET /api/stats', meta: '500 · 3.0 ms' },
+      { kind: 'fail', text: 'boom' },
+      { kind: 'output', text: 'Tests  11 passed' },
+      { kind: 'output', text: '{not json' },
+      { kind: 'info', text: 'GET /health' },
+    ]);
+  });
+
+  it('keeps only the last lines', () => {
+    const many = Array.from({ length: 60 }, (_, i) => `line ${String(i)}`).join('\n');
+    expect(readableRunnerLog(many, 5).map((l) => l.text)).toEqual([
+      'line 55',
+      'line 56',
+      'line 57',
+      'line 58',
+      'line 59',
+    ]);
   });
 });

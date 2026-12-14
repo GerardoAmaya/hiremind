@@ -314,3 +314,70 @@ export function formatElapsed(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds));
   return `${String(Math.floor(safe / 60))}:${String(safe % 60).padStart(2, '0')}`;
 }
+
+/** Una línea de la salida del runner ya interpretada para mostrarla. */
+export interface RunnerLogLine {
+  readonly kind: 'ok' | 'fail' | 'info' | 'output';
+  readonly text: string;
+  readonly meta?: string;
+}
+
+const text = (value: unknown, max: number): string =>
+  typeof value === 'string' ? value.slice(0, max) : '';
+
+/**
+ * Vuelve legible la salida del runner. La app del reto escribe un JSON por línea (pino): cada
+ * petición de los tests ocultos sale como "incoming request" + "request completed". Se juntan por
+ * `reqId` en una sola línea "POST /api/leads" con su código y tiempo. Lo que no sea JSON se deja
+ * tal cual. Un 4xx no es un error: muchas veces es justo lo que el test esperaba; solo un 5xx se
+ * marca como fallo.
+ */
+export function readableRunnerLog(log: string, max = 40): RunnerLogLine[] {
+  const pending = new Map<string, string>();
+  const lines: RunnerLogLine[] = [];
+  for (const raw of log.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line === '') continue;
+    let entry: Record<string, unknown> | null = null;
+    if (line.startsWith('{')) {
+      try {
+        const parsed: unknown = JSON.parse(line);
+        if (typeof parsed === 'object' && parsed !== null)
+          entry = parsed as Record<string, unknown>;
+      } catch {
+        entry = null;
+      }
+    }
+    if (entry === null) {
+      lines.push({ kind: 'output', text: line });
+      continue;
+    }
+    const reqId = text(entry.reqId, 40);
+    const req = entry.req as Record<string, unknown> | undefined;
+    const res = entry.res as Record<string, unknown> | undefined;
+    if (req && typeof req === 'object' && text(req.method, 10) !== '') {
+      pending.set(reqId, `${text(req.method, 10)} ${text(req.url, 120)}`);
+      continue;
+    }
+    if (res && typeof res === 'object' && typeof res.statusCode === 'number') {
+      const status = res.statusCode;
+      const ms = typeof entry.responseTime === 'number' ? entry.responseTime : null;
+      lines.push({
+        kind: status >= 500 ? 'fail' : status >= 400 ? 'info' : 'ok',
+        text: pending.get(reqId) ?? text(entry.msg, 160),
+        meta:
+          ms === null
+            ? String(status)
+            : `${String(status)} · ${ms < 10 ? ms.toFixed(1) : String(Math.round(ms))} ms`,
+      });
+      pending.delete(reqId);
+      continue;
+    }
+    const level = typeof entry.level === 'number' ? entry.level : 30;
+    const message = text(entry.msg, 200);
+    if (message !== '') lines.push({ kind: level >= 50 ? 'fail' : 'info', text: message });
+  }
+  // Peticiones que no llegaron a responder (la app se cayó o el log se cortó).
+  for (const request of pending.values()) lines.push({ kind: 'info', text: request });
+  return lines.slice(-max);
+}

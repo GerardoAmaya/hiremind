@@ -68,13 +68,14 @@ export class CvProfileProcessor implements OnModuleInit {
     if (candidate?.cvKey == null || candidate.profileStatus !== 'PENDING') return;
 
     const pdf = await this.storage.get(candidate.cvKey);
-    // Perfiles de GitHub y LinkedIn enlazados en el PDF: lectura local, sin IA y sin visitarlos.
-    const links = profileLinksFromPdf(await extractPdfLinks(pdf).catch(() => []));
     await this.quota.assertAvailable(job.organizationId);
     const request = this.requests.cvProfile({ pdf });
     const result = await this.ai.run(request, { organizationId: job.organizationId });
     const profile = candidateProfileSchema.safeParse(result);
     if (!profile.success) throw new AiError('invalid_output', 'CV profile failed validation');
+    // Perfiles de GitHub y LinkedIn enlazados en el PDF: lectura local, sin IA y sin visitarlos.
+    // Va DESPUÉS de la IA: corre en un worker y no debe retrasar la llamada ni su registro.
+    const links = profileLinksFromPdf(await extractPdfLinks(pdf).catch(() => []));
 
     await this.db.asOrg(job.organizationId, (tx) =>
       tx.candidate.updateMany({
