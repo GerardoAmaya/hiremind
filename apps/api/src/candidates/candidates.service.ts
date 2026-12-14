@@ -1,3 +1,4 @@
+import { likeLiteral } from '../common/like.js';
 import { Injectable, Logger } from '@nestjs/common';
 import {
   candidateProfileSchema,
@@ -71,8 +72,8 @@ export class CandidatesService {
               ? {}
               : {
                   OR: [
-                    { name: { contains: query.q, mode: 'insensitive' } },
-                    { email: { contains: query.q, mode: 'insensitive' } },
+                    { name: { contains: likeLiteral(query.q), mode: 'insensitive' } },
+                    { email: { contains: likeLiteral(query.q), mode: 'insensitive' } },
                   ],
                 },
             keysetAfter(query.cursor, 'createdAt'),

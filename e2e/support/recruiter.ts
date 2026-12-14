@@ -5,15 +5,12 @@ import { minimalPdf, msg } from './helpers.js';
 
 const t = (key: string, values?: Record<string, string>) => msg('es', key, values);
 
-/** Elige la opción de un `<select>` cuyo texto contiene `text`. */
-async function selectByText(select: Locator, text: string): Promise<void> {
-  const value = await select
-    .locator('option')
-    .filter({ hasText: text })
-    .first()
-    .getAttribute('value');
-  if (value === null) throw new Error(`option ${text} not found`);
-  await select.selectOption(value);
+/** Elige una opción de un Combobox del sistema de diseño: escribe para filtrar y hace clic. */
+async function pickCombobox(page: Page, label: string, text: string): Promise<void> {
+  const field = page.getByRole('combobox', { name: label, exact: true });
+  await expect(field).toBeVisible();
+  await field.fill(text);
+  await page.getByRole('option').filter({ hasText: text }).first().click();
 }
 
 export type Category = 'ENGINEERING' | 'PRODUCT';
@@ -99,13 +96,8 @@ export async function inviteCandidate(
   input: { jobId: string; jobTitle: string; candidateName: string },
 ): Promise<void> {
   await page.goto(`/app/interviews/new?jobId=${input.jobId}`);
-  const job = page.getByLabel(t('inviteInterview.job'), { exact: true });
-  await expect(job).toBeVisible();
-  await selectByText(job, input.jobTitle);
-  await selectByText(
-    page.getByLabel(t('inviteInterview.candidate'), { exact: true }),
-    input.candidateName,
-  );
+  await pickCombobox(page, t('inviteInterview.job'), input.jobTitle);
+  await pickCombobox(page, t('inviteInterview.candidate'), input.candidateName);
   await page.getByRole('button', { name: t('inviteInterview.submit') }).click();
   await expect(page.getByText(t('inviteInterview.sentLabel'))).toBeVisible();
 }

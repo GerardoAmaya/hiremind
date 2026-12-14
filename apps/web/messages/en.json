@@ -1017,6 +1017,8 @@
     "job": "Job",
     "candidate": "Candidate",
     "pickJob": "Pick a job",
+    "noMatch": "Nothing matches the search.",
+    "chosen": "chosen",
     "pickCandidate": "Pick a candidate",
     "submit": "Send invitation",
     "submitting": "Sending",

@@ -1017,6 +1017,8 @@
     "job": "Vacante",
     "candidate": "Candidato",
     "pickJob": "Elige una vacante",
+    "noMatch": "Nada coincide con la búsqueda.",
+    "chosen": "elegido",
     "pickCandidate": "Elige un candidato",
     "submit": "Enviar invitación",
     "submitting": "Enviando",
