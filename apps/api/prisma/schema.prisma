@@ -435,6 +435,8 @@ model Candidate {
   // Perfil extraído por IA (validado con candidateProfileSchema) y la versión del prompt que lo generó.
   profile          Json?
   profilePromptRef String?
+  // Perfiles de GitHub y LinkedIn leídos de los hipervínculos del CV (texto; nunca se visitan).
+  links            String[]        @default([])
   // Archivado por la empresa: oculto por defecto y sin entrevistas nuevas. No borra datos.
   archivedAt       DateTime?       @db.Timestamptz(3)
   // Careers: de dónde vino (alta manual del reclutador o aplicación confirmada).

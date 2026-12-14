@@ -902,7 +902,7 @@
     "noProfileTitle": "This candidate was added without a CV.",
     "noProfileBody": "There is no extracted profile. The interview works the same: the interviewer asks without leaning on the CV.",
     "linksTitle": "Links",
-    "linksNote": "Given by the candidate when applying. HireMind does not visit or verify them.",
+    "linksNote": "Taken from their application or from the links in their CV. HireMind does not visit or verify them.",
     "viewCv": "View CV",
     "renewCv": "Get a new link",
     "openCv": "Open CV",
