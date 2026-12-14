@@ -164,12 +164,31 @@ export class TalkingHeadOutput implements SpeechOutput {
       ttsEndpoint: null,
       lipsyncModules: [],
       cameraView: 'upper',
+      // Más cerca: la cara ocupa más cuadro (el plano "upper" por defecto la dejaba pequeña).
+      cameraDistance: -0.6,
       cameraRotateEnable: false,
       avatarMood: 'neutral',
-      // Luz neutra y suave: un tono cálido a intensidad 30 quemaba piel y camisa.
-      lightAmbientIntensity: 1.5,
-      lightDirectColor: 0x9a96a8,
-      lightDirectIntensity: 20,
+      // Nitidez: por defecto TalkingHead dibuja a 1x y en pantallas retina se veía borroso.
+      // Tope en 2x para no castigar la GPU de equipos modestos.
+      modelPixelRatio: Math.min(2, window.devicePixelRatio || 1),
+      modelFPS: options.reducedMotion ? 30 : 60,
+      // Luz de estudio en tres puntos: ambiente cálido bajo (da contraste), principal cálida
+      // lateral a intensidad moderada (a 20+ quemaba piel y camisa) y contraluz cian que
+      // separa el pelo y los hombros del fondo.
+      lightAmbientColor: 0xfff4ea,
+      lightAmbientIntensity: 1,
+      lightDirectColor: 0xffe9d6,
+      lightDirectIntensity: 11,
+      lightDirectPhi: 1.1,
+      lightDirectTheta: 1.2,
+      lightSpotColor: 0x5fd4e6,
+      lightSpotIntensity: 25,
+      lightSpotPhi: 0.9,
+      lightSpotTheta: 4.2,
+      lightSpotDispersion: 0.6,
+      // Mira más a la cámara: en una entrevista el contacto visual es lo que da presencia.
+      avatarIdleEyeContact: 0.7,
+      avatarSpeakingEyeContact: 0.85,
     });
     await head.showAvatar({ url: avatarUrl, body: 'F', avatarMood: 'neutral', lipsyncLang: 'en' });
     warmSkin(head);
