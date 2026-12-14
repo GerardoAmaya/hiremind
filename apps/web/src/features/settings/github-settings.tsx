@@ -332,6 +332,11 @@ function Connected({
 
       <TemplateLibrary
         accountLogin={connection.accountLogin}
+        manageUrl={
+          connection.accountType === 'Organization'
+            ? `https://github.com/organizations/${encodeURIComponent(connection.accountLogin)}/settings/installations`
+            : 'https://github.com/settings/installations'
+        }
         editable={editable}
         canEdit={canEdit}
         notify={notify}

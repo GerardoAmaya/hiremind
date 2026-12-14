@@ -24,12 +24,14 @@ type Busy =
  */
 export function TemplateLibrary({
   accountLogin,
+  manageUrl,
   editable,
   canEdit,
   notify,
   onSessionLost,
 }: {
   accountLogin: string;
+  manageUrl: string;
   editable: boolean;
   canEdit: boolean;
   notify: (tone: 'pass' | 'warn' | 'info', title: string, body?: string) => void;
@@ -135,7 +137,7 @@ export function TemplateLibrary({
     <section aria-labelledby="github-templates-title" className="space-y-4">
       <div className="space-y-1 border-b border-border pb-3">
         <h2 id="github-templates-title" className="label-mono text-text-3">
-          {t('title')}
+          {t('title')} <span className="text-text-3">· {t('optional')}</span>
         </h2>
         <p className="text-sm text-text-2">{t('lede')}</p>
       </div>
@@ -239,6 +241,7 @@ export function TemplateLibrary({
                 <p className="text-sm text-text-2">{t('importHint')}</p>
                 <RepoPicker
                   selectedId={null}
+                  manageUrl={manageUrl}
                   busy={busy?.kind === 'import'}
                   onSelect={(id) => void importRepo(id)}
                   onSessionLost={onSessionLost}
