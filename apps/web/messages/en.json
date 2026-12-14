@@ -1925,6 +1925,18 @@
     "generate": "Generate challenge",
     "generating": "Queuing",
     "live": {
+      "progress": {
+        "phase": "Step {n} of {total}",
+        "generating": "The AI is writing the challenge",
+        "validating": "The runner is validating the challenge",
+        "estimate": "~{percent}% estimated",
+        "elapsed": "{time} elapsed",
+        "meter": "Estimated generation progress",
+        "generatingDetail": "User stories with their criteria, the API contract and the hidden tests are written, then checked against the challenge rules.",
+        "validatingDetail": "On GitHub Actions the reference solution is installed and started, and the hidden tests run against it. All must pass for the challenge to be valid.",
+        "generatingTypical": "This step usually takes 1 to 3 minutes.",
+        "validatingTypical": "This step usually takes 2 to 5 minutes. The percentage is a time-based estimate; the real result shows in the terminal below."
+      },
       "title": "Generating the challenge",
       "lede": "This takes a few minutes. You can leave this page: the process keeps running on the server.",
       "terminalTitle": "runner // generation and validation",

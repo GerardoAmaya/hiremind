@@ -105,6 +105,8 @@ export const CLOSE_PROVIDER = 4503;
 const MAX_REPORTED_DURATION_MS = VOICE_MAX_REPORTED_DURATION_MS;
 // La grabación guarda hasta 60 s más que el límite (despedida en curso, desfase de reproducción).
 const RECORDING_SLACK_MS = 60_000;
+/** Espera máxima del socket abierto mientras se guarda la grabación al terminar la ronda. */
+export const RECORDING_CLOSE_WAIT_MS = 25_000;
 // Margen tras el último audio del entrevistador antes de colgar.
 const PLAYBACK_MARGIN_MS = 500;
 // Voz del navegador (cascada): duración estimada de una frase si el navegador no avisa del fin.
@@ -963,19 +965,50 @@ export class VoiceConnectionHandler {
     this.clearTimers();
     const durationMs = this.elapsed();
     for (const message of this.transcript.closeAll()) this.send(message);
-    this.send({ type: 'closed', reason });
     this.session?.close();
+    // Sin audio no hay nada que guardar: se cierra en el acto, como siempre.
+    if (!this.timeline || this.timeline.empty) {
+      this.send({ type: 'closed', reason });
+      this.closeSocket(closeCode, reason);
+    }
+    this.done = this.finish(redeem, reason, durationMs, closeCode);
+  }
+
+  /**
+   * La grabación se codifica y se sube ANTES de cerrar el socket: Cloud Run le quita la CPU al
+   * servicio cuando no hay conexiones abiertas, y ffmpeg agotaba su tope sin llegar a terminar.
+   * El candidato espera como mucho RECORDING_CLOSE_WAIT_MS; pasado eso se cierra igual y la
+   * grabación sigue por su cuenta (mejor esfuerzo, como antes).
+   */
+  private async finish(
+    redeem: VoiceRedeemResponse,
+    reason: VoiceEndReason,
+    durationMs: number,
+    closeCode: number,
+  ): Promise<void> {
+    const saving = this.saveRecording(redeem.recordingKey);
+    let waited: NodeJS.Timeout | undefined;
+    if (!this.socketClosed) {
+      await Promise.race([
+        saving,
+        new Promise<void>((resolve) => {
+          waited = setTimeout(resolve, RECORDING_CLOSE_WAIT_MS);
+        }),
+      ]);
+      clearTimeout(waited);
+    }
+    this.send({ type: 'closed', reason });
     this.closeSocket(closeCode, reason);
-    this.done = this.report(redeem, reason, durationMs);
+    await this.report(redeem, reason, durationMs, await saving);
   }
 
   private async report(
     redeem: VoiceRedeemResponse,
     reason: VoiceEndReason,
     durationMs: number,
+    recording: VoiceCompleteRequest['recording'],
   ): Promise<void> {
     const id = redeem.voiceSessionId;
-    const recording = await this.saveRecording(redeem.recordingKey);
     const latency = this.latency.summary();
     const segments = this.transcript.segments();
     const body: VoiceCompleteRequest = {
@@ -1019,8 +1052,10 @@ export class VoiceConnectionHandler {
       };
     } catch (error) {
       // Sin la grabación la ronda sigue valiendo: se reporta `recording: null`.
+      // El mensaje viene del codificador o del cliente S3 (código de salida, tope, estado HTTP):
+      // nunca lleva datos del candidato ni credenciales.
       this.deps.logger.warn(
-        `voice session ${this.sessionId} recording not saved: ${error instanceof Error ? error.name : 'UnknownError'}`,
+        `voice session ${this.sessionId} recording not saved: ${error instanceof Error ? `${error.name}: ${error.message.slice(0, 160)}` : 'UnknownError'}`,
       );
       return null;
     }

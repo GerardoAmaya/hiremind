@@ -1925,6 +1925,18 @@
     "generate": "Generar reto",
     "generating": "Encolando",
     "live": {
+      "progress": {
+        "phase": "Paso {n} de {total}",
+        "generating": "La IA está escribiendo el reto",
+        "validating": "El runner está validando el reto",
+        "estimate": "~{percent}% estimado",
+        "elapsed": "lleva {time}",
+        "meter": "Avance estimado de la generación",
+        "generatingDetail": "Se escriben las historias de usuario con sus criterios, el contrato de la API y los tests ocultos, y se revisa que cumplan las reglas del reto.",
+        "validatingDetail": "En GitHub Actions se instala la solución de referencia, se arranca y se corren los tests ocultos contra ella. Todos deben pasar para dar el reto por válido.",
+        "generatingTypical": "Este paso suele tardar de 1 a 3 minutos.",
+        "validatingTypical": "Este paso suele tardar de 2 a 5 minutos. El porcentaje es una estimación por tiempo; el resultado real aparece en la terminal de abajo."
+      },
       "title": "Generando el reto",
       "lede": "Tarda unos minutos. Puedes salir de esta página: el proceso sigue en el servidor.",
       "terminalTitle": "runner // generación y validación",
