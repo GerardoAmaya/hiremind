@@ -85,6 +85,8 @@ import {
   GitHubUserAuth,
   HttpGitHubUserAuth,
 } from './challenge/org-repo/github-user-auth.js';
+import { InitialTreeSources } from './challenge/initial-tree.js';
+import { JobRepoService } from './challenge/job-repo/job-repo.service.js';
 import { OrgRepoSnapshotService } from './challenge/org-repo/org-repo-snapshot.service.js';
 import { DefenseAi, FixtureDefenseAi, ServiceDefenseAi } from './defense/defense-ai.js';
 import { DefenseBankProcessor } from './defense/defense-bank.processor.js';
@@ -313,6 +315,8 @@ export class AppModule {
         },
         GithubConnectionService,
         OrgRepoSnapshotService,
+        InitialTreeSources,
+        JobRepoService,
         ChallengeGenerationProcessor,
         ChallengeService,
         CandidateChallengeService,

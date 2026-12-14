@@ -559,6 +559,14 @@ function InProgressView({
                 </a>
                 .
               </p>
+              {challenge.deliveryBranch ? (
+                <p
+                  className="border-l-2 border-candidate pl-3 text-sm text-text-2"
+                  data-testid="delivery-branch"
+                >
+                  {t('deliveryBranch', { branch: challenge.deliveryBranch })}
+                </p>
+              ) : null}
             </>
           ) : (
             <p className="text-sm text-text-3">{t('repoPending')}</p>

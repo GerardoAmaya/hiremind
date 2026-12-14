@@ -39,6 +39,7 @@ type FakeGitHubCallBase =
   | { op: 'compareCommits'; repo: string; base: string; head: string }
   | { op: 'getFileContent'; repo: string; path: string; ref: string }
   | { op: 'ensureBranch'; repo: string; branch: string; sha: string }
+  | { op: 'protectBranch'; repo: string; branch: string }
   | { op: 'findOrCreatePullRequest'; repo: string; head: string; base: string; title: string }
   | {
       op: 'createReview';
@@ -94,6 +95,8 @@ export class FakeGitHubGateway extends GitHubGateway {
   /** F5: ramas creadas (`repo#branch` -> sha) y PRs (`repo#head` -> PR). */
   readonly branches: Map<string, string>;
   readonly pulls: Map<string, PullRequestRef>;
+  /** Ramas protegidas por `repo#rama` (repo en minúsculas). */
+  readonly protectedBranches: Set<string>;
   /** F4.6: repos visibles por instalación (FAKE_DEFAULT_INSTALLATION = la de retos). */
   readonly installationRepos: Map<number, InstallationRepo[]>;
   /** F4.6: HEAD por `repo#branch` (minúsculas en el repo). */
@@ -122,6 +125,7 @@ export class FakeGitHubGateway extends GitHubGateway {
     this.fileContents = sharedMap(parent?.fileContents);
     this.branches = sharedMap(parent?.branches);
     this.pulls = sharedMap(parent?.pulls);
+    this.protectedBranches = parent?.protectedBranches ?? new Set<string>();
     this.installationRepos = sharedMap(parent?.installationRepos);
     this.branchHeads = sharedMap(parent?.branchHeads);
     this.treeStats = sharedMap(parent?.treeStats);
@@ -372,6 +376,15 @@ export class FakeGitHubGateway extends GitHubGateway {
     return Promise.resolve();
   }
 
+  protectBranch(repo: string, branch: string): Promise<void> {
+    assertRepoFullName(repo);
+    assertBranch(branch);
+    this.record({ op: 'protectBranch', repo, branch });
+    this.maybeFail('protectBranch');
+    this.protectedBranches.add(`${repo.toLowerCase()}#${branch}`);
+    return Promise.resolve();
+  }
+
   findOrCreatePullRequest(
     repo: string,
     input: { head: string; base: string; title: string; body: string },
@@ -492,6 +505,9 @@ export class UnconfiguredGitHubGateway extends GitHubGateway {
     return this.fail();
   }
   ensureBranch(): Promise<void> {
+    return this.fail();
+  }
+  protectBranch(): Promise<void> {
     return this.fail();
   }
   findOrCreatePullRequest(): Promise<PullRequestRef> {

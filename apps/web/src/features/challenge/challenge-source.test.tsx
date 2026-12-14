@@ -2,8 +2,14 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ChallengeTemplateKey } from '@hiremind/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { challengeDetail, JOB, ORG } from '@/test/challenge-fixtures';
-import { connectionResponse, SHA, validationFail, validationOk } from '@/test/github-fixtures';
+import { challengeDetail, JOB, ORG, UUID } from '@/test/challenge-fixtures';
+import {
+  connectionResponse,
+  SHA,
+  templateList,
+  validationFail,
+  validationOk,
+} from '@/test/github-fixtures';
 import { callsTo, mockFetch, renderWithIntl } from '@/test/render';
 import { JobChallengePanel } from './job-challenge-panel';
 
@@ -13,6 +19,25 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 const PATH = `/orgs/${ORG}/jobs/${JOB}/challenge`;
 const CONN = '/github/connection';
 const NOT_FOUND = { error: 'not_found', message: 'x' };
+
+type Routes = Parameters<typeof mockFetch>[0];
+
+/** mockFetch + biblioteca de plantillas espejo de la validación de la conexión (ver fixtures). */
+function mockPanel(routes: Routes) {
+  const conn = routes.find((r) => r.path === CONN && r.method === 'GET');
+  const body = conn?.body as
+    { connection: { lastValidation: never; repo: unknown } | null } | undefined;
+  const has = body?.connection?.repo != null;
+  return mockFetch([
+    ...routes,
+    {
+      method: 'GET',
+      path: '/github/templates',
+      status: 200,
+      body: has ? templateList(body?.connection?.lastValidation ?? null) : { items: [], max: 10 },
+    },
+  ]);
+}
 
 function renderPanel(template: ChallengeTemplateKey = 'API') {
   return renderWithIntl(<JobChallengePanel orgId={ORG} jobId={JOB} template={template} />);
@@ -33,7 +58,7 @@ afterEach(() => {
 
 describe('challenge source choice', () => {
   it('offers “Our repo” for API roles with a validated repo and sends org_repo', async () => {
-    const fetch = mockFetch([
+    const fetch = mockPanel([
       { method: 'GET', path: PATH, status: 404, body: NOT_FOUND },
       { method: 'GET', path: CONN, status: 200, body: connectionResponse() },
       {
@@ -54,14 +79,14 @@ describe('challenge source choice', () => {
     });
     expect(builtin.checked).toBe(true);
 
-    fireEvent.click(within(group).getByRole('radio', { name: /Our repo/ }));
+    fireEvent.click(within(group).getByRole('radio', { name: /Your organization’s template/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Generate challenge' }));
     expect(await screen.findByText('Generating the challenge')).toBeTruthy();
-    expect(generateBody(fetch)).toEqual({ source: { kind: 'org_repo' } });
+    expect(generateBody(fetch)).toEqual({ source: { kind: 'org_repo', templateId: UUID(901) } });
   });
 
   it('sends builtin explicitly when the choice is shown but left on the template', async () => {
-    const fetch = mockFetch([
+    const fetch = mockPanel([
       { method: 'GET', path: PATH, status: 404, body: NOT_FOUND },
       { method: 'GET', path: CONN, status: 200, body: connectionResponse() },
       {
@@ -79,7 +104,7 @@ describe('challenge source choice', () => {
   });
 
   it('hides the choice without a validated, active repo and sends no body', async () => {
-    const fetch = mockFetch([
+    const fetch = mockPanel([
       { method: 'GET', path: PATH, status: 404, body: NOT_FOUND },
       {
         method: 'GET',
@@ -106,7 +131,7 @@ describe('challenge source choice', () => {
   });
 
   it('shows the own repo as API-only for fullstack roles', async () => {
-    const fetch = mockFetch([
+    const fetch = mockPanel([
       { method: 'GET', path: PATH, status: 404, body: NOT_FOUND },
       { method: 'GET', path: CONN, status: 200, body: connectionResponse() },
       {
@@ -118,7 +143,9 @@ describe('challenge source choice', () => {
     ]);
     renderPanel('FULLSTACK');
     const group = await screen.findByRole('group', { name: 'Challenge base' });
-    const own = within(group).getByRole<HTMLInputElement>('radio', { name: /Our repo/ });
+    const own = within(group).getByRole<HTMLInputElement>('radio', {
+      name: /Your organization’s template/,
+    });
     expect(own.disabled).toBe(true);
     expect(within(group).getByText('API only')).toBeTruthy();
     expect(screen.getByText(/Fullstack roles use the HireMind template for now/)).toBeTruthy();
@@ -128,7 +155,7 @@ describe('challenge source choice', () => {
   });
 
   it('does not look up GitHub for non-code roles', async () => {
-    const fetch = mockFetch([{ method: 'GET', path: PATH, status: 404, body: NOT_FOUND }]);
+    const fetch = mockPanel([{ method: 'GET', path: PATH, status: 404, body: NOT_FOUND }]);
     renderPanel('QA');
     await screen.findByText('This job has no challenge yet.');
     expect(callsTo(fetch, 'GET', CONN)).toBe(0);
@@ -136,7 +163,7 @@ describe('challenge source choice', () => {
   });
 
   it('shows the pinned commit on the review and explains a 409 on the own repo', async () => {
-    const fetch = mockFetch([
+    const fetch = mockPanel([
       {
         method: 'GET',
         path: PATH,
@@ -165,11 +192,13 @@ describe('challenge source choice', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }));
     const dialog = screen.getByRole('dialog', { name: 'Regenerate the challenge?' });
     // Regenerar repite el origen del reto actual por defecto.
-    const own = await within(dialog).findByRole<HTMLInputElement>('radio', { name: /Our repo/ });
+    const own = await within(dialog).findByRole<HTMLInputElement>('radio', {
+      name: /Your organization’s template/,
+    });
     expect(own.checked).toBe(true);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Regenerate' }));
     expect(await screen.findByText(/Your repository is no longer ready/)).toBeTruthy();
-    expect(generateBody(fetch)).toEqual({ source: { kind: 'org_repo' } });
+    expect(generateBody(fetch)).toEqual({ source: { kind: 'org_repo', templateId: UUID(901) } });
     await waitFor(() => {
       expect(callsTo(fetch, 'GET', CONN)).toBe(2);
     });
@@ -178,7 +207,7 @@ describe('challenge source choice', () => {
   it('explains what happens with the own repo level (AI vs own stories)', async () => {
     const own = validationOk();
     if (!own.ok) throw new Error('fixture');
-    mockFetch([
+    mockPanel([
       { method: 'GET', path: PATH, status: 404, body: NOT_FOUND },
       {
         method: 'GET',
@@ -196,7 +225,7 @@ describe('challenge source choice', () => {
     renderPanel();
     const group = await screen.findByRole('group', { name: 'Challenge base' });
     expect(screen.queryByTestId('org-repo-level')).toBeNull();
-    fireEvent.click(within(group).getByRole('radio', { name: /Our repo/ }));
+    fireEvent.click(within(group).getByRole('radio', { name: /Your organization’s template/ }));
     const note = screen.getByTestId('org-repo-level');
     expect(note.textContent).toContain('L1');
     expect(note.textContent).toContain('your 2 stories are used verbatim');
@@ -204,7 +233,7 @@ describe('challenge source choice', () => {
   });
 
   it('lists what to fix when the own stories cannot be tested', async () => {
-    mockFetch([
+    mockPanel([
       {
         method: 'GET',
         path: PATH,
@@ -239,7 +268,7 @@ describe('challenge source choice', () => {
   it('explains level 2 (own tests) and lists what to fix in the company tests', async () => {
     const own = validationOk();
     if (!own.ok) throw new Error('fixture');
-    mockFetch([
+    mockPanel([
       { method: 'GET', path: PATH, status: 404, body: NOT_FOUND },
       {
         method: 'GET',
@@ -262,13 +291,13 @@ describe('challenge source choice', () => {
     ]);
     renderPanel();
     const group = await screen.findByRole('group', { name: 'Challenge base' });
-    fireEvent.click(within(group).getByRole('radio', { name: /Our repo/ }));
+    fireEvent.click(within(group).getByRole('radio', { name: /Your organization’s template/ }));
     const note = screen.getByTestId('org-repo-level');
     expect(note.textContent).toContain('L2');
     expect(note.textContent).toContain('your 3 stories and your hidden tests, no AI');
     cleanup();
 
-    mockFetch([
+    mockPanel([
       {
         method: 'GET',
         path: PATH,
@@ -298,7 +327,7 @@ describe('challenge source choice', () => {
   });
 
   it('labels builtin challenges on the review', async () => {
-    mockFetch([
+    mockPanel([
       {
         method: 'GET',
         path: PATH,

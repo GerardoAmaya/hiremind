@@ -469,6 +469,53 @@ export const challengeSourceViewSchema = z.discriminatedUnion('kind', [
 ]);
 export type ChallengeSourceView = z.infer<typeof challengeSourceViewSchema>;
 
+/**
+ * Repositorio de la vacante en la organización de GitHub de la empresa (solo con conexión ACTIVE).
+ * `fullName` ya validado (`owner/name`): la web arma la URL a partir de él, nunca de texto libre.
+ * `errorCode` es un código controlado (nunca el mensaje de GitHub).
+ */
+export const jobRepoStatusSchema = z.enum(['PENDING', 'SYNCED', 'FAILED']);
+export type JobRepoStatus = z.infer<typeof jobRepoStatusSchema>;
+export const jobRepoErrorCodeSchema = z.enum([
+  'github_unavailable',
+  'github_denied',
+  'template_unavailable',
+  'content_unavailable',
+  'internal',
+]);
+export type JobRepoErrorCode = z.infer<typeof jobRepoErrorCodeSchema>;
+export const jobRepoViewSchema = z.object({
+  status: jobRepoStatusSchema,
+  fullName: githubRepoFullNameSchema,
+  errorCode: jobRepoErrorCodeSchema.nullable(),
+  lastSyncedAt: z.iso.datetime().nullable(),
+  lastSyncedSha: commitShaSchema.nullable(),
+});
+export type JobRepoView = z.infer<typeof jobRepoViewSchema>;
+
+/** Rama de entrega de los repos nuevos de candidatos: solo sus pushes cuentan; `main` queda intacta. */
+export const CANDIDATE_DELIVERY_BRANCH = 'solution';
+
+/** Archivo del árbol inicial del repo de la vacante (solo lo que ve el candidato). */
+export const VACANCY_FILES_MAX = 300;
+export const VACANCY_FILE_MAX_BYTES = 64 * 1024;
+export const vacancyFileQuerySchema = z.object({ path: z.string().min(1).max(300) }).strict();
+export const vacancyFilesResponseSchema = z.object({
+  files: z
+    .array(z.object({ path: z.string().min(1).max(300), size: z.number().int().nonnegative() }))
+    .max(VACANCY_FILES_MAX),
+  truncated: z.boolean(),
+  /** README (CHALLENGE.md) tal cual está en el repo, como texto. */
+  readme: z.string().max(VACANCY_FILE_MAX_BYTES).nullable(),
+});
+export type VacancyFilesResponse = z.infer<typeof vacancyFilesResponseSchema>;
+export const vacancyFileResponseSchema = z.object({
+  path: z.string().min(1).max(300),
+  content: z.string().max(VACANCY_FILE_MAX_BYTES),
+  truncated: z.boolean(),
+});
+export type VacancyFileResponse = z.infer<typeof vacancyFileResponseSchema>;
+
 /** Vista del reclutador. Nunca incluye el código de los tests ni de la solución de referencia. */
 export const challengeDetailSchema = z.object({
   id: z.uuid(),
@@ -492,6 +539,8 @@ export const challengeDetailSchema = z.object({
   updatedAt: z.iso.datetime(),
   /** F4.6: origen del repo base (opcional: los clientes viejos no lo esperan). */
   source: challengeSourceViewSchema.optional(),
+  /** Repo de la vacante en la organización de la empresa (opcional: sin conexión no existe). */
+  vacancyRepo: jobRepoViewSchema.nullable().optional(),
   /**
    * Reto propio (F4.6): motivos accionables de un fallo de generación, por historia (p. ej. una HU
    * de la empresa demasiado ambigua para probarla). Solo con status FAILED y esos motivos.
@@ -528,6 +577,11 @@ export const candidateChallengeSchema = z.object({
   contract: z.array(contractEndpointSchema),
   githubUsername: z.string().nullable(),
   repoUrl: z.url().nullable(),
+  /**
+   * Rama en la que se entrega (y desde la que se abre el PR hacia la rama por defecto). null/ausente
+   * = repo anterior a este cambio: cuenta la rama por defecto.
+   */
+  deliveryBranch: z.string().min(1).max(100).nullable().optional(),
   startedAt: z.iso.datetime().nullable(),
   deadlineAt: z.iso.datetime().nullable(),
   submittedAt: z.iso.datetime().nullable(),

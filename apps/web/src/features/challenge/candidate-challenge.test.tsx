@@ -343,3 +343,22 @@ describe('CandidateChallengeView', () => {
     expect(within(mission).getByText('tests/')).toBeTruthy();
   });
 });
+
+describe('delivery branch notice', () => {
+  it('names the exact branch, says it exists and that main does not count', async () => {
+    const deadline = new Date(Date.now() + 3_600_000).toISOString();
+    mockFetch([
+      {
+        method: 'GET',
+        path: PATH,
+        status: 200,
+        body: inProgress(deadline, { deliveryBranch: 'solution' }),
+      },
+    ]);
+    renderWithIntl(<CandidateChallengeView />);
+    const note = await screen.findByTestId('delivery-branch');
+    expect(note.textContent).toContain('“solution”');
+    expect(note.textContent).toContain('already exists');
+    expect(note.textContent).toContain('pushes to main are ignored');
+  });
+});

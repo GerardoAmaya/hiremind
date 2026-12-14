@@ -5,7 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionProvider } from '@/features/shell/session-context';
 import type { SetupNotice } from '@/lib/github/github';
 import { ORG, UUID } from '@/test/challenge-fixtures';
-import { connection, connectionResponse, REPOS, validationFail } from '@/test/github-fixtures';
+import {
+  connectionResponse,
+  REPOS,
+  template,
+  templateList,
+  validationFail,
+} from '@/test/github-fixtures';
 import { callsTo, mockFetch, renderWithIntl } from '@/test/render';
 import { GithubSettings } from './github-settings';
 
@@ -15,6 +21,33 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 const CONN = '/github/connection';
 const REPOS_PAGE_1 = '/github/repos?page=1';
+const TEMPLATES = '/github/templates';
+
+type Routes = Parameters<typeof mockFetch>[0];
+
+/**
+ * Como mockFetch, pero añade la biblioteca de plantillas: una plantilla con la validación que
+ * traiga la conexión (compatibilidad: el repo base viejo es la primera plantilla).
+ */
+function mockSettings(routes: Routes) {
+  const conn = routes.find((r) => r.path === CONN && r.method === 'GET');
+  const body = conn?.body as
+    { connection: { lastValidation: never; repo: unknown } | null } | undefined;
+  const has = body?.connection?.repo != null;
+  const extra: Routes = routes.some((r) => r.path === TEMPLATES && r.method === 'GET')
+    ? []
+    : [
+        {
+          method: 'GET',
+          path: TEMPLATES,
+          status: 200,
+          body: has
+            ? templateList(body?.connection?.lastValidation ?? null)
+            : { items: [], max: 10 },
+        },
+      ];
+  return mockFetch([...routes, ...extra]);
+}
 
 function session(role: SessionResponse['role']): SessionResponse {
   return {
@@ -62,7 +95,7 @@ describe('GithubSettings · not connected', () => {
     // Navegación completa a la API (no fetch): responde 302 hacia GitHub.
     expect(link.getAttribute('href')).toBe('/api/v1/github/install');
     expect(screen.getByText('Your code never leaves your GitHub.')).toBeTruthy();
-    expect(screen.getByText(/give it access only to the repository/)).toBeTruthy();
+    expect(screen.getByText(/read access to the repositories you select/)).toBeTruthy();
   });
 
   it('shows a disabled state when the server has no GitHub App configured', async () => {
@@ -77,7 +110,7 @@ describe('GithubSettings · not connected', () => {
   });
 
   it('tells a RECRUITER that only the OWNER can connect', async () => {
-    mockFetch([
+    mockSettings([
       { method: 'GET', path: CONN, status: 200, body: { enabled: true, connection: null } },
     ]);
     renderSettings('RECRUITER');
@@ -88,7 +121,7 @@ describe('GithubSettings · not connected', () => {
 
 describe('GithubSettings · connected', () => {
   it('shows account, status and the validated repo as a terminal check list', async () => {
-    mockFetch([
+    mockSettings([
       { method: 'GET', path: CONN, status: 200, body: connectionResponse() },
       {
         method: 'GET',
@@ -101,7 +134,7 @@ describe('GithubSettings · connected', () => {
     expect(await screen.findByText('acme')).toBeTruthy();
     expect(screen.getByText('Organization')).toBeTruthy();
     expect(screen.getByText('Active')).toBeTruthy();
-    const log = screen.getByRole('log', { name: 'Repository validation result' });
+    const log = await screen.findByRole('log', { name: 'Repository validation result' });
     expect(within(log).getByText('hiremind repo check acme/orders-api@a1b2c3d')).toBeTruthy();
     expect(within(log).getByText('hiremind.yml found and valid')).toBeTruthy();
     expect(within(log).getByText('runtime node22 · port 3000 · health /health')).toBeTruthy();
@@ -111,7 +144,7 @@ describe('GithubSettings · connected', () => {
   });
 
   it('renders every typed issue in plain language with how to fix it', async () => {
-    mockFetch([
+    mockSettings([
       {
         method: 'GET',
         path: CONN,
@@ -192,7 +225,7 @@ describe('GithubSettings · connected', () => {
   });
 
   it('documents the own challenge with copyable examples (file and inline)', async () => {
-    mockFetch([
+    mockSettings([
       { method: 'GET', path: CONN, status: 200, body: connectionResponse() },
       {
         method: 'GET',
@@ -234,7 +267,7 @@ describe('GithubSettings · connected', () => {
     const ok = connectionResponse();
     const okValidation = ok.enabled ? ok.connection?.lastValidation : null;
     if (!okValidation?.ok) throw new Error('fixture');
-    mockFetch([
+    mockSettings([
       {
         method: 'GET',
         path: CONN,
@@ -269,7 +302,7 @@ describe('GithubSettings · connected', () => {
     ).toBeTruthy();
     cleanup();
 
-    mockFetch([
+    mockSettings([
       {
         method: 'GET',
         path: CONN,
@@ -298,8 +331,8 @@ describe('GithubSettings · connected', () => {
     expect(guide?.open).toBe(true);
   });
 
-  it('picks a repository with the keyboard and validates it', async () => {
-    const fetch = mockFetch([
+  it('imports a repository as a template with the keyboard and validates it', async () => {
+    const fetch = mockSettings([
       { method: 'GET', path: CONN, status: 200, body: connectionResponse() },
       {
         method: 'GET',
@@ -308,10 +341,11 @@ describe('GithubSettings · connected', () => {
         body: { items: REPOS, page: 1, hasMore: false },
       },
       {
-        method: 'PUT',
-        path: `${CONN}/repo`,
-        status: 200,
-        body: connection({
+        method: 'POST',
+        path: TEMPLATES,
+        status: 201,
+        body: template({
+          id: UUID(902),
           repo: { id: 12, fullName: 'acme/billing', defaultBranch: 'develop' },
           lastValidation: validationFail(),
         }),
@@ -320,28 +354,27 @@ describe('GithubSettings · connected', () => {
     renderSettings();
     const input = await screen.findByRole('combobox', { name: 'Repository' });
     fireEvent.keyDown(input, { key: 'ArrowDown' });
-    const active = () => document.getElementById(input.getAttribute('aria-activedescendant') ?? '');
-    // Abre sobre el repo elegido (marcado para lectores) y baja al siguiente.
-    expect(active()?.textContent).toContain('acme/orders-api');
-    expect(active()?.textContent).toContain('(selected)');
     fireEvent.keyDown(input, { key: 'ArrowDown' });
-    expect(active()?.textContent).toContain('acme/billing');
-    expect(active()?.textContent).toContain('branch develop');
     fireEvent.keyDown(input, { key: 'Enter' });
-
-    expect(await screen.findByText('The repository needs changes')).toBeTruthy();
-    expect(bodyOf(fetch, 'PUT', `${CONN}/repo`)).toEqual({ repoId: 12 });
-    expect(screen.getByText('hiremind.yml is missing')).toBeTruthy();
-    expect(screen.getByText('hiremind repo check acme/billing@a1b2c3d')).toBeTruthy();
+    expect(await screen.findByText('The template needs changes')).toBeTruthy();
+    expect(bodyOf(fetch, 'POST', TEMPLATES)).toEqual({ repoId: 12 });
   });
 
-  it('revalidates the selected repository', async () => {
-    const fetch = mockFetch([
+  it('lists several templates with their status and the cap', async () => {
+    mockSettings([
+      { method: 'GET', path: CONN, status: 200, body: connectionResponse() },
       {
         method: 'GET',
-        path: CONN,
+        path: TEMPLATES,
         status: 200,
-        body: connectionResponse({ lastValidation: null }),
+        body: templateList(null, [
+          template(),
+          template({
+            id: UUID(903),
+            repo: { id: 12, fullName: 'acme/billing', defaultBranch: 'develop' },
+            lastValidation: validationFail(),
+          }),
+        ]),
       },
       {
         method: 'GET',
@@ -349,17 +382,20 @@ describe('GithubSettings · connected', () => {
         status: 200,
         body: { items: REPOS, page: 1, hasMore: false },
       },
-      { method: 'PUT', path: `${CONN}/repo`, status: 200, body: connection() },
     ]);
     renderSettings();
-    expect(await screen.findByText(/hasn’t been validated yet/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Revalidate' }));
-    expect(await screen.findByText('Repository validated')).toBeTruthy();
-    expect(bodyOf(fetch, 'PUT', `${CONN}/repo`)).toEqual({ repoId: 11 });
+    expect(await screen.findByText('2 of 10 templates')).toBeTruthy();
+    expect(screen.getAllByText('acme/orders-api').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('acme/billing').length).toBeGreaterThan(0);
+    expect(screen.getByText('Valid')).toBeTruthy();
+    expect(screen.getByText('Needs changes')).toBeTruthy();
+    // La conexión ya no pide dónde viven los repos ni un repo base único.
+    expect(screen.queryByText('Where candidate repositories live')).toBeNull();
   });
 
-  it('changes where candidate repositories live', async () => {
-    const fetch = mockFetch([
+  it('revalidates and removes a template (only after confirming)', async () => {
+    const id = UUID(901);
+    const fetch = mockSettings([
       { method: 'GET', path: CONN, status: 200, body: connectionResponse() },
       {
         method: 'GET',
@@ -367,28 +403,26 @@ describe('GithubSettings · connected', () => {
         status: 200,
         body: { items: REPOS, page: 1, hasMore: false },
       },
-      {
-        method: 'PUT',
-        path: `${CONN}/home`,
-        status: 200,
-        body: connection({ candidateRepoHome: 'ORG' }),
-      },
+      { method: 'POST', path: `${TEMPLATES}/${id}/revalidate`, status: 200, body: template() },
+      { method: 'DELETE', path: `${TEMPLATES}/${id}`, status: 204 },
     ]);
     renderSettings();
-    const hiremind = await screen.findByRole<HTMLInputElement>('radio', {
-      name: /HireMind organization/,
-    });
-    expect(hiremind.checked).toBe(true);
-    fireEvent.click(screen.getByRole('radio', { name: /Your organization \(acme\)/ }));
-    expect(await screen.findByText('Saved where candidate repositories live')).toBeTruthy();
-    expect(bodyOf(fetch, 'PUT', `${CONN}/home`)).toEqual({ candidateRepoHome: 'ORG' });
-    expect(
-      screen.getByRole<HTMLInputElement>('radio', { name: /Your organization \(acme\)/ }).checked,
-    ).toBe(true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Revalidate' }));
+    expect(await screen.findByText('Template imported')).toBeTruthy();
+    expect(callsTo(fetch, 'POST', `${TEMPLATES}/${id}/revalidate`)).toBe(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    const dialog = screen.getByRole('dialog', { name: 'Remove the template?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Go back' }));
+    expect(callsTo(fetch, 'DELETE', `${TEMPLATES}/${id}`)).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
+    expect(await screen.findByText('Template removed')).toBeTruthy();
+    expect(callsTo(fetch, 'DELETE', `${TEMPLATES}/${id}`)).toBe(1);
   });
 
   it('disconnects only after confirming', async () => {
-    const fetch = mockFetch([
+    const fetch = mockSettings([
       { method: 'GET', path: CONN, status: 200, body: connectionResponse() },
       {
         method: 'GET',
@@ -414,7 +448,7 @@ describe('GithubSettings · connected', () => {
   });
 
   it('shows the API error when the OWNER role is missing server-side', async () => {
-    mockFetch([
+    mockSettings([
       { method: 'GET', path: CONN, status: 200, body: connectionResponse() },
       {
         method: 'GET',
@@ -423,8 +457,8 @@ describe('GithubSettings · connected', () => {
         body: { items: REPOS, page: 1, hasMore: false },
       },
       {
-        method: 'PUT',
-        path: `${CONN}/repo`,
+        method: 'POST',
+        path: `${TEMPLATES}/${UUID(901)}/revalidate`,
         status: 403,
         body: { error: 'forbidden', message: 'x' },
       },
@@ -435,18 +469,18 @@ describe('GithubSettings · connected', () => {
   });
 
   it('is read-only for a RECRUITER', async () => {
-    const fetch = mockFetch([
+    const fetch = mockSettings([
       {
         method: 'GET',
         path: CONN,
         status: 200,
-        body: connectionResponse({ candidateRepoHome: 'ORG' }),
+        body: connectionResponse(),
       },
     ]);
     renderSettings('RECRUITER');
     expect(await screen.findByText('acme/orders-api')).toBeTruthy();
     expect(screen.getByText(/Only the OWNER can change this integration/)).toBeTruthy();
-    expect(screen.getByText('Current choice: Your organization (acme).')).toBeTruthy();
+    expect(screen.getByText('Only the OWNER can import or remove templates.')).toBeTruthy();
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByRole('radio', { name: /organization/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Revalidate' })).toBeNull();
@@ -456,7 +490,7 @@ describe('GithubSettings · connected', () => {
   });
 
   it('explains how to recover a suspended or revoked installation', async () => {
-    mockFetch([
+    mockSettings([
       { method: 'GET', path: CONN, status: 200, body: connectionResponse({ status: 'SUSPENDED' }) },
     ]);
     const { unmount } = renderSettings();
@@ -466,7 +500,7 @@ describe('GithubSettings · connected', () => {
     expect(screen.queryByRole('button', { name: 'Revalidate' })).toBeNull();
     unmount();
 
-    mockFetch([
+    mockSettings([
       { method: 'GET', path: CONN, status: 200, body: connectionResponse({ status: 'REVOKED' }) },
     ]);
     renderSettings();
@@ -479,7 +513,7 @@ describe('GithubSettings · connected', () => {
 describe('GithubSettings · install callback', () => {
   it('announces a successful connection and strips the flag from the URL', async () => {
     window.history.replaceState(null, '', '/app/settings/github?result=connected');
-    mockFetch([
+    mockSettings([
       {
         method: 'GET',
         path: CONN,
@@ -511,7 +545,7 @@ describe('GithubSettings · install callback', () => {
       '',
       '/app/settings/github?github=error&reason=installation_taken',
     );
-    mockFetch([
+    mockSettings([
       { method: 'GET', path: CONN, status: 200, body: { enabled: true, connection: null } },
     ]);
     renderSettings('OWNER', { kind: 'error', reason: 'already_bound' });

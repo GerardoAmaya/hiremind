@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import {
+  CANDIDATE_DELIVERY_BRANCH,
   INTERNAL_SIGNATURE_HEADER,
   type ChallengeDetail,
   type GeneratedChallenge,
@@ -293,7 +294,8 @@ export function pushPayload(
   options: { ref?: string; commitDate?: string; commits?: number } = {},
 ) {
   return {
-    ref: options.ref ?? 'refs/heads/main',
+    // Repos nuevos: solo cuenta la rama de entrega (`solution`); `main` se ignora.
+    ref: options.ref ?? `refs/heads/${CANDIDATE_DELIVERY_BRANCH}`,
     before: '0'.repeat(40),
     after: sha,
     repository: { full_name: repoFullName, default_branch: 'main', private: true },

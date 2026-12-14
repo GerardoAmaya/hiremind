@@ -105,3 +105,14 @@ export async function challengeSummary(
     template: challenge.template,
   };
 }
+
+/**
+ * Rama que cuenta como entrega: la rama de entrega de los repos nuevos (`solution`, nunca `main`)
+ * o, en los repos anteriores a ese cambio, la rama por defecto.
+ */
+export function deliveryRef(repo: {
+  deliveryBranch: string | null;
+  defaultBranch: string | null;
+}): string {
+  return `refs/heads/${repo.deliveryBranch ?? repo.defaultBranch ?? 'main'}`;
+}

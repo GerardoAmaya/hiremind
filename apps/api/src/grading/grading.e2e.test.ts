@@ -432,16 +432,19 @@ describe('grading (e2e)', () => {
     const repoCalls = () =>
       t.github.calls.filter((c) => 'repo' in c && c.repo === s.repo.repoFullName);
     const ops = repoCalls().map((c) => c.op);
-    expect(ops.filter((op) => op === 'ensureBranch')).toHaveLength(2);
+    // Repo nuevo: la única rama creada es la de entrega (al crear el repo); la reseña va en el PR
+    // PROPIO del candidato (solution -> main), sin las ramas hiremind/*.
+    expect(ops.filter((op) => op === 'ensureBranch')).toHaveLength(1);
     expect(ops.filter((op) => op === 'createReview')).toHaveLength(1);
+    expect(repoCalls().find((c) => c.op === 'findOrCreatePullRequest')).toMatchObject({
+      head: 'solution',
+      base: 'main',
+    });
     const review = repoCalls().find((c) => c.op === 'createReview');
     expect(review).toMatchObject({ commitId: s.sha, comments: [{ path: PATH, line: 3 }] });
-    expect(t.github.branches.get(`${s.repo.repoFullName.toLowerCase()}#hiremind/base`)).toBe(
-      s.repo.baseSha,
-    );
-    expect(t.github.branches.get(`${s.repo.repoFullName.toLowerCase()}#hiremind/submission`)).toBe(
-      s.sha,
-    );
+    const lower = s.repo.repoFullName.toLowerCase();
+    expect(t.github.branches.get(`${lower}#solution`)).toBe(s.repo.baseSha);
+    expect(t.github.branches.has(`${lower}#hiremind/submission`)).toBe(false);
     expect(view.review?.pullRequest?.number).toBeGreaterThan(0);
     expect(view.review?.comments[0]?.postedToPr).toBe(true);
 

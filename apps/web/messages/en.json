@@ -2006,10 +2006,10 @@
       "apiOnlyFullstack": "Fullstack roles use the HireMind template for now: own-repository challenges are HTTP API only in this phase.",
       "builtin": {
         "label": "HireMind template",
-        "description": "Our curated {template} template."
+        "description": "A new repository is generated for this vacancy in your organization ({template} template)."
       },
       "orgRepo": {
-        "label": "Our repo",
+        "label": "Your organization’s template",
         "description": "{repo} @ {sha} · {runtime}",
         "apiOnlyBadge": "API only"
       },
@@ -2028,6 +2028,39 @@
       "title": "Generation stopped",
       "body": "The job switched to a voice technical interview and generation stopped before it started: no AI was spent. If the job uses a challenge again, you can generate it.",
       "action": "Generate challenge"
+    },
+    "repo": {
+      "title": "Vacancy repository",
+      "status": {
+        "PENDING": "Creating",
+        "SYNCED": "Ready",
+        "FAILED": "Failed"
+      },
+      "lastSync": "Last sync {date}",
+      "neverSynced": "Not synced yet",
+      "errors": {
+        "github_unavailable": "GitHub didn’t respond. Try again in a moment.",
+        "github_denied": "The GitHub app isn’t allowed to create or write the repository in your organization. Check the app’s permissions.",
+        "template_unavailable": "The HireMind base template couldn’t be read.",
+        "content_unavailable": "The repository contents couldn’t be built.",
+        "internal": "Something failed on our side."
+      },
+      "failedNote": "This doesn’t block publishing the challenge or starting interviews.",
+      "retry": "Retry",
+      "retryFailed": "The retry failed. Try again.",
+      "viewer": "View the repository contents",
+      "viewerError": "The contents couldn’t be loaded.",
+      "readme": "README (CHALLENGE.md)",
+      "files": "Repository files",
+      "pickFile": "Pick a file to see its contents.",
+      "truncated": "List truncated",
+      "fileTruncated": "Content truncated.",
+      "example": {
+        "summary": "Example of the README the vacancy repository will have",
+        "badge": "EXAMPLE",
+        "note": "A sample with the real structure. The repository is created in your organization once GitHub is connected and the challenge is validated, with your real stories.",
+        "body": "# Challenge title\n\n## How to run it\n1. Install dependencies: `npm ci`\n2. Start the app: `npm start` (listens on `PORT`, answers `GET /health`)\n\n## How to deliver\nPush to the default branch before the deadline. Only pushes received on time count.\n\n## User stories\n(The challenge stories go here with their Given / When / Then criteria)\n\n## API contract\n(The table of routes, HTTP codes and responses goes here)\n\n## Rules\n(Time available, AI assistant policy and permissions)\n"
+      }
     }
   },
   "candidateChallenge": {
@@ -2110,7 +2143,8 @@
       "expired": {
         "title": "Time's up.",
         "body": "We're closing your repository and recording your last push on time. This page refreshes by itself."
-      }
+      },
+      "deliveryBranch": "Deliver ONLY on the “{branch}” branch, which already exists in your repository (if you don’t see it, create it with that name from main: it counts the same). Check it out, commit and open a Pull Request into main. The main branch does not count: pushes to main are ignored and the last on-time commit on “{branch}” is graded."
     },
     "submitted": {
       "label": "Submitted",
@@ -3686,14 +3720,14 @@
     "metaTitle": "GitHub integration",
     "eyebrow": "05 // Integrations · GitHub",
     "title": "GitHub",
-    "lede": "Connect your company’s GitHub to use your own repository as the base of technical challenges.",
+    "lede": "Connect your company’s GitHub organization. HireMind creates one repository per vacancy there, plus each candidate’s repository; your code never leaves your GitHub.",
     "loading": "Loading the GitHub connection",
     "readOnlyLabel": "READ",
     "readOnly": "Only the OWNER can change this integration. You can see its status and the base repository.",
     "toast": {
       "dismiss": "Dismiss notice",
       "connected": "GitHub connected",
-      "connectedBody": "Now pick the base repository.",
+      "connectedBody": "Now import the repositories you want to use as templates.",
       "errorTitle": "GitHub was not connected",
       "reasons": {
         "invalid_state": "The connection link expired or was opened in another browser. Start again from this page.",
@@ -3709,7 +3743,12 @@
       "repoInvalidBody": "{repo} didn’t pass validation. Check the problems below.",
       "homeSaved": "Saved where candidate repositories live",
       "disconnected": "GitHub disconnected",
-      "disconnectedBody": "The app is still installed on GitHub; uninstall it there if you no longer need it."
+      "disconnectedBody": "The app is still installed on GitHub; uninstall it there if you no longer need it.",
+      "templateImported": "Template imported",
+      "templateImportedBody": "{repo} is ready to use in your vacancies.",
+      "templateInvalid": "The template needs changes",
+      "templateInvalidBody": "{repo} didn’t pass validation. Check the problems.",
+      "templateRemoved": "Template removed"
     },
     "errors": {
       "disabled": "The GitHub integration isn’t configured on this server.",
@@ -3723,17 +3762,17 @@
       "generic": "Something failed on our side. Please try again."
     },
     "connect": {
-      "title": "Use your own repository",
-      "body": "HireMind reads your repository, writes the user stories and hidden tests on top of your code and validates them in the same isolated sandbox as our templates.",
+      "title": "Connect your GitHub organization",
+      "body": "HireMind creates a private repository per vacancy and each candidate’s repository in your organization. You can optionally import your own repositories as challenge templates.",
       "stepsLabel": "How it works",
       "steps": {
-        "install": "Install the HireMind GitHub App in your organization and give it access only to the repository you want to use.",
-        "config": "Add a hiremind.yml at the root that says how to install, start and health-check the app.",
-        "pick": "Pick the repository here. We validate it right away.",
-        "generate": "When you generate a challenge for an API role, choose “Our repo”."
+        "install": "Install the HireMind GitHub App in your organization and give it access to the repositories you choose.",
+        "vacancy": "When a vacancy’s challenge is validated, HireMind creates its repository in your organization.",
+        "candidates": "Each candidate gets a private repository inside your organization.",
+        "templates": "Optional: import your own repositories as templates for your vacancies."
       },
       "privacyTitle": "Your code stays yours",
-      "privacy": "The app only gets read access to the repositories you select. You can also keep each candidate’s repository inside your own organization.",
+      "privacy": "The app only gets read access to the repositories you select. Candidate repositories are created inside your own organization.",
       "privacyQuote": "Your code never leaves your GitHub.",
       "action": "Connect GitHub",
       "actionHint": "You’ll go to GitHub to approve the installation and come back here.",
@@ -3958,6 +3997,35 @@
       "confirmBody": "HireMind stops reading {account}. The app stays installed on GitHub until you uninstall it there.",
       "confirm": "Disconnect",
       "cancel": "Go back"
+    },
+    "explain": {
+      "title": "What connecting GitHub gives you",
+      "vacancy": "One repository per vacancy in your organization, with the starting point the candidate will see.",
+      "candidates": "Candidate repositories are created inside your organization.",
+      "private": "Your code never leaves your GitHub: the app only reads the repositories you give it."
+    },
+    "templates": {
+      "title": "Your organization’s templates",
+      "lede": "Import repositories from your organization to use as a challenge base. Each needs a hiremind.yml; we validate it on import. Each vacancy picks its template.",
+      "count": "{count} of {max} templates",
+      "empty": "You haven’t imported any template yet. Vacancies use the HireMind template.",
+      "import": "Import a repository",
+      "importHint": "Pick a repository from your organization. It is validated on import.",
+      "importing": "Importing and validating…",
+      "valid": "Valid",
+      "invalid": "Needs changes",
+      "revalidate": "Revalidate",
+      "revalidating": "Validating",
+      "remove": "Remove",
+      "removeTitle": "Remove the template?",
+      "removeBody": "{repo} stops being offered in vacancies. Challenges already generated with it don’t change.",
+      "removeConfirm": "Remove",
+      "removeCancel": "Go back",
+      "full": "You reached the template limit. Remove one to import another.",
+      "details": "See validation",
+      "branch": "branch {branch}",
+      "readOnly": "Only the OWNER can import or remove templates.",
+      "inactive": "Templates are paused while the connection isn’t active."
     }
   },
   "notifications": {
@@ -4656,6 +4724,10 @@
           "github__installation_suspend": "The GitHub app was suspended",
           "github__installation_unsuspend": "The GitHub app was reactivated",
           "github__repo_removed": "Removed a GitHub repository",
+          "github__vacancy_repo_created": "Created a vacancy repository on GitHub",
+          "github__vacancy_repo_updated": "Updated a vacancy repository on GitHub",
+          "github__template_imported": "Imported a GitHub template",
+          "github__template_removed": "Removed a GitHub template",
           "github__repo_selected": "Selected a GitHub repository",
           "grade__failed": "Grading failed",
           "grade__ready": "Grading is ready",

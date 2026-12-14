@@ -13,77 +13,92 @@ import {
   CODE_TEMPLATES,
   ORG_REPO_TEMPLATES,
   shortSha,
-  usableOrgRepo,
+  usableTemplates,
   type OrgRepoOption,
 } from '@/lib/github/github';
 
-export type SourceKind = 'builtin' | 'org_repo';
+/** Elección de base: la plantilla de HireMind o una plantilla importada de la empresa (por id). */
+export type SourceChoice =
+  { readonly kind: 'builtin' } | { readonly kind: 'org_repo'; readonly templateId: string };
+export const BUILTIN_CHOICE: SourceChoice = { kind: 'builtin' };
 
 /**
- * Repo propio de la empresa listo para generar (o null). Solo se consulta para plantillas de
- * código; cualquier fallo (sin permiso, red, función apagada) deja la plantilla de HireMind.
+ * Plantillas importadas de la empresa listas para usar (o []). Solo se consultan para plantillas
+ * de código; cualquier fallo (sin permiso, red, función apagada) deja la plantilla de HireMind.
  * `nonce` vuelve a consultar (p. ej. tras un 409 al generar).
  */
-export function useOrgRepoOption(template: ChallengeTemplateKey, nonce = 0): OrgRepoOption | null {
-  const [option, setOption] = useState<OrgRepoOption | null>(null);
+export function useOrgTemplates(template: ChallengeTemplateKey, nonce = 0): OrgRepoOption[] {
+  const [options, setOptions] = useState<OrgRepoOption[]>([]);
   const relevant = CODE_TEMPLATES.includes(template);
   useEffect(() => {
     if (!relevant) return;
     const controller = new AbortController();
     githubApi
       .connection(controller.signal)
-      .then((response) => {
-        setOption(usableOrgRepo(response));
+      .then(async (connection) => {
+        const active = connection.enabled && connection.connection?.status === 'ACTIVE';
+        const templates = active ? await githubApi.templates(controller.signal) : null;
+        setOptions(usableTemplates(connection, templates));
       })
       .catch(() => {
-        if (!controller.signal.aborted) setOption(null);
+        if (!controller.signal.aborted) setOptions([]);
       });
     return () => {
       controller.abort();
     };
   }, [relevant, nonce]);
-  return relevant ? option : null;
+  return relevant ? options : [];
 }
 
-/** ¿Se muestra la elección de origen? Plantilla de código y repo propio validado. */
+/** ¿Se muestra la elección de base? Plantilla de código y al menos una plantilla propia lista. */
 export function showsSourceChoice(
   template: ChallengeTemplateKey,
-  orgRepo: OrgRepoOption | null,
-): orgRepo is OrgRepoOption {
-  return orgRepo !== null && CODE_TEMPLATES.includes(template);
+  templates: readonly OrgRepoOption[],
+): boolean {
+  return templates.length > 0 && CODE_TEMPLATES.includes(template);
 }
 
-/** El repo propio solo es elegible para retos HTTP API en F4.6. */
+/** Las plantillas propias solo son elegibles para retos HTTP API en F4.6. */
 export function orgRepoAllowed(template: ChallengeTemplateKey): boolean {
   return ORG_REPO_TEMPLATES.includes(template);
 }
 
-/** Elección de origen del reto: plantilla de HireMind o "Nuestro repo (owner/name @ sha)". */
+/**
+ * Elección de la base de la vacante: por defecto la plantilla de HireMind (se genera un repo nuevo
+ * en la organización de la empresa) o una de las plantillas importadas. Aquí no se elige ni se
+ * valida ningún repo: solo se asocia una plantilla ya importada y válida.
+ */
 export function SourcePicker({
   name,
   template,
-  orgRepo,
+  templates,
   value,
   onChange,
 }: {
   name: string;
   template: ChallengeTemplateKey;
-  orgRepo: OrgRepoOption;
-  value: SourceKind;
-  onChange: (value: SourceKind) => void;
+  templates: readonly OrgRepoOption[];
+  value: SourceChoice;
+  onChange: (value: SourceChoice) => void;
 }) {
   const t = useTranslations('jobChallenge.source');
   const allowed = orgRepoAllowed(template);
-  const chosen = allowed ? value : 'builtin';
+  const current = allowed ? value : BUILTIN_CHOICE;
+  const chosen =
+    current.kind === 'org_repo'
+      ? templates.find((x) => x.templateId === current.templateId)
+      : undefined;
   return (
     <div className="space-y-3">
-      <ChoiceTiles<SourceKind>
+      <ChoiceTiles<string>
         name={name}
         legend={t('legend')}
         hint={allowed ? t('apiOnly') : t('apiOnlyFullstack')}
         columns={2}
-        value={allowed ? value : 'builtin'}
-        onChange={onChange}
+        value={current.kind === 'org_repo' ? current.templateId : 'builtin'}
+        onChange={(id) => {
+          onChange(id === 'builtin' ? BUILTIN_CHOICE : { kind: 'org_repo', templateId: id });
+        }}
         options={[
           {
             value: 'builtin',
@@ -91,21 +106,21 @@ export function SourcePicker({
             description: t('builtin.description', { template }),
             icon: <span className="font-mono text-xs">HM</span>,
           },
-          {
-            value: 'org_repo',
+          ...templates.map((option) => ({
+            value: option.templateId,
             label: t('orgRepo.label'),
             description: t('orgRepo.description', {
-              repo: orgRepo.repoFullName,
-              sha: shortSha(orgRepo.commitSha),
-              runtime: orgRepo.runtime,
+              repo: option.repoFullName,
+              sha: shortSha(option.commitSha),
+              runtime: option.runtime,
             }),
             icon: <span className="font-mono text-xs">GIT</span>,
             disabled: !allowed,
             ...(allowed ? {} : { badge: t('orgRepo.apiOnlyBadge') }),
-          },
+          })),
         ]}
       />
-      {chosen === 'org_repo' ? <LevelNote orgRepo={orgRepo} /> : null}
+      {chosen ? <LevelNote orgRepo={chosen} /> : null}
     </div>
   );
 }

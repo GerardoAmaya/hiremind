@@ -1,11 +1,13 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import {
   assertTransition,
+  CANDIDATE_DELIVERY_BRANCH,
   challengeTemplateSourceSchema,
   closeChallengeJobSchema,
   contractEndpointSchema,
   userStorySchema,
   type CandidateChallenge,
+  type ChallengeTemplateKey,
   type CloseChallengeJob,
   type GeneratedFile,
   type HiremindConfig,
@@ -23,21 +25,20 @@ import { JobQueue } from '../queue/job-queue.js';
 import { StorageService } from '../storage/storage.service.js';
 import { CandidateDeliverableService } from './candidate-deliverable.service.js';
 import { GradingService } from '../grading/grading.service.js';
-import { candidateChallengeStatus, pushCutoff } from './candidate-challenge-state.js';
+import { candidateChallengeStatus, deliveryRef, pushCutoff } from './candidate-challenge-state.js';
 import { renderChallengeMarkdown } from './challenge-markdown.js';
 import {
   candidateRepoName,
   GitHubError,
   GitHubGateway,
   resolveTemplateRepo,
-  type SnapshotFile,
 } from './github/github.gateway.js';
-import { GithubConnectionService } from './org-repo/github-connection.service.js';
+import { effectiveHome, GithubConnectionService } from './org-repo/github-connection.service.js';
 import {
   OrgRepoSnapshotService,
   type SnapshotSource,
 } from './org-repo/org-repo-snapshot.service.js';
-import { stripHiddenTests } from './org-repo/hidden-tests.js';
+import { buildInitialTree, InitialTreeSources } from './initial-tree.js';
 
 export const CLOSE_CHALLENGE_JOB = 'close_challenge';
 /** Ruta de Cloud Tasks: POST /internal/v1/jobs/close-challenge. */
@@ -65,6 +66,7 @@ const repoSelect = {
   repoFullName: true,
   repoUrl: true,
   defaultBranch: true,
+  deliveryBranch: true,
   baseSha: true,
   installationId: true,
   owner: true,
@@ -81,13 +83,18 @@ const repoSelect = {
  */
 export async function latestOnTimeSha(
   tx: Tx,
-  repo: { id: string; defaultBranch: string | null; baseSha: string | null },
+  repo: {
+    id: string;
+    defaultBranch: string | null;
+    deliveryBranch: string | null;
+    baseSha: string | null;
+  },
 ): Promise<string | null> {
   const push = await tx.pushEvent.findFirst({
     where: {
       candidateRepoId: repo.id,
       late: false,
-      ref: `refs/heads/${repo.defaultBranch ?? 'main'}`,
+      ref: deliveryRef(repo),
       ...(repo.baseSha === null ? {} : { sha: { not: repo.baseSha } }),
     },
     orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }],
@@ -165,6 +172,7 @@ async function loadView(tx: Tx, interviewId: string): Promise<CandidateChallenge
     contract: running && contract.success ? contract.data : [],
     githubUsername: repo?.githubUsername ?? null,
     repoUrl: repo?.startedAt != null ? repo.repoUrl : null,
+    deliveryBranch: repo?.deliveryBranch ?? null,
     startedAt: repo?.startedAt?.toISOString() ?? null,
     deadlineAt: repo?.deadlineAt?.toISOString() ?? null,
     submittedAt: repo?.submittedAt?.toISOString() ?? null,
@@ -196,6 +204,8 @@ interface StartPlan {
   username: string;
   /** Repo plantilla curado (builtin); null en retos org_repo. */
   templateRepo: string | null;
+  /** Plantilla del reto: base del árbol cuando el repo se crea en la organización de la empresa. */
+  template: ChallengeTemplateKey;
   orgRepo: OrgRepoStart | null;
   /** Instalación y owner del repo del candidato (null = organización de retos). */
   repoInstallationId: number | null;
@@ -203,6 +213,8 @@ interface StartPlan {
   /** QA (F4.5): paquete en R2 con la app y TODAS sus fallas, que se sube al repo del candidato. */
   appBundleKey: string | null;
   minutes: number;
+  /** Rama de entrega del repo (null = repo anterior: cuenta la rama por defecto). */
+  deliveryBranch: string | null;
   markdown: Omit<Parameters<typeof renderChallengeMarkdown>[0], 'deadlineAt'>;
 }
 
@@ -224,6 +236,7 @@ export class CandidateChallengeService implements OnModuleInit {
     private readonly grading: GradingService,
     private readonly connections: GithubConnectionService,
     private readonly snapshots: OrgRepoSnapshotService,
+    private readonly treeSources: InitialTreeSources,
     private readonly policy: OrgPolicyService,
   ) {}
 
@@ -421,15 +434,30 @@ export class CandidateChallengeService implements OnModuleInit {
           repoInstallationId = home === 'ORG' ? Number(connection.installationId) : null;
           repoOwner = home === 'ORG' ? connection.accountLogin : this.github.org;
         }
+      } else if (repo.repoFullName === null) {
+        // Hogar automático: con la conexión ACTIVE de una organización, el repo nuevo del candidato
+        // vive en la organización de la empresa; si no, en la de HireMind. Los repos ya reclamados
+        // (entrevistas en curso) conservan su ubicación: este bloque solo corre al reclamar.
+        const company = await tx.githubConnection.findFirst({
+          select: { installationId: true, accountLogin: true, accountType: true, status: true },
+        });
+        if (company !== null && effectiveHome(company) === 'ORG') {
+          repoInstallationId = Number(company.installationId);
+          repoOwner = company.accountLogin;
+        }
       }
 
       // Reclamo del nombre (una sola vez): los reintentos usan el mismo repo.
+      const deliveryBranch =
+        repo.repoFullName === null ? CANDIDATE_DELIVERY_BRANCH : repo.deliveryBranch;
       let repoName = repo.repoFullName?.split('/')[1];
       if (repoName === undefined) {
         repoName = candidateRepoName(row.job.title);
         await tx.candidateRepo.update({
           where: { id: repo.id },
           data: {
+            // Repos nuevos: se entrega en `solution`; el marcador queda fijo desde aquí.
+            deliveryBranch: CANDIDATE_DELIVERY_BRANCH,
             repoFullName: `${repoOwner}/${repoName}`.toLowerCase(),
             installationId: repoInstallationId === null ? null : BigInt(repoInstallationId),
             owner: repoInstallationId === null ? null : repoOwner,
@@ -452,12 +480,15 @@ export class CandidateChallengeService implements OnModuleInit {
         repoName,
         username: repo.githubUsername,
         templateRepo: orgRepo === null ? resolveTemplateRepo(challenge, this.github.org) : null,
+        template: challenge.template,
         orgRepo,
         repoInstallationId,
         repoOwner,
         appBundleKey: qa ? challenge.templateKey : null,
         minutes: row.job.challengeMinutes,
+        deliveryBranch,
         markdown: {
+          deliveryBranch,
           language: row.job.language,
           title: challenge.title,
           businessContext: challenge.businessContext ?? '',
@@ -485,6 +516,8 @@ export class CandidateChallengeService implements OnModuleInit {
           plan,
           plan.orgRepo,
         ));
+      } else if (plan.repoInstallationId !== null) {
+        ({ created, baseSha, startedAt, deadlineAt } = await this.provisionBuiltinInOrg(plan));
       } else {
         if (plan.templateRepo === null) throw new GitHubError('no_template_repo', false);
         // QA: la app con fallas sale de R2 (nunca la referencia, la lista de fallas ni los tests).
@@ -516,6 +549,21 @@ export class CandidateChallengeService implements OnModuleInit {
         `Could not provision the candidate repo (${error instanceof Error ? error.name : 'UnknownError'})`,
       );
       throw githubUnavailable();
+    }
+
+    // La rama de entrega nace en el commit base: el candidato solo la baja, commitea y abre el PR.
+    // Mejor esfuerzo: si falla, el repo se crea igual y la rama que cree con ese nombre cuenta igual.
+    if (plan.deliveryBranch !== null) {
+      try {
+        await this.repoGateway({
+          installationId: plan.repoInstallationId,
+          owner: plan.repoInstallationId === null ? null : plan.repoOwner,
+        }).ensureBranch(created.fullName, plan.deliveryBranch, baseSha);
+      } catch (error) {
+        this.logger.warn(
+          `Delivery branch not created (${error instanceof GitHubError ? error.reason.slice(0, 40) : 'unknown'})`,
+        );
+      }
     }
 
     const started = await this.db.asOrg(claims.orgId, async (tx) => {
@@ -564,7 +612,33 @@ export class CandidateChallengeService implements OnModuleInit {
       });
       return true;
     });
-    if (started) await this.enqueueClose(claims.orgId, plan.repoId, deadlineAt);
+    if (started) {
+      await this.enqueueClose(claims.orgId, plan.repoId, deadlineAt);
+      // Después del commit base (una protección antes bloquearía el reintento del push forzado).
+      if (plan.deliveryBranch !== null) {
+        await this.protectMain(plan, created.fullName, created.defaultBranch);
+      }
+    }
+  }
+
+  /**
+   * Mejor esfuerzo: proteger `main` (solo por PR). Los repos privados de una organización gratuita
+   * no admiten ramas protegidas y la App puede no tener el permiso de administración: cualquier
+   * rechazo (403/404/422...) se registra sin secretos y el inicio del reto sigue. La garantía real
+   * es nuestra: los pushes a `main` no cuentan para la calificación.
+   */
+  private async protectMain(plan: StartPlan, fullName: string, branch: string): Promise<void> {
+    try {
+      const gateway = this.repoGateway({
+        installationId: plan.repoInstallationId,
+        owner: plan.repoInstallationId === null ? null : plan.repoOwner,
+      });
+      await gateway.protectBranch(fullName, branch);
+    } catch (error) {
+      this.logger.warn(
+        `Branch protection not applied (${error instanceof GitHubError ? error.reason.slice(0, 40) : 'unknown'})`,
+      );
+    }
   }
 
   /**
@@ -590,13 +664,49 @@ export class CandidateChallengeService implements OnModuleInit {
     const startedAt = new Date();
     const deadlineAt = new Date(startedAt.getTime() + plan.minutes * 60_000);
     const markdown = renderChallengeMarkdown({ ...plan.markdown, deadlineAt });
-    // Reto propio nivel 2: los tests ocultos de la empresa nunca entran al repo del candidato.
-    const files: SnapshotFile[] = [
-      ...stripHiddenTests(snapshot, orgRepo.config)
-        .filter((f) => f.path.toLowerCase() !== 'challenge.md')
-        .map((f) => ({ path: f.path, content: f.content, executable: f.executable })),
-      { path: 'CHALLENGE.md', content: Buffer.from(markdown, 'utf8'), executable: false },
-    ];
+    // Reto propio nivel 2: los tests ocultos de la empresa nunca entran al repo del candidato
+    // (buildInitialTree los quita; es el mismo armado que usa el repo de la vacante).
+    const files = buildInitialTree({
+      base: snapshot,
+      config: orgRepo.config,
+      challengeMarkdown: markdown,
+    });
+    const baseSha = await gateway.pushSnapshot(
+      created.fullName,
+      created.defaultBranch,
+      files,
+      'chore: challenge base and CHALLENGE.md',
+    );
+    await gateway.addCollaborator(created.fullName, plan.username, 'push');
+    return { created, baseSha, startedAt, deadlineAt };
+  }
+
+  /**
+   * Plantilla de HireMind con el repo del candidato en la organización de la empresa: la plantilla
+   * se baja con la instalación de HireMind y el repo se arma con UN commit raíz (plantilla + app QA
+   * + CHALLENGE.md) con el token de la instalación de la empresa. Mismo árbol que el de la vacante.
+   */
+  private async provisionBuiltinInOrg(plan: StartPlan): Promise<{
+    created: Awaited<ReturnType<GitHubGateway['createRepo']>>;
+    baseSha: string;
+    startedAt: Date;
+    deadlineAt: Date;
+  }> {
+    const base = await this.treeSources.templateFiles(plan.template);
+    const overlay =
+      plan.appBundleKey === null ? [] : await this.treeSources.appBundle(plan.appBundleKey);
+    const gateway = this.repoGateway({
+      installationId: plan.repoInstallationId,
+      owner: plan.repoOwner,
+    });
+    const created = await gateway.createRepo(plan.repoName);
+    const startedAt = new Date();
+    const deadlineAt = new Date(startedAt.getTime() + plan.minutes * 60_000);
+    const files = buildInitialTree({
+      base,
+      overlay,
+      challengeMarkdown: renderChallengeMarkdown({ ...plan.markdown, deadlineAt }),
+    });
     const baseSha = await gateway.pushSnapshot(
       created.fullName,
       created.defaultBranch,

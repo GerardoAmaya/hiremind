@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { hiremindConfigSchema, ORG_REPO_RUNTIMES, parseOwnStoriesMarkdown } from '@hiremind/shared';
-import { connectionResponse, validationFail } from '@/test/github-fixtures';
+import { connectionResponse, templateList, validationFail } from '@/test/github-fixtures';
 import {
   EXAMPLE_CONFIGS,
   issuePath,
@@ -15,7 +15,8 @@ import {
   shortSha,
   stripSetupQuery,
   toYaml,
-  usableOrgRepo,
+  githubRepoUrl,
+  usableTemplates,
 } from './github';
 
 describe('parseSetupResult', () => {
@@ -72,21 +73,32 @@ describe('stripSetupQuery', () => {
   });
 });
 
-describe('usableOrgRepo', () => {
-  it('requires an enabled, ACTIVE connection with a validated repo', () => {
+describe('usableTemplates', () => {
+  it('offers only valid imported templates of an enabled, ACTIVE organization connection', () => {
     const ok = connectionResponse();
-    expect(usableOrgRepo(ok)).toEqual({
-      repoFullName: 'acme/orders-api',
-      commitSha: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678',
-      runtime: 'node22',
-      level: 'ai',
-      storyCount: null,
-    });
-    expect(usableOrgRepo(null)).toBeNull();
-    expect(usableOrgRepo({ ...ok, enabled: false })).toBeNull();
-    expect(usableOrgRepo(connectionResponse({ status: 'SUSPENDED' }))).toBeNull();
-    expect(usableOrgRepo(connectionResponse({ repo: null, lastValidation: null }))).toBeNull();
-    expect(usableOrgRepo(connectionResponse({ lastValidation: validationFail() }))).toBeNull();
+    const templates = templateList();
+    expect(usableTemplates(ok, templates)).toEqual([
+      {
+        templateId: templates.items[0]?.id,
+        repoFullName: 'acme/orders-api',
+        commitSha: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678',
+        runtime: 'node22',
+        level: 'ai',
+        storyCount: null,
+      },
+    ]);
+    expect(usableTemplates(null, templates)).toEqual([]);
+    expect(usableTemplates({ ...ok, enabled: false }, templates)).toEqual([]);
+    expect(usableTemplates(connectionResponse({ status: 'SUSPENDED' }), templates)).toEqual([]);
+    expect(usableTemplates(connectionResponse({ accountType: 'User' }), templates)).toEqual([]);
+    expect(usableTemplates(ok, templateList(validationFail()))).toEqual([]);
+    expect(usableTemplates(ok, null)).toEqual([]);
+  });
+
+  it('builds the GitHub URL only from a validated owner/name', () => {
+    expect(githubRepoUrl('acme/orders-api')).toBe('https://github.com/acme/orders-api');
+    expect(githubRepoUrl('https://evil.example/x')).toBeNull();
+    expect(githubRepoUrl('a/b/../c')).toBeNull();
   });
 });
 

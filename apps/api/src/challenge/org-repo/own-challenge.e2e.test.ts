@@ -461,6 +461,12 @@ describe('own challenge · levels 1 and 2 (e2e)', () => {
       await a.owner.post(`/v1/orgs/${a.orgId}/jobs/${candidate.jobId}/challenge/publish`),
     );
     expect(published.status).toBe('PUBLISHED');
+    // El repo de la vacante lleva el mismo árbol inicial: tampoco trae los tests ocultos de la empresa.
+    const vacancyPaths = (
+      t.github.snapshots.get((published.vacancyRepo?.fullName ?? '').toLowerCase()) ?? []
+    ).map((f) => f.path);
+    expect(vacancyPaths).toContain('CHALLENGE.md');
+    expect(vacancyPaths.some((p) => p.toLowerCase().startsWith('hiremind-tests/'))).toBe(false);
 
     const username = `dev-${randomUUID().slice(0, 8)}`;
     await json(await candidate.candidate.post('/v1/candidate/challenge/github', { username }));

@@ -2006,10 +2006,10 @@
       "apiOnlyFullstack": "Los puestos fullstack usan por ahora la plantilla de HireMind: los retos sobre repositorio propio son solo de API HTTP en esta fase.",
       "builtin": {
         "label": "Plantilla de HireMind",
-        "description": "Nuestra plantilla curada {template}."
+        "description": "Se genera un repositorio nuevo para esta vacante en tu organización (plantilla {template})."
       },
       "orgRepo": {
-        "label": "Nuestro repo",
+        "label": "Plantilla de tu organización",
         "description": "{repo} @ {sha} · {runtime}",
         "apiOnlyBadge": "Solo API"
       },
@@ -2028,6 +2028,39 @@
       "title": "Generación detenida",
       "body": "La vacante pasó a entrevista técnica por voz y la generación se detuvo antes de empezar: no se gastó IA. Si la vacante vuelve a usar reto, puedes generarlo.",
       "action": "Generar reto"
+    },
+    "repo": {
+      "title": "Repositorio de la vacante",
+      "status": {
+        "PENDING": "Creando",
+        "SYNCED": "Listo",
+        "FAILED": "Falló"
+      },
+      "lastSync": "Última sincronización {date}",
+      "neverSynced": "Aún sin sincronizar",
+      "errors": {
+        "github_unavailable": "GitHub no respondió. Intenta de nuevo en un momento.",
+        "github_denied": "La app de GitHub no tiene permiso para crear o escribir el repositorio en tu organización. Revisa los permisos de la app.",
+        "template_unavailable": "No se pudo leer la plantilla base de HireMind.",
+        "content_unavailable": "No se pudo armar el contenido del repositorio.",
+        "internal": "Algo falló de nuestro lado."
+      },
+      "failedNote": "Esto no bloquea publicar el reto ni iniciar entrevistas.",
+      "retry": "Reintentar",
+      "retryFailed": "No se pudo reintentar. Intenta de nuevo.",
+      "viewer": "Ver el contenido del repositorio",
+      "viewerError": "No se pudo cargar el contenido.",
+      "readme": "README (CHALLENGE.md)",
+      "files": "Archivos del repositorio",
+      "pickFile": "Elige un archivo para ver su contenido.",
+      "truncated": "Lista recortada",
+      "fileTruncated": "Contenido recortado.",
+      "example": {
+        "summary": "Ejemplo del README que tendrá el repositorio de la vacante",
+        "badge": "EJEMPLO",
+        "note": "Es una muestra con la estructura real. El repositorio se crea en tu organización cuando conectas GitHub y se valida el reto, con tus historias reales.",
+        "body": "# Título del reto\n\n## Cómo correrlo\n1. Instala las dependencias: `npm ci`\n2. Arranca la app: `npm start` (escucha en `PORT`, responde `GET /health`)\n\n## Cómo entregar\nHaz push a la rama por defecto antes de la hora límite. Solo cuentan los pushes recibidos a tiempo.\n\n## Historias de usuario\n(Aquí van las HUs del reto con sus criterios Dado / Cuando / Entonces)\n\n## Contrato de la API\n(Aquí va la tabla de rutas, códigos HTTP y respuestas)\n\n## Reglas\n(Tiempo disponible, uso de asistentes de IA y permisos)\n"
+      }
     }
   },
   "candidateChallenge": {
@@ -2110,7 +2143,8 @@
       "expired": {
         "title": "Se acabó el tiempo.",
         "body": "Estamos cerrando tu repositorio y registrando tu último push a tiempo. Esta página se actualiza sola."
-      }
+      },
+      "deliveryBranch": "Entrega SOLO en la rama «{branch}», que ya existe en tu repositorio (si no la ves, créala con ese nombre desde main: cuenta igual). Haz checkout, commitea y abre un Pull Request hacia main. La rama main no cuenta: los pushes a main se ignoran y se califica el último commit de «{branch}» recibido a tiempo."
     },
     "submitted": {
       "label": "Entregado",
@@ -3686,14 +3720,14 @@
     "metaTitle": "Integración con GitHub",
     "eyebrow": "05 // Integraciones · GitHub",
     "title": "GitHub",
-    "lede": "Conecta el GitHub de tu empresa para usar tu propio repositorio como base de los retos técnicos.",
+    "lede": "Conecta la organización de GitHub de tu empresa. HireMind crea ahí un repositorio por vacante y los repositorios de los candidatos; tu código nunca sale de tu GitHub.",
     "loading": "Cargando la conexión con GitHub",
     "readOnlyLabel": "LECTURA",
     "readOnly": "Solo el OWNER puede cambiar esta integración. Puedes ver su estado y el repositorio base.",
     "toast": {
       "dismiss": "Cerrar aviso",
       "connected": "GitHub conectado",
-      "connectedBody": "Ahora elige el repositorio base.",
+      "connectedBody": "Ahora importa los repositorios que quieras usar como plantillas.",
       "errorTitle": "No se conectó GitHub",
       "reasons": {
         "invalid_state": "El enlace de conexión venció o se abrió en otro navegador. Empieza de nuevo desde esta página.",
@@ -3709,7 +3743,12 @@
       "repoInvalidBody": "{repo} no pasó la validación. Revisa los problemas de abajo.",
       "homeSaved": "Se guardó dónde viven los repos de los candidatos",
       "disconnected": "GitHub desconectado",
-      "disconnectedBody": "La app sigue instalada en GitHub; desinstálala allí si ya no la necesitas."
+      "disconnectedBody": "La app sigue instalada en GitHub; desinstálala allí si ya no la necesitas.",
+      "templateImported": "Plantilla importada",
+      "templateImportedBody": "{repo} está lista para usarse en tus vacantes.",
+      "templateInvalid": "La plantilla necesita cambios",
+      "templateInvalidBody": "{repo} no pasó la validación. Revisa los problemas.",
+      "templateRemoved": "Plantilla quitada"
     },
     "errors": {
       "disabled": "La integración con GitHub no está configurada en este servidor.",
@@ -3723,17 +3762,17 @@
       "generic": "Algo falló de nuestro lado. Inténtalo de nuevo."
     },
     "connect": {
-      "title": "Usa tu propio repositorio",
-      "body": "HireMind lee tu repositorio, escribe las historias de usuario y los tests ocultos sobre tu código y los valida en el mismo sandbox aislado que nuestras plantillas.",
+      "title": "Conecta tu organización de GitHub",
+      "body": "HireMind crea en tu organización un repositorio privado por vacante y los repositorios de cada candidato. Opcionalmente puedes importar repositorios tuyos como plantillas de reto.",
       "stepsLabel": "Cómo funciona",
       "steps": {
-        "install": "Instala la GitHub App de HireMind en tu organización y dale acceso solo al repositorio que quieres usar.",
-        "config": "Agrega un hiremind.yml en la raíz que diga cómo instalar, arrancar y comprobar la app.",
-        "pick": "Elige el repositorio aquí. Lo validamos al momento.",
-        "generate": "Al generar un reto para un puesto API, elige “Nuestro repo”."
+        "install": "Instala la app de GitHub de HireMind en tu organización y dale acceso a los repositorios que quieras.",
+        "vacancy": "Al validar el reto de una vacante, HireMind crea su repositorio en tu organización.",
+        "candidates": "Cada candidato recibe su repositorio privado dentro de tu organización.",
+        "templates": "Opcional: importa repositorios tuyos como plantillas para tus vacantes."
       },
       "privacyTitle": "Tu código sigue siendo tuyo",
-      "privacy": "La app solo recibe acceso de lectura a los repositorios que elijas. También puedes dejar el repositorio de cada candidato dentro de tu propia organización.",
+      "privacy": "La app solo recibe acceso de lectura a los repositorios que elijas. Los repositorios de los candidatos se crean dentro de tu propia organización.",
       "privacyQuote": "Su código no sale de su GitHub.",
       "action": "Conectar GitHub",
       "actionHint": "Irás a GitHub para aprobar la instalación y volverás aquí.",
@@ -3958,6 +3997,35 @@
       "confirmBody": "HireMind deja de leer {account}. La app sigue instalada en GitHub hasta que la desinstales allí.",
       "confirm": "Desconectar",
       "cancel": "Volver"
+    },
+    "explain": {
+      "title": "Qué te da conectar GitHub",
+      "vacancy": "Un repositorio por vacante en tu organización, con el punto de partida que verá el candidato.",
+      "candidates": "Los repositorios de los candidatos se crean dentro de tu organización.",
+      "private": "Tu código nunca sale de tu GitHub: la app solo lee los repositorios que le des."
+    },
+    "templates": {
+      "title": "Plantillas de tu organización",
+      "lede": "Importa repositorios de tu organización para usarlos como base de un reto. Cada uno necesita un hiremind.yml; lo validamos al importarlo. Cada vacante elige su plantilla.",
+      "count": "{count} de {max} plantillas",
+      "empty": "Todavía no importaste ninguna plantilla. Las vacantes usan la plantilla de HireMind.",
+      "import": "Importar un repositorio",
+      "importHint": "Elige un repositorio de tu organización. Se valida al importarlo.",
+      "importing": "Importando y validando…",
+      "valid": "Válida",
+      "invalid": "Necesita cambios",
+      "revalidate": "Revalidar",
+      "revalidating": "Validando",
+      "remove": "Quitar",
+      "removeTitle": "¿Quitar la plantilla?",
+      "removeBody": "{repo} deja de ofrecerse en las vacantes. Los retos ya generados con ella no cambian.",
+      "removeConfirm": "Quitar",
+      "removeCancel": "Volver",
+      "full": "Llegaste al máximo de plantillas. Quita una para importar otra.",
+      "details": "Ver validación",
+      "branch": "rama {branch}",
+      "readOnly": "Solo el OWNER puede importar o quitar plantillas.",
+      "inactive": "Las plantillas se pausan mientras la conexión no esté activa."
     }
   },
   "notifications": {
@@ -4656,6 +4724,10 @@
           "github__installation_suspend": "Se suspendió la app de GitHub",
           "github__installation_unsuspend": "Se reactivó la app de GitHub",
           "github__repo_removed": "Quitó un repositorio de GitHub",
+          "github__vacancy_repo_created": "Creó el repositorio de una vacante en GitHub",
+          "github__vacancy_repo_updated": "Actualizó el repositorio de una vacante en GitHub",
+          "github__template_imported": "Importó una plantilla de GitHub",
+          "github__template_removed": "Quitó una plantilla de GitHub",
           "github__repo_selected": "Eligió un repositorio de GitHub",
           "grade__failed": "Falló la calificación",
           "grade__ready": "Quedó lista la calificación",
