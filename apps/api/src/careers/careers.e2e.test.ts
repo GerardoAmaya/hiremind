@@ -404,6 +404,11 @@ describe('public careers page and applications (e2e)', () => {
         expect(storage().objects.has(rows[0]?.cvKey ?? '')).toBe(true);
       });
       expect(t.ai.calls).toEqual([{ task: 'cv_profile', organizationId: orgId }]);
+      // La ficha del candidato muestra los enlaces que dio al aplicar.
+      const candidate = (await (
+        await owner.client.get(`/v1/orgs/${orgId}/candidates/${app?.candidateId ?? ''}`)
+      ).json()) as { links: string[] };
+      expect(candidate.links).toEqual(['https://github.com/ana', 'https://ana.dev']);
     });
 
     it('answers duplicates neutrally: pending re-sends a fresh link, confirmed sends nothing', async () => {

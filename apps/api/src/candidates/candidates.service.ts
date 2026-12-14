@@ -26,7 +26,11 @@ import { CV_PROFILE_JOB, type CvProfileJob } from './cv-profile.processor.js';
 
 const candidateNotFound = () => notFound('Candidate not found');
 
-export function toCandidate(row: CandidateRow): Candidate {
+/** Aplicaciones recientes de las que se toman los enlaces de la ficha, y tope de enlaces. */
+const CANDIDATE_LINK_APPLICATIONS = 5;
+const CANDIDATE_LINKS_SHOWN = 6;
+
+export function toCandidate(row: CandidateRow, links: readonly string[] = []): Candidate {
   const profile = row.profile === null ? null : candidateProfileSchema.safeParse(row.profile);
   return {
     id: row.id,
@@ -35,6 +39,7 @@ export function toCandidate(row: CandidateRow): Candidate {
     hasCv: row.cvKey !== null,
     profileStatus: row.profileStatus,
     profile: profile?.success === true ? profile.data : null,
+    links: [...links],
     archivedAt: row.archivedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
   };
@@ -76,7 +81,12 @@ export class CandidatesService {
         orderBy: keysetOrder('createdAt'),
         take: keysetTake(query),
       });
-      const page = toPage(rows, query, (r) => r.createdAt, toCandidate);
+      const page = toPage(
+        rows,
+        query,
+        (r) => r.createdAt,
+        (r) => toCandidate(r),
+      );
       const latest = new Map<string, HiringDecision>();
       if (page.items.length > 0) {
         // Una fila por candidato: la entrevista más nueva (DISTINCT ON con el mismo orden).
@@ -140,11 +150,22 @@ export class CandidatesService {
   }
 
   async get(candidateId: string): Promise<Candidate> {
-    const row = await this.db.tenant((tx) =>
-      tx.candidate.findUnique({ where: { id: candidateId } }),
-    );
+    const { row, applications } = await this.db.tenant(async (tx) => ({
+      row: await tx.candidate.findUnique({ where: { id: candidateId } }),
+      // Enlaces que el aspirante dio al aplicar (solo aplicaciones confirmadas de esta empresa).
+      applications: await tx.application.findMany({
+        where: { candidateId, status: { not: 'PENDING_CONFIRMATION' } },
+        orderBy: { createdAt: 'desc' },
+        take: CANDIDATE_LINK_APPLICATIONS,
+        select: { links: true },
+      }),
+    }));
     if (row === null) throw candidateNotFound();
-    return toCandidate(row);
+    const links = [...new Set(applications.flatMap((a) => a.links))].slice(
+      0,
+      CANDIDATE_LINKS_SHOWN,
+    );
+    return toCandidate(row, links);
   }
 
   /**

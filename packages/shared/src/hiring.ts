@@ -409,6 +409,11 @@ export const candidateSchema = z.object({
   hasCv: z.boolean(),
   profileStatus: profileStatusSchema,
   profile: candidateProfileSchema.nullable(),
+  /**
+   * Enlaces (GitHub, LinkedIn, portafolio) que el aspirante dio al aplicar a esta empresa. Solo en
+   * la ficha; texto que el servidor nunca visita. Opcional por el desfase de despliegue.
+   */
+  links: z.array(z.string()).default([]),
   /** Archivado a nivel empresa: oculto por defecto y sin entrevistas nuevas (no borra datos). */
   archivedAt: isoDate.nullable(),
   createdAt: isoDate,
