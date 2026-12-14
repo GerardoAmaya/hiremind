@@ -243,6 +243,7 @@ export class JobsService {
         where: {
           AND: [
             query.status === undefined ? {} : { status: query.status },
+            query.q === undefined ? {} : { title: { contains: query.q, mode: 'insensitive' } },
             keysetAfter(query.cursor, 'createdAt'),
           ],
         },

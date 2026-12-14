@@ -23,6 +23,13 @@
         "system": "Tema: sistema"
       }
     },
+    "pager": {
+      "prev": "Anterior",
+      "next": "Siguiente",
+      "status": "Página {page}",
+      "loading": "Cargando la página siguiente…",
+      "error": "No se pudo cargar la página siguiente. Intenta de nuevo."
+    },
     "pagination": {
       "more": "Cargar más",
       "loading": "Cargando…",
@@ -317,6 +324,16 @@
     "loading": "Cargando vacantes",
     "tableCaption": "Vacantes de la organización",
     "empty": "Todavía no hay vacantes.",
+    "filters": {
+      "label": "Filtrar vacantes",
+      "search": "Buscar por título",
+      "placeholder": "Buscar vacante",
+      "clear": "Borrar búsqueda",
+      "status": "Estado",
+      "all": "Todas",
+      "empty": "Ninguna vacante coincide con el filtro.",
+      "pagerLabel": "Páginas de vacantes"
+    },
     "emptyCta": "Crear la primera",
     "columns": {
       "title": "Vacante",
