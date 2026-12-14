@@ -22,6 +22,7 @@ import {
   type StatusChipTone,
   type TerminalEntry,
   type TerminalEntryKind,
+  SegmentedMeter,
 } from '@hiremind/ui';
 import { useDateFormat } from '@/features/shell/format';
 import { EXPIRED_LOGIN } from '@/features/shell/use-resource';
@@ -34,8 +35,14 @@ import {
 import { isApiError } from '@/lib/api/errors';
 import {
   displayTestName,
+  estimatedProgress,
+  formatElapsed,
   generationSteps,
+<<<<<<< HEAD
   readableRunnerLog,
+=======
+  hasValidationPhase,
+>>>>>>> origin/main
   visibleValidationStep,
   groupHiddenTests,
   isGenerating,
@@ -564,6 +571,55 @@ function caseLog(detail: ChallengeDetail, attempt: number, t: LiveT): TerminalEn
   ];
 }
 
+/**
+ * Avance ESTIMADO de la generación: la API solo informa la fase (generando o validando) y cuándo
+ * empezó, así que el porcentaje sale de la fase y del tiempo transcurrido frente a la duración
+ * habitual. Se rotula como estimado y nunca llega a 100 hasta que el servidor confirma.
+ */
+function GenerationProgress({ detail }: { detail: ChallengeDetail }) {
+  const t = useTranslations('jobChallenge.live.progress');
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, []);
+  const validating = detail.status === 'VALIDATING';
+  const elapsedSeconds = Math.max(0, Math.round((now - Date.parse(detail.updatedAt)) / 1000));
+  const percent = estimatedProgress({
+    template: detail.template,
+    validating,
+    elapsedSeconds,
+  });
+  const twoPhases = hasValidationPhase(detail.template);
+  return (
+    <div className="space-y-2 border border-border bg-panel p-4" data-testid="generation-progress">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="label-mono text-amber-text">
+          {twoPhases
+            ? t('phase', { n: validating ? 2 : 1, total: 2 })
+            : t('phase', { n: 1, total: 1 })}
+          {' · '}
+          {validating ? t('validating') : t('generating')}
+        </p>
+        <p className="font-mono text-xs tabular-nums text-text-3">
+          {t('estimate', { percent })} · {t('elapsed', { time: formatElapsed(elapsedSeconds) })}
+        </p>
+      </div>
+      <SegmentedMeter label={t('meter')} value={percent / 100} segments={20} tone="amber" />
+      <p className="text-sm text-text-2">
+        {validating ? t('validatingDetail') : t('generatingDetail')}
+      </p>
+      <p className="text-xs text-text-3">
+        {validating ? t('validatingTypical') : t('generatingTypical')}
+      </p>
+    </div>
+  );
+}
+
 function LiveView({ detail }: { detail: ChallengeDetail }) {
   const t = useTranslations('jobChallenge.live');
   const entries = useGenerationLog(detail);
@@ -573,6 +629,7 @@ function LiveView({ detail }: { detail: ChallengeDetail }) {
         <p className="font-condensed text-2xl font-semibold">{t('title')}</p>
         <p className="text-sm text-text-2">{t('lede')}</p>
       </div>
+      <GenerationProgress detail={detail} />
       <TerminalBlock
         title={t('terminalTitle')}
         label={t('terminalLabel')}

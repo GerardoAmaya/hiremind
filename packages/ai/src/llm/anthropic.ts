@@ -3,6 +3,7 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import type { BetaMessageStream } from '@anthropic-ai/sdk/lib/BetaMessageStream';
 import { isAbortError, ProviderError } from './provider-error.js';
 import type {
+  AiTask,
   LlmCallOptions,
   LlmProvider,
   LlmUsage,
@@ -35,6 +36,11 @@ export interface AnthropicProviderOptions {
   /** Si falta, el SDK resuelve credenciales del entorno (ANTHROPIC_API_KEY). */
   readonly apiKey?: string | undefined;
   readonly model?: string | undefined;
+  /**
+   * Modelo distinto para algunas tareas (p. ej. uno más barato para generar retos, que escriben
+   * decenas de miles de tokens). Lo que no esté aquí usa `model`.
+   */
+  readonly taskModels?: Partial<Record<AiTask, string>> | undefined;
   /** Extracción simple: `low` basta. En Opus 5.5 el default sería `medium`, así que se fija. */
   readonly effort?: AnthropicEffort | undefined;
   /** Desactiva el fallback del servidor ante rechazos (activo por defecto donde se admite). */
@@ -66,12 +72,13 @@ export class AnthropicProvider implements LlmProvider {
   private readonly client: Anthropic;
   private readonly effort: AnthropicEffort;
   private readonly serverFallbacks: boolean;
+  private readonly taskModels: Partial<Record<AiTask, string>>;
 
   constructor(options: AnthropicProviderOptions = {}) {
     this.model = options.model ?? DEFAULT_ANTHROPIC_MODEL;
     this.effort = options.effort ?? 'low';
-    this.serverFallbacks =
-      (options.serverFallbacks ?? true) && SERVER_FALLBACK_MODELS.has(this.model);
+    this.taskModels = options.taskModels ?? {};
+    this.serverFallbacks = options.serverFallbacks ?? true;
     this.client =
       options.client ??
       new Anthropic(options.apiKey === undefined ? {} : { apiKey: options.apiKey });
@@ -96,6 +103,7 @@ export class AnthropicProvider implements LlmProvider {
     }
     content.push({ type: 'text', text: request.user });
 
+    const model = this.taskModels[request.task] ?? this.model;
     let response;
     let stream: BetaMessageStream<T> | undefined;
     try {
@@ -103,7 +111,7 @@ export class AnthropicProvider implements LlmProvider {
       // generación de retos) y así no hay timeouts HTTP largos. finalMessage() trae parsed_output.
       stream = this.client.beta.messages.stream(
         {
-          model: this.model,
+          model,
           // El razonamiento (siempre activo en Opus 5.5) consume max_tokens: nunca bajamos del default.
           max_tokens: Math.max(request.maxOutputTokens ?? 0, DEFAULT_MAX_TOKENS),
           // El system prompt es estático por versión: se cachea (prefijo estable).
@@ -113,7 +121,7 @@ export class AnthropicProvider implements LlmProvider {
             effort: request.reasoning ?? this.effort,
             format: betaZodOutputFormat(request.schema),
           },
-          ...(this.serverFallbacks
+          ...(this.serverFallbacks && SERVER_FALLBACK_MODELS.has(model)
             ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }
             : {}),
         },
