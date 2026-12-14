@@ -160,9 +160,14 @@ describe('CandidateChallengeView', () => {
         .getByRole('link', { name: /github.com\/hm-challenges\/ada-1234/ })
         .getAttribute('href'),
     ).toBe(REPO);
-    expect(screen.getByRole('link', { name: 'the invitations page' }).getAttribute('href')).toBe(
-      `${REPO}/invitations`,
-    );
+    // Primero la invitación, después el repo: sin aceptarla GitHub responde 404.
+    const invite = screen.getByRole('link', { name: /Accept the invitation/ });
+    expect(invite.getAttribute('href')).toBe(`${REPO}/invitations`);
+    const repoLink = screen.getByRole('link', { name: /github.com\/hm-challenges\/ada-1234/ });
+    expect(
+      invite.compareDocumentPosition(repoLink) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByText(/If GitHub shows a 404/)).toBeTruthy();
     expect(screen.getByText('Story number 3')).toBeTruthy();
     const timeline = screen.getByRole('list', { name: 'Pushes received' });
     const items = within(timeline).getAllByRole('listitem');
