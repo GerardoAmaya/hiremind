@@ -136,8 +136,20 @@ export function TemplateLibrary({
   return (
     <section aria-label={t('title')}>
       {/* Cerrado si no hay plantillas: la pantalla queda solo con la conexión. */}
-      <details key={items.length > 0 ? 'open' : 'closed'} open={items.length > 0}>
-        <summary className="label-mono cursor-pointer text-text-3">{t('advanced')}</summary>
+      <details
+        key={items.length > 0 ? 'open' : 'closed'}
+        open={items.length > 0}
+        className="group/adv"
+      >
+        <summary className="label-mono flex cursor-pointer items-center gap-2 text-text-3 hover:text-foreground">
+          <span
+            aria-hidden
+            className="text-amber-text transition-transform group-open/adv:rotate-90"
+          >
+            ›
+          </span>
+          {t('advanced')}
+        </summary>
         <div className="mt-4 space-y-4">
           <div className="space-y-1 border-b border-border pb-3">
             <h2 id="github-templates-title" className="label-mono text-text-3">
@@ -178,9 +190,17 @@ export function TemplateLibrary({
                     <li key={template.id} className="space-y-3 border border-border bg-panel p-4">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <p className="min-w-0 space-y-0.5">
-                          <span className="block truncate font-mono text-sm">
-                            {template.repo.fullName}
-                          </span>
+                          <a
+                            href={`https://github.com/${template.repo.fullName
+                              .split('/')
+                              .map(encodeURIComponent)
+                              .join('/')}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block truncate font-mono text-sm underline-offset-4 hover:text-amber-text hover:underline"
+                          >
+                            {template.repo.fullName} <span aria-hidden>↗</span>
+                          </a>
                           <span className="block font-mono text-xs text-text-3">
                             {t('branch', { branch: template.repo.defaultBranch })}
                           </span>
@@ -216,10 +236,16 @@ export function TemplateLibrary({
                         </div>
                       </div>
                       <details
-                        className="group"
+                        className="group/val"
                         open={items.length === 1 || !template.lastValidation?.ok}
                       >
-                        <summary className="label-mono cursor-pointer text-text-3">
+                        <summary className="label-mono flex cursor-pointer items-center gap-2 text-text-3 hover:text-foreground">
+                          <span
+                            aria-hidden
+                            className="text-amber-text transition-transform group-open/val:rotate-90"
+                          >
+                            ›
+                          </span>
                           {t('details')}
                         </summary>
                         <div className="mt-3">
