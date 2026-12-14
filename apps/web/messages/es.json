@@ -1626,8 +1626,9 @@
       "meta": "Modelo {model} · prompt {prompt} · {discarded, plural, =0 {sin evidencias descartadas} one {# evidencia descartada por no aparecer en la transcripción} other {# evidencias descartadas por no aparecer en la transcripción}} · {at}",
       "stories": "Historias STAR ({n})",
       "noStories": "El evaluador no identificó historias completas.",
-      "completeness": "{pct}% completa",
-      "completenessLabel": "Completitud STAR",
+      "completeness": "Estructura STAR {pct}%",
+      "completenessLabel": "Estructura STAR",
+      "storiesNote": "El porcentaje mide cuántas partes de la historia están presentes (situación, tarea, acción, resultado), no si la respuesta fue buena. La calidad se puntúa en las competencias.",
       "star": {
         "situation": {
           "letter": "S",

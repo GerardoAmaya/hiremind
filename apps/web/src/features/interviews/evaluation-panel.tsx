@@ -131,6 +131,7 @@ export function StarStories({
       <h3 id="stories-title" className="label-mono text-text-3">
         {t('stories', { n: stories.length })}
       </h3>
+      {stories.length > 0 ? <p className="text-xs text-text-3">{t('storiesNote')}</p> : null}
       {stories.length === 0 ? (
         <p className="border border-border bg-panel px-4 py-6 text-sm text-text-3">
           {t('noStories')}
@@ -146,7 +147,7 @@ export function StarStories({
                   </span>
                   {story.question}
                 </p>
-                <div className="w-40 space-y-1">
+                <div className="w-44 space-y-1">
                   <p className="text-right font-mono text-xs text-text-3">
                     {t('completeness', { pct: Math.round(story.completeness * 100) })}
                   </p>
@@ -154,13 +155,8 @@ export function StarStories({
                     label={t('completenessLabel')}
                     value={story.completeness}
                     segments={10}
-                    tone={
-                      story.completeness >= 0.75
-                        ? 'pass'
-                        : story.completeness >= 0.5
-                          ? 'amber'
-                          : 'fail'
-                    }
+                    // Mide estructura, no calidad: sin verde ni rojo para no leerse como nota.
+                    tone="candidate"
                   />
                 </div>
               </div>
