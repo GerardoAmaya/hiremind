@@ -53,6 +53,8 @@ describe('platform AI spend', () => {
       ['job_draft', 0.2, false, null, null],
     ];
     await withPg(TEST_DB.migrationUrl, async (pg) => {
+      // Se parte de cero: crear la vacante y el candidato ya registró llamadas de IA falsas.
+      await pg.query(`DELETE FROM "AiCall" WHERE "organizationId" = $1`, [orgId]);
       for (const [task, cost, ok, job_, iv] of calls) {
         await pg.query(
           `INSERT INTO "AiCall" (id, "organizationId", task, provider, model, "promptRef",
