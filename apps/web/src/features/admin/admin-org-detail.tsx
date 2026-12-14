@@ -196,6 +196,14 @@ function DetailBody({
             </p>
           </div>
         </div>
+        <p>
+          <Link
+            href={`/admin/ai-spend?groupBy=job&orgId=${encodeURIComponent(org.id)}`}
+            className="font-mono text-sm text-amber-text hover:underline"
+          >
+            {t('spendLink')} →
+          </Link>
+        </p>
       </section>
 
       <section

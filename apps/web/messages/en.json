@@ -242,6 +242,7 @@
       "jobs": "Jobs",
       "candidates": "Candidates",
       "interviews": "Interviews",
+      "aiSpend": "AI spend",
       "integrations": "Integrations",
       "admin": "Platform panel",
       "applications": "Applications"
@@ -256,6 +257,7 @@
       "inviteInterview": "invite interview magic link invitar",
       "interviewDetail": "interview detail behavioral recording",
       "integrations": "github integraciones integrations repo settings ajustes",
+      "aiSpend": "ai spend tokens cost usage",
       "admin": "admin platform plataforma super companies orgs",
       "compareCandidates": "compare candidates matrix ranking job side by side",
       "archivedCandidates": "archived hidden restore candidates archivados",
@@ -663,7 +665,7 @@
         },
         "TECHNICAL_INTERVIEW": {
           "label": "Technical interview",
-          "description": "After the behavioral round, 5 to 8 fixed technical questions by voice, about 25 minutes. No challenge."
+          "description": "After the behavioral round, 3 to 8 fixed technical questions by voice, up to about 25 minutes. No challenge."
         }
       }
     },
@@ -823,7 +825,8 @@
     "profileStatus": {
       "PENDING": "Processing",
       "READY": "Ready",
-      "FAILED": "Failed"
+      "FAILED": "Failed",
+      "NONE": "No CV"
     },
     "showArchived": "Show archived",
     "showArchivedDetail": "Archived candidates are hidden from the list and cannot be invited until restored.",
@@ -847,10 +850,10 @@
     "serverRejected": "The server rejected the data or the file. Check that the CV is a valid PDF.",
     "name": "Full name",
     "email": "Email",
-    "cv": "CV (PDF)",
+    "cv": "CV as PDF (optional)",
     "dropTitle": "Drop the PDF here",
     "dropBody": "or click to choose a file",
-    "cvHint": "PDF only, up to {mb} MB. Stored privately and only opened through expiring links.",
+    "cvHint": "Optional: without a CV, the interview does not lean on past experience. PDF only, up to {mb} MB. Stored privately and only opened through expiring links.",
     "fileErrors": {
       "empty": "The file is empty.",
       "type": "Only PDF files are accepted.",
@@ -895,6 +898,9 @@
     "aiDisclaimer": "AI-generated profile based on the CV. It may contain mistakes: check it during the interview.",
     "cvTitle": "Original CV",
     "noCv": "No CV attached.",
+    "noProfileTag": "No CV",
+    "noProfileTitle": "This candidate was added without a CV.",
+    "noProfileBody": "There is no extracted profile. The interview works the same: the interviewer asks without leaning on the CV.",
     "viewCv": "View CV",
     "renewCv": "Get a new link",
     "openCv": "Open CV",
@@ -4493,7 +4499,8 @@
         "overview": "Overview",
         "orgs": "Organizations",
         "users": "People",
-        "audit": "Audit log"
+        "audit": "Audit log",
+        "aiSpend": "AI spend"
       },
       "keywords": {
         "overview": "overview resumen cost ai spend platform",
@@ -4501,8 +4508,10 @@
         "users": "people users personas accounts suspend access",
         "audit": "audit log bitácora changes",
         "console": "console app company",
-        "createOrg": "new company create organization nueva empresa owner invite"
-      }
+        "createOrg": "new company create organization nueva empresa owner invite",
+        "aiSpend": "ai spend cost job interview tokens gasto vacante"
+      },
+      "back": "Back to the company console"
     },
     "overview": {
       "metaTitle": "Platform overview",
@@ -4549,8 +4558,13 @@
         "total": "Total",
         "showTable": "Show data table",
         "hideTable": "Hide table",
-        "empty": "No AI spend in this period."
-      }
+        "empty": "No AI spend in this period.",
+        "tablePagerLabel": "Daily table pages",
+        "prev": "Previous",
+        "next": "Next",
+        "pageStatus": "Page {page} of {pages}"
+      },
+      "spendLink": "See spend by job and interview"
     },
     "budget": {
       "title": "Monthly AI cap",
@@ -4768,7 +4782,8 @@
           "voice_session__expired": "A voice session expired unfinished",
           "voice_session__redeemed": "A voice session was opened"
         }
-      }
+      },
+      "spendLink": "See spend by job and interview"
     },
     "suspend": {
       "reason": "Reason",
@@ -5012,6 +5027,98 @@
       "none": "default",
       "system": "System",
       "to": "becomes"
+    },
+    "aiSpend": {
+      "metaTitle": "AI spend",
+      "orgEyebrow": "Your company",
+      "orgLede": "How much AI costs in your company by task, job and interview, month by month.",
+      "eyebrow": "05 // Platform",
+      "title": "AI spend",
+      "lede": "What AI costs by task, company, job and interview. Aggregates only: no candidate names.",
+      "loading": "Loading AI spend",
+      "unavailable": "AI spend by job and interview is not available yet. Try again in a few minutes.",
+      "month": "Month",
+      "orgFilter": "Filtered to one company",
+      "clearOrg": "Clear filter",
+      "none": "—",
+      "groupBy": {
+        "legend": "Group by",
+        "task": "By task",
+        "org": "By company",
+        "job": "By job",
+        "interview": "By interview"
+      },
+      "totals": {
+        "cost": "Cost",
+        "calls": "Calls",
+        "tokens": "Tokens (in / out)",
+        "average": "Average per interview",
+        "failedDetail": "{n} failed",
+        "tokensDetail": "input / output",
+        "averageDetail": "{n, plural, one {# interview with spend} other {# interviews with spend}}"
+      },
+      "columns": {
+        "task": "Task",
+        "org": "Company",
+        "job": "Job",
+        "interview": "Interview",
+        "calls": "Calls",
+        "failed": "Failed",
+        "tokens": "Tokens",
+        "cost": "Cost",
+        "share": "Share of total"
+      },
+      "tableCaption": "AI spend ({group}) · {period}",
+      "pagination": "AI spend pages",
+      "empty": "No AI spend in this period.",
+      "unattributed": {
+        "task": "No task",
+        "org": "No company",
+        "job": "No job",
+        "interview": "No interview"
+      },
+      "unattributedHint": "Unattributed spend (CVs, drafts, question generators)",
+      "deletedOrg": "Deleted company",
+      "deletedJob": "Deleted job",
+      "deletedInterview": "Deleted interview",
+      "tasks": {
+        "cv_profile": "Profile from CV",
+        "job_draft": "Job draft",
+        "behavioral_eval": "Behavioral evaluation",
+        "challenge_gen": "Challenge generation",
+        "challenge_gen_qa": "QA challenge generation",
+        "challenge_gen_product": "Product case generation",
+        "challenge_gen_accounting": "Accounting case generation",
+        "challenge_gen_audit": "Audit case generation",
+        "challenge_gen_hr": "HR case generation",
+        "challenge_gen_org_repo": "Challenge on the company repo",
+        "code_review": "Code review",
+        "grade_product": "Product case grading",
+        "grade_hr": "HR case grading",
+        "grade_case_writing": "Case writing grading",
+        "match_bug_report": "Bug report matching",
+        "defense_bank": "Defense question bank",
+        "defense_eval": "Defense evaluation",
+        "technical_questions": "Technical questions",
+        "technical_eval": "Technical interview evaluation",
+        "report_verdict": "Report verdict",
+        "candidate_feedback": "Candidate summary",
+        "candidate_profile_import": "Candidate profile import",
+        "behavioral_questions": "Behavioral questions"
+      },
+      "interviewStatuses": {
+        "INVITED": "Invited",
+        "CONSENTED": "Consented",
+        "BEHAVIORAL": "Behavioral round",
+        "CHALLENGE": "Challenge",
+        "GRADING": "Grading",
+        "DEFENSE": "Defense",
+        "TECHNICAL": "Technical interview",
+        "EVALUATING": "Evaluating",
+        "COMPLETED": "Completed",
+        "EXPIRED": "Expired",
+        "CANCELLED": "Cancelled"
+      }
     }
   },
   "demo": {

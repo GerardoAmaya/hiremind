@@ -144,12 +144,21 @@ describe('candidates and CV upload (e2e)', () => {
       expect(res.status).toBe(201);
     });
 
-    it('requires the cv file, valid fields and no extra fields', async () => {
+    it('accepts a candidate without a cv; requires valid fields and no extra fields', async () => {
       const noFile = await owner.client.upload(
         path,
         cvForm({ name: 'No file', email: candidateEmail() }, null),
       );
-      expect(noFile.status).toBe(400);
+      expect(noFile.status).toBe(201);
+      const created = (await noFile.json()) as {
+        id: string;
+        hasCv: boolean;
+        profileStatus: string;
+      };
+      expect(created.hasCv).toBe(false);
+      expect(created.profileStatus).toBe('NONE');
+      // Sin CV no hay nada que firmar.
+      expect((await owner.client.get(`${path}/${created.id}/cv`)).status).toBe(404);
       const badEmail = await owner.client.upload(path, cvForm({ name: 'X', email: 'nope' }));
       expect(badEmail.status).toBe(400);
       const extra = await owner.client.upload(
@@ -157,8 +166,15 @@ describe('candidates and CV upload (e2e)', () => {
         cvForm({ name: 'X', email: candidateEmail(), organizationId: orgId }),
       );
       expect(extra.status).toBe(400);
+      // Sin archivo, un cuerpo JSON con los mismos campos válidos crea el candidato sin CV.
       const json = await owner.client.post(path, { name: 'X', email: candidateEmail() });
-      expect(json.status).toBe(400);
+      expect(json.status).toBe(201);
+      const jsonExtra = await owner.client.post(path, {
+        name: 'X',
+        email: candidateEmail(),
+        organizationId: orgId,
+      });
+      expect(jsonExtra.status).toBe(400);
     });
 
     it('rejects a second file or another field name', async () => {

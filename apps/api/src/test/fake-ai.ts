@@ -98,6 +98,8 @@ export class FakeAiService implements AiService {
         success: errorCode === null,
         errorCode,
         correlationId: context.correlationId ?? null,
+        jobId: context.jobId ?? null,
+        interviewId: context.interviewId ?? null,
       });
     }
   }

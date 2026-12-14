@@ -39,6 +39,7 @@ export const ADMIN_NAV = [
   { id: 'orgs', href: '/admin/orgs', key: 'O' },
   { id: 'users', href: '/admin/users', key: 'U' },
   { id: 'audit', href: '/admin/audit', key: 'A' },
+  { id: 'aiSpend', href: '/admin/ai-spend', key: 'S' },
 ] as const;
 
 function isActive(pathname: string, href: string): boolean {
@@ -258,7 +259,17 @@ function AdminFrame({ session, children }: { session: SessionResponse; children:
           <p className="font-condensed text-xl font-medium">{t('title')}</p>
           <Tag tone="amber">{t('badge')}</Tag>
         </div>
-        <div className="px-3 py-4">
+        <div className="space-y-2 px-3 py-4">
+          {/* Salida clara del panel: toda sesión pertenece a una empresa (no hay admin sin
+              membresía), así que /app siempre abre; una empresa suspendida muestra su aviso. */}
+          <Link
+            href="/app"
+            data-testid="admin-back"
+            className="flex w-full items-center gap-2 border border-border px-3 py-2 font-mono text-xs text-amber-text transition-colors hover:border-amber/70 hover:bg-panel-raised"
+          >
+            <span aria-hidden>←</span>
+            <span className="flex-1">{t('nav.back')}</span>
+          </Link>
           <button
             type="button"
             data-tour="palette"
@@ -293,9 +304,6 @@ function AdminFrame({ session, children }: { session: SessionResponse; children:
             </span>
             <LocaleSwitch />
           </div>
-          <Link href="/app" className="font-mono text-xs text-amber-text hover:underline">
-            ← {t('nav.console')}
-          </Link>
         </div>
       </aside>
 

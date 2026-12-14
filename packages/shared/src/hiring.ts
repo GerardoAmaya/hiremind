@@ -379,7 +379,7 @@ export const candidateInputSchema = z.strictObject({
 });
 export type CandidateInput = z.infer<typeof candidateInputSchema>;
 
-export const profileStatusSchema = z.enum(['PENDING', 'READY', 'FAILED']);
+export const profileStatusSchema = z.enum(['PENDING', 'READY', 'FAILED', 'NONE']);
 
 /** Perfil extraído del CV por IA (validado con Zod en packages/ai antes de guardarse). */
 export const candidateProfileSchema = z.object({

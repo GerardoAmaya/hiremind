@@ -40,17 +40,14 @@ export function CandidateUpload() {
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const result = form.validate(candidateInputSchema, event.currentTarget);
-    if (!file) {
-      setFileError((current) => current ?? 'required');
-      if (result.ok) document.getElementById('candidate-cv')?.focus();
-    }
-    if (!result.ok || !file) return;
+    // El CV es opcional; solo frena el envío un archivo elegido que no pasó la validación.
+    if (!result.ok || (fileError && !file)) return;
     void form.run(async () => {
       const candidate = await hiringApi.createCandidate(
         organization.id,
         result.data,
-        file,
-        file.name,
+        file ?? undefined,
+        file?.name,
       );
       router.push(`/app/candidates/${candidate.id}`);
     });

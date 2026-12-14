@@ -133,9 +133,11 @@ describe('technical interview mode: jobs and question assistant (e2e, FakeAi)', 
     it('validates the questions: 422 for the count, 400 for malformed items or weights', async () => {
       const post = (overrides: Record<string, unknown>) =>
         owner.client.post(`/v1/orgs/${orgId}/jobs`, { ...jobInput(TECHNICAL_JOB), ...overrides });
-      const four = await post({ technicalInterviewQuestions: QUESTIONS.slice(0, 4) });
-      expect(four.status).toBe(422);
-      expect(((await four.json()) as ErrorResponse).error).toBe('validation_failed');
+      // El mínimo es 3: con 2 falla y con 3 se acepta.
+      const two = await post({ technicalInterviewQuestions: QUESTIONS.slice(0, 2) });
+      expect(two.status).toBe(422);
+      expect(((await two.json()) as ErrorResponse).error).toBe('validation_failed');
+      expect((await post({ technicalInterviewQuestions: QUESTIONS.slice(0, 3) })).status).toBe(201);
       expect((await post({ technicalInterviewQuestions: [] })).status).toBe(422);
       const nine = [...QUESTIONS, ...QUESTIONS.slice(0, 3)];
       expect((await post({ technicalInterviewQuestions: nine })).status).toBe(400);
@@ -257,7 +259,7 @@ describe('technical interview mode: jobs and question assistant (e2e, FakeAi)', 
 
     it('validates the body in a whitelist (400) and never calls the AI', async () => {
       const bad = [
-        { job: CONTEXT, count: 4 },
+        { job: CONTEXT, count: 2 },
         { job: CONTEXT, count: 9 },
         { job: { ...CONTEXT, url: 'http://evil.test' } },
         { job: CONTEXT, extra: 1 },
