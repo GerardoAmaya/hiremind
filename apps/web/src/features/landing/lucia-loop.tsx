@@ -6,7 +6,7 @@ import { AvatarLoop, cn, HudFrame, SignalBars } from '@hiremind/ui';
 /**
  * Lucía (la entrevistadora 3D) pregrabada: video de 10 s que alterna hablar y escuchar, renderizado
  * con TalkingHead a partir de public/avatars/lucia.glb. Así la landing no carga three.js ni el
- * modelo de 13.8 MB.
+ * modelo 3D.
  */
 const LUCIA = {
   webm: '/landing/lucia-talking.webm',
