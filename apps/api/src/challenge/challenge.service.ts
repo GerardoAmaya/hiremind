@@ -18,6 +18,7 @@ import {
   type ChallengeTemplateKey,
   type ChallengeTemplateSource,
   type ChallengeType,
+  RUNNER_MAX_SECONDS,
   type RunnerResult,
   type SignedUrl,
 } from '@hiremind/shared';
@@ -178,6 +179,12 @@ function roleCaseViews(
  * las fallas QA nunca salen. Los casos PRODUCT, HR, ACCOUNTING y AUDIT salen completos (rúbrica,
  * puntos clave, trampas, errores sembrados y la clave descifrada).
  */
+/**
+ * Sin novedades durante este tiempo, una generación en curso se da por perdida. Holgado: dos
+ * corridas de validación (tope RUNNER_MAX_SECONDS cada una) más la cola de GitHub Actions.
+ */
+export const CHALLENGE_STALE_MS = (2 * RUNNER_MAX_SECONDS + 10 * 60) * 1000;
+
 async function loadDetail(
   tx: Tx,
   jobId: string,
@@ -304,7 +311,45 @@ export class ChallengeService implements OnModuleInit {
     return { url, expiresAt: expiresAt.toISOString() };
   }
 
+  /**
+   * Una generación o validación sin novedades desde hace CHALLENGE_STALE_MS quedó huérfana (el
+   * runner murió sin llamar al callback, o la tarea se perdió): pasa a FAILED para que se pueda
+   * regenerar. Un resultado que llegue tarde se descarta porque el reto ya no está VALIDATING.
+   */
+  private async expireStale(jobId: string): Promise<void> {
+    await this.db.tenant(async (tx) => {
+      const stale = await tx.challenge.findFirst({
+        where: {
+          jobId,
+          status: { in: ['GENERATING', 'VALIDATING'] },
+          updatedAt: { lt: new Date(Date.now() - CHALLENGE_STALE_MS) },
+        },
+        select: { id: true, organizationId: true, generation: true },
+      });
+      if (stale === null) return;
+      await lockChallenge(tx, stale.id);
+      const updated = await tx.challenge.updateMany({
+        where: {
+          id: stale.id,
+          generation: stale.generation,
+          status: { in: ['GENERATING', 'VALIDATING'] },
+        },
+        data: { status: 'FAILED', failureReason: 'runner_timeout' },
+      });
+      if (updated.count !== 1) return;
+      await audit(tx, {
+        organizationId: stale.organizationId,
+        actorId: null,
+        action: 'challenge.failed',
+        targetType: 'Challenge',
+        targetId: stale.id,
+        after: { reason: 'runner_timeout' },
+      });
+    });
+  }
+
   async detail(jobId: string): Promise<ChallengeDetailWithRoles> {
+    await this.expireStale(jobId);
     const detail = await this.db.tenant((tx) => loadDetail(tx, jobId, this.env.HIDDEN_TESTS_KEY));
     if (detail === null) throw notFound('Challenge not found');
     return detail;
@@ -324,6 +369,7 @@ export class ChallengeService implements OnModuleInit {
     // Modo TECHNICAL_INTERVIEW: sin reto de código. Se corta antes de la cuota y de la IA.
     await this.assertChallengeMode(jobId);
     await this.quota.assertAvailable(auth.orgId);
+    await this.expireStale(jobId);
     const now = new Date();
     // F4.6: el repo de la empresa se fija (HEAD + hiremind.yml validado) ANTES de la transacción:
     // son llamadas a GitHub. Solo vacantes API (retos HTTP; sin Playwright en F4.6).
