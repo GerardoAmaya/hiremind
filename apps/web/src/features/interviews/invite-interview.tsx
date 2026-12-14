@@ -7,11 +7,11 @@ import { interviewInputSchema, type Candidate, type Interview, type Job } from '
 import {
   Button,
   buttonVariants,
+  Combobox,
   HudFrame,
   MonoLabel,
   Notice,
   PageHeader,
-  SelectField,
   StatusChip,
 } from '@hiremind/ui';
 import { useApiErrorText } from '@/features/auth/use-form';
@@ -90,6 +90,7 @@ function InviteForm({
   const apiErrorText = useApiErrorText();
   const dates = useDateFormat();
   const { organization } = useSession();
+  const tl = useTranslations('jobs.levels');
   const [jobId, setJobId] = useState(initialJobId ?? '');
   const [candidateId, setCandidateId] = useState(initialCandidateId ?? '');
   const [errors, setErrors] = useState<{ jobId?: boolean; candidateId?: boolean }>({});
@@ -190,42 +191,40 @@ function InviteForm({
               {apiError === 'conflict' ? t('conflict') : apiErrorText(apiError)}
             </Notice>
           ) : null}
-          <SelectField
+          <Combobox
             id="invite-job"
             label={t('job')}
-            value={jobId}
-            required
+            placeholder={t('pickJob')}
+            emptyText={t('noMatch')}
+            currentLabel={t('chosen')}
+            showSelected
             error={errors.jobId ? t('pickJob') : undefined}
-            onChange={(event) => {
-              setJobId(event.target.value);
+            value={jobId === '' ? null : jobId}
+            options={jobs.map((j) => ({
+              value: j.id,
+              label: j.title,
+              detail: `${tl(j.level)} · ${j.language.toUpperCase()}`,
+            }))}
+            onSelect={(value) => {
+              setJobId(value);
               setErrors((e) => ({ ...e, jobId: false }));
             }}
-          >
-            <option value="">{t('pickJob')}</option>
-            {jobs.map((j) => (
-              <option key={j.id} value={j.id}>
-                {j.title} · {j.level} · {j.language.toUpperCase()}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
+          />
+          <Combobox
             id="invite-candidate"
             label={t('candidate')}
-            value={candidateId}
-            required
+            placeholder={t('pickCandidate')}
+            emptyText={t('noMatch')}
+            currentLabel={t('chosen')}
+            showSelected
             error={errors.candidateId ? t('pickCandidate') : undefined}
-            onChange={(event) => {
-              setCandidateId(event.target.value);
+            value={candidateId === '' ? null : candidateId}
+            options={candidates.map((c) => ({ value: c.id, label: c.name, detail: c.email }))}
+            onSelect={(value) => {
+              setCandidateId(value);
               setErrors((e) => ({ ...e, candidateId: false }));
             }}
-          >
-            <option value="">{t('pickCandidate')}</option>
-            {candidates.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} · {c.email}
-              </option>
-            ))}
-          </SelectField>
+          />
           <Button type="submit" size="lg" loading={submitting}>
             {submitting ? t('submitting') : t('submit')}
           </Button>

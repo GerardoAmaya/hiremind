@@ -66,6 +66,31 @@ describe('jobs and personas (e2e)', () => {
     expect(list.items.some((j) => j.id === job.id)).toBe(true);
   });
 
+  it('filters the list by title (case-insensitive, literal) and by status', async () => {
+    const marker = `Zeta${String(Date.now())}`;
+    const open = await createJob(owner.client, orgId, {
+      title: `${marker} Platform`,
+      status: 'OPEN',
+    });
+    const draft = await createJob(owner.client, orgId, {
+      title: `${marker} Data`,
+      status: 'DRAFT',
+    });
+    const ids = async (qs: string) =>
+      (
+        (await (await owner.client.get(`/v1/orgs/${orgId}/jobs?${qs}`)).json()) as { items: Job[] }
+      ).items.map((j) => j.id);
+    expect((await ids(`q=${marker.toLowerCase()}`)).sort()).toEqual([open.id, draft.id].sort());
+    expect(await ids(`q=${marker}&status=DRAFT`)).toEqual([draft.id]);
+    expect(await ids(`q=${marker}%20plat`)).toEqual([open.id]);
+    // Los comodines de LIKE son texto literal, no patrones.
+    expect(await ids(`q=${marker}%25`)).toEqual([]);
+    expect((await owner.client.get(`/v1/orgs/${orgId}/jobs?q=${'x'.repeat(101)}`)).status).toBe(
+      400,
+    );
+    expect((await owner.client.get(`/v1/orgs/${orgId}/jobs?sort=title`)).status).toBe(400);
+  });
+
   it('rejects personas with the wrong role or that do not exist', async () => {
     const swapped = await owner.client.post(
       `/v1/orgs/${orgId}/jobs`,

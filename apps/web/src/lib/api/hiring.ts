@@ -65,6 +65,8 @@ export interface CandidateListParams extends PageParams {
 
 export interface JobListParams extends PageParams {
   readonly status?: Job['status'] | undefined;
+  /** Búsqueda por título. */
+  readonly q?: string | undefined;
 }
 
 const seg = encodeURIComponent;
@@ -134,7 +136,12 @@ export function createHiringApi(client: ApiClient = apiClient) {
     },
     /** Una página de vacantes (las más nuevas primero). */
     listJobs(orgId: string, signal?: AbortSignal, params: JobListParams = {}): Promise<Page<Job>> {
-      const qs = toQuery({ status: params.status, cursor: params.cursor, limit: params.limit });
+      const qs = toQuery({
+        status: params.status,
+        q: params.q,
+        cursor: params.cursor,
+        limit: params.limit,
+      });
       return client.json(`${org(orgId)}/jobs${qs}`, { schema: jobListSchema, signal });
     },
     /** Todas las vacantes (acotado) para selectores y filtros; `status` filtra en la API. */

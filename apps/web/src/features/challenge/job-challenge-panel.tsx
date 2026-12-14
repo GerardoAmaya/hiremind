@@ -776,7 +776,10 @@ function ReviewView({
         )}
       </div>
 
-      <VacancyRepo orgId={orgId} jobId={jobId} repo={detail.vacancyRepo} />
+      {/* Solo los retos de código tienen repositorio; los casos (producto, finanzas, RR. HH.) no. */}
+      {detail.vacancyRepo || ['API', 'FULLSTACK', 'QA'].includes(detail.template) ? (
+        <VacancyRepo orgId={orgId} jobId={jobId} repo={detail.vacancyRepo} />
+      ) : null}
 
       {detail.template === 'ACCOUNTING' || detail.template === 'AUDIT' ? (
         <CaseReview detail={detail} orgId={orgId} jobId={jobId} />

@@ -211,6 +211,9 @@ describe('challenge engine: generation and validation (e2e)', () => {
       const failed = await getChallenge(owner, orgId, job.id);
       expect(failed).toMatchObject({ status: 'FAILED', failureReason: 'runner_timeout' });
       expect((await generate(job.id)).status).toBe(202);
+      // La generación nueva se procesa aquí: si quedara en cola, consumiría la respuesta de IA
+      // que prepara la prueba siguiente.
+      await t.queue.drain();
     });
 
     it('feeds semantic validation errors back to the AI and retries', async () => {

@@ -23,6 +23,13 @@
         "system": "Theme: system"
       }
     },
+    "pager": {
+      "prev": "Previous",
+      "next": "Next",
+      "status": "Page {page}",
+      "loading": "Loading the next page…",
+      "error": "Could not load the next page. Try again."
+    },
     "pagination": {
       "more": "Load more",
       "loading": "Loading…",
@@ -317,6 +324,16 @@
     "loading": "Loading jobs",
     "tableCaption": "Organization jobs",
     "empty": "No jobs yet.",
+    "filters": {
+      "label": "Filter jobs",
+      "search": "Search by title",
+      "placeholder": "Search jobs",
+      "clear": "Clear search",
+      "status": "Status",
+      "all": "All",
+      "empty": "No job matches the filter.",
+      "pagerLabel": "Job pages"
+    },
     "emptyCta": "Create the first one",
     "columns": {
       "title": "Job",
@@ -1000,6 +1017,8 @@
     "job": "Job",
     "candidate": "Candidate",
     "pickJob": "Pick a job",
+    "noMatch": "Nothing matches the search.",
+    "chosen": "chosen",
     "pickCandidate": "Pick a candidate",
     "submit": "Send invitation",
     "submitting": "Sending",
@@ -2050,6 +2069,9 @@
       },
       "failedNote": "This doesn’t block publishing the challenge or starting interviews.",
       "retry": "Retry",
+      "missing": "This job does not have a repository in your GitHub organization yet.",
+      "create": "Create repository",
+      "createFailed": "Could not create it. You need an active GitHub organization connected in Integrations and a validated code challenge.",
       "retryFailed": "The retry failed. Try again.",
       "viewer": "View the repository contents",
       "viewerError": "The contents couldn’t be loaded.",

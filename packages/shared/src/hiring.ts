@@ -313,8 +313,18 @@ export type Job = z.infer<typeof jobSchema>;
 export const jobListSchema = pageSchema(jobSchema);
 
 /** Query de la lista de vacantes: estado opcional (los selectores piden solo OPEN) + página. */
+/** Largo máximo de la búsqueda por título en la lista de vacantes. */
+export const JOB_SEARCH_MAX = 100;
+
 export const jobListQuerySchema = z.strictObject({
   status: jobStatusSchema.optional(),
+  /** Búsqueda por título (contiene, sin distinguir mayúsculas). Vacía no filtra. */
+  q: z
+    .string()
+    .trim()
+    .max(JOB_SEARCH_MAX)
+    .transform((value) => (value === '' ? undefined : value))
+    .optional(),
   ...pageQueryFields,
 });
 export type JobListQuery = z.infer<typeof jobListQuerySchema>;
