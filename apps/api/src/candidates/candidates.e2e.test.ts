@@ -166,8 +166,15 @@ describe('candidates and CV upload (e2e)', () => {
         cvForm({ name: 'X', email: candidateEmail(), organizationId: orgId }),
       );
       expect(extra.status).toBe(400);
+      // Sin archivo, un cuerpo JSON con los mismos campos válidos crea el candidato sin CV.
       const json = await owner.client.post(path, { name: 'X', email: candidateEmail() });
-      expect(json.status).toBe(400);
+      expect(json.status).toBe(201);
+      const jsonExtra = await owner.client.post(path, {
+        name: 'X',
+        email: candidateEmail(),
+        organizationId: orgId,
+      });
+      expect(jsonExtra.status).toBe(400);
     });
 
     it('rejects a second file or another field name', async () => {
