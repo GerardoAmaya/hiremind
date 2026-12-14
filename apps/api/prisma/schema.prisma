@@ -1077,6 +1077,9 @@ model CandidateRepo {
   repoFullName   String?   @unique
   repoUrl        String?
   defaultBranch  String?
+  // Rama de entrega (CANDIDATE_DELIVERY_BRANCH) de los repos creados desde este cambio: solo sus
+  // pushes cuentan y el PR de la revisión sale de ella. NULL = repo anterior (cuenta defaultBranch).
+  deliveryBranch String?
   // Commit de la App al subir CHALLENGE.md: nunca cuenta como entrega.
   baseSha        String?
   // F4.6: instalación de la App dueña del repo y su owner. NULL = organización de retos de HireMind;

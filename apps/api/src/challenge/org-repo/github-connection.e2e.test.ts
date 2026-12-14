@@ -608,7 +608,7 @@ describe('F4.6 company repo via the GitHub App (e2e)', () => {
       expect(orgRepo.owner).toBe(o.repo.owner);
       const orgCalls = t.github.calls.filter((c) => 'repo' in c && c.repo === orgRepo.repoFullName);
       expect(new Set(orgCalls.map((c) => c.op))).toEqual(
-        new Set(['createRepo', 'pushSnapshot', 'addCollaborator']),
+        new Set(['createRepo', 'pushSnapshot', 'addCollaborator', 'ensureBranch', 'protectBranch']),
       );
       expect(orgCalls.every((c) => c.installationId === o.repo.installationId)).toBe(true);
 

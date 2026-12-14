@@ -1,6 +1,7 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import {
   assertTransition,
+  CANDIDATE_DELIVERY_BRANCH,
   challengeTemplateSourceSchema,
   closeChallengeJobSchema,
   contractEndpointSchema,
@@ -24,7 +25,7 @@ import { JobQueue } from '../queue/job-queue.js';
 import { StorageService } from '../storage/storage.service.js';
 import { CandidateDeliverableService } from './candidate-deliverable.service.js';
 import { GradingService } from '../grading/grading.service.js';
-import { candidateChallengeStatus, pushCutoff } from './candidate-challenge-state.js';
+import { candidateChallengeStatus, deliveryRef, pushCutoff } from './candidate-challenge-state.js';
 import { renderChallengeMarkdown } from './challenge-markdown.js';
 import {
   candidateRepoName,
@@ -65,6 +66,7 @@ const repoSelect = {
   repoFullName: true,
   repoUrl: true,
   defaultBranch: true,
+  deliveryBranch: true,
   baseSha: true,
   installationId: true,
   owner: true,
@@ -81,13 +83,18 @@ const repoSelect = {
  */
 export async function latestOnTimeSha(
   tx: Tx,
-  repo: { id: string; defaultBranch: string | null; baseSha: string | null },
+  repo: {
+    id: string;
+    defaultBranch: string | null;
+    deliveryBranch: string | null;
+    baseSha: string | null;
+  },
 ): Promise<string | null> {
   const push = await tx.pushEvent.findFirst({
     where: {
       candidateRepoId: repo.id,
       late: false,
-      ref: `refs/heads/${repo.defaultBranch ?? 'main'}`,
+      ref: deliveryRef(repo),
       ...(repo.baseSha === null ? {} : { sha: { not: repo.baseSha } }),
     },
     orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }],
@@ -165,6 +172,7 @@ async function loadView(tx: Tx, interviewId: string): Promise<CandidateChallenge
     contract: running && contract.success ? contract.data : [],
     githubUsername: repo?.githubUsername ?? null,
     repoUrl: repo?.startedAt != null ? repo.repoUrl : null,
+    deliveryBranch: repo?.deliveryBranch ?? null,
     startedAt: repo?.startedAt?.toISOString() ?? null,
     deadlineAt: repo?.deadlineAt?.toISOString() ?? null,
     submittedAt: repo?.submittedAt?.toISOString() ?? null,
@@ -205,6 +213,8 @@ interface StartPlan {
   /** QA (F4.5): paquete en R2 con la app y TODAS sus fallas, que se sube al repo del candidato. */
   appBundleKey: string | null;
   minutes: number;
+  /** Rama de entrega del repo (null = repo anterior: cuenta la rama por defecto). */
+  deliveryBranch: string | null;
   markdown: Omit<Parameters<typeof renderChallengeMarkdown>[0], 'deadlineAt'>;
 }
 
@@ -438,12 +448,16 @@ export class CandidateChallengeService implements OnModuleInit {
       }
 
       // Reclamo del nombre (una sola vez): los reintentos usan el mismo repo.
+      const deliveryBranch =
+        repo.repoFullName === null ? CANDIDATE_DELIVERY_BRANCH : repo.deliveryBranch;
       let repoName = repo.repoFullName?.split('/')[1];
       if (repoName === undefined) {
         repoName = candidateRepoName(row.job.title);
         await tx.candidateRepo.update({
           where: { id: repo.id },
           data: {
+            // Repos nuevos: se entrega en `solution`; el marcador queda fijo desde aquí.
+            deliveryBranch: CANDIDATE_DELIVERY_BRANCH,
             repoFullName: `${repoOwner}/${repoName}`.toLowerCase(),
             installationId: repoInstallationId === null ? null : BigInt(repoInstallationId),
             owner: repoInstallationId === null ? null : repoOwner,
@@ -472,7 +486,9 @@ export class CandidateChallengeService implements OnModuleInit {
         repoOwner,
         appBundleKey: qa ? challenge.templateKey : null,
         minutes: row.job.challengeMinutes,
+        deliveryBranch,
         markdown: {
+          deliveryBranch,
           language: row.job.language,
           title: challenge.title,
           businessContext: challenge.businessContext ?? '',
@@ -535,6 +551,21 @@ export class CandidateChallengeService implements OnModuleInit {
       throw githubUnavailable();
     }
 
+    // La rama de entrega nace en el commit base: el candidato solo la baja, commitea y abre el PR.
+    // Mejor esfuerzo: si falla, el repo se crea igual y la rama que cree con ese nombre cuenta igual.
+    if (plan.deliveryBranch !== null) {
+      try {
+        await this.repoGateway({
+          installationId: plan.repoInstallationId,
+          owner: plan.repoInstallationId === null ? null : plan.repoOwner,
+        }).ensureBranch(created.fullName, plan.deliveryBranch, baseSha);
+      } catch (error) {
+        this.logger.warn(
+          `Delivery branch not created (${error instanceof GitHubError ? error.reason.slice(0, 40) : 'unknown'})`,
+        );
+      }
+    }
+
     const started = await this.db.asOrg(claims.orgId, async (tx) => {
       await lockCandidateRepo(tx, plan.repoId);
       const updated = await tx.candidateRepo.updateMany({
@@ -581,7 +612,33 @@ export class CandidateChallengeService implements OnModuleInit {
       });
       return true;
     });
-    if (started) await this.enqueueClose(claims.orgId, plan.repoId, deadlineAt);
+    if (started) {
+      await this.enqueueClose(claims.orgId, plan.repoId, deadlineAt);
+      // Después del commit base (una protección antes bloquearía el reintento del push forzado).
+      if (plan.deliveryBranch !== null) {
+        await this.protectMain(plan, created.fullName, created.defaultBranch);
+      }
+    }
+  }
+
+  /**
+   * Mejor esfuerzo: proteger `main` (solo por PR). Los repos privados de una organización gratuita
+   * no admiten ramas protegidas y la App puede no tener el permiso de administración: cualquier
+   * rechazo (403/404/422...) se registra sin secretos y el inicio del reto sigue. La garantía real
+   * es nuestra: los pushes a `main` no cuentan para la calificación.
+   */
+  private async protectMain(plan: StartPlan, fullName: string, branch: string): Promise<void> {
+    try {
+      const gateway = this.repoGateway({
+        installationId: plan.repoInstallationId,
+        owner: plan.repoInstallationId === null ? null : plan.repoOwner,
+      });
+      await gateway.protectBranch(fullName, branch);
+    } catch (error) {
+      this.logger.warn(
+        `Branch protection not applied (${error instanceof GitHubError ? error.reason.slice(0, 40) : 'unknown'})`,
+      );
+    }
   }
 
   /**

@@ -2137,7 +2137,8 @@
       "expired": {
         "title": "Se acabó el tiempo.",
         "body": "Estamos cerrando tu repositorio y registrando tu último push a tiempo. Esta página se actualiza sola."
-      }
+      },
+      "deliveryBranch": "Entrega SOLO en la rama «{branch}», que ya existe en tu repositorio (si no la ves, créala con ese nombre desde main: cuenta igual). Haz checkout, commitea y abre un Pull Request hacia main. La rama main no cuenta: los pushes a main se ignoran y se califica el último commit de «{branch}» recibido a tiempo."
     },
     "submitted": {
       "label": "Entregado",

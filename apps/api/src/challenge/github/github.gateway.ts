@@ -197,6 +197,13 @@ export abstract class GitHubGateway {
     inputs: Record<string, string>,
   ): Promise<void>;
 
+  /**
+   * Mejor esfuerzo: protege la rama (cambios solo por PR, sin force push ni borrado). Puede fallar
+   * (repo privado en organización gratuita, la App sin permiso de administración): el llamador
+   * trata cualquier GitHubError como «no aplicada».
+   */
+  abstract protectBranch(repo: string, branch: string): Promise<void>;
+
   // ---------- F5: calificación ----------
 
   /** Archivos cambiados entre dos commits (API de compare, máx. 300 archivos). */

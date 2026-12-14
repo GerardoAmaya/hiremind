@@ -493,6 +493,9 @@ export const jobRepoViewSchema = z.object({
 });
 export type JobRepoView = z.infer<typeof jobRepoViewSchema>;
 
+/** Rama de entrega de los repos nuevos de candidatos: solo sus pushes cuentan; `main` queda intacta. */
+export const CANDIDATE_DELIVERY_BRANCH = 'solution';
+
 /** Archivo del árbol inicial del repo de la vacante (solo lo que ve el candidato). */
 export const VACANCY_FILES_MAX = 300;
 export const VACANCY_FILE_MAX_BYTES = 64 * 1024;
@@ -574,6 +577,11 @@ export const candidateChallengeSchema = z.object({
   contract: z.array(contractEndpointSchema),
   githubUsername: z.string().nullable(),
   repoUrl: z.url().nullable(),
+  /**
+   * Rama en la que se entrega (y desde la que se abre el PR hacia la rama por defecto). null/ausente
+   * = repo anterior a este cambio: cuenta la rama por defecto.
+   */
+  deliveryBranch: z.string().min(1).max(100).nullable().optional(),
   startedAt: z.iso.datetime().nullable(),
   deadlineAt: z.iso.datetime().nullable(),
   submittedAt: z.iso.datetime().nullable(),

@@ -10,6 +10,11 @@ export interface ChallengeMarkdownInput {
   deadlineAt: Date | null;
   durationMinutes: number;
   aiAllowed: boolean;
+  /**
+   * Rama de entrega (repos nuevos): el README dice el nombre exacto y que `main` no cuenta. null =
+   * repo anterior, sin sección de entrega por rama.
+   */
+  deliveryBranch?: string | null;
   /** F4.5: `qa` = la app trae fallas sembradas y el candidato las caza con tests. */
   kind?: 'code' | 'qa';
 }
@@ -27,6 +32,13 @@ const TEXT = {
     rules: 'Reglas',
     deadline: (date: string, minutes: number) =>
       `Tienes **${String(minutes)} minutos**. Hora límite: **${date} (UTC)**. Solo cuentan los pushes a la rama por defecto recibidos antes de esa hora; la fecha del commit no se toma en cuenta.`,
+    deliveryTitle: 'Cómo entregar',
+    deliveryRules: (branch: string) => [
+      `La rama \`${branch}\` ya existe en este repo, apuntando al commit inicial: haz checkout, commitea y haz push SOLO a ella (si no la ves, créala con ese nombre desde \`main\`: cuenta igual). Los pushes a \`main\` no cuentan como entrega y se ignoran.`,
+      `Al terminar abre un Pull Request de \`${branch}\` hacia \`main\`. Se califica el último commit de \`${branch}\` recibido antes de la hora límite.`,
+    ],
+    deadlineBranch: (date: string, minutes: number, branch: string) =>
+      `Tienes **${String(minutes)} minutos**. Hora límite: **${date} (UTC)**. Solo cuentan los pushes a la rama \`${branch}\` recibidos antes de esa hora; la fecha del commit no se toma en cuenta.`,
     noDeadline: (minutes: number) =>
       `Tendrás **${String(minutes)} minutos** desde que inicies el reto. La hora límite se fija entonces; solo cuentan los pushes a la rama por defecto recibidos antes de ella.`,
     ruleList: (ai: boolean) => [
@@ -69,6 +81,13 @@ const TEXT = {
     rules: 'Rules',
     deadline: (date: string, minutes: number) =>
       `You have **${String(minutes)} minutes**. Deadline: **${date} (UTC)**. Only pushes to the default branch received before that time count; commit dates are ignored.`,
+    deliveryTitle: 'How to deliver',
+    deliveryRules: (branch: string) => [
+      `The \`${branch}\` branch already exists in this repo, pointing at the initial commit: check it out, commit and push ONLY to it (if you don’t see it, create it with that name from \`main\`: it counts the same). Pushes to \`main\` do not count as a delivery and are ignored.`,
+      `When you finish, open a Pull Request from \`${branch}\` into \`main\`. The last commit on \`${branch}\` received before the deadline is graded.`,
+    ],
+    deadlineBranch: (date: string, minutes: number, branch: string) =>
+      `You have **${String(minutes)} minutes**. Deadline: **${date} (UTC)**. Only pushes to the \`${branch}\` branch received before that time count; commit dates are ignored.`,
     noDeadline: (minutes: number) =>
       `You will have **${String(minutes)} minutes** from the moment you start the challenge. The deadline is set then; only pushes to the default branch received before it count.`,
     ruleList: (ai: boolean) => [
@@ -125,6 +144,7 @@ export function renderChallengeMarkdown(input: ChallengeMarkdownInput): string {
   ];
 
   const qa = input.kind === 'qa';
+  const branch = input.deliveryBranch ?? null;
   out.push(`## ${qa ? t.qaStories : t.stories}`, '');
   for (const story of input.stories) {
     out.push(`### ${story.key} · ${line(story.title)} (${t.difficulty[story.difficulty]})`, '');
@@ -161,9 +181,16 @@ export function renderChallengeMarkdown(input: ChallengeMarkdownInput): string {
     '',
     deadline === null
       ? t.noDeadline(input.durationMinutes)
-      : t.deadline(deadline, input.durationMinutes),
+      : branch === null
+        ? t.deadline(deadline, input.durationMinutes)
+        : t.deadlineBranch(deadline, input.durationMinutes, branch),
     '',
   );
+  if (branch !== null) {
+    out.push(`## ${t.deliveryTitle}`, '');
+    for (const rule of t.deliveryRules(branch)) out.push(`- ${rule}`);
+    out.push('');
+  }
   for (const rule of (qa ? t.qaRuleList : t.ruleList)(input.aiAllowed)) out.push(`- ${rule}`);
   out.push('');
   return out.join('\n');

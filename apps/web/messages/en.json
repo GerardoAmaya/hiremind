@@ -2137,7 +2137,8 @@
       "expired": {
         "title": "Time's up.",
         "body": "We're closing your repository and recording your last push on time. This page refreshes by itself."
-      }
+      },
+      "deliveryBranch": "Deliver ONLY on the “{branch}” branch, which already exists in your repository (if you don’t see it, create it with that name from main: it counts the same). Check it out, commit and open a Pull Request into main. The main branch does not count: pushes to main are ignored and the last on-time commit on “{branch}” is graded."
     },
     "submitted": {
       "label": "Submitted",
