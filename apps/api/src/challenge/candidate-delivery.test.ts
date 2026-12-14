@@ -44,8 +44,8 @@ describe('CHALLENGE.md delivery instructions', () => {
   });
 
   it('old repos keep the previous text without a delivery section', () => {
-    for (const deliveryBranch of [undefined, null]) {
-      const md = renderChallengeMarkdown({ ...base, deliveryBranch });
+    for (const extra of [{}, { deliveryBranch: null }]) {
+      const md = renderChallengeMarkdown({ ...base, ...extra });
       expect(md).not.toContain('How to deliver');
       expect(md).toContain('Only pushes to the default branch received before that time count');
     }
