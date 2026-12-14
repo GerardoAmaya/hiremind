@@ -116,12 +116,18 @@ export interface AiCallRecord {
    * evaluado guarde los ids de sus AiCall. Sin PII.
    */
   readonly correlationId?: string | null | undefined;
+  /** Vacante y entrevista a las que se atribuye el gasto (ids opacos, sin FK; opcionales). */
+  readonly jobId?: string | null | undefined;
+  readonly interviewId?: string | null | undefined;
 }
 
 /** Contexto de una llamada: empresa (cuota, RLS) y correlación opcional (F5). */
 export interface AiRunContext {
   readonly organizationId: string | null;
   readonly correlationId?: string | undefined;
+  /** Atribución del gasto: solo lo que el llamador ya conoce, sin consultas extra. */
+  readonly jobId?: string | undefined;
+  readonly interviewId?: string | undefined;
 }
 
 export interface AiCallRecorder {
