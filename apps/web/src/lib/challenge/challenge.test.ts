@@ -4,6 +4,9 @@ import { challengeErrorKind, createChallengeApi } from '../api/challenge';
 import { createApiClient } from '../api/client';
 import { ApiError } from '../api/errors';
 import {
+  estimatedProgress,
+  formatElapsed,
+  hasValidationPhase,
   challengeStepOf,
   displayTestName,
   generationSteps,
@@ -185,5 +188,32 @@ describe('challenge helpers', () => {
     expect(challengeStepOf('BEHAVIORAL', 'LOCKED')).toBe('locked');
     expect(challengeStepOf('BEHAVIORAL', null)).toBe('locked');
     expect(challengeStepOf('CANCELLED', 'READY')).toBe('locked');
+  });
+});
+
+describe('estimated generation progress', () => {
+  it('stays in the first half while generating and in the second while validating', () => {
+    const gen = (elapsedSeconds: number) =>
+      estimatedProgress({ template: 'FULLSTACK', validating: false, elapsedSeconds });
+    const val = (elapsedSeconds: number) =>
+      estimatedProgress({ template: 'FULLSTACK', validating: true, elapsedSeconds });
+    expect(gen(0)).toBe(0);
+    expect(gen(3600)).toBe(45);
+    expect(val(0)).toBe(45);
+    expect(val(60)).toBeGreaterThan(45);
+    expect(val(36000)).toBe(95);
+    expect(gen(60)).toBeLessThan(gen(120));
+  });
+
+  it('uses a single phase for templates without a runner validation', () => {
+    expect(hasValidationPhase('PRODUCT')).toBe(false);
+    expect(
+      estimatedProgress({ template: 'PRODUCT', validating: false, elapsedSeconds: 36000 }),
+    ).toBe(95);
+  });
+
+  it('formats elapsed time as m:ss', () => {
+    expect(formatElapsed(0)).toBe('0:00');
+    expect(formatElapsed(134)).toBe('2:14');
   });
 });

@@ -559,8 +559,14 @@ describe('VoiceConnectionHandler', () => {
       vi.advanceTimersByTime(1_000);
       expect(socket.closedWith).toBeUndefined();
       vi.advanceTimersByTime(600);
-      expect(socket.ofType('closed')).toEqual([{ type: 'closed', reason: 'completed' }]);
+      // Con audio que guardar, el socket sigue abierto hasta que la grabación queda subida (con
+      // el socket cerrado, Cloud Run le quita la CPU al servicio y la codificación no termina).
+      expect(socket.closedWith).toBeUndefined();
+      expect(socket.ofType('closed')).toEqual([]);
       expect((await finished()).report.endReason).toBe('completed');
+      expect(store.puts).toHaveLength(1);
+      expect(socket.ofType('closed')).toEqual([{ type: 'closed', reason: 'completed' }]);
+      expect(socket.closedWith).toBeDefined();
     });
 
     it('drops whatever the model says after the farewell turn is complete', async () => {
