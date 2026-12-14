@@ -54,13 +54,15 @@ import { HrCaseReview } from './hr-case';
 import { ProductCase, ProductRubric } from './product-case';
 import { DetectionMark, QaBugs } from './qa-bugs';
 import {
+  BUILTIN_CHOICE,
   orgRepoAllowed,
   showsSourceChoice,
   SourcePicker,
   SourceSummary,
-  useOrgRepoOption,
-  type SourceKind,
+  useOrgTemplates,
+  type SourceChoice,
 } from './challenge-source';
+import { ReadmeExample, VacancyRepo } from './vacancy-repo';
 
 /** Errores de acción: los del reto más los de F4.6 al generar sobre el repo propio. */
 type PanelError = ChallengeErrorKind | 'orgRepoConflict' | 'orgRepoUnsupported';
@@ -103,8 +105,8 @@ export function JobChallengePanel({
   const [actionError, setActionError] = useState<PanelError | null>(null);
   // F4.6: origen del reto (plantilla de HireMind o repo propio validado de la empresa).
   const [orgRepoNonce, setOrgRepoNonce] = useState(0);
-  const orgRepo = useOrgRepoOption(template, orgRepoNonce);
-  const [sourceChoice, setSourceChoice] = useState<SourceKind | null>(null);
+  const templates = useOrgTemplates(template, orgRepoNonce);
+  const [sourceChoice, setSourceChoice] = useState<SourceChoice | null>(null);
 
   const [sessionLost, setSessionLost] = useState(false);
 
@@ -154,11 +156,18 @@ export function JobChallengePanel({
 
   // La elección solo aparece con un repo propio validado; si no, siempre plantilla de HireMind.
   // Por defecto se repite el origen del reto actual (al regenerar).
-  const pickerVisible = showsSourceChoice(template, orgRepo);
-  const source: SourceKind =
-    pickerVisible && orgRepoAllowed(template)
-      ? (sourceChoice ?? (detail?.source?.kind === 'org_repo' ? 'org_repo' : 'builtin'))
-      : 'builtin';
+  const pickerVisible = showsSourceChoice(template, templates);
+  // Por defecto se repite la base del reto actual si sigue entre las plantillas importadas.
+  const previous: SourceChoice =
+    detail?.source?.kind === 'org_repo'
+      ? (() => {
+          const repo = detail.source.repoFullName;
+          const same = templates.find((x) => x.repoFullName === repo);
+          return same ? { kind: 'org_repo', templateId: same.templateId } : BUILTIN_CHOICE;
+        })()
+      : BUILTIN_CHOICE;
+  const source: SourceChoice =
+    pickerVisible && orgRepoAllowed(template) ? (sourceChoice ?? previous) : BUILTIN_CHOICE;
 
   const run = async (action: 'generate' | 'publish') => {
     setBusy(action);
@@ -170,7 +179,7 @@ export function JobChallengePanel({
               orgId,
               jobId,
               // Sin elección visible no se manda cuerpo: la API usa la plantilla de la vacante.
-              pickerVisible ? { source: { kind: source } } : undefined,
+              pickerVisible ? { source } : undefined,
             )
           : await challengeApi.publish(orgId, jobId);
       setState({ status: 'ready', detail: next });
@@ -180,7 +189,7 @@ export function JobChallengePanel({
         setSessionLost(true);
         return;
       }
-      const ownRepo = action === 'generate' && source === 'org_repo';
+      const ownRepo = action === 'generate' && source.kind === 'org_repo';
       if (ownRepo && isApiError(error) && error.status === 422) {
         setActionError('orgRepoUnsupported');
       } else if (ownRepo && kind === 'conflict') {
@@ -204,7 +213,7 @@ export function JobChallengePanel({
       <SourcePicker
         name={name}
         template={template}
-        orgRepo={orgRepo}
+        templates={templates}
         value={source}
         onChange={setSourceChoice}
       />
@@ -346,6 +355,8 @@ const NONE_ITEMS: Partial<Record<ChallengeTemplateKey, readonly NoneItem[]>> & {
   HR: ['hrCase', 'hrTraps', 'hrRubric'],
 };
 
+const CODE_TEMPLATE_KEYS: readonly ChallengeTemplateKey[] = ['API', 'FULLSTACK', 'QA'];
+
 function NoneView({
   template,
   busy,
@@ -389,6 +400,7 @@ function NoneView({
         ))}
       </ol>
       {sourcePicker}
+      {CODE_TEMPLATE_KEYS.includes(template) ? <ReadmeExample /> : null}
       <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-text-3">
           {t('note', { n: DEFAULT_ORG_CHALLENGE_GENERATIONS_PER_DAY })}
@@ -754,6 +766,8 @@ function ReviewView({
           </div>
         )}
       </div>
+
+      <VacancyRepo orgId={orgId} jobId={jobId} repo={detail.vacancyRepo} />
 
       {detail.template === 'ACCOUNTING' || detail.template === 'AUDIT' ? (
         <CaseReview detail={detail} orgId={orgId} jobId={jobId} />

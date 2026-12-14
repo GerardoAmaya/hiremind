@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   GITHUB_REPOS_PAGE_SIZE,
+  GITHUB_TEMPLATES_MAX,
   isOrgRepoConnectEnabled,
   repoValidationResultSchema,
   type ApiEnv,
@@ -9,6 +10,8 @@ import {
   type GithubConnection,
   type GithubConnectionResponse,
   type GithubRepoListResponse,
+  type GithubTemplate,
+  type GithubTemplateListResponse,
   type GithubSetupResult,
   type OrgRepoTemplateSource,
   type RepoValidationResult,
@@ -25,6 +28,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { GitHubError, GitHubGateway } from '../github/github.gateway.js';
 import { GitHubUserAuth } from './github-user-auth.js';
 import { validateOrgRepo } from './repo-validation.js';
+import { VACANCY_REPO_PREFIX } from '../job-repo/job-repo-name.js';
 
 /** Vida de la cookie de estado de la instalación (10 min, como la de Google). */
 export const GITHUB_INSTALL_TTL_SECONDS = 10 * 60;
@@ -90,6 +94,32 @@ const connectionSelect = {
 
 export type ConnectionRow = Prisma.GithubConnectionGetPayload<{ select: typeof connectionSelect }>;
 
+/**
+ * Dónde viven los repos NUEVOS: con la conexión ACTIVE y una cuenta de organización, en la
+ * organización de la empresa; en cualquier otro caso (sin conexión, suspendida, revocada o cuenta
+ * personal, que no admite repos creados con token de instalación) en la de HireMind. El campo
+ * guardado `candidateRepoHome` ya no decide nada: solo se conserva por compatibilidad.
+ */
+export function effectiveHome(row: { status: string; accountType: string }): CandidateRepoHome {
+  return row.status === 'ACTIVE' && row.accountType === 'Organization' ? 'ORG' : 'HIREMIND';
+}
+
+/**
+ * Repos internos de HireMind que no pueden ser base de una vacante cuando la organización conectada
+ * es la de retos: plantillas, el repo del runner, repos de candidatos (`ch-…`) y de vacantes.
+ */
+export function isInternalRepoName(name: string, runnerRepo?: string): boolean {
+  const lower = name.toLowerCase();
+  const runnerName = runnerRepo?.split('/')[1]?.toLowerCase();
+  return (
+    lower.startsWith('template-') ||
+    lower.startsWith('ch-') ||
+    lower.startsWith(`${VACANCY_REPO_PREFIX}-`) ||
+    lower === 'runner' ||
+    (runnerName !== undefined && lower === runnerName)
+  );
+}
+
 export function toConnectionView(row: ConnectionRow): GithubConnection {
   const validation = repoValidationResultSchema.safeParse(row.lastValidation);
   return {
@@ -97,7 +127,7 @@ export function toConnectionView(row: ConnectionRow): GithubConnection {
     accountLogin: row.accountLogin,
     accountType: row.accountType === 'Organization' ? 'Organization' : 'User',
     status: row.status,
-    candidateRepoHome: row.candidateRepoHome,
+    candidateRepoHome: effectiveHome(row),
     repo:
       row.repoId !== null && row.repoFullName !== null && row.defaultBranch !== null
         ? { id: Number(row.repoId), fullName: row.repoFullName, defaultBranch: row.defaultBranch }
@@ -336,8 +366,13 @@ export class GithubConnectionService {
       throw githubUnavailable();
     }
     const selected = row.repoId === null ? null : Number(row.repoId);
+    // Si la organización conectada es la de retos de HireMind, sus repos internos no se ofrecen.
+    const internalOrg = row.accountLogin.toLowerCase() === this.github.org.toLowerCase();
+    const visible = internalOrg
+      ? result.repos.filter((r) => !this.isInternal(r.fullName))
+      : result.repos;
     return {
-      items: result.repos.slice(0, GITHUB_REPOS_PAGE_SIZE).map((r) => ({
+      items: visible.slice(0, GITHUB_REPOS_PAGE_SIZE).map((r) => ({
         id: r.id,
         fullName: r.fullName,
         private: r.private,
@@ -347,6 +382,122 @@ export class GithubConnectionService {
       page,
       hasMore: result.hasMore,
     };
+  }
+
+  private isInternal(fullName: string): boolean {
+    return isInternalRepoName(fullName.split('/')[1] ?? '', this.env.GITHUB_RUNNER_REPO);
+  }
+
+  /** Repo de la instalación por id (404 si no lo ve o es interno de HireMind). */
+  private async visibleRepo(row: ConnectionRow, repoId: number) {
+    const gateway = this.gatewayFor(row);
+    let repo;
+    try {
+      repo = await gateway.getRepoById(repoId);
+    } catch {
+      throw githubUnavailable();
+    }
+    const internalOrg = row.accountLogin.toLowerCase() === this.github.org.toLowerCase();
+    if (repo === null || (internalOrg && this.isInternal(repo.fullName))) {
+      throw notFound('Repository not found for this installation');
+    }
+    return { gateway, repo };
+  }
+
+  // ---------- Biblioteca de plantillas de la empresa ----------
+
+  private templateView(row: {
+    id: string;
+    repoId: bigint;
+    repoFullName: string;
+    defaultBranch: string;
+    lastValidation: unknown;
+    createdAt: Date;
+    updatedAt: Date;
+  }): GithubTemplate {
+    const validation = repoValidationResultSchema.safeParse(row.lastValidation);
+    return {
+      id: row.id,
+      repo: {
+        id: Number(row.repoId),
+        fullName: row.repoFullName,
+        defaultBranch: row.defaultBranch,
+      },
+      lastValidation: validation.success ? validation.data : null,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+
+  async listTemplates(): Promise<GithubTemplateListResponse> {
+    const rows = await this.db.tenant((tx) =>
+      tx.orgTemplate.findMany({ orderBy: { createdAt: 'asc' }, take: GITHUB_TEMPLATES_MAX }),
+    );
+    return { items: rows.map((r) => this.templateView(r)), max: GITHUB_TEMPLATES_MAX };
+  }
+
+  /** Importa un repo de la organización conectada como plantilla y lo valida (hiremind.yml). */
+  async importTemplate(auth: AuthContext, repoId: number): Promise<GithubTemplate> {
+    const row = await this.requireActive();
+    const { gateway, repo } = await this.visibleRepo(row, repoId);
+    let validation: RepoValidationResult;
+    try {
+      validation = await validateOrgRepo(gateway, repo);
+    } catch {
+      throw githubUnavailable();
+    }
+    return this.db.tenant(async (tx) => {
+      const existing = await tx.orgTemplate.findUnique({
+        where: { organizationId_repoId: { organizationId: auth.orgId, repoId: BigInt(repo.id) } },
+        select: { id: true },
+      });
+      if (existing === null && (await tx.orgTemplate.count()) >= GITHUB_TEMPLATES_MAX) {
+        throw conflict('The template library is full');
+      }
+      const data = {
+        repoFullName: repo.fullName,
+        defaultBranch: repo.defaultBranch,
+        lastValidatedSha: validation.commitSha,
+        lastValidation: validation,
+      };
+      const saved =
+        existing === null
+          ? await tx.orgTemplate.create({
+              data: { organizationId: auth.orgId, repoId: BigInt(repo.id), ...data },
+            })
+          : await tx.orgTemplate.update({ where: { id: existing.id }, data });
+      await audit(tx, {
+        organizationId: auth.orgId,
+        actorId: auth.userId,
+        action: 'github.template_imported',
+        targetType: 'OrgTemplate',
+        targetId: saved.id,
+        after: { repoFullName: repo.fullName, valid: validation.ok },
+      });
+      return this.templateView(saved);
+    });
+  }
+
+  async revalidateTemplate(auth: AuthContext, id: string): Promise<GithubTemplate> {
+    const found = await this.db.tenant((tx) => tx.orgTemplate.findUnique({ where: { id } }));
+    if (found === null) throw notFound('Template not found');
+    return this.importTemplate(auth, Number(found.repoId));
+  }
+
+  async removeTemplate(auth: AuthContext, id: string): Promise<void> {
+    await this.db.tenant(async (tx) => {
+      const found = await tx.orgTemplate.findUnique({ where: { id } });
+      if (found === null) throw notFound('Template not found');
+      await tx.orgTemplate.delete({ where: { id } });
+      await audit(tx, {
+        organizationId: auth.orgId,
+        actorId: auth.userId,
+        action: 'github.template_removed',
+        targetType: 'OrgTemplate',
+        targetId: id,
+        before: { repoFullName: found.repoFullName },
+      });
+    });
   }
 
   /** Elige el repo base y lo valida (hiremind.yml y topes). La validación queda guardada. */
@@ -391,30 +542,16 @@ export class GithubConnectionService {
     });
   }
 
+  /**
+   * Compatibilidad con clientes viejos: la web anterior todavía llama a este endpoint. El hogar de
+   * los repos ya es automático (ver effectiveHome), así que no cambia nada y devuelve la conexión.
+   */
   async setHome(auth: AuthContext, home: CandidateRepoHome): Promise<GithubConnection> {
-    const row = await this.requireActive();
-    // Una cuenta personal no admite repos creados por la App con token de instalación.
-    if (home === 'ORG' && row.accountType !== 'Organization') {
-      throw conflict('Candidate repositories can only live in an organization account');
-    }
-    return this.db.tenant(async (tx) => {
-      await tx.githubConnection.update({
-        where: { id: row.id },
-        data: { candidateRepoHome: home },
-      });
-      await audit(tx, {
-        organizationId: auth.orgId,
-        actorId: auth.userId,
-        action: 'github.home_changed',
-        targetType: 'GithubConnection',
-        targetId: row.id,
-        before: { candidateRepoHome: row.candidateRepoHome },
-        after: { candidateRepoHome: home },
-      });
-      const current = await this.load(tx);
-      if (current === null) throw notFound('No GitHub connection for this organization');
-      return toConnectionView(current);
-    });
+    await this.requireActive();
+    this.logger.debug(`Legacy home choice ${home} ignored for ${auth.orgId}`);
+    const current = await this.db.tenant((tx) => this.load(tx));
+    if (current === null) throw notFound('No GitHub connection for this organization');
+    return toConnectionView(current);
   }
 
   /**
@@ -442,8 +579,11 @@ export class GithubConnectionService {
    * validado. Si la HEAD cambió desde la última validación, se revalida (y se guarda). 409 si la
    * conexión no está ACTIVE, no hay repo elegido o el repo no es válido.
    */
-  async pinForGeneration(): Promise<OrgRepoTemplateSource> {
+  async pinForGeneration(templateId?: string): Promise<OrgRepoTemplateSource> {
     const row = await this.requireActive();
+    // Por vacante: se asocia una plantilla ya importada de la empresa (su HEAD actual se revalida y
+    // se fija en el reto). Sin `templateId` se usa el repo base guardado (clientes viejos).
+    if (templateId !== undefined) return this.pinTemplate(row, templateId);
     if (row.repoId === null || row.repoFullName === null || row.defaultBranch === null) {
       throw conflict('Select a repository for the GitHub connection first');
     }
@@ -484,6 +624,44 @@ export class GithubConnectionService {
     };
   }
 
+  private async pinTemplate(
+    row: ConnectionRow,
+    templateId: string,
+  ): Promise<OrgRepoTemplateSource> {
+    const template = await this.db.tenant((tx) =>
+      tx.orgTemplate.findUnique({ where: { id: templateId } }),
+    );
+    if (template === null) throw notFound('Template not found');
+    const { gateway, repo } = await this.visibleRepo(row, Number(template.repoId));
+    let validation: RepoValidationResult;
+    try {
+      validation = await validateOrgRepo(gateway, repo);
+    } catch (error) {
+      if (error instanceof GitHubError && !error.retryable) {
+        throw conflict('The repository is not accessible to the GitHub App');
+      }
+      throw githubUnavailable();
+    }
+    await this.db.tenant((tx) =>
+      tx.orgTemplate.updateMany({
+        where: { id: template.id },
+        data: { lastValidatedSha: validation.commitSha, lastValidation: validation },
+      }),
+    );
+    if (!validation.ok) {
+      throw conflict('The repository is not valid for HireMind (see hiremind.yml)');
+    }
+    return {
+      kind: 'org_repo',
+      connectionId: row.id,
+      repoFullName: repo.fullName,
+      repoId: repo.id,
+      commitSha: validation.commitSha,
+      runtime: validation.config.runtime,
+      config: validation.config,
+    };
+  }
+
   /** Conexión por id (dentro de la transacción de la empresa), para la generación y el inicio. */
   async activeById(
     tx: Tx,
@@ -504,6 +682,6 @@ export class GithubConnectionService {
         candidateRepoHome: true,
       },
     });
-    return row?.status === 'ACTIVE' ? row : null;
+    return row?.status === 'ACTIVE' ? { ...row, candidateRepoHome: effectiveHome(row) } : null;
   }
 }

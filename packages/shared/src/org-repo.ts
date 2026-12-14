@@ -198,6 +198,37 @@ export const selectGithubRepoRequestSchema = z
   .strict();
 export type SelectGithubRepoRequest = z.infer<typeof selectGithubRepoRequestSchema>;
 
+/**
+ * Biblioteca de plantillas de la empresa: repos de su organización importados y validados.
+ * - GET    /v1/github/templates          -> githubTemplateListResponse (OWNER y RECRUITER)
+ * - POST   /v1/github/templates          body importGithubTemplateRequest -> 201 githubTemplate (OWNER)
+ * - POST   /v1/github/templates/:id/revalidate -> 200 githubTemplate (OWNER)
+ * - DELETE /v1/github/templates/:id      -> 204 (OWNER)
+ */
+export const GITHUB_TEMPLATES_MAX = 10;
+export const githubTemplateSchema = z.object({
+  id: z.uuid(),
+  repo: z.object({
+    id: z.number().int().positive(),
+    fullName: githubRepoFullNameSchema,
+    defaultBranch: z.string().min(1).max(255),
+  }),
+  /** Resultado de la última validación (null si nunca se validó). */
+  lastValidation: repoValidationResultSchema.nullable(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export type GithubTemplate = z.infer<typeof githubTemplateSchema>;
+export const githubTemplateListResponseSchema = z.object({
+  items: z.array(githubTemplateSchema).max(GITHUB_TEMPLATES_MAX),
+  max: z.number().int().positive(),
+});
+export type GithubTemplateListResponse = z.infer<typeof githubTemplateListResponseSchema>;
+export const importGithubTemplateRequestSchema = z
+  .object({ repoId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) })
+  .strict();
+export type ImportGithubTemplateRequest = z.infer<typeof importGithubTemplateRequestSchema>;
+
 export const setCandidateRepoHomeRequestSchema = z
   .object({ candidateRepoHome: candidateRepoHomeSchema })
   .strict();
@@ -212,7 +243,9 @@ export const challengeGenerateRequestSchema = z
     source: z
       .discriminatedUnion('kind', [
         z.object({ kind: z.literal('builtin') }).strict(),
-        z.object({ kind: z.literal('org_repo') }).strict(),
+        // `templateId` (opcional): plantilla importada de la empresa que sirve de base para ESTA
+        // vacante; sin él se usa el repo base guardado en la conexión (clientes viejos).
+        z.object({ kind: z.literal('org_repo'), templateId: z.uuid().optional() }).strict(),
       ])
       .default({ kind: 'builtin' }),
   })

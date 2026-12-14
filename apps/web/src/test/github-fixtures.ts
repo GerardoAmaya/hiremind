@@ -2,6 +2,8 @@ import type {
   GithubConnection,
   GithubConnectionResponse,
   GithubRepoListItem,
+  GithubTemplate,
+  GithubTemplateListResponse,
   RepoValidationIssue,
   RepoValidationResult,
 } from '@hiremind/shared';
@@ -52,6 +54,24 @@ export function connectionResponse(
   overrides: Partial<GithubConnection> = {},
 ): GithubConnectionResponse {
   return { enabled: true, connection: connection(overrides) };
+}
+
+export function template(overrides: Partial<GithubTemplate> = {}): GithubTemplate {
+  return {
+    id: UUID(901),
+    repo: { id: 11, fullName: 'acme/orders-api', defaultBranch: 'main' },
+    lastValidation: validationOk(),
+    createdAt: '2026-12-01T10:00:00.000Z',
+    updatedAt: '2026-12-03T10:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export function templateList(
+  validation: RepoValidationResult | null = validationOk(),
+  items?: GithubTemplate[],
+): GithubTemplateListResponse {
+  return { items: items ?? [template({ lastValidation: validation })], max: 10 };
 }
 
 export const REPOS: GithubRepoListItem[] = [

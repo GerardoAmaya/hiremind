@@ -2,10 +2,14 @@ import {
   githubConnectionResponseSchema,
   githubConnectionSchema,
   githubRepoListResponseSchema,
+  githubTemplateListResponseSchema,
+  githubTemplateSchema,
   type CandidateRepoHome,
   type GithubConnection,
   type GithubConnectionResponse,
   type GithubRepoListResponse,
+  type GithubTemplate,
+  type GithubTemplateListResponse,
   type SelectGithubRepoRequest,
   type SetCandidateRepoHomeRequest,
 } from '@hiremind/shared';
@@ -41,6 +45,26 @@ export function createGithubApi(client: ApiClient = apiClient) {
         body,
         schema: githubConnectionSchema,
       });
+    },
+    /** Biblioteca de plantillas de la empresa (repos de su organización importados). */
+    templates(signal?: AbortSignal): Promise<GithubTemplateListResponse> {
+      return client.json('/github/templates', { schema: githubTemplateListResponseSchema, signal });
+    },
+    importTemplate(repoId: number): Promise<GithubTemplate> {
+      return client.json('/github/templates', {
+        method: 'POST',
+        body: { repoId },
+        schema: githubTemplateSchema,
+      });
+    },
+    revalidateTemplate(id: string): Promise<GithubTemplate> {
+      return client.json(`/github/templates/${encodeURIComponent(id)}/revalidate`, {
+        method: 'POST',
+        schema: githubTemplateSchema,
+      });
+    },
+    removeTemplate(id: string): Promise<void> {
+      return client.send(`/github/templates/${encodeURIComponent(id)}`, { method: 'DELETE' });
     },
     setHome(candidateRepoHome: CandidateRepoHome): Promise<GithubConnection> {
       const body: SetCandidateRepoHomeRequest = { candidateRepoHome };

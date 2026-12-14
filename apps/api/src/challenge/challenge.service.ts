@@ -55,6 +55,7 @@ import { GradingService } from '../grading/grading.service.js';
 import { TestRunner } from './runner/test-runner.js';
 import { StorageService } from '../storage/storage.service.js';
 import { decryptCaseKey } from './case/case-key.js';
+import { JobRepoService, jobRepoView, jobRepoViewSelect } from './job-repo/job-repo.service.js';
 import { GithubConnectionService } from './org-repo/github-connection.service.js';
 
 const hiddenTestNamesSchema = z.array(
@@ -104,6 +105,7 @@ export function sourceView(templateSource: unknown): ChallengeSourceView | undef
 
 const challengeSelect = {
   id: true,
+  organizationId: true,
   templateSource: true,
   jobId: true,
   type: true,
@@ -208,6 +210,12 @@ async function loadDetail(
   const productCase = generatedProductCaseSchema.safeParse(challenge.productCase);
   const source = sourceView(challenge.templateSource);
   const failureDetail = decodeFailureDetail(challenge);
+  const vacancyRepo = jobRepoView(
+    await tx.jobRepository.findUnique({
+      where: { organizationId_jobId: { organizationId: challenge.organizationId, jobId } },
+      select: jobRepoViewSelect,
+    }),
+  );
   return {
     id: challenge.id,
     jobId: challenge.jobId,
@@ -235,6 +243,7 @@ async function loadDetail(
     publishedAt: challenge.publishedAt?.toISOString() ?? null,
     updatedAt: challenge.updatedAt.toISOString(),
     ...(source === undefined ? {} : { source }),
+    vacancyRepo,
     ...(failureDetail === undefined ? {} : { failureDetail }),
     qa: challenge.template === 'QA' ? { bugs: bugs.success ? bugs.data : [] } : null,
     product: challenge.template === 'PRODUCT' && productCase.success ? productCase.data : null,
@@ -256,6 +265,7 @@ export class ChallengeService implements OnModuleInit {
     private readonly storage: StorageService,
     private readonly grading: GradingService,
     private readonly connections: GithubConnectionService,
+    private readonly jobRepos: JobRepoService,
     @Inject(API_ENV) private readonly env: ApiEnv,
     private readonly policy: OrgPolicyService,
   ) {}
@@ -331,7 +341,7 @@ export class ChallengeService implements OnModuleInit {
         );
       }
       if (!this.generator.ready) throw challengeEngineUnavailable();
-      orgSource = await this.connections.pinForGeneration();
+      orgSource = await this.connections.pinForGeneration(request.source.templateId);
     }
     const result = await this.db.tenant(async (tx) => {
       const job = await tx.job.findUnique({
@@ -461,6 +471,31 @@ export class ChallengeService implements OnModuleInit {
 
   /** READY_FOR_REVIEW -> PUBLISHED (decisión del reclutador). */
   async publish(auth: AuthContext, jobId: string): Promise<ChallengeDetailWithRoles> {
+    const published = await this.publishChallenge(auth, jobId);
+    // El repo de la vacante nunca bloquea publicar: syncQuietly no lanza y el estado queda guardado.
+    await this.jobRepos.syncQuietly(auth.orgId, jobId, auth.userId);
+    return (
+      (await this.db.tenant((tx) => loadDetail(tx, jobId, this.env.HIDDEN_TESTS_KEY))) ?? published
+    );
+  }
+
+  vacancyFiles(auth: AuthContext, jobId: string) {
+    return this.jobRepos.files(auth, jobId);
+  }
+
+  vacancyFile(auth: AuthContext, jobId: string, path: string) {
+    return this.jobRepos.file(auth, jobId, path);
+  }
+
+  /** Reintento del repo de la vacante (OWNER y RECRUITER, como el resto del reto). */
+  retryVacancyRepo(auth: AuthContext, jobId: string) {
+    return this.jobRepos.retry(auth, jobId);
+  }
+
+  private async publishChallenge(
+    auth: AuthContext,
+    jobId: string,
+  ): Promise<ChallengeDetailWithRoles> {
     return this.db.tenant(async (tx) => {
       // Modo TECHNICAL_INTERVIEW: un reto generado antes del cambio de modo se guarda, pero no se
       // publica (la vacante no lo usa).
@@ -657,6 +692,9 @@ export class ChallengeService implements OnModuleInit {
       await this.grading.onRunnerResult(organizationId, runId);
     } else if (regenerate !== null) {
       await this.generator.enqueue(organizationId, regenerate.challengeId, regenerate.generation);
+    } else {
+      // Reto validado: el repo de la vacante (si hay conexión) se crea o se actualiza. Nunca falla.
+      await this.jobRepos.syncAfterRun(organizationId, runId);
     }
   }
 

@@ -6,6 +6,7 @@ import {
   contractEndpointSchema,
   userStorySchema,
   type CandidateChallenge,
+  type ChallengeTemplateKey,
   type CloseChallengeJob,
   type GeneratedFile,
   type HiremindConfig,
@@ -30,14 +31,13 @@ import {
   GitHubError,
   GitHubGateway,
   resolveTemplateRepo,
-  type SnapshotFile,
 } from './github/github.gateway.js';
-import { GithubConnectionService } from './org-repo/github-connection.service.js';
+import { effectiveHome, GithubConnectionService } from './org-repo/github-connection.service.js';
 import {
   OrgRepoSnapshotService,
   type SnapshotSource,
 } from './org-repo/org-repo-snapshot.service.js';
-import { stripHiddenTests } from './org-repo/hidden-tests.js';
+import { buildInitialTree, InitialTreeSources } from './initial-tree.js';
 
 export const CLOSE_CHALLENGE_JOB = 'close_challenge';
 /** Ruta de Cloud Tasks: POST /internal/v1/jobs/close-challenge. */
@@ -196,6 +196,8 @@ interface StartPlan {
   username: string;
   /** Repo plantilla curado (builtin); null en retos org_repo. */
   templateRepo: string | null;
+  /** Plantilla del reto: base del árbol cuando el repo se crea en la organización de la empresa. */
+  template: ChallengeTemplateKey;
   orgRepo: OrgRepoStart | null;
   /** Instalación y owner del repo del candidato (null = organización de retos). */
   repoInstallationId: number | null;
@@ -224,6 +226,7 @@ export class CandidateChallengeService implements OnModuleInit {
     private readonly grading: GradingService,
     private readonly connections: GithubConnectionService,
     private readonly snapshots: OrgRepoSnapshotService,
+    private readonly treeSources: InitialTreeSources,
     private readonly policy: OrgPolicyService,
   ) {}
 
@@ -421,6 +424,17 @@ export class CandidateChallengeService implements OnModuleInit {
           repoInstallationId = home === 'ORG' ? Number(connection.installationId) : null;
           repoOwner = home === 'ORG' ? connection.accountLogin : this.github.org;
         }
+      } else if (repo.repoFullName === null) {
+        // Hogar automático: con la conexión ACTIVE de una organización, el repo nuevo del candidato
+        // vive en la organización de la empresa; si no, en la de HireMind. Los repos ya reclamados
+        // (entrevistas en curso) conservan su ubicación: este bloque solo corre al reclamar.
+        const company = await tx.githubConnection.findFirst({
+          select: { installationId: true, accountLogin: true, accountType: true, status: true },
+        });
+        if (company !== null && effectiveHome(company) === 'ORG') {
+          repoInstallationId = Number(company.installationId);
+          repoOwner = company.accountLogin;
+        }
       }
 
       // Reclamo del nombre (una sola vez): los reintentos usan el mismo repo.
@@ -452,6 +466,7 @@ export class CandidateChallengeService implements OnModuleInit {
         repoName,
         username: repo.githubUsername,
         templateRepo: orgRepo === null ? resolveTemplateRepo(challenge, this.github.org) : null,
+        template: challenge.template,
         orgRepo,
         repoInstallationId,
         repoOwner,
@@ -485,6 +500,8 @@ export class CandidateChallengeService implements OnModuleInit {
           plan,
           plan.orgRepo,
         ));
+      } else if (plan.repoInstallationId !== null) {
+        ({ created, baseSha, startedAt, deadlineAt } = await this.provisionBuiltinInOrg(plan));
       } else {
         if (plan.templateRepo === null) throw new GitHubError('no_template_repo', false);
         // QA: la app con fallas sale de R2 (nunca la referencia, la lista de fallas ni los tests).
@@ -590,13 +607,49 @@ export class CandidateChallengeService implements OnModuleInit {
     const startedAt = new Date();
     const deadlineAt = new Date(startedAt.getTime() + plan.minutes * 60_000);
     const markdown = renderChallengeMarkdown({ ...plan.markdown, deadlineAt });
-    // Reto propio nivel 2: los tests ocultos de la empresa nunca entran al repo del candidato.
-    const files: SnapshotFile[] = [
-      ...stripHiddenTests(snapshot, orgRepo.config)
-        .filter((f) => f.path.toLowerCase() !== 'challenge.md')
-        .map((f) => ({ path: f.path, content: f.content, executable: f.executable })),
-      { path: 'CHALLENGE.md', content: Buffer.from(markdown, 'utf8'), executable: false },
-    ];
+    // Reto propio nivel 2: los tests ocultos de la empresa nunca entran al repo del candidato
+    // (buildInitialTree los quita; es el mismo armado que usa el repo de la vacante).
+    const files = buildInitialTree({
+      base: snapshot,
+      config: orgRepo.config,
+      challengeMarkdown: markdown,
+    });
+    const baseSha = await gateway.pushSnapshot(
+      created.fullName,
+      created.defaultBranch,
+      files,
+      'chore: challenge base and CHALLENGE.md',
+    );
+    await gateway.addCollaborator(created.fullName, plan.username, 'push');
+    return { created, baseSha, startedAt, deadlineAt };
+  }
+
+  /**
+   * Plantilla de HireMind con el repo del candidato en la organización de la empresa: la plantilla
+   * se baja con la instalación de HireMind y el repo se arma con UN commit raíz (plantilla + app QA
+   * + CHALLENGE.md) con el token de la instalación de la empresa. Mismo árbol que el de la vacante.
+   */
+  private async provisionBuiltinInOrg(plan: StartPlan): Promise<{
+    created: Awaited<ReturnType<GitHubGateway['createRepo']>>;
+    baseSha: string;
+    startedAt: Date;
+    deadlineAt: Date;
+  }> {
+    const base = await this.treeSources.templateFiles(plan.template);
+    const overlay =
+      plan.appBundleKey === null ? [] : await this.treeSources.appBundle(plan.appBundleKey);
+    const gateway = this.repoGateway({
+      installationId: plan.repoInstallationId,
+      owner: plan.repoOwner,
+    });
+    const created = await gateway.createRepo(plan.repoName);
+    const startedAt = new Date();
+    const deadlineAt = new Date(startedAt.getTime() + plan.minutes * 60_000);
+    const files = buildInitialTree({
+      base,
+      overlay,
+      challengeMarkdown: renderChallengeMarkdown({ ...plan.markdown, deadlineAt }),
+    });
     const baseSha = await gateway.pushSnapshot(
       created.fullName,
       created.defaultBranch,

@@ -200,7 +200,8 @@ describe('F4.6 company repo via the GitHub App (e2e)', () => {
         accountLogin: repo.owner,
         accountType: 'Organization',
         status: 'ACTIVE',
-        candidateRepoHome: 'HIREMIND',
+        // Hogar automático: con la conexión ACTIVE de una organización, sus repos viven en ella.
+        candidateRepoHome: 'ORG',
         repo: null,
         lastValidation: null,
       });
@@ -479,16 +480,21 @@ describe('F4.6 company repo via the GitHub App (e2e)', () => {
       expect(res.status).toBe(409);
     });
 
-    it('only allows the ORG home for organization accounts', async () => {
+    it('the home is automatic: a personal account stays on HireMind and the old endpoint changes nothing', async () => {
       const user = await connectedOrg('Gh Personal Account Org', 'User');
+      expect((await connection(user.owner)).connection?.candidateRepoHome).toBe('HIREMIND');
       const res = await user.owner.put('/v1/github/connection/home', { candidateRepoHome: 'ORG' });
-      expect(res.status).toBe(409);
+      expect(res.status).toBe(200);
+      expect((await res.json()) as GithubConnection).toMatchObject({
+        candidateRepoHome: 'HIREMIND',
+      });
     });
   });
 
   describe('generation, publication and candidate repos', () => {
     it('generates on the company snapshot and provisions candidate repos in both homes', async () => {
-      const a = await connectedOrg('Gh Flow Org');
+      // Cuenta personal: la App no crea repos con token de instalación, el repo va a HireMind.
+      const a = await connectedOrg('Gh Flow Org', 'User');
       await json(await a.owner.put('/v1/github/connection/repo', { repoId: a.repo.id }));
 
       // --- HIREMIND home ---
@@ -575,12 +581,11 @@ describe('F4.6 company repo via the GitHub App (e2e)', () => {
       expect(pushes).toEqual([{ sha: onTime }]);
 
       // --- ORG home: el repo del candidato vive en la organización de la empresa ---
-      const home = await json<GithubConnection>(
-        await a.owner.put('/v1/github/connection/home', { candidateRepoHome: 'ORG' }),
-      );
-      expect(home.candidateRepoHome).toBe('ORG');
-      const second = await setupChallengeCandidate(t, a.owner, a.orgId, { publish: false });
-      await publishOrgRepoChallenge(a.owner, a.orgId, second.jobId);
+      const o = await connectedOrg('Gh Flow Org Home');
+      await json(await o.owner.put('/v1/github/connection/repo', { repoId: o.repo.id }));
+      expect((await connection(o.owner)).connection?.candidateRepoHome).toBe('ORG');
+      const second = await setupChallengeCandidate(t, o.owner, o.orgId, { publish: false });
+      await publishOrgRepoChallenge(o.owner, o.orgId, second.jobId);
       const orgUser = `dev-${randomUUID().slice(0, 8)}`;
       await json(
         await second.candidate.post('/v1/candidate/challenge/github', { username: orgUser }),
@@ -598,14 +603,14 @@ describe('F4.6 company repo via the GitHub App (e2e)', () => {
         [second.interviewId],
       );
       if (orgRepo === undefined) throw new Error('no repo');
-      expect(orgRepo.repoFullName.startsWith(`${a.repo.owner}/`)).toBe(true);
-      expect(orgRepo.installationId).toBe(String(a.repo.installationId));
-      expect(orgRepo.owner).toBe(a.repo.owner);
+      expect(orgRepo.repoFullName.startsWith(`${o.repo.owner}/`)).toBe(true);
+      expect(orgRepo.installationId).toBe(String(o.repo.installationId));
+      expect(orgRepo.owner).toBe(o.repo.owner);
       const orgCalls = t.github.calls.filter((c) => 'repo' in c && c.repo === orgRepo.repoFullName);
       expect(new Set(orgCalls.map((c) => c.op))).toEqual(
         new Set(['createRepo', 'pushSnapshot', 'addCollaborator']),
       );
-      expect(orgCalls.every((c) => c.installationId === a.repo.installationId)).toBe(true);
+      expect(orgCalls.every((c) => c.installationId === o.repo.installationId)).toBe(true);
 
       // Push sin la instalación de la empresa: no cuenta. Con ella, sí.
       const orgPayload = (sha: string, installationId?: number) => ({
@@ -614,9 +619,9 @@ describe('F4.6 company repo via the GitHub App (e2e)', () => {
         ...(installationId === undefined ? {} : { installation: { id: installationId } }),
       });
       await postWebhook(t.baseUrl, 'push', orgPayload(randomSha()));
-      await postWebhook(t.baseUrl, 'push', orgPayload(randomSha(), a.repo.installationId + 7));
+      await postWebhook(t.baseUrl, 'push', orgPayload(randomSha(), o.repo.installationId + 7));
       const submitted = randomSha();
-      await postWebhook(t.baseUrl, 'push', orgPayload(submitted, a.repo.installationId));
+      await postWebhook(t.baseUrl, 'push', orgPayload(submitted, o.repo.installationId));
       const orgPushes = await sql<{ sha: string }>(
         `SELECT sha FROM "PushEvent" WHERE "candidateRepoId" = $1`,
         [orgRepo.id],
@@ -638,7 +643,7 @@ describe('F4.6 company repo via the GitHub App (e2e)', () => {
       const revoke = t.github.calls.find(
         (c) => c.op === 'setCollaboratorPermission' && c.repo === orgRepo.repoFullName,
       );
-      expect(revoke?.installationId).toBe(a.repo.installationId);
+      expect(revoke?.installationId).toBe(o.repo.installationId);
       const hmRevoke = t.github.calls.find(
         (c) => c.op === 'setCollaboratorPermission' && c.repo === hmRepo.repoFullName,
       );
@@ -651,10 +656,10 @@ describe('F4.6 company repo via the GitHub App (e2e)', () => {
           r.workspace.kind === 'repo' &&
           r.workspace.fullName === orgRepo.repoFullName,
       );
-      expect(grade?.workspace).toMatchObject({ installationId: a.repo.installationId });
+      expect(grade?.workspace).toMatchObject({ installationId: o.repo.installationId });
       expect(grade?.orgRepo).toMatchObject({
         runtime: 'node22',
-        source: { installationId: a.repo.installationId, commitSha: a.repo.sha },
+        source: { installationId: o.repo.installationId, commitSha: o.repo.sha },
       });
     });
   });

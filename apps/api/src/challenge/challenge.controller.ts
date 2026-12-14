@@ -10,6 +10,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Req,
   UploadedFile,
   UseGuards,
@@ -22,6 +23,7 @@ import {
   githubUsernameRequestSchema,
   INTERNAL_SIGNATURE_HEADER,
   runnerResultSchema,
+  vacancyFileQuerySchema,
   type ApiEnv,
   type CandidateCase,
   type CandidateChallenge,
@@ -101,6 +103,30 @@ export class ChallengeController {
     @Param('jobId', UuidParamPipe) jobId: string,
   ): Promise<ChallengeDetailWithRoles> {
     return this.challenges.publish(auth, jobId);
+  }
+
+  /** Reintenta crear o actualizar el repo de la vacante en la organización de la empresa. */
+  @Post('repository/retry')
+  @HttpCode(200)
+  @UseGuards(RateLimitGuard)
+  @RateLimit('challengeGenerate')
+  retryRepository(@CurrentAuth() auth: AuthContext, @Param('jobId', UuidParamPipe) jobId: string) {
+    return this.challenges.retryVacancyRepo(auth, jobId);
+  }
+
+  /** Visor de solo lectura: archivos del árbol inicial del repo de la vacante (copia guardada). */
+  @Get('repository/files')
+  repositoryFiles(@CurrentAuth() auth: AuthContext, @Param('jobId', UuidParamPipe) jobId: string) {
+    return this.challenges.vacancyFiles(auth, jobId);
+  }
+
+  @Get('repository/file')
+  repositoryFile(
+    @CurrentAuth() auth: AuthContext,
+    @Param('jobId', UuidParamPipe) jobId: string,
+    @Query(new ZodValidationPipe(vacancyFileQuerySchema)) query: { path: string },
+  ) {
+    return this.challenges.vacancyFile(auth, jobId, query.path);
   }
 
   /** F4.5b: URL firmada corta del Excel del caso (ACCOUNTING o AUDIT). */
