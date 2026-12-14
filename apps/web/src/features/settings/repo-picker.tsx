@@ -22,11 +22,14 @@ type Load =
  */
 export function RepoPicker({
   selectedId,
+  manageUrl,
   busy,
   onSelect,
   onSessionLost,
 }: {
   selectedId: number | null;
+  /** Página de GitHub donde se da acceso a más repositorios a la app. */
+  manageUrl: string;
   busy: boolean;
   onSelect: (repoId: number) => void;
   onSessionLost: () => void;
@@ -114,7 +117,20 @@ export function RepoPicker({
     );
   }
   if (load.items.length === 0) {
-    return <Notice tone="info">{t('noRepos')}</Notice>;
+    // Importar es opcional: sin repos visibles no es un bloqueo, solo se explica cómo habilitarlo.
+    return (
+      <div className="space-y-2">
+        <p className="text-sm text-text-3">{t('noRepos')}</p>
+        <a
+          href={manageUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="label-mono text-amber-text underline underline-offset-4 hover:text-text-1"
+        >
+          {t('manageAccess')}
+        </a>
+      </div>
+    );
   }
 
   return (
