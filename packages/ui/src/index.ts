@@ -242,3 +242,9 @@ export {
   type ResolvedTheme,
   type ThemePreference,
 } from './theme';
+export {
+  MarkdownView,
+  parseMarkdown,
+  type MarkdownBlock,
+  type MarkdownViewProps,
+} from './components/markdown-view';

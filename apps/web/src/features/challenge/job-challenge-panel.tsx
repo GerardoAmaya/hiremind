@@ -35,6 +35,7 @@ import { isApiError } from '@/lib/api/errors';
 import {
   displayTestName,
   generationSteps,
+  readableRunnerLog,
   visibleValidationStep,
   groupHiddenTests,
   isGenerating,
@@ -881,11 +882,12 @@ function QaValidationSummary({ detail }: { detail: ChallengeDetail }) {
             <summary className="label-mono cursor-pointer py-1 text-text-3 hover:text-foreground">
               {t('showLog')}
             </summary>
+            <p className="pt-1 text-xs text-text-3">{t('logHint')}</p>
             <TerminalBlock
               className="mt-2"
               title={t('qa')}
               label={t('showLog')}
-              entries={[{ id: 'log', kind: 'output', text: tail }]}
+              entries={runnerLogEntries(run?.logTail ?? '')}
             />
           </details>
         ) : null}
@@ -898,6 +900,16 @@ function runCheck(run: ValidationRun | null): CheckStatus {
   if (!run || run.outcome === 'pending') return 'pending';
   if (run.outcome === 'error' || run.ok === false) return 'fail';
   return 'ok';
+}
+
+/** Salida del runner como líneas legibles de la terminal (una por petición de los tests). */
+function runnerLogEntries(log: string): TerminalEntry[] {
+  return readableRunnerLog(log).map((line, index) => ({
+    id: `log-${String(index)}`,
+    kind: line.kind,
+    text: line.text,
+    meta: line.meta,
+  }));
 }
 
 function ValidationSummary({ detail }: { detail: ChallengeDetail }) {
@@ -944,11 +956,12 @@ function ValidationSummary({ detail }: { detail: ChallengeDetail }) {
                   <summary className="label-mono cursor-pointer py-1 text-text-3 hover:text-foreground">
                     {t('showLog')}
                   </summary>
+                  <p className="pt-1 text-xs text-text-3">{t('logHint')}</p>
                   <TerminalBlock
                     className="mt-2"
                     title={t(key)}
                     label={t('showLog')}
-                    entries={[{ id: 'log', kind: 'output', text: tail }]}
+                    entries={runnerLogEntries(run?.logTail ?? '')}
                   />
                 </details>
               ) : null}

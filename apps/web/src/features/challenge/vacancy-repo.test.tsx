@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { JobRepoView } from '@hiremind/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JOB, ORG } from '@/test/challenge-fixtures';
@@ -93,10 +93,16 @@ describe('VacancyRepo', () => {
     ]);
     const { container } = renderWithIntl(<VacancyRepo orgId={ORG} jobId={JOB} repo={synced} />);
     fireEvent.click(screen.getByText('View the repository contents'));
-    expect(await screen.findByText('# Title <img src=x onerror=alert(1)>')).toBeTruthy();
+    // El README se pinta con formato (título), pero el marcado peligroso sigue siendo texto.
+    expect(await screen.findByText('Title <img src=x onerror=alert(1)>')).toBeTruthy();
     expect(container.querySelector('img')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'src/server.js' }));
-    expect(await screen.findByText('console.log(1)')).toBeTruthy();
+    const fileButton = screen.getByRole('button', { name: 'src/server.js' });
+    fireEvent.click(fileButton);
+    // El editor colorea por tokens: se comprueba el texto completo del visor.
+    await waitFor(() => {
+      expect(container.textContent).toContain('console.log(1)');
+    });
+    expect(fileButton.getAttribute('aria-current')).toBe('true');
   });
 });
 
