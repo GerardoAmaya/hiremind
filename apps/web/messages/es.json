@@ -901,6 +901,8 @@
     "noProfileTag": "Sin CV",
     "noProfileTitle": "Este candidato se agregó sin CV.",
     "noProfileBody": "No hay perfil extraído. La entrevista funciona igual: la entrevistadora pregunta sin apoyarse en el CV.",
+    "linksTitle": "Enlaces",
+    "linksNote": "Los dio el candidato al aplicar. HireMind no los visita ni los verifica.",
     "viewCv": "Ver CV",
     "renewCv": "Generar enlace nuevo",
     "openCv": "Abrir CV",
