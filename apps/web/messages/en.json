@@ -1607,8 +1607,9 @@
       "meta": "Model {model} · prompt {prompt} · {discarded, plural, =0 {no evidence discarded} one {# quote discarded for not appearing in the transcript} other {# quotes discarded for not appearing in the transcript}} · {at}",
       "stories": "STAR stories ({n})",
       "noStories": "The evaluator found no complete stories.",
-      "completeness": "{pct}% complete",
-      "completenessLabel": "STAR completeness",
+      "completeness": "STAR structure {pct}%",
+      "completenessLabel": "STAR structure",
+      "storiesNote": "The percentage measures how many parts of the story are present (situation, task, action, result), not whether the answer was good. Quality is scored in the competencies.",
       "star": {
         "situation": {
           "letter": "S",
